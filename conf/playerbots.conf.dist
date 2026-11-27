@@ -4521,6 +4521,15 @@ AiPlayerbot.CoaLive.StrandedMinutes = 10
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.LootNeedRecipe = 1
 
+#    AiPlayerbot.CoaLive.QuestFollowNotice
+#        Description: A bot of your group that cannot take the quest you take or share, or cannot hand in the one you
+#                     hand in because it never had it, says why: one line in the middle of the screen and in the chat
+#                     for all the group's bots, once per quest and bot (needs level N, needs [quest] first, already
+#                     done, wrong class or race, needs a profession or a reputation, quest log full, bags full).
+#                     Nothing changes in what the bots take or hand in.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.QuestFollowNotice = 1
+
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
 #

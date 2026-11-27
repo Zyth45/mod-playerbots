@@ -1,0 +1,2 @@
+### Bots say why they don't follow your quest
+When a bot of your group can't take the quest you take or share, or can't hand in the one you hand in because it never had it, I now make it say why: one line in the middle of the screen and in the chat for the whole group, once per quest, for example "Not taking [Burning Blade Medallion]: Alisha (needs level 2), Borin (needs [Vile Familiars] first)". Nothing changes in what the bots take or hand in. Setting AiPlayerbot.CoaLive.QuestFollowNotice, on by default.

@@ -10,6 +10,7 @@
 #include "Chat.h"
 #include "ChatHelper.h"
 #include "CoaAltAddon.h"
+#include "CoaQuestNotice.h"
 #include "Event.h"
 #include "ItemTemplate.h"
 #include "ObjectGuid.h"
@@ -238,6 +239,7 @@ bool QuestAction::AcceptQuest(Quest const* quest, ObjectGuid questGiver)
     bool const toAddon = CoaAltAddon::ToAddon(botAI);
     bool const addonSeen = CoaAltAddon::AddonSeen(botAI);
     std::string result;
+    std::string notice;  // CoA 3.3.2: why the player's group bot does not take it
 
     if (bot->GetQuestStatus(questId) == QUEST_STATUS_NONE && !bot->CanTakeQuest(quest, false))
         CoaAltAddon::CatchUp(botAI, quest);
@@ -249,18 +251,23 @@ bool QuestAction::AcceptQuest(Quest const* quest, ObjectGuid questGiver)
         if (!bot->SatisfyQuestStatus(quest, false))
             out << "Already on";
         else
+        {
             out << "Can't take";
+            notice = "state";
+        }
         result = "refused";
     }
     else if (!bot->SatisfyQuestLog(false))
     {
         out << "Quest log is full";
         result = "log_full";
+        notice = result;
     }
     else if (!bot->CanAddQuest(quest, false))
     {
         out << "Bags are full";
         result = "bags_full";
+        notice = result;
     }
     else
     {
@@ -291,6 +298,20 @@ bool QuestAction::AcceptQuest(Quest const* quest, ObjectGuid questGiver)
         }
         out << "Cannot accept";
         result = "refused";
+        notice = "other";
+    }
+
+    // CoA 3.3.2: the player of its group took the quest; the bot tells why it does not (CoaQuestNotice).
+    if (Player* master = botAI->GetMaster(); master && !notice.empty())
+    {
+        QuestStatus const masterStatus = master->GetQuestStatus(questId);
+        if (masterStatus == QUEST_STATUS_INCOMPLETE || masterStatus == QUEST_STATUS_COMPLETE)
+        {
+            if (notice == "state")
+                CoaQuestNotice::Refused(bot, master, quest, false);
+            else
+                CoaQuestNotice::Refused(bot, master, quest, notice, "", false);
+        }
     }
 
     if (toAddon)

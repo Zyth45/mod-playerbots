@@ -9,6 +9,7 @@
 #include "BroadcastHelper.h"
 #include "ChatHelper.h"
 #include "CoaAltAddon.h"
+#include "CoaQuestNotice.h"
 #include "Event.h"
 #include "ItemUsageValue.h"
 #include "Object.h"
@@ -49,6 +50,12 @@ bool TalkToQuestGiverAction::ProcessQuest(Quest const* quest, Object* questGiver
             status = bot->GetQuestStatus(quest->GetQuestId());
         }
     }
+
+    // CoA 3.3.2: the player of its group hands in a quest the bot never had; it tells why (CoaQuestNotice).
+    if (master && status == QUEST_STATUS_NONE &&
+        (master->GetQuestStatus(quest->GetQuestId()) == QUEST_STATUS_COMPLETE ||
+         master->GetQuestRewardStatus(quest->GetQuestId())))
+        CoaQuestNotice::Refused(bot, master, quest, true);
 
     if (status != QUEST_STATUS_COMPLETE && CoaAltAddon::ToAddon(botAI))
     {

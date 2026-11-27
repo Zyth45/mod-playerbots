@@ -7,6 +7,7 @@
 #include "AcceptQuestAction.h"
 #include "CoaLive.h"
 #include "CoaAltAddon.h"
+#include "CoaQuestNotice.h"
 #include "Event.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
@@ -191,6 +192,8 @@ bool AcceptQuestShareAction::Execute(Event event)
 
     if (!bot->CanTakeQuest(qInfo, false))
     {
+        // CoA 3.3.2: the bot tells the player who shared it why it cannot take it (CoaQuestNotice).
+        CoaQuestNotice::Refused(bot, ObjectAccessor::FindPlayer(bot->GetDivider()), qInfo, false);
         // can't take quest
         bot->SetDivider(ObjectGuid::Empty);
         if (CoaAltAddon::ToAddon(botAI))
@@ -239,6 +242,8 @@ bool AcceptQuestShareAction::Execute(Event event)
         return true;
     }
 
+    CoaQuestNotice::Refused(bot, sharer ? sharer : master, qInfo, bot->SatisfyQuestLog(false) ? "bags_full" : "log_full",
+                            "", false);
     return false;
 }
 

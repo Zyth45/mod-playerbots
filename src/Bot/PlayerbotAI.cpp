@@ -17,6 +17,7 @@
 #include "CoaBotMute.h"
 #include "CoaAltGive.h"
 #include "CoaClassicBags.h"
+#include "CoaQuestNotice.h"
 #include "CoaFishingGear.h"
 #include "CoaSafeMoveRules.h"
 #include "CoaBotWhy.h"
@@ -591,6 +592,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     CoaFishingGear::Tick(this);
     // The empty Portable Holes of a Classic realm's random bot give way to a Classic bag (CoaClassicBags).
     CoaClassicBags::Tick(this);
+    // A group bot that does not follow its player's quest says why, a second after the others (CoaQuestNotice).
+    CoaQuestNotice::Tick();
     // The night bench of the odd moves (AiPlayerbot.CoaMoveAudit, off by default): a sample of the bot.
     CoaMoveAudit::Tick(this);
     // ".squidbots why" (AiPlayerbot.CoaWhy.Enable): where the bot stands still since when.
