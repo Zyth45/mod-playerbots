@@ -485,6 +485,12 @@ bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string
     }
     if (c.model.empty() || !MindIntent(intent))
         return false;
+    {
+        // Ollama down (the last check or call): the bank answers at once, no deadline to wait (matrix case b).
+        std::lock_guard<std::mutex> guard(stateLock);
+        if (!reachable)
+            return false;
+    }
 
     Memory mem;
     std::vector<Turn> history;
@@ -517,6 +523,38 @@ bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string
 
 // ---------------------------------------------------------------- the answers (world thread, each update)
 
+// Ollama up or down: said once in the log at each change (no spam), checked every 60 s while up, 15 s while down.
+// The model named in AiPlayerbot.CoaMind.Model must be in /api/tags ("name" or "name:latest").
+void SetReachable(bool up, std::string const& error)
+{
+    bool changed = false;
+    std::string url;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        changed = reachable != up;
+        reachable = up;
+        if (!up)
+            lastError = error;
+        else
+            lastError.clear();
+        if (changed && !up)
+            nextPingMs = NowMs() + 15000;
+        url = conf.url;
+    }
+    if (changed && up)
+        LOG_INFO("playerbots.coa", "CoaMind: Ollama at {} answers: the bots talk through it again.", url);
+    else if (changed)
+        LOG_WARN("playerbots.coa", "CoaMind: Ollama at {} does not answer ({}): the bank answers until it is back.", url, error);
+}
+
+bool ModelListed(std::vector<std::string> const& list, std::string const& model)
+{
+    for (std::string const& m : list)
+        if (m == model || m == model + ":latest")
+            return true;
+    return false;
+}
+
 void OnChat(Ask const& ask, Done const& d, Conf const& c)
 {
     Player* bot = ObjectAccessor::FindPlayer(ask.bot);
@@ -527,6 +565,9 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     Reply r;
     if (d.status != 200)
         why = d.error == "timeout" ? "timeout" : "http";
+    // Not a slow model but no Ollama at all (refused, unreachable, no such model): the bank takes every line now.
+    if (d.status == 404 || (d.status == 0 && d.error != "timeout" && d.error != "cancelled"))
+        SetReachable(false, d.error.empty() ? "http " + std::to_string(d.status) : d.error);
     else
     {
         r = Clean(Content(d.body));
@@ -558,7 +599,6 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         stats.ms.push_back(d.ms);
         if (stats.ms.size() > TIMES)
             stats.ms.pop_front();
-        reachable = true;
         auto t = talks.find(ask.pair);
         if (t != talks.end())
         {
@@ -596,15 +636,21 @@ void OnCondense(Ask const& ask, Done const& d, Conf const& c)
     SaveMemory(ask.pair, merged);
 }
 
-void OnTags(Done const& d)
+void OnTags(Done const& d, Conf const& c)
 {
-    std::lock_guard<std::mutex> guard(stateLock);
-    reachable = d.status == 200;
-    pingMs = d.ms;
-    if (reachable)
-        models = Models(d.body);
+    std::vector<std::string> const list = d.status == 200 ? Models(d.body) : std::vector<std::string>();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        pingMs = d.ms;
+        if (d.status == 200)
+            models = list;
+    }
+    if (d.status != 200)
+        SetReachable(false, d.error.empty() ? "http " + std::to_string(d.status) : d.error);
+    else if (!c.model.empty() && !ModelListed(list, c.model))
+        SetReachable(false, "model " + c.model + " not in ollama list");
     else
-        lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
+        SetReachable(true, "");
 }
 
 // A conversation is over after EndMinutes without a line: one call condenses it into the pair's memory. A refused
@@ -780,7 +826,7 @@ void Update()
         else if (ask.kind == Kind::Condense)
             OnCondense(ask, d, c);
         else
-            OnTags(d);
+            OnTags(d, c);
     }
     uint64 const nowMs = NowMs();
     uint64 ping = 0, status = 0, end = 0, purge = 0;
@@ -788,7 +834,7 @@ void Update()
         std::lock_guard<std::mutex> guard(stateLock);
         ping = nextPingMs, status = nextStatusMs, end = nextEndMs, purge = nextPurgeMs;
         if (nowMs >= ping)
-            nextPingMs = nowMs + 60000;
+            nextPingMs = nowMs + (reachable ? 60000 : 15000);
         if (nowMs >= status)
             nextStatusMs = nowMs + 10000;
         if (nowMs >= end)
