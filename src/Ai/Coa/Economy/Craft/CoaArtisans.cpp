@@ -1212,6 +1212,7 @@ namespace
         StatsWeightCalculator calculator(bot);
         uint64 const cap = SpendCap(bot->GetMoney(), ordersMoneyPercent, bot->GetLevel(), ordersCopperPerLevel);
         bool goldShort = false;
+        bool anyFit = false;  // 3.3.2: one known enchantment fits one of its pieces
         for (auto const& [rank, item] : pieces)
         {
             SpellInfo const* bestSpell = nullptr;
@@ -1224,6 +1225,7 @@ namespace
                 SpellInfo const* spell = sSpellMgr->GetSpellInfo(spellId);
                 if (!spell || !item->IsFitToSpellRequirements(spell))
                     continue;
+                anyFit = true;
                 uint32 enchantId = 0;
                 SpellItemEnchantmentEntry const* enchant = UsablePermanentEnchant(bot, spell, enchantId);
                 if (!enchant ||
@@ -1270,7 +1272,7 @@ namespace
                          item->GetEntry(), item->GetTemplate()->Name1, here ? "" : " from another zone", price, bestFee);
             return Outcome::Done;
         }
-        return goldShort ? Outcome::NoGold : Outcome::NoEnchanter;
+        return Failure(goldShort, anyFit, !enchanterSpells.empty());
     }
 }
 
@@ -1374,9 +1376,9 @@ namespace
             auto const outcome = [](Outcome o) { return orderCounters.outcomes[uint32(o)]; };
             LOG_INFO("playerbots.coa", "CoaEconomy: enchant orders (last hour): {} attempts, {} enchantments put on ({} by "
                      "an enchanter in the same zone), {}c paid, {}c of it in fees; nothing put on: {} no piece, {} no "
-                     "enchanter, {} no gold", orderCounters.orders, outcome(Outcome::Done), orderCounters.here,
-                     orderCounters.paid, orderCounters.fees, outcome(Outcome::NoPiece), outcome(Outcome::NoEnchanter),
-                     outcome(Outcome::NoGold));
+                     "enchanter, {} no gold, {} no recipe for slot", orderCounters.orders, outcome(Outcome::Done),
+                     orderCounters.here, orderCounters.paid, orderCounters.fees, outcome(Outcome::NoPiece),
+                     outcome(Outcome::NoEnchanter), outcome(Outcome::NoGold), outcome(Outcome::NoSlot));
         }
         orderCounters = OrderCounters();
         if (enchantHourly)

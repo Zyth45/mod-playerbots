@@ -71,8 +71,18 @@ enum class Outcome : uint32_t
     NoPiece,     // no worn piece worth it (or all already enchanted)
     NoEnchanter, // no enchanter bot online knows an enchantment for its pieces
     NoGold,      // an enchantment there, but over its spending cap
+    NoSlot,      // 3.3.2: no enchantment the enchanters online know fits any of its pieces (head, neck, trinkets...)
     Count
 };
+
+// 3.3.2: the cause of an order that put nothing on. A piece no known enchantment fits (a level 60 bot's factory has
+// already enchanted all the others) is not a missing enchanter.
+inline Outcome Failure(bool goldShort, bool anyFit, bool anyEnchanter)
+{
+    if (goldShort)
+        return Outcome::NoGold;
+    return anyFit || !anyEnchanter ? Outcome::NoEnchanter : Outcome::NoSlot;
+}
 }  // namespace CoaEnchantOrderRules
 
 #endif

@@ -32,6 +32,12 @@ int main()
     assert(Fee(100000, 20, 60, 50) == 20000);
     assert(Fee(1000, 20, 60, 50) == 3000);
 
+    // 3.3.2: why nothing was put on.
+    assert(Failure(true, false, true) == Outcome::NoGold);
+    assert(Failure(false, true, true) == Outcome::NoEnchanter);   // an enchantment fits: the enchanter was missing
+    assert(Failure(false, false, true) == Outcome::NoSlot);       // nothing known fits its pieces (head, neck...)
+    assert(Failure(false, false, false) == Outcome::NoEnchanter); // no enchanter online at all
+
     // Cap: never more than the share of its gold, nor its level's allowance.
     assert(SpendCap(1000000, 25, 60, 10000) == 250000);
     assert(SpendCap(10000000, 25, 60, 10000) == 600000);
