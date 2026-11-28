@@ -468,6 +468,13 @@ CoaLiveMindRules::Floor mindFloor;  // IA MIND+: the bot that has the floor with
 CoaLiveMindRules::Pace mindPace;    // IA MIND+: one model answer per player's party lines, under liveLock
 bool HearMindLine(Player* player, std::string const& msg, Group* group);
 MindGreeter mindGreeter;  // IA MIND+ L4, under liveLock
+struct Passing
+{
+    ObjectGuid bot, player;
+};
+std::vector<Passing> passings;  // IA MIND+ L4: noted on the bots' map threads, greeted on the world thread (liveLock)
+constexpr size_t PASSINGS_MAX = 200;
+void GreetPassings();
 void GiveMindEvents();
 
 // The Trade channel of the CoA client: ChatChannels.dbc id 4, named "Trade" (id 2 is "Newcomers" there, not the
@@ -1167,23 +1174,17 @@ void LookAround(Player* bot, PlayerbotAI* botAI)
     {
         if (player->GetTeamId() != bot->GetTeamId() || !bot->IsWithinDist(player, greetRange))
             continue;
-        // IA MIND+ L4: a player the bot knows is greeted by name, by the model or the bank, at greet_pass's pace.
-        if (greeter && GreetPace(bot, player, false))
+        // IA MIND+ L4: the greeting is decided on the world thread (GreetPassings), where CoaMind may be asked.
+        if (greeter)
         {
-            MindGreet const how = greeter(bot, player);
-            if (how == MindGreet::Taken)
-            {
-                GreetPace(bot, player, true);
-                return;
-            }
-            ReactOptions known;
-            known.perSubjectCdS = GREET_PLAYER_CD_S;
-            if (how == MindGreet::Bank &&
-                React(bot, "greet_known", player, "p" + std::to_string(player->GetGUID().GetCounter()), known))
-            {
-                GreetPace(bot, player, true);
-                return;
-            }
+            if (!GreetPace(bot, player, false))
+                continue;
+            std::lock_guard<std::mutex> guard(liveLock);
+            bool const noted = std::any_of(passings.begin(), passings.end(),
+                                           [player](Passing const& p) { return p.player == player->GetGUID(); });
+            if (!noted && passings.size() < PASSINGS_MAX)
+                passings.push_back({bot->GetGUID(), player->GetGUID()});
+            return;
         }
         // Only one bot greets a player at a time (the scope is the player).
         ReactOptions opt;
@@ -2836,6 +2837,7 @@ public:
             worldThread.store(std::this_thread::get_id(), std::memory_order_relaxed);
         CoaWorldFile::Tick(GameTime::GetGameTimeMS().count());  // world.json, only while the dashboard watches
         GiveMindEvents();
+        GreetPassings();
         CountOnlineRandomBots(GameTime::GetGameTimeMS().count());
         PurgePvpStats(GameTime::GetGameTimeMS().count());
         CoaCatchUp::Tick(GameTime::GetGameTimeMS().count());  // the human front of a new living realm
@@ -3608,6 +3610,44 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
     opt.sayParty = ch == MindChannel::Party;
     opt.sayNear = ch == MindChannel::Say;
     return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
+}
+
+// World thread: the passings noted by the bots' updates. The greeter (CoaMind) first; else, or for "Bank" when
+// the bank has no greet_known line, the bank's greet_pass as with CoaMind off.
+void GreetPassings()
+{
+    std::vector<Passing> noted;
+    MindGreeter greeter;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        noted.swap(passings);
+        greeter = mindGreeter;
+    }
+    float const greetRange = static_cast<float>(sPlayerbotAIConfig.coaLiveGreetRange);
+    for (Passing const& p : noted)
+    {
+        Player* bot = ObjectAccessor::FindPlayer(p.bot);
+        Player* player = ObjectAccessor::FindPlayer(p.player);
+        if (!bot || !player || !bot->IsInWorld() || !player->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() ||
+            bot->GetMapId() != player->GetMapId() || bot->GetInstanceId() != player->GetInstanceId() ||
+            !bot->IsWithinDist(player, greetRange) || !GreetPace(bot, player, false))
+            continue;
+        std::string const scope = "p" + std::to_string(player->GetGUID().GetCounter());
+        MindGreet const how = greeter ? greeter(bot, player) : MindGreet::None;
+        if (how == MindGreet::Taken)
+        {
+            GreetPace(bot, player, true);
+            continue;
+        }
+        ReactOptions opt;
+        opt.perSubjectCdS = GREET_PLAYER_CD_S;
+        if (how == MindGreet::Bank && React(bot, "greet_known", player, scope, opt))
+        {
+            GreetPace(bot, player, true);
+            continue;
+        }
+        React(bot, "greet_pass", player, scope, opt);
+    }
 }
 
 void RegisterMindGreeter(MindGreeter greeter)
