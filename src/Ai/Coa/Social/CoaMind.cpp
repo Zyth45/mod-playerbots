@@ -59,6 +59,7 @@ namespace
 {
 using namespace CoaMind;
 using Acore::ChatCommands::ChatCommandTable;
+using Acore::ChatCommands::Console;
 
 char const* const TABLE = "playerbots_coa_mind_memory";
 constexpr uint64 CONDENSE_BIT = 1ull << 63;  // a condense job of a pair: never refused because a reply is in flight
