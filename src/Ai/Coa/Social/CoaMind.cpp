@@ -233,10 +233,31 @@ void Apply(Conf const& c)
 
 // ---------------------------------------------------------------- memory (playerbots_coa_mind_memory)
 
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4.sql: a repack (EnableDatabases = 0) or a self-built server
+// may not have applied the module SQL, and a player who turns IA MIND+ on must still get the table.
+void EnsureMemoryTable()
+{
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_memory` ("
+        "`bot` INT UNSIGNED NOT NULL COMMENT 'characters.guid of the bot', "
+        "`player` INT UNSIGNED NOT NULL COMMENT 'characters.guid of the player', "
+        "`met` SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'conversations', "
+        "`last` INT UNSIGNED NOT NULL COMMENT 'unix time of the last one', "
+        "`summary` VARCHAR(255) NOT NULL DEFAULT '', "
+        "`facts` VARCHAR(600) NOT NULL DEFAULT '[]' COMMENT 'JSON list, 5 at most', "
+        "`events` VARCHAR(600) NOT NULL DEFAULT '[]' COMMENT 'JSON list \"key:detail\" of shared moments noted by the game, 5 at most', "
+        "PRIMARY KEY (`bot`, `player`), KEY `k_player` (`player`), KEY `k_last` (`last`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
 void LoadMemories()
 {
     std::unordered_map<uint64, Memory> loaded;
+    EnsureMemoryTable();
     bool const ready = CoaDbCheck::Require("CoaMind memory", TABLE, {"bot", "player", "met", "last", "summary", "facts", "events"});
+    if (!ready)
+        LOG_ERROR("server.loading",
+                  ">> CoaMind: could not create {} in the playerbots database (rights?): the bots talk, without memory.", TABLE);
     uint32 days = 30;
     {
         std::lock_guard<std::mutex> guard(stateLock);
