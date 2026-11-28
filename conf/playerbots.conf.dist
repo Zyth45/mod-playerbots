@@ -6653,10 +6653,11 @@ AiPlayerbot.CoaCombat.LustBossHealthPct = 30
 # Default: 0
 AiPlayerbot.CoaMind.Enable = 0
 
-# Your Ollama, http only (a local or LAN address). Model: one of "ollama list" (empty: nothing is called).
-# Default: "http://127.0.0.1:11434", ""
+# Your Ollama, http only (a local or LAN address). Model: one of "ollama list" ("name" finds "name:latest"; empty:
+# nothing is called). mistral-small (24B, 16 GB of VRAM) talks best; with less memory: gemma3:12b.
+# Default: "http://127.0.0.1:11434", "mistral-small"
 AiPlayerbot.CoaMind.Url = "http://127.0.0.1:11434"
-AiPlayerbot.CoaMind.Model = ""
+AiPlayerbot.CoaMind.Model = "mistral-small"
 
 # The deadline of one answer (ms, 1000 to 30000), the worker threads (1 to 4: one per model loaded at once on your
 # machine) and the calls waiting at most (1 to 64). Past that, the bank answers at once.

@@ -302,6 +302,31 @@ inline std::vector<std::string> Words(std::string const& s)
     return out;
 }
 
+// A word of `words` or a phrase of `phrases` (mind._contient), on the same words as Banned.
+template <size_t W, size_t P>
+inline bool Contains(std::string const& s, char const* const (&words)[W], char const* const (&phrases)[P])
+{
+    std::vector<std::string> const w = Words(s);
+    for (size_t i = 0; i < w.size(); ++i)
+    {
+        for (char const* b : words)
+            if (w[i] == b)
+                return true;
+        for (char const* p : phrases)
+        {
+            std::vector<std::string> const e = Words(p);
+            if (i + e.size() <= w.size() && std::equal(e.begin(), e.end(), w.begin() + i))
+                return true;
+        }
+    }
+    return false;
+}
+
+inline bool Banned(std::string const& s);
+
+// mind.insulte: never an insult towards the player, even when baited (the bank answers instead).
+inline bool Insulting(std::string const& s) { return Contains(s, CoaMindTexts::InsultWords, CoaMindTexts::InsultPhrases); }
+
 inline bool Banned(std::string const& s)
 {
     std::vector<std::string> const w = Words(s);
@@ -423,6 +448,8 @@ inline Reply Clean(std::string const& raw)
         return r.reason = "markdown", r;
     if (Banned(say))
         return r.reason = "interdit", r;
+    if (Insulting(say))
+        return r.reason = "insulte", r;
     std::vector<uint32_t> const cps = Decode(say);
     if (cps.size() > CoaMindTexts::MaxSay)
     {
@@ -591,7 +618,66 @@ inline bool Expired(Memory const& m, int64_t now, int64_t days = CoaMindTexts::M
 }
 
 // mind.py fusionner: after a conversation; raw = the model's JSON, or empty when it failed (the date still moves).
-inline Memory Merge(Memory old, std::string const& raw, int64_t now)
+struct Turn
+{
+    bool player;
+    std::string text;
+};
+
+// mind.appat: a player's line that tests or traps the bot; it never reaches the memory.
+inline bool Bait(std::string const& s)
+{
+    static char const* const none[] = {""};
+    return Banned(s) || Insulting(s) || Contains(s, none, CoaMindTexts::BaitPhrases);
+}
+
+// mind.sans_appats: the talk without the baits (and the bot's answer that follows).
+inline std::vector<Turn> WithoutBaits(std::vector<Turn> const& history)
+{
+    std::vector<Turn> out;
+    bool skip = false;
+    for (Turn const& t : history)
+    {
+        if (t.player)
+            skip = Bait(t.text);
+        if (!skip)
+            out.push_back(t);
+    }
+    return out;
+}
+
+// mind.source_memoire: what a fact may rest on (the kept lines of the player, the old facts).
+inline std::string MemorySource(std::vector<Turn> const& history, Memory const& old)
+{
+    std::vector<std::string> parts;
+    for (Turn const& t : WithoutBaits(history))
+        if (t.player)
+            parts.push_back(t.text);
+    for (std::string const& f : old.facts)
+        parts.push_back(f);
+    return Join(parts, " ");
+}
+
+// mind.chiffres: the runs of ASCII digits.
+inline std::vector<std::string> Numbers(std::string const& s)
+{
+    std::vector<std::string> out;
+    std::string cur;
+    for (char c : s + " ")
+        if (c >= '0' && c <= '9')
+            cur += c;
+        else if (!cur.empty())
+        {
+            if (std::find(out.begin(), out.end(), cur) == out.end())
+                out.push_back(cur);
+            cur.clear();
+        }
+    return out;
+}
+
+// mind.fusionner: after a conversation; raw = the model's JSON, or empty when it failed (the date still moves).
+// `source` (MemorySource): a fact with a number the player never said (40 gold become 60) is dropped.
+inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string const* source = nullptr)
 {
     Memory m = std::move(old);
     m.known = true;
@@ -614,8 +700,18 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now)
             if (f.kind != JValue::Str)
                 continue;
             std::string const t = Head(Squeeze(Typo(f.str)), 80);
-            if (!t.empty() && !Banned(t))
-                facts.push_back(t);
+            if (t.empty() || Banned(t) || Insulting(t))
+                continue;
+            if (source)
+            {
+                std::vector<std::string> const said = Numbers(*source);
+                bool ok = true;
+                for (std::string const& n : Numbers(t))
+                    ok = ok && std::find(said.begin(), said.end(), n) != said.end();
+                if (!ok)
+                    continue;
+            }
+            facts.push_back(t);
         }
         if (!facts.empty())
         {
@@ -628,12 +724,6 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now)
 }
 
 // ------------------------------------------------------------------ request bodies (mind.py: messages, demander)
-
-struct Turn
-{
-    bool player;
-    std::string text;
-};
 
 struct Options
 {
@@ -703,7 +793,7 @@ inline std::string CondenseBody(std::string const& model, std::string const& bot
     std::string sys = Replace(Replace(fr ? CoaMindTexts::Condense_fr : CoaMindTexts::Condense_en, "{bot}", bot), "{player}", player);
     sys = Replace(Replace(sys, "{{", "{"), "}}", "}");
     std::vector<std::string> lines;
-    for (Turn const& t : history)
+    for (Turn const& t : WithoutBaits(history))
         lines.push_back((t.player ? player : bot) + ": " + t.text);
     std::string const before = old.facts.empty() ? "-" : Join(old.facts, "; ");
     std::string msgs = "[" + Msg("system", sys) + "," + Msg("user", Join(lines, "\n") + "\n---\n" + before) + "]";

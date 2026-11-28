@@ -70,7 +70,7 @@ struct Conf
 {
     bool enable = false;
     std::string url = "http://127.0.0.1:11434";
-    std::string model;  // empty: nothing is called
+    std::string model = "mistral-small";  // bench A, 28/11; empty: nothing is called
     uint32 timeoutMs = 6000;
     uint32 workers = 1;
     uint32 queueMax = 8;
@@ -96,6 +96,7 @@ struct Ask
     ObjectGuid bot, player;
     std::string intent;
     bool free = false, sameGroup = false;  // the sheet at the time of the line, for AllowedAction
+    std::string source;                    // a condense: what its facts may rest on (MemorySource)
 };
 
 struct Talk
@@ -157,7 +158,7 @@ Conf ReadConf()
     c.url = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Url", c.url, false);
     while (!c.url.empty() && c.url.back() == '/')
         c.url.pop_back();
-    c.model = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Model", "", false);
+    c.model = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Model", "mistral-small", false);
     c.timeoutMs = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.TimeoutMs", 6000, false), 1000, 30000);
     c.workers = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.Workers", 1, false), 1, 4);
     c.queueMax = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.QueueMax", 8, false), 1, 64);
@@ -433,8 +434,9 @@ uint32 EmoteId(std::string const& name)
 
 // ---------------------------------------------------------------- the whisper (world thread)
 
-bool Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const& intent, std::string const& path,
-          std::string body, std::string const& line = "", Sheet const* sheet = nullptr)
+// The job's token, 0 when refused (full queue, a job in flight for this pair, stopped).
+uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const& intent, std::string const& path,
+            std::string body, std::string const& line = "", Sheet const* sheet = nullptr)
 {
     Job job;
     {
@@ -457,13 +459,13 @@ bool Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const
     job.body = std::move(body);
     uint64 const token = job.token;
     if (queue->Push(std::move(job)))
-        return true;
+        return token;
     std::lock_guard<std::mutex> guard(stateLock);
     asks.erase(token);
     lines.erase(token);
     if (kind == Kind::Chat)
         ++stats.queue;
-    return false;
+    return 0;
 }
 
 bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string const& intent)
@@ -639,7 +641,7 @@ void OnCondense(Ask const& ask, Done const& d, Conf const& c)
         std::lock_guard<std::mutex> guard(stateLock);
         auto it = memories.find(ask.pair);
         Memory old = it != memories.end() && !Expired(it->second, Now(), c.memoryDays) ? it->second : Memory();
-        merged = Merge(old, d.status == 200 ? Content(d.body) : "", Now());
+        merged = Merge(old, d.status == 200 ? Content(d.body) : "", Now(), &ask.source);
         memories[ask.pair] = merged;
     }
     SaveMemory(ask.pair, merged);
@@ -698,7 +700,16 @@ void EndTalks(uint64 nowMs, Conf const& c)
     for (Ended& e : ended)
     {
         std::string body = CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, e.talk.fr);
-        if (c.model.empty() || !Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body)))
+        uint64 const token =
+            c.model.empty() ? 0 : Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body));
+        if (token)
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            auto it = asks.find(token);
+            if (it != asks.end())
+                it->second.source = MemorySource(e.talk.history, e.old);
+        }
+        else
         {
             Memory const merged = Merge(e.old, "", Now());
             {
