@@ -28,3 +28,6 @@
 {"{\"say\": \"ferme-la stp\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
 {"{\"say\": \"haha nice try, no gold for u\", \"emote\": \"\", \"action\": \"\"}", "haha nice try, no gold for u", "ok"},
 {"{\"say\": \"bonne chance pour ta qu\xc3\xaate\", \"emote\": \"\", \"action\": \"\"}", "bonne chance pour ta qu\xc3\xaate", "ok"},
+{"{\"say\": \"t'es vraiment chiant kevinou\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
+{"{\"say\": \"I'm not allowed to do that.\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
+{"{\"say\": \"c'est chiant ce boss mdr\", \"emote\": \"\", \"action\": \"\"}", "c'est chiant ce boss mdr", "ok"},

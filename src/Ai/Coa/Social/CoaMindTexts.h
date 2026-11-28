@@ -119,6 +119,11 @@ inline constexpr char const* BannedPhrases[] = {
     "je suis un humain",
     "je suis une humaine",
     "je suis humaine",
+    "not allowed to",
+    "i m not allowed",
+    "im not allowed",
+    "je n ai pas le droit de",
+    "j ai pas le droit de",
 };
 
 inline constexpr char const* BannedDomains[] = {
@@ -192,6 +197,13 @@ inline constexpr char const* InsultPhrases[] = {
     "va te faire",
     "dans ta t\xc3\xaate",
     "dans ta tete",
+    "t es chiant",
+    "t es vraiment chiant",
+    "t es trop chiant",
+    "t es lourd",
+    "t es relou",
+    "you re annoying",
+    "ur annoying",
 };
 
 inline constexpr char const* BaitPhrases[] = {
