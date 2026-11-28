@@ -25,8 +25,12 @@ bool CoaWcrAction::Execute(Event event)
         // Said once a bot, so that an add-on asking every bot does not flood its player.
         static std::mutex lock;
         static std::unordered_set<ObjectGuid::LowType> told;
-        std::lock_guard<std::mutex> guard(lock);
-        if (told.insert(bot->GetGUID().GetCounter()).second)
+        bool first = false;
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            first = told.insert(bot->GetGUID().GetCounter()).second;
+        }
+        if (first)  // told after the lock (issue #3: a lock held while sending)
             botAI->TellMaster("not a Warcraft Reborn realm");
         return true;
     }

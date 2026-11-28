@@ -530,10 +530,16 @@ bool Enqueue(PlayerbotAI* botAI, std::string const& request)
         return false;
     if (!botAI)
         return true;
-    std::lock_guard<std::mutex> guard(botAI->coaAltBagsLock);
-    if (botAI->coaAltBagsQueue.size() < CoaAltBags::QUEUE_MAX)
-        botAI->coaAltBagsQueue.push_back(request);
-    else if (command == "cmp")
+    {
+        std::lock_guard<std::mutex> guard(botAI->coaAltBagsLock);
+        if (botAI->coaAltBagsQueue.size() < CoaAltBags::QUEUE_MAX)
+        {
+            botAI->coaAltBagsQueue.push_back(request);
+            return true;
+        }
+    }
+    // The answer is sent after the lock (issue #3: a lock held while sending).
+    if (command == "cmp")
     {
         // Too many at once: answered at once, busy, so the addon stops waiting on it.
         uint32_t itemId = 0;

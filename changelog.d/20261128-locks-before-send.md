@@ -1,0 +1,1 @@
+- Stability: four places no longer keep a lock while they message the player or call into the core (the "not a Warcraft Reborn realm" and "not a Wildcard realm" replies, the alt bags queue, the arena ready check). A lock held there could stall or crash a busy server.

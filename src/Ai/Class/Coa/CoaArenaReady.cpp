@@ -255,21 +255,35 @@ public:
         if (!bg || !bg->isArena())
             return;
 
-        std::lock_guard<std::mutex> lock(StatesLock);
-        auto found = States.find(bg->GetInstanceID());
-        if (bg->GetStatus() != STATUS_WAIT_JOIN)
+        // The lock covers the map only: the pylons, the resurrections and the packets are sent after it (issue #3: a
+        // lock held while calling into the core). An arena's entry is only used by that arena's own update and its
+        // players' gossip, on its map, and the map's elements keep their address when another arena is added.
+        ArenaReadyState* entry = nullptr;
+        ArenaReadyState ended;
+        bool over = false;
         {
-            if (found != States.end())
+            std::lock_guard<std::mutex> lock(StatesLock);
+            auto found = States.find(bg->GetInstanceID());
+            if (bg->GetStatus() != STATUS_WAIT_JOIN)
             {
-                Despawn(bg, found->second);
+                if (found == States.end())
+                    return;
+                ended = std::move(found->second);
                 States.erase(found);
+                over = true;
             }
+            else if (Enabled() && bg->GetPlayersSize())
+                entry = &States[bg->GetInstanceID()];
+        }
+        if (over)
+        {
+            Despawn(bg, ended);
             return;
         }
-        if (!Enabled() || !bg->GetPlayersSize())
+        if (!entry)
             return;
 
-        ArenaReadyState& state = found != States.end() ? found->second : States[bg->GetInstanceID()];
+        ArenaReadyState& state = *entry;
         state.tick += diff;
         if (state.tick < 1000)
             return;
@@ -386,11 +400,15 @@ public:
         if (!bg || !bg->isArena() || bg->GetStatus() != STATUS_WAIT_JOIN)
             return false;
 
-        std::lock_guard<std::mutex> lock(StatesLock);
-        auto found = States.find(bg->GetInstanceID());
-        if (found == States.end())
-            return false;
-        ArenaReadyState& state = found->second;
+        ArenaReadyState* entry = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(StatesLock);
+            auto found = States.find(bg->GetInstanceID());
+            if (found == States.end())
+                return false;
+            entry = &found->second;
+        }
+        ArenaReadyState& state = *entry;
         if (std::find(state.pylons.begin(), state.pylons.end(), go->GetGUID()) == state.pylons.end())
             return false;
 
