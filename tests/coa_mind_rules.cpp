@@ -96,6 +96,14 @@ int main()
     Check(Content("{\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"say\\\":\\\"hi\\\"}\"}}") == "{\"say\":\"hi\"}", "content", "");
     Check(Models("{\"models\":[{\"name\":\"qwen3:8b\"},{\"name\":\"gemma3:12b\"}]}").size() == 2, "models", "");
 
+    // Actions kept by the code only (bench A: qwen3 put "invite" everywhere)
+    Check(AllowedAction("invite", true, false) == "invite" && AllowedAction("invite", false, true).empty() &&
+              AllowedAction("follow", false, true) == "follow" && AllowedAction("wait", true, false).empty() &&
+              AllowedAction("forget", false, false) == "forget" && AllowedAction("dance", true, true).empty(), "actions", "");
+    JValue lb;
+    Check(ParseJson(LoadBody("mistral-small:latest"), lb) && lb.obj["model"].str == "mistral-small:latest" &&
+              lb.obj["keep_alive"].str == "30m", "load body", LoadBody("x"));
+
     // The game side's pure parts
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&

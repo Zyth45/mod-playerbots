@@ -61,6 +61,7 @@ using namespace CoaMind;
 char const* const TABLE = "playerbots_coa_mind_memory";
 constexpr uint64 CONDENSE_BIT = 1ull << 63;  // a condense job of a pair: never refused because a reply is in flight
 constexpr uint64 TAGS_PAIR = 0;              // the connection check
+constexpr uint64 LOAD_PAIR = 1ull << 62;     // the model preload
 constexpr size_t HISTORY = 12;               // 6 exchanges
 constexpr size_t TIMES = 100;                // the answer times kept for p50 / p95
 constexpr size_t LOGGED = 50;                // AiPlayerbot.CoaMind.LogConversations
@@ -85,6 +86,7 @@ enum class Kind : uint8
     Chat,
     Condense,
     Tags,
+    Load,  // keeps the model loaded on the player's GPU (no cold first answer)
 };
 
 struct Ask
@@ -93,6 +95,7 @@ struct Ask
     uint64 pair = 0;
     ObjectGuid bot, player;
     std::string intent;
+    bool free = false, sameGroup = false;  // the sheet at the time of the line, for AllowedAction
 };
 
 struct Talk
@@ -431,7 +434,7 @@ uint32 EmoteId(std::string const& name)
 // ---------------------------------------------------------------- the whisper (world thread)
 
 bool Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const& intent, std::string const& path,
-          std::string body, std::string const& line = "")
+          std::string body, std::string const& line = "", Sheet const* sheet = nullptr)
 {
     Job job;
     {
@@ -445,6 +448,8 @@ bool Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const
         ask.bot = bot ? bot->GetGUID() : ObjectGuid::Empty;
         ask.player = player ? player->GetGUID() : ObjectGuid::Empty;
         ask.intent = intent;
+        ask.free = sheet && sheet->free;
+        ask.sameGroup = sheet && sheet->playerGroup;
         if (conf.logConversations && !line.empty())
             lines[job.token] = line;
     }
@@ -505,8 +510,9 @@ bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string
             mem = it->second;
     }
     std::string const line = Head(msg, 255);
-    std::string body = ChatBody(c.model, SheetOf(to, from, fr), mem, history, line, fr, Now(), c.opts);
-    if (!Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line))
+    Sheet const sheet = SheetOf(to, from, fr);
+    std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts);
+    if (!Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet))
         return false;  // full queue, or a reply already in flight for this pair: the bank answers now
 
     std::lock_guard<std::mutex> guard(stateLock);
@@ -618,8 +624,11 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (l != lines.end())
             lines.erase(l);
     }
-    // The model only proposes; the code checks. 3.4 does "forget" only (invite, follow, wait: lot L2).
-    if (r.action == "forget")
+    // The model only proposes; the code checks (AllowedAction), then CoaLive acts (lot L2: invite, follow, wait).
+    std::string const action = AllowedAction(r.action, ask.free, ask.sameGroup);
+    if (!action.empty() && action != "forget")
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: action {}", bot->GetName(), player->GetName(), action);
+    if (action == "forget")
         Forget(player->GetGUID().GetCounter(), bot->GetGUID().GetCounter());
 }
 
@@ -650,7 +659,11 @@ void OnTags(Done const& d, Conf const& c)
     else if (!c.model.empty() && !ModelListed(list, c.model))
         SetReachable(false, "model " + c.model + " not in ollama list");
     else
+    {
         SetReachable(true, "");
+        if (!c.model.empty())
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model));
+    }
 }
 
 // A conversation is over after EndMinutes without a line: one call condenses it into the pair's memory. A refused
@@ -825,7 +838,7 @@ void Update()
             OnChat(ask, d, c);
         else if (ask.kind == Kind::Condense)
             OnCondense(ask, d, c);
-        else
+        else if (ask.kind == Kind::Tags)
             OnTags(d, c);
     }
     uint64 const nowMs = NowMs();
