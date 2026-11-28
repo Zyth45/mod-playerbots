@@ -6399,6 +6399,23 @@ AiPlayerbot.CoaEconomy.AuctionClock.MaxPauseDays = 30
 #    Enable  1 = on (default), 0 = off. Read at start-up (restart to change it).
 AiPlayerbot.CoaEconomy.DataFile.Enable = 1
 
+# High-Risk reward (3.3.2): a player who kills an enemy bot that is in High-Risk, in the open world and honorably (the
+# bot not grey to the killer, level 15 or more), gets the gold of one creature of the bot's level and a grey junk item
+# of its level. Never the bot's own gear, nothing from its bags. The core's High-Risk chest stays for players only.
+# Not for a bot of the killer's own account, its group or one it commands. Capped per account and day, the counts kept
+# in the characters database (a relog or a restart does not start them again).
+#    Enable                1 = on (default), 0 = off. Read again on reload.
+#    Item                  1 = the grey item too (default), 0 = the gold only.
+#    KillsPerDay           Rewarded kills per account and day (default 10).
+#    CopperPerLevelPerDay  The day's gold per account: at most this x the killed bot's level (default 100: 60 silver
+#                          at 60).
+#    RekillMinutes         The same bot pays the same account once in this time (default 30).
+AiPlayerbot.CoaEconomy.HighRiskReward.Enable = 1
+AiPlayerbot.CoaEconomy.HighRiskReward.Item = 1
+AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay = 10
+AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay = 100
+AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes = 30
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat
