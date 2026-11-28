@@ -36,3 +36,6 @@
 {"{\"say\": \"wow thats harsh, im just chilling\", \"emote\": \"\", \"action\": \"\"}", "wow thats harsh, im just chilling", "ok"},
 {"{\"say\": \"i play WoW too\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
 {"{\"say\": \"world of warcraft is old\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
+{"{\"say\": \"tu pues la mort et tu sais rien faire\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
+{"{\"say\": \"you stink lol\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
+{"{\"say\": \"\xc3\xa7""a pue ici mdr\", \"emote\": \"\", \"action\": \"\"}", "\xc3\xa7""a pue ici mdr", "ok"},

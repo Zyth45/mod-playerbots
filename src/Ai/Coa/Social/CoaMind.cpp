@@ -699,7 +699,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     }
     // The model only proposes; the code checks (AllowedAction), then CoA Live checks again and acts (lot L2), right
     // after the line it goes with.
-    std::string const action = ask.kind == Kind::Greet ? "" : AllowedAction(r.action, ask.free, ask.sameGroup);
+    std::string const action = ask.kind == Kind::Greet ? "" : AllowedAction(r.action, ask.free, ask.sameGroup, ask.intent);
     if (!action.empty() && action != "forget")
     {
         bool const done = CoaLive::MindAct(bot, player, action, ask.ch);

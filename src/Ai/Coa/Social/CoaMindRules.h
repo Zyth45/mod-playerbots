@@ -949,13 +949,16 @@ inline int EmoteIndex(std::string const& emote)
 // The model only proposes an action; the code keeps it when the game agrees (bench A, 28/11: qwen3:8b put "invite" on
 // most answers). invite: the bot is free to group (the sheet's test); follow and wait: the player is in the bot's
 // group; forget: always (the player's own words or the model's reading of them). Anything else: none.
-inline std::string AllowedAction(std::string const& action, bool free, bool sameGroup)
+// The model only proposes. "invite" needs a bot that is free AND a line CoA Live read as a group ask (bench A v4:
+// qwen3:8b put "invite" on 47 of 65 replies); "follow"/"wait" need the same group; "forget" is never the model's:
+// the code already answers a "forget me" before any model call (ForgetAsked), and a "t'es nul" is no such ask.
+inline std::string AllowedAction(std::string const& action, bool free, bool sameGroup, std::string const& intent)
 {
     if (action == "invite")
-        return free ? action : "";
+        return free && intent == "group" ? action : "";
     if (action == "follow" || action == "wait")
         return sameGroup ? action : "";
-    return action == "forget" ? action : "";
+    return "";
 }
 
 // Ollama loads the model on a request with no prompt and keeps it keep_alive (a cold first answer took 3 to 6 s).
