@@ -8,6 +8,7 @@
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
+#include "CoaLiveMind.h"
 
 #include "CoaLive.h"
 #include "CoaCityLife.h"
@@ -874,6 +875,14 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
     botOutgoingPacketHandlers.Handle(helper);
     masterIncomingPacketHandlers.Handle(helper);
     masterOutgoingPacketHandlers.Handle(helper);
+
+    // IA MIND+ (AiPlayerbot.CoaMind.Hold): a random bot a real player talks with stays by them, facing them; never
+    // in combat, and its own plans wait until the talk ends (CoaLiveMind.cpp).
+    if (CoaLiveMind::HoldTick(bot))
+    {
+        SetNextCheckDelay(1000);
+        return;
+    }
 
     DoNextAction(minimal);
 

@@ -144,7 +144,7 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
 using MindEventSink =
     std::function<void(uint32 botGuid, uint32 playerGuid, std::string const& key, std::string const& detail)>;
 void RegisterMindEventSink(MindEventSink sink);
-// World thread: notes a moment (AiPlayerbot.CoaMind.Events); nothing without a sink or with the key off.
+// Notes a moment (AiPlayerbot.CoaMind.Events): any thread; CoA Live gives it to the sink at its next world update.
 void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail);
 // Until CoaMind takes the channel: the whisper-only forms (a handler without the channel, MindSay on a whisper).
 void RegisterMindHandler(WhisperHandler handler);
