@@ -137,6 +137,12 @@ int main()
               LoadBody("m", 5) == "{\"model\":\"m\",\"keep_alive\":\"5m\"}",
           "keep alive", LoadBody("m", 5));
 
+    // mind.rarefier: "jsp" never tacked on at the end, never twice in a row; "mdr" stays (the user, 28/11)
+    Check(Rarer("ok je viens jsp", "") == "ok je viens" && Rarer("salut kevinou, mdr", "") == "salut kevinou, mdr" &&
+              Rarer("jsp trop, on verra", "jsp je sais") == "trop, on verra" && Rarer("Jsp.", "x") == "Jsp." &&
+              Rarer("t'es drÃ´le mdr", "mdr") == "t'es drÃ´le mdr",
+          "rarer", Rarer("jsp trop, on verra", "jsp je sais"));
+
     // The game side's pure parts
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&

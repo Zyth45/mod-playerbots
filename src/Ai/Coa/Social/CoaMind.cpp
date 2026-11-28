@@ -71,7 +71,7 @@ struct Conf
 {
     bool enable = false;
     std::string url = "http://127.0.0.1:11434";
-    std::string model = "gemma3:4b";  // bench A v4: the 8 GB tier (2.7 GB loaded, the game shares the GPU); empty: nothing is called
+    std::string model = "gemma3n:e4b";  // bench A v5 + the user's blind read: 8 and 12 GB (3.4 GB loaded); empty: nothing is called
     uint32 timeoutMs = 6000;
     uint32 workers = 1;
     uint32 queueMax = 8;
@@ -164,7 +164,7 @@ Conf ReadConf()
     c.url = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Url", c.url, false);
     while (!c.url.empty() && c.url.back() == '/')
         c.url.pop_back();
-    c.model = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Model", "gemma3:4b", false);
+    c.model = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Model", "gemma3n:e4b", false);
     c.timeoutMs = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.TimeoutMs", 6000, false), 1000, 30000);
     c.workers = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.Workers", 1, false), 1, 4);
     c.queueMax = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.QueueMax", 8, false), 1, 64);
@@ -675,7 +675,18 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (!r.ok)
             why = "filter";
     }
-    bool const said = why.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
+    if (why.empty())
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        std::string prev;
+        auto t = talks.find(ask.pair);
+        if (t != talks.end())
+            for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
+                if (!it->player)
+                    prev = it->text;
+        r.say = Rarer(r.say, prev);
+    }
+    bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
     if (!said)
     {
         {

@@ -791,6 +791,62 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     return Body(model, msgs, ReplySchema(), o);
 }
 
+// mind.rarefier: no chat abbreviation tacked on at the end, none at all when the bot's previous answer had one
+// (the user, 28/11: "j'aime pas trop le jsp").
+inline bool Abbrev(std::string w)
+{
+    while (!w.empty() && std::strchr(",.!?;:", w.back()))
+        w.pop_back();
+    while (!w.empty() && std::strchr(",.!?;:", w.front()))
+        w.erase(w.begin());
+    for (char& c : w)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    for (char const* a : CoaMindTexts::Abbrevs)
+        if (w == a)
+            return true;
+    return false;
+}
+
+inline std::vector<std::string> SplitSpaces(std::string const& s)
+{
+    std::vector<std::string> out;
+    std::string cur;
+    for (char c : s + " ")
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+        {
+            if (!cur.empty())
+                out.push_back(cur);
+            cur.clear();
+        }
+        else
+            cur += c;
+    return out;
+}
+
+inline std::string Rarer(std::string const& say, std::string const& prev)
+{
+    std::vector<std::string> m = SplitSpaces(say);
+    while (m.size() > 1 && Abbrev(m.back()))
+        m.pop_back();
+    bool had = false;
+    for (std::string const& w : SplitSpaces(prev))
+        had = had || Abbrev(w);
+    if (had)
+    {
+        std::vector<std::string> rest;
+        for (std::string const& w : m)
+            if (!Abbrev(w))
+                rest.push_back(w);
+        if (!rest.empty())
+            m = rest;
+    }
+    std::string out = Join(m, " ");
+    size_t const b = out.find_first_not_of(" ,;:");
+    size_t const e = out.find_last_not_of(" ,;:");
+    return b == std::string::npos ? "" : out.substr(b, e - b + 1);
+}
+
 // mind.connu (L4 Approach): the bot greets first only a player it talked to or lived a moment with, not expired.
 inline bool Known(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
 {
