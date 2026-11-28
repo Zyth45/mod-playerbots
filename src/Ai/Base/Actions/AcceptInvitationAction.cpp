@@ -5,6 +5,7 @@
  */
 
 #include "AcceptInvitationAction.h"
+#include "Chat.h"
 #include "CoaSpecialization.h"
 #include "Event.h"
 #include "ObjectAccessor.h"
@@ -85,6 +86,24 @@ bool AcceptInvitationAction::AcceptNow()
         inviter->SendDirectMessage(&data);
         bot->UninviteFromGroup();
         return false;
+    }
+
+    // CoA 3.3.2: a bot invited by hand that would keep the group out of the Dungeon Finder (an offered one was made
+    // ready by the bar already).
+    if (!offered)
+    {
+        std::string message;
+        bool const accepts = CoaPrepareInvitedBot(inviter, bot, message);
+        if (!message.empty() && inviter->GetSession())
+            ChatHandler(inviter->GetSession()).SendSysMessage("|cffff8000[SquidBots]|r " + message);
+        if (!accepts)
+        {
+            WorldPacket data(SMSG_GROUP_DECLINE, 10);
+            data << bot->GetName();
+            inviter->SendDirectMessage(&data);
+            bot->UninviteFromGroup();
+            return false;
+        }
     }
 
     if (bot->isAFK() && !IsSelfBot(bot))

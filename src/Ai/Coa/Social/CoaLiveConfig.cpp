@@ -133,6 +133,7 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLfgRolePriority = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLfgRolePriority", true, false);
     coaLiveStrandedMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.StrandedMinutes", 10, false);
     coaLiveLootNeedRecipe = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.LootNeedRecipe", true, false);
+    coaLiveInviteFinderLevel = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.InviteFinderLevel", true, false);
     coaLiveQuestFollowNotice = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestFollowNotice", true, false);
     coaLivePvpStatsKeepDays = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.PvpStatsKeepDays", 30, false);
     coaLiveCitySquares = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.City.Squares", true, false);

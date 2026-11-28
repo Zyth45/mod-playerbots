@@ -5,6 +5,7 @@
  */
 
 #include "CoaSpecialization.h"
+#include "CoaFinderLevelRules.h"
 #include "CoaMainTankRules.h"
 #include "CoaLfgChatRules.h"
 #include "CoaTalentOfferRules.h"
@@ -924,9 +925,8 @@ static char const* CoaKeptLevelMode() { return sPlayerbotAIConfig.coaFreshStartE
 // A recruit this far from the master's level is rebuilt at it by PrepareCoaRecruit.
 static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTolerance)
 {
-    bool const blocksFinder = (master->GetLevel() >= 15 && bot->GetLevel() < 15) ||
-                              (master->GetLevel() >= sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL) &&
-                               bot->GetLevel() < master->GetLevel());
+    bool const blocksFinder = CoaFinderLevelRules::BlocksFinder(master->GetLevel(), bot->GetLevel(),
+                                                                 sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
     // Self-found: a bot is never raised to the master's level, so one up to 2 levels away is taken as it is.
     if (CoaRecruitKeepsLevel(master, bot))
         levelTolerance = std::max<uint32>(levelTolerance, 2);
@@ -1329,6 +1329,31 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
              GetAscensionActiveSpecialization(chosen), RoleName(role));
 
     message = JoinsAsText(chosen, role);
+    return true;
+}
+
+bool CoaPrepareInvitedBot(Player* master, Player* bot, std::string& message)
+{
+    message.clear();
+    if (!sPlayerbotAIConfig.coaLiveInviteFinderLevel || !master || !bot || !IsRealPlayer(master))
+        return true;
+    uint32 const maxLevel = sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL);
+    using CoaFinderLevelRules::Invited;
+    Invited const what = CoaFinderLevelRules::ForInvite(
+        CoaFinderLevelRules::BlocksFinder(master->GetLevel(), bot->GetLevel(), maxLevel), sRandomPlayerbotMgr.IsRandomBot(bot),
+        CoaRecruitKeepsLevel(master, bot));
+    uint32 const wasLevel = bot->GetLevel();
+    message = CoaFinderLevelRules::Text(what, bot->GetName(), wasLevel, master->GetLevel(), maxLevel, CoaKeptLevelMode());
+    if (what != Invited::Rebuild)
+        return what != Invited::Refuse;
+    // As a bot of the SquidBots bar: its own role kept, rebuilt at the player's level (only the finder's line counts).
+    std::string error;
+    if (!PrepareCoaRecruit(master, bot, GetCoaRole(bot), true, 255, error) || bot->GetLevel() == wasLevel)
+    {
+        message = bot->GetName() + " is level " + std::to_string(wasLevel) + ": it declines, as " +
+                  CoaFinderLevelRules::Why(master->GetLevel(), maxLevel) + (error.empty() ? "." : " (" + error + ").");
+        return false;
+    }
     return true;
 }
 

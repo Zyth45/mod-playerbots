@@ -191,6 +191,10 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
 // A CoA bot that joined the player's group by an invitation tells the player its role, as a recruit does
 // (SquidBots Lite reads "<name> joins as <role>" to know a bot and its specialization).
 void CoaAnnounceJoin(Player* bot, Player* master);
+// CoA 3.3.2 (AiPlayerbot.CoaLive.InviteFinderLevel): a bot invited by hand that would keep the player's group out of
+// the Dungeon Finder is rebuilt at the player's level, or declines on a realm where bots keep their level; the
+// player's own characters are never changed. False: the bot declines. message: what the player is told (or empty).
+bool CoaPrepareInvitedBot(Player* master, Player* bot, std::string& message);
 
 // Turns the master's group into a raid of `size` (25 when 0, 6 to 40) filled with recruited bots:
 // `tanks` tanks and `heals` healers (from the size when 0, see CoaRaidRoles: 2 and 4 for 25), the rest damage dealers,

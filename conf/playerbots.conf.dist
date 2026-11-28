@@ -4530,6 +4530,15 @@ AiPlayerbot.CoaLive.LootNeedRecipe = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.QuestFollowNotice = 1
 
+#    AiPlayerbot.CoaLive.InviteFinderLevel
+#        Description: A random bot you invite by hand that would keep your group out of the Dungeon Finder (under
+#                     level 15 when you are 15 or more, or below your level at the level cap) is brought to your level
+#                     first, as the bots of the SquidBots bar are. On a realm where bots keep their level (self-found,
+#                     AiPlayerbot.CoaFreshStart.Enable) it declines and says why. Your own characters are never
+#                     changed: you are only told.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.InviteFinderLevel = 1
+
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
 #

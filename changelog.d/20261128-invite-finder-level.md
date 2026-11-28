@@ -1,0 +1,2 @@
+### A bot you invite no longer blocks the Dungeon Finder
+A random bot you invite by hand that would keep your group out of the Dungeon Finder (under level 15 when you are 15 or more, or below your level at the level cap) is now brought to your level first, as the bots of the SquidBots bar already are. On a realm where bots keep their level (self-found or fresh start) it declines and tells you why. Your own characters are never changed: you are only told. Setting AiPlayerbot.CoaLive.InviteFinderLevel, on by default.
