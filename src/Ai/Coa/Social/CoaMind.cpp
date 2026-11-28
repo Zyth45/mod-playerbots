@@ -222,7 +222,7 @@ void Apply(Conf const& c)
 void LoadMemories()
 {
     std::unordered_map<uint64, Memory> loaded;
-    bool const ready = CoaDbCheck::Require("CoaMind memory", TABLE, {"bot", "player", "met", "last", "summary", "facts"});
+    bool const ready = CoaDbCheck::Require("CoaMind memory", TABLE, {"bot", "player", "met", "last", "summary", "facts", "events"});
     uint32 days = 30;
     {
         std::lock_guard<std::mutex> guard(stateLock);
@@ -233,7 +233,7 @@ void LoadMemories()
         int64 const cutoff = Now() - int64(days) * 86400;
         PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `last` < {}", cutoff);
         if (QueryResult r = PlayerbotsDatabase.Query(
-                "SELECT `bot`, `player`, `met`, `last`, `summary`, `facts` FROM `playerbots_coa_mind_memory` WHERE `last` >= {}",
+                "SELECT `bot`, `player`, `met`, `last`, `summary`, `facts`, `events` FROM `playerbots_coa_mind_memory` WHERE `last` >= {}",
                 cutoff))
         {
             do
@@ -245,6 +245,7 @@ void LoadMemories()
                 m.last = int64(f[3].Get<uint32>());
                 m.summary = f[4].Get<std::string>();
                 m.facts = ListFromJson(f[5].Get<std::string>());
+                m.events = ListFromJson(f[6].Get<std::string>());
                 loaded[PairOf(f[0].Get<uint32>(), f[1].Get<uint32>())] = std::move(m);
             } while (r->NextRow());
         }
@@ -273,13 +274,22 @@ void SaveMemory(uint64 pair, Memory const& m)
         facts.pop_back();
         list = ListJson(facts);
     }
+    std::vector<std::string> events = m.events;
+    std::string moments = ListJson(events);
+    while (moments.size() > 600 && !events.empty())
+    {
+        events.erase(events.begin());  // the oldest first
+        moments = ListJson(events);
+    }
     PlayerbotsDatabase.EscapeString(summary);
     PlayerbotsDatabase.EscapeString(list);
+    PlayerbotsDatabase.EscapeString(moments);
     PlayerbotsDatabase.Execute(
-        "INSERT INTO `playerbots_coa_mind_memory` (`bot`, `player`, `met`, `last`, `summary`, `facts`) VALUES ({}, {}, {}, {}, "
-        "'{}', '{}') AS `n` ON DUPLICATE KEY UPDATE `met` = `n`.`met`, `last` = `n`.`last`, `summary` = `n`.`summary`, "
-        "`facts` = `n`.`facts`",
-        uint32(pair >> 32), uint32(pair & 0xFFFFFFFF), std::min<uint32>(m.met, 65535), uint32(m.last), summary, list);
+        "INSERT INTO `playerbots_coa_mind_memory` (`bot`, `player`, `met`, `last`, `summary`, `facts`, `events`) VALUES ({}, {}, "
+        "{}, {}, '{}', '{}', '{}') AS `n` ON DUPLICATE KEY UPDATE `met` = `n`.`met`, `last` = `n`.`last`, "
+        "`summary` = `n`.`summary`, `facts` = `n`.`facts`, `events` = `n`.`events`",
+        uint32(pair >> 32), uint32(pair & 0xFFFFFFFF), std::min<uint32>(m.met, 65535), uint32(m.last), summary, list,
+        moments);
 }
 
 // What the bots know of a player: every bot (bot 0), or one. Returns the memories erased.

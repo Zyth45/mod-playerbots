@@ -130,6 +130,15 @@ inline constexpr char const* BannedDomains[] = {
     ".gg",
 };
 
+inline constexpr unsigned MaxEvents = 5;
+struct Event { char const* key; char const* en; char const* fr; };
+inline constexpr Event Events[] = {
+    {"dungeon", "you did {d} together", "vous avez fait {d} ensemble"},
+    {"rez", "they resurrected you in {d}", "il ou elle t'a ressuscit\xc3\xa9 \xc3\xa0 {d}"},
+    {"duel_won", "you beat them in a duel in {d}", "tu l'as battu en duel \xc3\xa0 {d}"},
+    {"duel_lost", "they beat you in a duel in {d}", "il ou elle t'a battu en duel \xc3\xa0 {d}"},
+    {"order", "you crafted {d} for them", "tu lui as fabriqu\xc3\xa9 {d}"},
+};
 struct Typo { char const* from; char const* to; };
 inline constexpr Typo Typos[] = {
     {"\xe2\x80\x98", "'"},

@@ -516,7 +516,53 @@ struct Memory
     int64_t last = 0;  // unix seconds
     std::string summary;
     std::vector<std::string> facts;
+    std::vector<std::string> events;  // "key:detail", 5 at most, the newest last (mind.noter)
 };
+
+// mind.souvenir's end: " Shared moments: a; b."
+inline std::string EventsText(std::string s, Memory const& m, bool fr)
+{
+    std::vector<std::string> moments;
+    for (std::string const& e : m.events)
+    {
+        size_t const colon = e.find(':');
+        std::string const key = e.substr(0, colon), d = colon == std::string::npos ? "" : e.substr(colon + 1);
+        for (CoaMindTexts::Event const& ev : CoaMindTexts::Events)
+            if (key == ev.key)
+            {
+                std::string t = fr ? ev.fr : ev.en;
+                size_t const at = t.find("{d}");
+                if (at != std::string::npos)
+                    t.replace(at, 3, d);
+                moments.push_back(t);
+            }
+    }
+    if (!moments.empty())
+        s += std::string(fr ? " Moments partag\xc3\xa9s : " : " Shared moments: ") + Join(moments, "; ") + ".";
+    return s;
+}
+
+// mind.noter: a shared moment noted by the game (CoaLive's event sink), no model call. Unknown key or a refused
+// detail: unchanged. The memory is created when needed (met 0) and its date moves.
+inline Memory Note(Memory m, std::string const& key, std::string const& detail, int64_t now)
+{
+    bool known = false;
+    for (CoaMindTexts::Event const& e : CoaMindTexts::Events)
+        known = known || key == e.key;
+    if (!known)
+        return m;
+    std::string const d = Head(Squeeze(Typo(detail)), 60);
+    if (d.empty() || Banned(d))
+        return m;
+    std::string const entry = key + ":" + d;
+    m.events.erase(std::remove(m.events.begin(), m.events.end(), entry), m.events.end());
+    m.events.push_back(entry);
+    if (m.events.size() > CoaMindTexts::MaxEvents)
+        m.events.erase(m.events.begin(), m.events.end() - CoaMindTexts::MaxEvents);
+    m.known = true;
+    m.last = now;
+    return m;
+}
 
 inline std::string MemoryText(Memory const& m, std::string const& player, bool fr, int64_t now)
 {
@@ -525,13 +571,17 @@ inline std::string MemoryText(Memory const& m, std::string const& player, bool f
     int64_t const days = (now - m.last) / 86400;  // now >= last: Python's // and C++'s / agree
     std::string const when = days == 0 ? (fr ? "aujourd'hui" : "today")
                                         : (fr ? "il y a " + std::to_string(days) + " jours" : std::to_string(days) + " days ago");
+    if (m.met == 0)
+        return EventsText(fr ? "Tu as crois\xc3\xa9 " + player + " mais vous n'avez jamais vraiment parl\xc3\xa9."
+                             : "You have met " + player + " but never really talked.",
+                          m, fr);
     std::string s = fr ? "Tu connais " + player + " : vous avez parl\xc3\xa9 " + std::to_string(m.met) + " fois, la derni\xc3\xa8re " + when + "."
                        : "You know " + player + ": you talked " + std::to_string(m.met) + " times, last " + when + ".";
     if (!m.summary.empty())
         s += std::string(fr ? " La derni\xc3\xa8re fois : " : " Last time: ") + m.summary;
     if (!m.facts.empty())
         s += std::string(fr ? " Ce que tu sais de lui ou d'elle : " : " What you know about them: ") + Join(m.facts, "; ") + ".";
-    return s;
+    return EventsText(s, m, fr);
 }
 
 // AiPlayerbot.CoaMind.MemoryDays (30 by default, 1 to 90): a memory older than that is gone.
