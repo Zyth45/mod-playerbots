@@ -790,6 +790,25 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     return Body(model, msgs, ReplySchema(), o);
 }
 
+// mind.connu (L4 Approach): the bot greets first only a player it talked to or lived a moment with, not expired.
+inline bool Known(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
+{
+    return !Expired(m, now, days) && (m.met > 0 || !m.events.empty());
+}
+
+// mind.saluer_messages: the bot sees a player it knows walk by and greets them first (no line of the player).
+inline std::string GreetBody(std::string const& model, Sheet const& b, Memory const& m, bool fr, int64_t now,
+                             Options const& o = Options())
+{
+    std::string greet = fr ? CoaMindTexts::Greet_fr : CoaMindTexts::Greet_en;
+    for (size_t p = greet.find("{player}"); p != std::string::npos; p = greet.find("{player}", p + b.playerName.size()))
+        greet.replace(p, 8, b.playerName);
+    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
+    msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
+    msgs += "," + Msg("user", greet) + "]";
+    return Body(model, msgs, ReplySchema(), o);
+}
+
 inline std::string Replace(std::string s, std::string const& from, std::string const& to)
 {
     for (size_t p = s.find(from); p != std::string::npos; p = s.find(from, p + to.size()))

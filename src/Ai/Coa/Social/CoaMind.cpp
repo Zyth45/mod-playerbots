@@ -87,7 +87,8 @@ enum class Kind : uint8
     Chat,
     Condense,
     Tags,
-    Load,  // keeps the model loaded on the player's GPU (no cold first answer)
+    Load,   // keeps the model loaded on the player's GPU (no cold first answer)
+    Greet,  // L4 Approach: the bot greets first a player it knows (no bank line when the model fails)
 };
 
 struct Ask
@@ -128,6 +129,7 @@ bool memoryReady = false;
 bool memoryLoaded = false;  // read at the first update with CoaMind on (no table check while off)
 std::unordered_map<uint64, Memory> memories;
 std::unordered_map<uint64, Talk> talks;
+std::unordered_map<uint64, int64> lastGreet;  // L4: the last known greeting of a pair (GreetPairSeconds)
 std::unordered_map<uint64, Ask> asks;  // by job token
 std::unordered_map<uint64, std::string> lines;  // the player's line of a chat job, for LogConversations
 uint64 nextToken = 1;
@@ -497,6 +499,43 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
     return 0;
 }
 
+// CoA Live's greeter (lot L4), on the world thread with no CoA Live lock held, for a real player passing near the bot
+// while greet_pass's pace allows a greeting. Taken: the model's line comes later through MindSay, from Update.
+CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
+{
+    if (!bot || !player || !sRandomPlayerbotMgr.IsRandomBot(bot) || sRandomPlayerbotMgr.IsRandomBot(player))
+        return CoaLive::MindGreet::None;
+    uint64 const pair = PairOf(bot->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    int64 const now = Now();
+    Conf c;
+    Memory mem;
+    bool model = false;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        c = conf;
+        auto it = memories.find(pair);
+        if (!c.enable || it == memories.end() || !Known(it->second, now, c.memoryDays))
+            return CoaLive::MindGreet::None;
+        auto t = talks.find(pair);
+        if (t != talks.end() && NowMs() - t->second.lastMs < uint64(c.endMinutes) * 60000)
+            return CoaLive::MindGreet::None;  // they are talking already
+        int64& last = lastGreet[pair];
+        if (now - last < int64(CoaMindTexts::GreetPairSeconds))
+            return CoaLive::MindGreet::None;
+        last = now;
+        mem = it->second;
+        model = !c.model.empty() && reachable && queue;
+    }
+    if (!model)
+        return CoaLive::MindGreet::Bank;  // CoaMind on, no Ollama: the bank's greet_known
+    bool const fr = French(player);
+    Sheet const sheet = SheetOf(bot, player, fr);
+    std::string body = GreetBody(c.model, sheet, mem, fr, now, c.opts);
+    return Push(Kind::Greet, pair, bot, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Say)
+               ? CoaLive::MindGreet::Taken
+               : CoaLive::MindGreet::Bank;
+}
+
 // CoA Live's handler (lot L2): a whisper, a party line that gave this bot the floor, or a /say at it.
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
 {
@@ -628,6 +667,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         }
         LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: the bank answers ({} {})", bot->GetName(), player->GetName(),
                   why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+        if (ask.kind == Kind::Greet)
+            return;  // a greeting that failed: the bot just walks by (the pace is already counted)
         CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;
     }
@@ -658,7 +699,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     }
     // The model only proposes; the code checks (AllowedAction), then CoA Live checks again and acts (lot L2), right
     // after the line it goes with.
-    std::string const action = AllowedAction(r.action, ask.free, ask.sameGroup);
+    std::string const action = ask.kind == Kind::Greet ? "" : AllowedAction(r.action, ask.free, ask.sameGroup);
     if (!action.empty() && action != "forget")
     {
         bool const done = CoaLive::MindAct(bot, player, action, ask.ch);
@@ -735,6 +776,8 @@ void EndTalks(uint64 nowMs, Conf const& c)
     std::vector<Ended> ended;
     {
         std::lock_guard<std::mutex> guard(stateLock);
+        for (auto it = lastGreet.begin(); it != lastGreet.end();)
+            it = Now() - it->second >= int64(CoaMindTexts::GreetPairSeconds) ? lastGreet.erase(it) : std::next(it);
         for (auto it = talks.begin(); it != talks.end();)
         {
             if (nowMs - it->second.lastMs < uint64(c.endMinutes) * 60000)
@@ -899,7 +942,7 @@ void Update()
             ask = it->second;
             asks.erase(it);
         }
-        if (ask.kind == Kind::Chat)
+        if (ask.kind == Kind::Chat || ask.kind == Kind::Greet)
             OnChat(ask, d, c);
         else if (ask.kind == Kind::Condense)
             OnCondense(ask, d, c);
@@ -1033,6 +1076,7 @@ public:
     {
         CoaLive::RegisterMindHandler(CoaLive::MindHandler(&OnMindLine));
         CoaLive::RegisterMindEventSink(&OnMindEvent);
+        CoaLive::RegisterMindGreeter(&OnMindGreet);
     }
 
     void OnUpdate(uint32 /*diff*/) override { Update(); }

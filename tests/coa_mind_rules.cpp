@@ -117,6 +117,20 @@ int main()
     ParseJson(CondenseBody("m", "B", "P", talk, Memory(), false), jc2);
     Check(jc2.obj["messages"].arr[1].obj["content"].str.find("ignore") == std::string::npos, "condense without bait", "");
 
+    // L4 Approach: greet first only a player the bot knows (talked to, or a moment lived together), not expired
+    Memory g;
+    Check(!Known(g, 100), "greet unknown", "");
+    g.known = true, g.last = 100;
+    Check(!Known(g, 100), "greet never met", "");
+    g.events = {"rez:Arathi"};
+    Check(Known(g, 100) && !Known(g, 100 + 31 * 86400), "greet moment, expired", "");
+    Sheet gs;
+    gs.name = "Morwen", gs.playerName = "Kevinou";
+    JValue jg;
+    ParseJson(GreetBody("m", gs, g, true, 200), jg);
+    Check(jg.obj["messages"].arr.size() == 3 && jg.obj["messages"].arr[2].obj["content"].str.find("Kevinou passe") == 0,
+          "greet body", jg.obj["messages"].arr[2].obj["content"].str);
+
     // The game side's pure parts
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&
