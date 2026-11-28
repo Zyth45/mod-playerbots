@@ -96,6 +96,18 @@ int main()
     Check(Content("{\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"say\\\":\\\"hi\\\"}\"}}") == "{\"say\":\"hi\"}", "content", "");
     Check(Models("{\"models\":[{\"name\":\"qwen3:8b\"},{\"name\":\"gemma3:12b\"}]}").size() == 2, "models", "");
 
+    // The game side's pure parts
+    Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
+    Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&
+              !ForgetAsked("dont forget meat") && !ForgetAsked("i forget"), "forget", "");
+    Check(Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1050) &&
+              !Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1200) &&
+              !Watched("{\"at\": 1000, \"topics\": [\"world\"]}", "mind", 0, 1000) &&
+              Watched("{\"topics\":[\"mind\"]}", "mind", 990, 1000), "watched", "");
+    Check(Percentile({}, 50) == 0 && Percentile({30, 10, 20}, 50) == 20 && Percentile({1, 2, 3, 4, 100}, 95) == 4, "percentile", "");
+    Check(EmoteIndex("wave") == 0 && EmoteIndex("bye") >= 0 && EmoteIndex("explode") == -1, "emote", "");
+    Check(!Expired(m2, 2000 + 6 * 86400, 7) && Expired(m2, 2000 + 8 * 86400, 7), "expired days", "");
+
     std::printf("%s: %d cases, %d sheets, %d failures\n", failures ? "FAILED" : "OK", int(sizeof(cases) / sizeof(cases[0])),
                 int(sizeof(sheets) / sizeof(sheets[0])), failures);
     return failures ? 1 : 0;

@@ -112,6 +112,15 @@ bool SayOffer(Player* bot, std::string const& situation, ObjectGuid item, uint32
 using WhisperHandler =
     std::function<bool(Player* from, Player* to, std::string const& lowered, std::string const& intent)>;
 void RegisterWhisperHandler(std::string const& intent, WhisperHandler handler);
+// IA MIND+ (CoaMind.cpp): sees the whispers the bank would answer (not group, guild, where), after the other
+// sessions' handlers and before the whisper talk's escape; the message keeps its case. True takes the whisper:
+// CoaMind then answers later with WhisperText, or with AnswerFromBank when its model failed.
+void RegisterMindHandler(WhisperHandler handler);
+// A free text whispered by `bot` to `to` after a human typing delay, with a text emote at `to` first when near.
+// Any thread; played by the world thread. False when CoA Live is off or its queue is full.
+bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote);
+// The bank's whisper answer of an intent ("wh_<intent>"), forced (no chance roll).
+bool AnswerFromBank(Player* bot, Player* to, std::string const& intent);
 
 // World thread: the item of the bot's bags by mail to "to", cash on delivery (the delivery delay of a player's
 // mail to another account). False when the bot no longer has a tradable item under that guid.

@@ -1,0 +1,893 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
+// IA MIND+ (CoaMind.h). Threads: the whisper hook, the commands and the update are on the world thread; the HTTP
+// calls run on the Queue's workers only. `stateLock` guards this file's state and is never held while calling out
+// (a whisper, the bank, the database, a file, the queue).
+
+#include "CoaMind.h"
+
+#include "CharacterCache.h"
+#include "Chat.h"
+#include "ChatCommand.h"
+#include "CoaClassNames.h"
+#include "CoaDbCheck.h"
+#include "CoaLive.h"
+#include "CoaMindHttp.h"
+#include "CoaMindQueue.h"
+#include "CoaMindRules.h"
+#include "CoaSoul.h"
+#include "Config.h"
+#include "DBCStores.h"
+#include "DatabaseEnv.h"
+#include "GameTime.h"
+#include "Group.h"
+#include "Guild.h"
+#include "GuildMgr.h"
+#include "Log.h"
+#include "Map.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "PlayerbotAIConfig.h"
+#include "Playerbots.h"
+#include "RandomPlayerbotMgr.h"
+#include "ScriptMgr.h"
+#include "Util.h"
+#include "WorldSession.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <ctime>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+namespace
+{
+using namespace CoaMind;
+
+char const* const TABLE = "playerbots_coa_mind_memory";
+constexpr uint64 CONDENSE_BIT = 1ull << 63;  // a condense job of a pair: never refused because a reply is in flight
+constexpr uint64 TAGS_PAIR = 0;              // the connection check
+constexpr size_t HISTORY = 12;               // 6 exchanges
+constexpr size_t TIMES = 100;                // the answer times kept for p50 / p95
+constexpr size_t LOGGED = 50;                // AiPlayerbot.CoaMind.LogConversations
+
+struct Conf
+{
+    bool enable = false;
+    std::string url = "http://127.0.0.1:11434";
+    std::string model;  // empty: nothing is called
+    uint32 timeoutMs = 6000;
+    uint32 workers = 1;
+    uint32 queueMax = 8;
+    uint32 maxTurns = 12;
+    uint32 memoryDays = 30;
+    uint32 endMinutes = 10;
+    bool logConversations = false;
+    Options opts;
+};
+
+enum class Kind : uint8
+{
+    Chat,
+    Condense,
+    Tags,
+};
+
+struct Ask
+{
+    Kind kind = Kind::Chat;
+    uint64 pair = 0;
+    ObjectGuid bot, player;
+    std::string intent;
+};
+
+struct Talk
+{
+    std::vector<Turn> history;
+    uint32 answers = 0;  // the model's answers in this conversation (AiPlayerbot.CoaMind.MaxTurns)
+    uint64 lastMs = 0;
+    bool fr = false;
+    std::string botName, playerName;
+};
+
+struct Logged
+{
+    int64 at = 0;
+    std::string bot, player, line, say;
+};
+
+struct Stats
+{
+    uint64 answers = 0, timeout = 0, http = 0, filter = 0, queue = 0, forgets = 0;
+    std::deque<uint32> ms;
+};
+
+std::mutex stateLock;
+Conf conf;
+bool memoryReady = false;
+bool memoryLoaded = false;  // read at the first update with CoaMind on (no table check while off)
+std::unordered_map<uint64, Memory> memories;
+std::unordered_map<uint64, Talk> talks;
+std::unordered_map<uint64, Ask> asks;  // by job token
+std::unordered_map<uint64, std::string> lines;  // the player's line of a chat job, for LogConversations
+uint64 nextToken = 1;
+Stats stats;
+std::deque<Logged> logged;
+bool reachable = false;
+std::vector<std::string> models;
+std::string lastError;
+uint32 pingMs = 0;
+uint64 nextPingMs = 0, nextStatusMs = 0, nextEndMs = 0, nextPurgeMs = 0;
+uint32 startedWorkers = 0, startedQueueMax = 0;
+
+Queue queue;
+std::atomic<bool> writing{false};
+
+int64 Now() { return int64(time(nullptr)); }
+uint64 NowMs() { return uint64(GameTime::GetGameTimeMS().count()); }
+uint64 PairOf(uint32 bot, uint32 player) { return (uint64(bot) << 32) | player; }
+
+// ---------------------------------------------------------------- configuration
+
+Conf ReadConf()
+{
+    Conf c;
+    c.enable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Enable", false, false);
+    c.url = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Url", c.url, false);
+    while (!c.url.empty() && c.url.back() == '/')
+        c.url.pop_back();
+    c.model = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMind.Model", "", false);
+    c.timeoutMs = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.TimeoutMs", 6000, false), 1000, 30000);
+    c.workers = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.Workers", 1, false), 1, 4);
+    c.queueMax = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.QueueMax", 8, false), 1, 64);
+    c.maxTurns = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.MaxTurns", 12, false), 1, 100);
+    c.memoryDays = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.MemoryDays", 30, false), 1, 90);
+    c.endMinutes = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.EndMinutes", 10, false), 1, 60);
+    c.logConversations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.LogConversations", false, false);
+    c.opts.temperature =
+        std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
+    c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
+    c.opts.numCtx = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumCtx", 4096, false), 1024, 32768);
+    if (c.enable && !ParseUrl(c.url + "/").ok)
+    {
+        LOG_ERROR("server.loading", ">> CoaMind: AiPlayerbot.CoaMind.Url = {} is not http://host[:port]: turned off.", c.url);
+        c.enable = false;
+    }
+    return c;
+}
+
+Done Call(Job const& job)
+{
+    HttpResult const h = Request(job.url, job.body, job.timeoutMs);
+    Done d;
+    d.status = h.status;
+    d.body = h.body;
+    d.error = h.error;
+    d.ms = h.ms;
+    return d;
+}
+
+// The queue follows the configuration: started when on, stopped when off (Stop waits for a call in flight, at most
+// TimeoutMs). Asks of a stopped queue are dropped: their bots already said nothing more than the player's line.
+void Apply(Conf const& c)
+{
+    bool restart = false, stop = false;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        restart = c.enable && (startedWorkers != c.workers || startedQueueMax != c.queueMax);
+        stop = !c.enable && startedWorkers != 0;
+        conf = c;
+        if (restart || stop)
+        {
+            asks.clear();
+            lines.clear();
+            startedWorkers = c.enable ? c.workers : 0;
+            startedQueueMax = c.enable ? c.queueMax : 0;
+        }
+        nextPingMs = 0;
+    }
+    if (stop)
+        queue.Stop();
+    if (restart)
+        queue.Start(c.workers, c.queueMax, &Call);
+    if (c.enable)
+        LOG_INFO("server.loading", ">> CoaMind: on, {} model {}, {} worker(s), deadline {} ms, memory {} days.", c.url,
+                 c.model.empty() ? "(none: nothing is called)" : c.model, c.workers, c.timeoutMs, c.memoryDays);
+}
+
+// ---------------------------------------------------------------- memory (playerbots_coa_mind_memory)
+
+void LoadMemories()
+{
+    std::unordered_map<uint64, Memory> loaded;
+    bool const ready = CoaDbCheck::Require("CoaMind memory", TABLE, {"bot", "player", "met", "last", "summary", "facts"});
+    uint32 days = 30;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        days = conf.memoryDays;
+    }
+    if (ready)
+    {
+        int64 const cutoff = Now() - int64(days) * 86400;
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `last` < {}", cutoff);
+        if (QueryResult r = PlayerbotsDatabase.Query(
+                "SELECT `bot`, `player`, `met`, `last`, `summary`, `facts` FROM `playerbots_coa_mind_memory` WHERE `last` >= {}",
+                cutoff))
+        {
+            do
+            {
+                Field* f = r->Fetch();
+                Memory m;
+                m.known = true;
+                m.met = f[2].Get<uint32>();
+                m.last = int64(f[3].Get<uint32>());
+                m.summary = f[4].Get<std::string>();
+                m.facts = ListFromJson(f[5].Get<std::string>());
+                loaded[PairOf(f[0].Get<uint32>(), f[1].Get<uint32>())] = std::move(m);
+            } while (r->NextRow());
+        }
+    }
+    size_t const count = loaded.size();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        memoryReady = ready;
+        memories = std::move(loaded);
+    }
+    LOG_INFO("server.loading", ">> CoaMind: {} memories of the last {} days.", count, days);
+}
+
+void SaveMemory(uint64 pair, Memory const& m)
+{
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        if (!memoryReady)
+            return;
+    }
+    std::string summary = Head(m.summary, 250);
+    std::vector<std::string> facts = m.facts;
+    std::string list = ListJson(facts);
+    while (list.size() > 600 && !facts.empty())
+    {
+        facts.pop_back();
+        list = ListJson(facts);
+    }
+    PlayerbotsDatabase.EscapeString(summary);
+    PlayerbotsDatabase.EscapeString(list);
+    PlayerbotsDatabase.Execute(
+        "INSERT INTO `playerbots_coa_mind_memory` (`bot`, `player`, `met`, `last`, `summary`, `facts`) VALUES ({}, {}, {}, {}, "
+        "'{}', '{}') AS `n` ON DUPLICATE KEY UPDATE `met` = `n`.`met`, `last` = `n`.`last`, `summary` = `n`.`summary`, "
+        "`facts` = `n`.`facts`",
+        uint32(pair >> 32), uint32(pair & 0xFFFFFFFF), std::min<uint32>(m.met, 65535), uint32(m.last), summary, list);
+}
+
+// What the bots know of a player: every bot (bot 0), or one. Returns the memories erased.
+size_t Forget(uint32 player, uint32 bot)
+{
+    size_t erased = 0;
+    bool ready = false;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        ready = memoryReady;
+        for (auto it = memories.begin(); it != memories.end();)
+        {
+            uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
+            if (p == player && (!bot || b == bot))
+                it = memories.erase(it), ++erased;
+            else
+                ++it;
+        }
+        for (auto it = talks.begin(); it != talks.end();)
+        {
+            uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
+            it = p == player && (!bot || b == bot) ? talks.erase(it) : std::next(it);
+        }
+        ++stats.forgets;
+    }
+    if (ready && bot)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `player` = {} AND `bot` = {}", player, bot);
+    else if (ready)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `player` = {}", player);
+    return erased;
+}
+
+// ---------------------------------------------------------------- the sheet: only what the game says
+
+std::string Lowered(std::string const& s)
+{
+    std::wstring wide;
+    std::string out = s;
+    if (Utf8toWStr(s, wide))
+    {
+        wstrToLower(wide);
+        WStrToUtf8(wide, out);
+    }
+    return out;
+}
+
+std::string Local(char const* const* names, LocaleConstant locale)
+{
+    char const* n = names[locale];
+    if (!n || !*n)
+        n = names[LOCALE_enUS];
+    return n ? Lowered(n) : "";
+}
+
+std::string AreaName(uint32 id, LocaleConstant locale)
+{
+    AreaTableEntry const* area = sAreaTableStore.LookupEntry(id);
+    return area ? Local(area->area_name, locale) : "";
+}
+
+std::string RaceName(uint8 race, LocaleConstant locale)
+{
+    ChrRacesEntry const* r = sChrRacesStore.LookupEntry(race);
+    return r ? Local(r->name, locale) : "";
+}
+
+std::string ClassName(uint8 cls, LocaleConstant locale)
+{
+    if (char const* coa = CoaClassName(cls))
+        return Lowered(coa);
+    ChrClassesEntry const* c = sChrClassesStore.LookupEntry(cls);
+    return c ? Local(c->name, locale) : "";
+}
+
+bool French(Player* player)
+{
+    return player->GetSession() && player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR;
+}
+
+Sheet SheetOf(Player* bot, Player* player, bool fr)
+{
+    LocaleConstant const loc = fr ? LOCALE_frFR : LOCALE_enUS;
+    Sheet s;
+    s.name = bot->GetName();
+    s.gender = bot->getGender() == GENDER_FEMALE ? (fr ? "femme" : "female") : (fr ? "homme" : "male");
+    s.race = RaceName(bot->getRace(), loc);
+    s.cls = ClassName(bot->getClass(), loc);
+    s.level = bot->GetLevel();
+    if (Guild* guild = bot->GetGuildId() ? sGuildMgr->GetGuildById(bot->GetGuildId()) : nullptr)
+        s.guild = guild->GetName();
+    s.zone = AreaName(bot->GetZoneId(), loc);
+    if (bot->GetAreaId() != bot->GetZoneId())
+        s.subzone = AreaName(bot->GetAreaId(), loc);
+    Map* map = bot->GetMap();
+    bool const instance = map && map->Instanceable();
+    if (bot->IsInCombat())
+        s.doing = fr ? "en plein combat" : "in a fight";
+    else if (CoaLive::IsFishing(bot))
+        s.doing = fr ? "en train de p\xc3\xaa""cher" : "fishing";
+    else if (CoaLive::IsGathering(bot))
+        s.doing = fr ? "en train de r\xc3\xa9""colter" : "gathering herbs and ore";
+    else if (map && map->IsDungeon())
+        s.doing = fr ? "dans un donjon" : "in a dungeon";
+    else if (Group* group = bot->GetGroup())
+    {
+        Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID());
+        if (leader && leader != bot)
+            s.doing = (fr ? "dans le groupe de " : "in ") + leader->GetName() + (fr ? "" : "'s group");
+        else
+            s.doing = fr ? "en groupe" : "in a group";
+    }
+    // The same test as the bank's wh_group_yes: a "sure, invite me" is never a lie.
+    s.free = !bot->GetGroup() && !player->GetGroup() && !instance && !bot->IsInCombat() &&
+             std::abs(int32(bot->GetLevel()) - int32(player->GetLevel())) <= 5;
+    uint8 const arch = CoaSoul::Get(bot).archetype;
+    s.archetype = arch < 5 ? "lqwtp"[arch] : 'w';
+    s.playerName = player->GetName();
+    s.playerRace = RaceName(player->getRace(), loc);
+    s.playerClass = ClassName(player->getClass(), loc);
+    s.playerLevel = player->GetLevel();
+    s.playerGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
+    s.playerGuild = bot->GetGuildId() && bot->GetGuildId() == player->GetGuildId();
+    return s;
+}
+
+// The text emotes of CoaMindTexts::Emotes, in its order.
+uint32 const EMOTE_IDS[] = {TEXT_EMOTE_WAVE,  TEXT_EMOTE_HELLO, TEXT_EMOTE_BOW,   TEXT_EMOTE_LAUGH,  TEXT_EMOTE_CHEER, TEXT_EMOTE_THANK,
+                            TEXT_EMOTE_NOD,   TEXT_EMOTE_SHRUG, TEXT_EMOTE_SMILE, TEXT_EMOTE_DANCE,  TEXT_EMOTE_SIGH,  TEXT_EMOTE_SALUTE,
+                            TEXT_EMOTE_POINT, TEXT_EMOTE_CRY,   TEXT_EMOTE_FLEX,  TEXT_EMOTE_BYE};
+static_assert(sizeof(EMOTE_IDS) / sizeof(EMOTE_IDS[0]) == sizeof(CoaMindTexts::Emotes) / sizeof(CoaMindTexts::Emotes[0]),
+              "one text emote per name of CoaMindTexts::Emotes");
+
+uint32 EmoteId(std::string const& name)
+{
+    int const i = EmoteIndex(name);
+    return i < 0 ? 0 : EMOTE_IDS[i];
+}
+
+// ---------------------------------------------------------------- the whisper (world thread)
+
+bool Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const& intent, std::string const& path,
+          std::string body, std::string const& line = "")
+{
+    Job job;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        job.token = nextToken++;
+        job.url = conf.url + path;
+        job.timeoutMs = conf.timeoutMs;
+        Ask& ask = asks[job.token];
+        ask.kind = kind;
+        ask.pair = pair;
+        ask.bot = bot ? bot->GetGUID() : ObjectGuid::Empty;
+        ask.player = player ? player->GetGUID() : ObjectGuid::Empty;
+        ask.intent = intent;
+        if (conf.logConversations && !line.empty())
+            lines[job.token] = line;
+    }
+    job.pair = kind == Kind::Condense ? (pair | CONDENSE_BIT) : pair;
+    job.body = std::move(body);
+    uint64 const token = job.token;
+    if (queue.Push(std::move(job)))
+        return true;
+    std::lock_guard<std::mutex> guard(stateLock);
+    asks.erase(token);
+    lines.erase(token);
+    if (kind == Kind::Chat)
+        ++stats.queue;
+    return false;
+}
+
+bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string const& intent)
+{
+    if (!from || !to || !to->IsInWorld() || !sRandomPlayerbotMgr.IsRandomBot(to))
+        return false;
+    Conf c;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        c = conf;
+    }
+    if (!c.enable)
+        return false;
+    uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
+    bool const fr = French(from);
+
+    // "forget me": the code decides, never the model, and it works with no model set.
+    if (ForgetAsked(Lowered(msg)))
+    {
+        Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
+        CoaLive::WhisperText(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD);
+        LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
+        return true;
+    }
+    if (c.model.empty() || !MindIntent(intent))
+        return false;
+
+    Memory mem;
+    std::vector<Turn> history;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        Talk& talk = talks[pair];
+        if (talk.answers >= c.maxTurns)
+            return false;  // the bank, and its whisper talk's escape, take the end of a long talk
+        history = talk.history;
+        auto it = memories.find(pair);
+        if (it != memories.end() && !Expired(it->second, Now(), c.memoryDays))
+            mem = it->second;
+    }
+    std::string const line = Head(msg, 255);
+    std::string body = ChatBody(c.model, SheetOf(to, from, fr), mem, history, line, fr, Now(), c.opts);
+    if (!Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line))
+        return false;  // full queue, or a reply already in flight for this pair: the bank answers now
+
+    std::lock_guard<std::mutex> guard(stateLock);
+    Talk& talk = talks[pair];
+    talk.history.push_back({true, line});
+    if (talk.history.size() > HISTORY)
+        talk.history.erase(talk.history.begin(), talk.history.end() - HISTORY);
+    talk.lastMs = NowMs();
+    talk.fr = fr;
+    talk.botName = to->GetName();
+    talk.playerName = from->GetName();
+    return true;
+}
+
+// ---------------------------------------------------------------- the answers (world thread, each update)
+
+void OnChat(Ask const& ask, Done const& d, Conf const& c)
+{
+    Player* bot = ObjectAccessor::FindPlayer(ask.bot);
+    Player* player = ObjectAccessor::FindPlayer(ask.player);
+    if (!bot || !player)
+        return;
+    std::string why;
+    Reply r;
+    if (d.status != 200)
+        why = d.error == "timeout" ? "timeout" : "http";
+    else
+    {
+        r = Clean(Content(d.body));
+        if (!r.ok)
+            why = "filter";
+    }
+    bool const said = why.empty() && CoaLive::WhisperText(bot, player, r.say, EmoteId(r.emote));
+    if (!said)
+    {
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (why == "timeout")
+                ++stats.timeout;
+            else if (why == "http")
+                ++stats.http, lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
+            else if (why == "filter")
+                ++stats.filter;
+            else
+                ++stats.queue;
+        }
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: the bank answers ({} {})", bot->GetName(), player->GetName(),
+                  why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+        CoaLive::AnswerFromBank(bot, player, ask.intent);
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        ++stats.answers;
+        stats.ms.push_back(d.ms);
+        if (stats.ms.size() > TIMES)
+            stats.ms.pop_front();
+        reachable = true;
+        auto t = talks.find(ask.pair);
+        if (t != talks.end())
+        {
+            t->second.history.push_back({false, r.say});
+            if (t->second.history.size() > HISTORY)
+                t->second.history.erase(t->second.history.begin(), t->second.history.end() - HISTORY);
+            ++t->second.answers;
+            t->second.lastMs = NowMs();
+        }
+        auto l = lines.find(d.job.token);
+        if (c.logConversations && l != lines.end())
+        {
+            logged.push_back({Now(), bot->GetName(), player->GetName(), l->second, r.say});
+            if (logged.size() > LOGGED)
+                logged.pop_front();
+        }
+        if (l != lines.end())
+            lines.erase(l);
+    }
+    // The model only proposes; the code checks. 3.4 does "forget" only (invite, follow, wait: lot L2).
+    if (r.action == "forget")
+        Forget(player->GetGUID().GetCounter(), bot->GetGUID().GetCounter());
+}
+
+void OnCondense(Ask const& ask, Done const& d, Conf const& c)
+{
+    Memory merged;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto it = memories.find(ask.pair);
+        Memory old = it != memories.end() && !Expired(it->second, Now(), c.memoryDays) ? it->second : Memory();
+        merged = Merge(old, d.status == 200 ? Content(d.body) : "", Now());
+        memories[ask.pair] = merged;
+    }
+    SaveMemory(ask.pair, merged);
+}
+
+void OnTags(Done const& d)
+{
+    std::lock_guard<std::mutex> guard(stateLock);
+    reachable = d.status == 200;
+    pingMs = d.ms;
+    if (reachable)
+        models = Models(d.body);
+    else
+        lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
+}
+
+// A conversation is over after EndMinutes without a line: one call condenses it into the pair's memory. A refused
+// call still moves the date and the count (Merge of nothing).
+void EndTalks(uint64 nowMs, Conf const& c)
+{
+    struct Ended
+    {
+        uint64 pair;
+        Talk talk;
+        Memory old;
+    };
+    std::vector<Ended> ended;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        for (auto it = talks.begin(); it != talks.end();)
+        {
+            if (nowMs - it->second.lastMs < uint64(c.endMinutes) * 60000)
+            {
+                ++it;
+                continue;
+            }
+            if (it->second.answers)
+            {
+                auto m = memories.find(it->first);
+                ended.push_back({it->first, std::move(it->second),
+                                 m != memories.end() && !Expired(m->second, Now(), c.memoryDays) ? m->second : Memory()});
+            }
+            it = talks.erase(it);
+        }
+    }
+    for (Ended& e : ended)
+    {
+        std::string body = CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, e.talk.fr);
+        if (c.model.empty() || !Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body)))
+        {
+            Memory const merged = Merge(e.old, "", Now());
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                memories[e.pair] = merged;
+            }
+            SaveMemory(e.pair, merged);
+        }
+    }
+}
+
+void Purge(Conf const& c)
+{
+    bool ready = false;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        ready = memoryReady;
+        for (auto it = memories.begin(); it != memories.end();)
+            it = Expired(it->second, Now(), c.memoryDays) ? memories.erase(it) : std::next(it);
+    }
+    if (ready)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `last` < {}",
+                                   Now() - int64(c.memoryDays) * 86400);
+}
+
+// ---------------------------------------------------------------- the dashboard's file (squidbot/mind.json)
+
+std::filesystem::path Dir()
+{
+    std::string dir = sPlayerbotAIConfig.coaLiveDataDir;
+    if (dir.empty())
+        dir = (std::filesystem::path(sConfigMgr->GetOption<std::string>("LogsDir", "", false)) / "squidbot").string();
+    return std::filesystem::path(dir);
+}
+
+bool MindWatched()
+{
+    std::error_code error;
+    std::filesystem::path const watch = Dir() / "watch.json";
+    if (!std::filesystem::exists(watch, error))
+        return false;
+    std::ifstream in(watch, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    auto const fileTime = std::filesystem::last_write_time(watch, error);
+    int64 const fileEpoch = error ? 0
+                                  : std::chrono::duration_cast<std::chrono::seconds>(
+                                        (fileTime - std::filesystem::file_time_type::clock::now()) +
+                                        std::chrono::system_clock::now().time_since_epoch())
+                                        .count();
+    return Watched(text.str().substr(0, 4096), "mind", fileEpoch, Now());
+}
+
+std::string StatusJson()
+{
+    std::lock_guard<std::mutex> guard(stateLock);
+    std::vector<uint32_t> times(stats.ms.begin(), stats.ms.end());
+    std::string s = "{\"at\":" + std::to_string(Now()) + ",\"enable\":" + (conf.enable ? "true" : "false") +
+                    ",\"url\":" + Quote(conf.url) + ",\"model\":" + Quote(conf.model) +
+                    ",\"reachable\":" + (reachable ? "true" : "false") + ",\"models\":" + ListJson(models) +
+                    ",\"pingMs\":" + std::to_string(pingMs) + ",\"lastError\":" + Quote(lastError) +
+                    ",\"p50\":" + std::to_string(Percentile(times, 50)) + ",\"p95\":" + std::to_string(Percentile(times, 95)) +
+                    ",\"queued\":" + std::to_string(asks.size()) + ",\"refused\":" + std::to_string(queue.Refused()) +
+                    ",\"answers\":" + std::to_string(stats.answers) + ",\"fallback\":{\"timeout\":" +
+                    std::to_string(stats.timeout) + ",\"http\":" + std::to_string(stats.http) +
+                    ",\"filter\":" + std::to_string(stats.filter) + ",\"queue\":" + std::to_string(stats.queue) +
+                    "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
+                    ",\"memories\":" + std::to_string(memories.size()) + ",\"memoryDays\":" +
+                    std::to_string(conf.memoryDays) + ",\"log\":[";
+    if (conf.logConversations)
+        for (size_t i = 0; i < logged.size(); ++i)
+            s += std::string(i ? "," : "") + "{\"at\":" + std::to_string(logged[i].at) + ",\"bot\":" + Quote(logged[i].bot) +
+                 ",\"player\":" + Quote(logged[i].player) + ",\"line\":" + Quote(logged[i].line) +
+                 ",\"say\":" + Quote(logged[i].say) + "}";
+    return s + "]}\n";
+}
+
+// Off the world thread: a .tmp beside the file, renamed over it. A write still going skips the next one.
+void Post(std::filesystem::path const& path, std::string text)
+{
+    if (writing.exchange(true))
+        return;
+    std::thread([path, text = std::move(text)]()
+    {
+        std::error_code error;
+        std::filesystem::create_directories(path.parent_path(), error);
+        std::filesystem::path const tmp = path.string() + ".tmp";
+        {
+            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+            out << text;
+        }
+        for (int attempt = 0; attempt < 5; ++attempt)
+        {
+            std::filesystem::rename(tmp, path, error);
+            if (!error)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        writing = false;
+    }).detach();
+}
+
+void Update()
+{
+    Conf c;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        c = conf;
+    }
+    if (!c.enable)
+        return;
+    if (!memoryLoaded)
+    {
+        memoryLoaded = true;
+        LoadMemories();
+    }
+    for (Done& d : queue.Drain())
+    {
+        Ask ask;
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            auto it = asks.find(d.job.token);
+            if (it == asks.end())
+                continue;
+            ask = it->second;
+            asks.erase(it);
+        }
+        if (ask.kind == Kind::Chat)
+            OnChat(ask, d, c);
+        else if (ask.kind == Kind::Condense)
+            OnCondense(ask, d, c);
+        else
+            OnTags(d);
+    }
+    uint64 const nowMs = NowMs();
+    uint64 ping = 0, status = 0, end = 0, purge = 0;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        ping = nextPingMs, status = nextStatusMs, end = nextEndMs, purge = nextPurgeMs;
+        if (nowMs >= ping)
+            nextPingMs = nowMs + 60000;
+        if (nowMs >= status)
+            nextStatusMs = nowMs + 10000;
+        if (nowMs >= end)
+            nextEndMs = nowMs + 30000;
+        if (nowMs >= purge)
+            nextPurgeMs = nowMs + 3600000;
+    }
+    if (nowMs >= ping)
+        Push(Kind::Tags, TAGS_PAIR, nullptr, nullptr, "", "/api/tags", "");
+    if (nowMs >= end)
+        EndTalks(nowMs, c);
+    if (nowMs >= purge && purge)
+        Purge(c);
+    if (nowMs >= status && MindWatched())
+        Post(Dir() / "mind.json", StatusJson());
+}
+
+// ---------------------------------------------------------------- commands
+
+uint32 GuidOfName(std::string name)
+{
+    if (!normalizePlayerName(name))
+        return 0;
+    ObjectGuid const guid = sCharacterCache->GetCharacterGuidByName(name);
+    return guid.IsEmpty() ? 0 : guid.GetCounter();
+}
+
+bool HandleStatus(ChatHandler* handler)
+{
+    std::string const json = StatusJson();
+    Conf c;
+    bool up = false;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        c = conf;
+        up = reachable;
+    }
+    handler->PSendSysMessage("[CoaMind] {} | {} | model {} | {}", c.enable ? "on" : "off", c.url,
+                             c.model.empty() ? "(none)" : c.model, up ? "reachable" : "not reachable");
+    handler->PSendSysMessage("[CoaMind] {}", json.substr(0, 900));
+    return true;
+}
+
+bool HandleReload(ChatHandler* handler)
+{
+    if (!sConfigMgr->Reload())
+    {
+        handler->PSendSysMessage("[CoaMind] the config files could not be read again: nothing changed.");
+        return true;
+    }
+    Apply(ReadConf());
+    handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
+    return true;
+}
+
+bool HandleForget(ChatHandler* handler, std::string player, Optional<std::string> bot)
+{
+    uint32 const p = GuidOfName(player);
+    uint32 const b = bot ? GuidOfName(*bot) : 0;
+    if (!p || (bot && !b))
+    {
+        handler->PSendSysMessage("[CoaMind] no character named {}.", !p ? player : *bot);
+        return true;
+    }
+    size_t const n = Forget(p, b);
+    handler->PSendSysMessage("[CoaMind] {} memories of {} erased{}.", n, player, bot ? " (" + *bot + ")" : std::string());
+    return true;
+}
+
+bool HandleMindForget(ChatHandler* handler)
+{
+    Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+    if (!player)
+        return false;
+    size_t const n = Forget(player->GetGUID().GetCounter(), 0);
+    LOG_INFO("playerbots.coa", "CoaMind: {} erased what the bots knew of them ({} memories)", player->GetName(), n);
+    handler->PSendSysMessage(French(player) ? "Les bots ont oubli\xc3\xa9 vos conversations ({})."
+                                            : "The bots forgot your conversations ({}).",
+                             n);
+    return true;
+}
+
+class CoaMindCommandScript : public CommandScript
+{
+public:
+    CoaMindCommandScript() : CommandScript("CoaMindCommandScript") {}
+
+    ChatCommandTable GetCommands() const override
+    {
+        static ChatCommandTable coamindTable = {
+            {"status", HandleStatus, SEC_GAMEMASTER, Console::Yes},
+            {"reload", HandleReload, SEC_ADMINISTRATOR, Console::Yes},
+            {"forget", HandleForget, SEC_GAMEMASTER, Console::Yes},
+        };
+        static ChatCommandTable mindTable = {
+            {"forget", HandleMindForget, SEC_PLAYER, Console::No},
+        };
+        static ChatCommandTable commandTable = {
+            {"coamind", coamindTable},
+            {"mind", mindTable},
+        };
+        return commandTable;
+    }
+};
+
+class CoaMindWorldScript : public WorldScript
+{
+public:
+    CoaMindWorldScript()
+        : WorldScript("CoaMindWorldScript",
+                      {WORLDHOOK_ON_AFTER_CONFIG_LOAD, WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_UPDATE, WORLDHOOK_ON_SHUTDOWN})
+    {
+    }
+
+    void OnAfterConfigLoad(bool /*reload*/) override { Apply(ReadConf()); }
+
+    void OnStartup() override { CoaLive::RegisterMindHandler(&OnMindWhisper); }
+
+    void OnUpdate(uint32 /*diff*/) override { Update(); }
+
+    void OnShutdown() override { queue.Stop(); }
+};
+}  // namespace
+
+void AddSC_coa_mind()
+{
+    new CoaMindCommandScript();
+    new CoaMindWorldScript();
+}

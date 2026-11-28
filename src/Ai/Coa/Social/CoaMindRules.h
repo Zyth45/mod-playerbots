@@ -534,7 +534,11 @@ inline std::string MemoryText(Memory const& m, std::string const& player, bool f
     return s;
 }
 
-inline bool Expired(Memory const& m, int64_t now) { return !m.known || now - m.last > int64_t(CoaMindTexts::MemoryDays) * 86400; }
+// AiPlayerbot.CoaMind.MemoryDays (30 by default, 1 to 90): a memory older than that is gone.
+inline bool Expired(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
+{
+    return !m.known || now - m.last > days * 86400;
+}
 
 // mind.py fusionner: after a conversation; raw = the model's JSON, or empty when it failed (the date still moves).
 inline Memory Merge(Memory old, std::string const& raw, int64_t now)
@@ -702,6 +706,74 @@ inline std::vector<std::string> ListFromJson(std::string const& s)
             if (x.kind == JValue::Str)
                 out.push_back(x.str);
     return out;
+}
+
+// ---------------------------------------------------------------- the game side (CoaMind.cpp), pure
+
+// The whisper intents the model answers (IA-MIND-PLUS.md): talk only. Commands, craft, trade, group, guild, where,
+// heal and the whisper talk's escape stay with the bank, which does something real for them.
+inline bool MindIntent(std::string const& intent)
+{
+    static char const* const talk[] = {"fallback", "howru", "doing", "about", "where_me", "bye", "compliment",
+                                       "fine", "laugh", "hello", "thanks", "bot"};
+    return OneOf(intent, talk, sizeof(talk) / sizeof(talk[0]));
+}
+
+// "forget me" / "oublie-moi" whispered to a bot: decided by the code, never by the model (point 10).
+inline bool ForgetAsked(std::string const& lowered)
+{
+    std::string s;
+    for (char c : lowered)
+        s += (c == '-' || c == '\'' || c == ',' || c == '!' || c == '.') ? ' ' : c;
+    std::string const t = " " + Squeeze(s) + " ";
+    return t.find(" forget me ") != std::string::npos || t.find(" forget about me ") != std::string::npos ||
+           t.find(" oublie moi ") != std::string::npos || t.find(" oubliez moi ") != std::string::npos;
+}
+
+// squidbot/watch.json: {"at": 1762600000, "topics": ["mind"]}. True when `topic` is asked and the request is less
+// than 90 s old (its own "at", else the file's date): the same reading as CoaWorldFile's.
+inline bool Watched(std::string const& text, char const* topic, int64_t fileTime, int64_t now)
+{
+    if (text.find("\"" + std::string(topic) + "\"") == std::string::npos)
+        return false;
+    int64_t at = fileTime;
+    size_t const key = text.find("\"at\"");
+    if (key != std::string::npos)
+    {
+        size_t i = text.find(':', key);
+        if (i != std::string::npos)
+        {
+            ++i;
+            while (i < text.size() && text[i] == ' ')
+                ++i;
+            int64_t v = 0;
+            bool any = false;
+            for (; i < text.size() && text[i] >= '0' && text[i] <= '9'; ++i)
+                v = v * 10 + (text[i] - '0'), any = true;
+            if (any)
+                at = v;
+        }
+    }
+    return at > 0 && now - at <= 90 && at - now <= 90;
+}
+
+// p50 / p95 of the last answer times, in ms (0 when none).
+inline uint32_t Percentile(std::vector<uint32_t> v, unsigned pct)
+{
+    if (v.empty())
+        return 0;
+    std::sort(v.begin(), v.end());
+    size_t const i = (v.size() - 1) * pct / 100;
+    return v[i];
+}
+
+// The text emote of a reply's "emote" (Emotes of CoaMindTexts.h), as an index: -1 when none.
+inline int EmoteIndex(std::string const& emote)
+{
+    for (size_t i = 0; i < sizeof(CoaMindTexts::Emotes) / sizeof(CoaMindTexts::Emotes[0]); ++i)
+        if (emote == CoaMindTexts::Emotes[i])
+            return int(i);
+    return -1;
 }
 }  // namespace CoaMind
 

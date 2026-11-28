@@ -6632,3 +6632,55 @@ AiPlayerbot.CoaCombat.LustBossOnly = 1
 #     Default:     30
 
 AiPlayerbot.CoaCombat.LustBossHealthPct = 30
+
+###################################################################################################
+# CoA Mind (IA MIND+, 3.4)
+#
+# A random bot whispered by a real player answers in character through YOUR OWN Ollama (install and run it
+# yourself: https://ollama.com, then "ollama pull <model>"). The server only connects to it. The bot's sheet is
+# what the game says of it (name, race, class, level, zone, what it does, its soul) and it remembers each player
+# MemoryDays days (table playerbots_coa_mind_memory, data/sql/playerbots/custom/zz_coa_mind_3_4.sql).
+# The model runs off the game: a worker thread calls it, the answer is whispered at a later update. A deadline,
+# a full queue or a line the filter refuses: the bot answers from the bank, as with CoaMind off.
+# Only talk is sent to the model (hello, how are you, what are you doing...). Commands, craft, trade, group,
+# guild and "where is" keep their usual answers.
+# A player erases what the bots know of them with ".mind forget", or by whispering "forget me" to one bot.
+# A game master: ".coamind status", ".coamind reload", ".coamind forget <player> [bot]" (also on the console).
+# The dashboard's "Minds" page reads squidbot/mind.json, written every 10 s while the page is open.
+###################################################################################################
+
+# 1 = on. Off (default), or with no Model, nothing is called and nothing changes.
+# Default: 0
+AiPlayerbot.CoaMind.Enable = 0
+
+# Your Ollama, http only (a local or LAN address). Model: one of "ollama list" (empty: nothing is called).
+# Default: "http://127.0.0.1:11434", ""
+AiPlayerbot.CoaMind.Url = "http://127.0.0.1:11434"
+AiPlayerbot.CoaMind.Model = ""
+
+# The deadline of one answer (ms, 1000 to 30000), the worker threads (1 to 4: one per model loaded at once on your
+# machine) and the calls waiting at most (1 to 64). Past that, the bank answers at once.
+# Default: 6000, 1, 8
+AiPlayerbot.CoaMind.TimeoutMs = 6000
+AiPlayerbot.CoaMind.Workers = 1
+AiPlayerbot.CoaMind.QueueMax = 8
+
+# Answers of the model in one conversation (1 to 100) before the bank takes the end of it, and the minutes without
+# a line (1 to 60) after which the conversation ends and is condensed into the memory (one call).
+# Default: 12, 10
+AiPlayerbot.CoaMind.MaxTurns = 12
+AiPlayerbot.CoaMind.EndMinutes = 10
+
+# How long a bot remembers a player (days, 1 to 90). Older memories are erased at startup and every hour.
+# Default: 30
+AiPlayerbot.CoaMind.MemoryDays = 30
+
+# The model's options: temperature (0 to 2), the most tokens of an answer (16 to 512), the context (1024 to 32768).
+# Default: 0.8, 80, 4096
+AiPlayerbot.CoaMind.Temperature = 0.8
+AiPlayerbot.CoaMind.NumPredict = 80
+AiPlayerbot.CoaMind.NumCtx = 4096
+
+# 1: the last 50 lines and answers are written in squidbot/mind.json for the dashboard. Players' words: off by default.
+# Default: 0
+AiPlayerbot.CoaMind.LogConversations = 0

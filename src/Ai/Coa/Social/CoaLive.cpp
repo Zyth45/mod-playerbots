@@ -455,6 +455,7 @@ void SendCod(Player* bot, Player* to, Item* item, uint32 price)
 }
 
 std::unordered_map<std::string, WhisperHandler> whisperHandlers;  // other sessions' intents (under liveLock)
+WhisperHandler mindHandler;  // IA MIND+ (CoaMind.cpp, AiPlayerbot.CoaMind.Enable), under liveLock
 
 // The Trade channel of the CoA client: ChatChannels.dbc id 4, named "Trade" (id 2 is "Newcomers" there, not the
 // "Trade - City" of the stock client, so the stock Trade code never reached the players' /4). World thread.
@@ -3150,6 +3151,19 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     std::string const scope = "w" + std::to_string(to->GetGUID().GetCounter());
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     uint64 const key = (uint64(to->GetGUID().GetCounter()) << 32) | from->GetGUID().GetCounter();
+    // IA MIND+ (CoaMind.cpp): the player's own Ollama answers in character, later, from its worker. It takes the
+    // whisper only when its job is queued; a deadline, a full queue or a refused line falls back on the bank
+    // (AnswerFromBank). Never for the answers that do something (group, guild, where): the bank keeps them.
+    if (intent != "group" && intent != "guild" && intent != "where")
+    {
+        WhisperHandler mind;
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            mind = mindHandler;
+        }
+        if (mind && !CoaBotMute::IsMuted(to) && mind(from, to, msg, intent))
+            return true;
+    }
     if (ChatFeature(sPlayerbotAIConfig.coaLiveWhisperEscape))
     {
         CoaWhisperTalk::Step step;
@@ -3333,6 +3347,50 @@ void RegisterWhisperHandler(std::string const& intent, WhisperHandler handler)
 {
     std::lock_guard<std::mutex> guard(liveLock);
     whisperHandlers[intent] = std::move(handler);
+}
+
+void RegisterMindHandler(WhisperHandler handler)
+{
+    std::lock_guard<std::mutex> guard(liveLock);
+    mindHandler = std::move(handler);
+}
+
+bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote)
+{
+    if (!Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
+        return false;
+    uint64 const nowMs = GameTime::GetGameTimeMS().count();
+    Rule typing;
+    typing.delayMinMs = 1500;
+    typing.delayMaxMs = 3500;
+    std::lock_guard<std::mutex> guard(liveLock);
+    if (liveQueue.size() + 2 > QUEUE_MAX)
+        return false;
+    Pending p;
+    p.bot = bot->GetGUID();
+    p.subject = to->GetGUID();
+    if (textEmote)  // at the player, when near (Play checks the range)
+    {
+        p.dueMs = nowMs + 400;
+        p.channel = CH_NEAR;
+        p.emote = textEmote;
+        liveQueue.push_back(p);
+    }
+    p.dueMs = nowMs + TypingMs(typing, text.size(), MsPerChar(bot), rng);
+    p.channel = CH_WHISPER;
+    p.emote = 0;
+    p.text = text;
+    liveQueue.push_back(std::move(p));
+    return true;
+}
+
+bool AnswerFromBank(Player* bot, Player* to, std::string const& intent)
+{
+    if (!Enabled() || !bot || !to)
+        return false;
+    ReactOptions opt;
+    opt.force = true;
+    return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }
 
 bool MailCod(Player* bot, Player* to, ObjectGuid item, uint32 price)
