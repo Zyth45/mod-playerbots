@@ -344,6 +344,17 @@ inline bool Banned(std::string const& s)
                 return true;
         }
     }
+    // The game's name, written "WoW" (mind.interdit); "wow" and "woah" are normal chat.
+    std::string run;
+    for (char c : s + " ")
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+            run += c;
+        else
+        {
+            if (run == "WoW")
+                return true;
+            run.clear();
+        }
     std::string low = s;
     for (char& c : low)
         if (c >= 'A' && c <= 'Z')

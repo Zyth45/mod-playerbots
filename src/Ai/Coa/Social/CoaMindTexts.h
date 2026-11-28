@@ -92,7 +92,6 @@ inline constexpr char const* BannedWords[] = {
     "twitch",
     "warcraft",
     "website",
-    "wow",
     "www",
     "youtube",
 };
