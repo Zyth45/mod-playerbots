@@ -3510,7 +3510,7 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
     if (!botAI)
         return false;
     // As if the player typed it: the command checks the player's rights on this bot.
-    botAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), *player);
+    botAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
     return true;
 }
 
