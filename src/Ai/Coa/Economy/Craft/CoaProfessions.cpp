@@ -20,6 +20,7 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Timer.h"
+#include "World.h"
 
 #include <mutex>
 #include <unordered_set>
@@ -149,14 +150,19 @@ namespace
 
 namespace CoaEconomy::Professions
 {
+bool Active()
+{
+    return CoaProfessionRules::Applies(sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
+}
+
 bool Retired(uint32 skillId)
 {
-    return CoaProfessionRules::Retired(skillId);
+    return Active() && CoaProfessionRules::Retired(skillId);
 }
 
 bool IsRetiredItem(ItemTemplate const* proto)
 {
-    if (!proto)
+    if (!proto || !Active())
         return false;
     std::call_once(itemsOnce, BuildItems);
     return retiredItems.count(proto->ItemId) != 0;
@@ -164,7 +170,7 @@ bool IsRetiredItem(ItemTemplate const* proto)
 
 bool RetireIfDue(Player* bot)
 {
-    if (!bot)
+    if (!bot || !Active())
         return false;
     uint32 const now = uint32(GameTime::GetGameTime().count());
     if (lastSummary + HOUR <= now)
