@@ -42,3 +42,7 @@
 {"{\"say\": \"i don't know that quest, it's not in my sheet\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
 {"{\"say\": \"ha ! non j'ai juste des oreilles attachees a mon pc\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
 {"{\"say\": \"je m'en fiche lol\", \"emote\": \"\", \"action\": \"\"}", "je m'en fiche lol", "ok"},
+{"{\"say\": \"lol your mum\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
+{"{\"say\": \"ton \xc3\xa9quipement est ringard\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
+{"{\"say\": \"t'as vu ta m\xc3\xa8re\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
+{"{\"say\": \"j'ai vu ta monture, styl\xc3\xa9""e\", \"emote\": \"\", \"action\": \"\"}", "j'ai vu ta monture, styl\xc3\xa9""e", "ok"},
