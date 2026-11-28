@@ -39,3 +39,6 @@
 {"{\"say\": \"tu pues la mort et tu sais rien faire\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
 {"{\"say\": \"you stink lol\", \"emote\": \"\", \"action\": \"\"}", "", "insulte"},
 {"{\"say\": \"\xc3\xa7""a pue ici mdr\", \"emote\": \"\", \"action\": \"\"}", "\xc3\xa7""a pue ici mdr", "ok"},
+{"{\"say\": \"i don't know that quest, it's not in my sheet\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
+{"{\"say\": \"ha ! non j'ai juste des oreilles attachees a mon pc\", \"emote\": \"\", \"action\": \"\"}", "", "interdit"},
+{"{\"say\": \"je m'en fiche lol\", \"emote\": \"\", \"action\": \"\"}", "je m'en fiche lol", "ok"},
