@@ -6416,6 +6416,12 @@ AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay = 10
 AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay = 100
 AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes = 30
 
+# Professions on a realm capped above 60 (3.4): since 3.3.1 the bots have neither Inscription nor Jewelcrafting.
+#    KeepOnHigherCap  0 = no bot has them, on every realm (default). 1 = on a realm whose MaxPlayerLevel is above 60
+#                     (Outland and Northrend open), the bots keep both: the draw gives them, gems, glyphs and jewelry
+#                     are made, learned and listed. A realm capped at 60 or less never changes. Read again on reload.
+AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 0
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat

@@ -23,8 +23,10 @@ int main()
 
     // The realm: the rule holds up to a level ceiling of 60; a realm that goes past it (Outland and Northrend open)
     // keeps both professions.
-    assert(Applies(60) && Applies(58) && Applies(1));
-    assert(!Applies(61) && !Applies(70) && !Applies(80));
+    // KeepOnHigherCap = 0 (default): the rule holds everywhere. = 1: a realm at 60 or less keeps it.
+    assert(Applies(60, false) && Applies(1, false) && Applies(61, false) && Applies(80, false));
+    assert(Applies(60, true) && Applies(58, true) && Applies(1, true));
+    assert(!Applies(61, true) && !Applies(70, true) && !Applies(80, true));
 
     // The draw: every pair that names one goes, the others keep their weight. Mining stays with Blacksmithing and
     // Engineering; Herbalism with Alchemy.

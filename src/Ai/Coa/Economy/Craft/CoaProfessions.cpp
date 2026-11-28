@@ -5,6 +5,7 @@
  */
 
 #include "CoaProfessions.h"
+#include "CoaEconomyConf.h"
 
 #include "CoaFormulas.h"
 #include "CoaProfessionRules.h"
@@ -22,6 +23,7 @@
 #include "Timer.h"
 #include "World.h"
 
+#include <atomic>
 #include <mutex>
 #include <unordered_set>
 #include <vector>
@@ -150,9 +152,19 @@ namespace
 
 namespace CoaEconomy::Professions
 {
+namespace
+{
+    std::atomic<bool> keepOnHigherCap{false};  // read on (re)load: Active() is asked for every item of a listing
+}
+
+void LoadSettings()
+{
+    keepOnHigherCap = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap", false);
+}
+
 bool Active()
 {
-    return CoaProfessionRules::Applies(sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
+    return CoaProfessionRules::Applies(sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL), keepOnHigherCap);
 }
 
 bool Retired(uint32 skillId)
