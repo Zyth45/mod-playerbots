@@ -6673,6 +6673,8 @@ AiPlayerbot.CoaMind.MaxTurns = 12
 AiPlayerbot.CoaMind.EndMinutes = 10
 
 # How long a bot remembers a player (days, 1 to 90). Older memories are erased at startup and every hour.
+# A bot greets first a player it knows (talked to, or a moment lived together) at most once an hour per
+# bot and player (the pace of CoA Live's greet_pass): the model's line with the "+", else the bank's greet_known.
 # Default: 30
 AiPlayerbot.CoaMind.MemoryDays = 30
 
