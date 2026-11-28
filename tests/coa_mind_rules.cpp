@@ -103,7 +103,7 @@ int main()
               AllowedAction("forget", false, false, "").empty() && AllowedAction("dance", true, true, "").empty(), "actions", "");
     JValue lb;
     Check(ParseJson(LoadBody("mistral-small:latest"), lb) && lb.obj["model"].str == "mistral-small:latest" &&
-              lb.obj["keep_alive"].str == "30m", "load body", LoadBody("x"));
+              lb.obj["keep_alive"].str == "10m", "load body", LoadBody("x"));
 
     // Memory rests on what the player said: no bait line, no number changed (bench A: 40 gold became 60)
     std::vector<Turn> const talk = {{true, "i need 40 more gold for my mount"}, {false, "gl"},
@@ -131,6 +131,11 @@ int main()
     ParseJson(GreetBody("m", gs, g, true, 200), jg);
     Check(jg.obj["messages"].arr.size() == 3 && jg.obj["messages"].arr[2].obj["content"].str.find("Kevinou passe") == 0,
           "greet body", jg.obj["messages"].arr[2].obj["content"].str);
+
+    // The model leaves the GPU KeepAliveMinutes after the last call (30 s of margin); never used = cold
+    Check(!Warm(0, 1000, 10) && Warm(1000, 1000 + 9 * 60000, 10) && !Warm(1000, 1000 + 10 * 60000, 10) &&
+              LoadBody("m", 5) == "{\"model\":\"m\",\"keep_alive\":\"5m\"}",
+          "keep alive", LoadBody("m", 5));
 
     // The game side's pure parts
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");

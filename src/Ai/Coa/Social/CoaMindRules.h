@@ -741,6 +741,7 @@ struct Options
     double temperature = 0.8;
     uint32_t numPredict = 80;
     uint32_t numCtx = 4096;
+    uint32_t keepAliveMin = 10;  // Ollama unloads the model this long after the last call (the game shares the GPU)
 };
 
 inline std::string ReplySchema()
@@ -767,7 +768,7 @@ inline std::string Body(std::string const& model, std::string const& messages, s
     std::snprintf(opts, sizeof(opts), "{\"temperature\":%.2f,\"top_p\":0.9,\"num_predict\":%u,\"num_ctx\":%u,\"repeat_penalty\":1.1}",
                   o.temperature, o.numPredict, o.numCtx);
     return "{\"model\":" + Quote(model) + ",\"messages\":" + messages + ",\"stream\":false,\"format\":" + schema +
-           ",\"think\":false,\"keep_alive\":\"30m\",\"options\":" + opts + "}";
+           ",\"think\":false,\"keep_alive\":\"" + std::to_string(o.keepAliveMin) + "m\",\"options\":" + opts + "}";
 }
 
 inline std::string Msg(char const* role, std::string const& content)
@@ -962,7 +963,16 @@ inline std::string AllowedAction(std::string const& action, bool free, bool same
 }
 
 // Ollama loads the model on a request with no prompt and keeps it keep_alive (a cold first answer took 3 to 6 s).
-inline std::string LoadBody(std::string const& model) { return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"30m\"}"; }
+inline std::string LoadBody(std::string const& model, uint32_t keepAliveMin = 10)
+{
+    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + std::to_string(keepAliveMin) + "m\"}";
+}
+
+// The model is still in the player's video memory: a call less than keep_alive ago (30 s of margin).
+inline bool Warm(uint64_t lastUseMs, uint64_t nowMs, uint32_t keepAliveMin)
+{
+    return lastUseMs && nowMs - lastUseMs + 30000 < uint64_t(keepAliveMin) * 60000;
+}
 }  // namespace CoaMind
 
 #endif

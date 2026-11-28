@@ -140,6 +140,8 @@ std::vector<std::string> models;
 std::string lastError;
 uint32 pingMs = 0;
 uint64 nextPingMs = 0, nextStatusMs = 0, nextEndMs = 0, nextPurgeMs = 0;
+// The last chat or greeting sent to Ollama: the model stays loaded KeepAliveMinutes after it, then leaves the GPU.
+uint64 lastUseMs = 0;
 uint32 startedWorkers = 0, startedQueueMax = 0;
 
 // The live queue (world thread only). A change of Workers or QueueMax, or CoaMind turned off, retires it: it stops
@@ -174,6 +176,8 @@ Conf ReadConf()
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
     c.opts.numCtx = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumCtx", 4096, false), 1024, 32768);
+    c.opts.keepAliveMin =
+        std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.KeepAliveMinutes", 10, false), 1, 60);
     if (c.enable && !ParseUrl(c.url + "/").ok)
     {
         LOG_ERROR("server.loading", ">> CoaMind: AiPlayerbot.CoaMind.Url = {} is not http://host[:port]: turned off.", c.url);
@@ -509,7 +513,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
     int64 const now = Now();
     Conf c;
     Memory mem;
-    bool model = false;
+    bool model = false, warm = false;
     {
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
@@ -525,9 +529,14 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
         last = now;
         mem = it->second;
         model = !c.model.empty() && reachable && queue;
+        warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+        if (model)
+            lastUseMs = NowMs();
     }
-    if (!model)
-        return CoaLive::MindGreet::Bank;  // CoaMind on, no Ollama: the bank's greet_known
+    if (model && !warm)
+        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+    if (!model || !warm)
+        return CoaLive::MindGreet::Bank;  // no Ollama, or the model is loading: the bank's greet_known
     bool const fr = French(player);
     Sheet const sheet = SheetOf(bot, player, fr);
     std::string body = GreetBody(c.model, sheet, mem, fr, now, c.opts);
@@ -566,6 +575,21 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         std::lock_guard<std::mutex> guard(stateLock);
         if (!reachable)
             return false;
+    }
+    {
+        // The model left the GPU (no talk for KeepAliveMinutes): it loads now, and the bank answers this first line at
+        // once instead of a cold call that could miss the deadline.
+        bool warm;
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+            lastUseMs = NowMs();
+        }
+        if (!warm)
+        {
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+            return false;
+        }
     }
 
     Memory mem;
@@ -758,8 +782,14 @@ void OnTags(Done const& d, Conf const& c)
     else
     {
         SetReachable(true, "");
-        if (!c.model.empty())
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model));
+        bool warm;
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+        }
+        // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it).
+        if (!c.model.empty() && warm)
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
     }
 }
 

@@ -6685,6 +6685,11 @@ AiPlayerbot.CoaMind.Temperature = 0.8
 AiPlayerbot.CoaMind.NumPredict = 80
 AiPlayerbot.CoaMind.NumCtx = 4096
 
+# Minutes the model stays in video memory after the last line (1 to 60). After that Ollama frees the GPU
+# for the game; the next whisper loads it again and the usual lines answer that first one.
+# Default: 10
+AiPlayerbot.CoaMind.KeepAliveMinutes = 10
+
 # 1: the last 50 lines and answers are written in squidbot/mind.json for the dashboard. Players' words: off by default.
 # Default: 0
 AiPlayerbot.CoaMind.LogConversations = 0
