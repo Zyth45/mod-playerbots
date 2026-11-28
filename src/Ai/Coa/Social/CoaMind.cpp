@@ -46,6 +46,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -133,8 +134,12 @@ uint32 pingMs = 0;
 uint64 nextPingMs = 0, nextStatusMs = 0, nextEndMs = 0, nextPurgeMs = 0;
 uint32 startedWorkers = 0, startedQueueMax = 0;
 
-Queue queue;
+// The live queue (world thread only). A change of Workers or QueueMax, or CoaMind turned off, retires it: it stops
+// on its own (its calls are cancelled within ~100 ms) and is joined by a later update once Idle, never waited for.
+std::unique_ptr<Queue> queue = std::make_unique<Queue>();
+std::vector<std::unique_ptr<Queue>> retired;
 std::atomic<bool> writing{false};
+std::thread poster;  // the last mind.json write; joined before the next one and at shutdown
 
 int64 Now() { return int64(time(nullptr)); }
 uint64 NowMs() { return uint64(GameTime::GetGameTimeMS().count()); }
@@ -169,9 +174,9 @@ Conf ReadConf()
     return c;
 }
 
-Done Call(Job const& job)
+Done Call(Job const& job, std::atomic<bool> const& cancel)
 {
-    HttpResult const h = Request(job.url, job.body, job.timeoutMs);
+    HttpResult const h = Request(job.url, job.body, job.timeoutMs, &cancel);
     Done d;
     d.status = h.status;
     d.body = h.body;
@@ -180,8 +185,8 @@ Done Call(Job const& job)
     return d;
 }
 
-// The queue follows the configuration: started when on, stopped when off (Stop waits for a call in flight, at most
-// TimeoutMs). Asks of a stopped queue are dropped: their bots already said nothing more than the player's line.
+// The queue follows the configuration: started when on, retired when off or resized (no wait on the world thread).
+// Asks of a retired queue are dropped: their bots already said nothing more than the player's line.
 void Apply(Conf const& c)
 {
     bool restart = false, stop = false;
@@ -199,10 +204,14 @@ void Apply(Conf const& c)
         }
         nextPingMs = 0;
     }
-    if (stop)
-        queue.Stop();
+    if (stop || restart)
+    {
+        queue->RequestStop();
+        retired.push_back(std::move(queue));
+        queue = std::make_unique<Queue>();
+    }
     if (restart)
-        queue.Start(c.workers, c.queueMax, &Call);
+        queue->Start(c.workers, c.queueMax, &Call);
     if (c.enable)
         LOG_INFO("server.loading", ">> CoaMind: on, {} model {}, {} worker(s), deadline {} ms, memory {} days.", c.url,
                  c.model.empty() ? "(none: nothing is called)" : c.model, c.workers, c.timeoutMs, c.memoryDays);
@@ -432,7 +441,7 @@ bool Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const
     job.pair = kind == Kind::Condense ? (pair | CONDENSE_BIT) : pair;
     job.body = std::move(body);
     uint64 const token = job.token;
-    if (queue.Push(std::move(job)))
+    if (queue->Push(std::move(job)))
         return true;
     std::lock_guard<std::mutex> guard(stateLock);
     asks.erase(token);
@@ -663,15 +672,16 @@ bool MindWatched()
     if (!std::filesystem::exists(watch, error))
         return false;
     std::ifstream in(watch, std::ios::binary);
-    std::stringstream text;
-    text << in.rdbuf();
+    char head[4096];
+    in.read(head, sizeof(head));  // the dashboard's file is a few dozen bytes: never more than 4 KB read here
+    std::string const text(head, size_t(in.gcount()));
     auto const fileTime = std::filesystem::last_write_time(watch, error);
     int64 const fileEpoch = error ? 0
                                   : std::chrono::duration_cast<std::chrono::seconds>(
                                         (fileTime - std::filesystem::file_time_type::clock::now()) +
                                         std::chrono::system_clock::now().time_since_epoch())
                                         .count();
-    return Watched(text.str().substr(0, 4096), "mind", fileEpoch, Now());
+    return Watched(text, "mind", fileEpoch, Now());
 }
 
 std::string StatusJson()
@@ -683,7 +693,7 @@ std::string StatusJson()
                     ",\"reachable\":" + (reachable ? "true" : "false") + ",\"models\":" + ListJson(models) +
                     ",\"pingMs\":" + std::to_string(pingMs) + ",\"lastError\":" + Quote(lastError) +
                     ",\"p50\":" + std::to_string(Percentile(times, 50)) + ",\"p95\":" + std::to_string(Percentile(times, 95)) +
-                    ",\"queued\":" + std::to_string(asks.size()) + ",\"refused\":" + std::to_string(queue.Refused()) +
+                    ",\"queued\":" + std::to_string(asks.size()) + ",\"refused\":" + std::to_string(queue->Refused()) +
                     ",\"answers\":" + std::to_string(stats.answers) + ",\"fallback\":{\"timeout\":" +
                     std::to_string(stats.timeout) + ",\"http\":" + std::to_string(stats.http) +
                     ",\"filter\":" + std::to_string(stats.filter) + ",\"queue\":" + std::to_string(stats.queue) +
@@ -703,7 +713,9 @@ void Post(std::filesystem::path const& path, std::string text)
 {
     if (writing.exchange(true))
         return;
-    std::thread([path, text = std::move(text)]()
+    if (poster.joinable())
+        poster.join();  // ended: `writing` was false
+    poster = std::thread([path, text = std::move(text)]()
     {
         std::error_code error;
         std::filesystem::create_directories(path.parent_path(), error);
@@ -720,7 +732,7 @@ void Post(std::filesystem::path const& path, std::string text)
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
         writing = false;
-    }).detach();
+    });
 }
 
 void Update()
@@ -730,6 +742,11 @@ void Update()
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
     }
+    for (auto it = retired.begin(); it != retired.end();)
+        if ((*it)->Idle())
+            (*it)->Stop(), it = retired.erase(it);  // the workers have ended: joined at once
+        else
+            ++it;
     if (!c.enable)
         return;
     if (!memoryLoaded)
@@ -737,7 +754,7 @@ void Update()
         memoryLoaded = true;
         LoadMemories();
     }
-    for (Done& d : queue.Drain())
+    for (Done& d : queue->Drain())
     {
         Ask ask;
         {
@@ -882,7 +899,16 @@ public:
 
     void OnUpdate(uint32 /*diff*/) override { Update(); }
 
-    void OnShutdown() override { queue.Stop(); }
+    // The calls in flight are cancelled: every worker ends within ~100 ms (a first name lookup aside).
+    void OnShutdown() override
+    {
+        queue->Stop();
+        for (std::unique_ptr<Queue>& q : retired)
+            q->Stop();
+        retired.clear();
+        if (poster.joinable())
+            poster.join();
+    }
 };
 }  // namespace
 

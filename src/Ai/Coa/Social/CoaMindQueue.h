@@ -46,26 +46,44 @@ struct Done
 class Queue
 {
 public:
-    using Call = std::function<Done(Job const&)>;  // the network call (CoaMindHttp's Request in the game, a fake in tests)
+    // The network call (CoaMindHttp's Request in the game, a fake in tests). `cancel` is set when the queue stops:
+    // the call gives up within ~100 ms.
+    using Call = std::function<Done(Job const&, std::atomic<bool> const& cancel)>;
 
+    // Once per Queue. To change the workers, the game makes a new Queue and retires this one (RequestStop, then
+    // Stop when Idle): the world thread never waits for a call in flight.
     void Start(uint32_t workers, size_t maxQueued, Call call)
     {
-        Stop();
         std::lock_guard<std::mutex> g(lock_);
+        if (!threads_.empty())
+            return;
         maxQueued_ = maxQueued ? maxQueued : 1;
         call_ = std::move(call);
         stopping_ = false;
-        for (uint32_t i = 0; i < (workers ? workers : 1); ++i)
+        cancel_ = false;
+        uint32_t const n = workers ? workers : 1;
+        running_ = n;
+        for (uint32_t i = 0; i < n; ++i)
             threads_.emplace_back([this] { Run(); });
     }
 
-    void Stop()
+    // No wait: refuses new jobs, cancels the calls in flight; the workers end on their own.
+    void RequestStop()
     {
         {
             std::lock_guard<std::mutex> g(lock_);
             stopping_ = true;
         }
+        cancel_ = true;
         wake_.notify_all();
+    }
+
+    // Every worker has ended (Stop then joins at once).
+    bool Idle() const { return running_.load() == 0; }
+
+    void Stop()
+    {
+        RequestStop();
         for (std::thread& t : threads_)
             if (t.joinable())
                 t.join();
@@ -123,12 +141,15 @@ private:
                 std::unique_lock<std::mutex> g(lock_);
                 wake_.wait(g, [this] { return stopping_ || !waiting_.empty(); });
                 if (stopping_)
+                {
+                    --running_;
                     return;
+                }
                 job = std::move(waiting_.front());
                 waiting_.pop_front();
                 call = call_;
             }
-            Done d = call(job);  // no lock held here
+            Done d = call(job, cancel_);  // no lock held here
             d.job = std::move(job);
             std::lock_guard<std::mutex> g(lock_);
             ready_.push_back(std::move(d));
@@ -145,6 +166,8 @@ private:
     size_t maxQueued_ = 8;
     bool stopping_ = true;
     std::atomic<uint64_t> refused_{0};
+    std::atomic<bool> cancel_{false};
+    std::atomic<uint32_t> running_{0};
 };
 }  // namespace CoaMind
 

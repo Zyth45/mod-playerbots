@@ -4,6 +4,7 @@
 #include "CoaMindQueue.h"
 #include "CoaMindRules.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <thread>
@@ -53,8 +54,8 @@ int main(int argc, char** argv)
 
     // Queue: one job per pair, full queue refused, answers drained by the "game thread"
     Queue q;
-    q.Start(1, 2, [](Job const& j) {
-        HttpResult h = Request(j.url, j.body, j.timeoutMs);
+    q.Start(1, 2, [](Job const& j, std::atomic<bool> const& cancel) {
+        HttpResult h = Request(j.url, j.body, j.timeoutMs, &cancel);
         Done d;
         d.status = h.status, d.body = h.body, d.error = h.error, d.ms = h.ms;
         return d;
@@ -82,6 +83,24 @@ int main(int argc, char** argv)
     Check(q.Push(dup), "pair free again after drain");
     q.Stop();
     Check(!q.Push(b), "stopped refuses");
+
+    // A stop cuts a call in flight: "lent" takes 3 s, the queue is idle well before.
+    Queue q2;
+    q2.Start(1, 2, [](Job const& j, std::atomic<bool> const& cancel) {
+        HttpResult h = Request(j.url, j.body, j.timeoutMs, &cancel);
+        Done d;
+        d.status = h.status, d.error = h.error, d.ms = h.ms;
+        return d;
+    });
+    Check(q2.Push(Job{9, base + "/api/chat", ChatWith("lent"), 5000, 21}), "push slow");
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    auto const t0 = std::chrono::steady_clock::now();
+    q2.RequestStop();
+    for (int i = 0; i < 100 && !q2.Idle(); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    long long const stopMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    Check(q2.Idle() && stopMs < 400, "stop cancels", std::to_string(stopMs));
+    q2.Stop();
 
     std::printf("%s: %d failures (refused %llu)\n", failures ? "FAILED" : "OK", failures, (unsigned long long)q.Refused());
     return failures ? 1 : 0;

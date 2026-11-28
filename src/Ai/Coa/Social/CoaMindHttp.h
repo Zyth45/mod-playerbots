@@ -10,12 +10,16 @@
 #ifndef PLAYERBOTS_COAMINDHTTP_H
 #define PLAYERBOTS_COAMINDHTTP_H
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <mutex>
 #include <string>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -30,6 +34,7 @@
 #else
 #include <fcntl.h>
 #include <netdb.h>
+#include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/types.h>
@@ -123,8 +128,47 @@ inline void Startup() {}
 #endif
 }  // namespace detail
 
+// host:port -> its address, resolved once per worker run (a numeric address never asks a resolver). The first
+// lookup of a name is the only step a deadline cannot cut short; its time counts against the deadline.
+inline bool Resolve(Url const& u, std::vector<char>& addr, int& family)
+{
+    static std::mutex lock;
+    static std::map<std::string, std::pair<std::vector<char>, int>> cache;
+    std::string const key = u.host + ":" + u.port;
+    {
+        std::lock_guard<std::mutex> g(lock);
+        auto it = cache.find(key);
+        if (it != cache.end())
+        {
+            addr = it->second.first, family = it->second.second;
+            return true;
+        }
+    }
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags = AI_NUMERICHOST;
+    addrinfo* res = nullptr;
+    if (getaddrinfo(u.host.c_str(), u.port.c_str(), &hints, &res) != 0 || !res)
+    {
+        hints.ai_flags = 0;
+        if (getaddrinfo(u.host.c_str(), u.port.c_str(), &hints, &res) != 0 || !res)
+            return false;
+    }
+    addr.assign(reinterpret_cast<char const*>(res->ai_addr), reinterpret_cast<char const*>(res->ai_addr) + res->ai_addrlen);
+    family = res->ai_family;
+    freeaddrinfo(res);
+    std::lock_guard<std::mutex> g(lock);
+    if (cache.size() > 16)
+        cache.clear();
+    cache[key] = {addr, family};
+    return true;
+}
+
 // GET (body empty) or POST (JSON body). The whole exchange, connect included, must end before `timeoutMs`.
-inline HttpResult Request(std::string const& url, std::string const& body, uint32_t timeoutMs)
+// `cancel` (the queue stopping): every wait is cut in 100 ms slices and gives up when it is set.
+inline HttpResult Request(std::string const& url, std::string const& body, uint32_t timeoutMs,
+                          std::atomic<bool> const* cancel = nullptr)
 {
     using namespace detail;
     using Clock = std::chrono::steady_clock;
@@ -143,21 +187,31 @@ inline HttpResult Request(std::string const& url, std::string const& body, uint3
     if (!u.ok)
         return done("bad url");
     Startup();
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    addrinfo* res = nullptr;
-    if (getaddrinfo(u.host.c_str(), u.port.c_str(), &hints, &res) != 0 || !res)
+    std::vector<char> addr;
+    int family = AF_INET;
+    if (!Resolve(u, addr, family))
         return done("resolve");
-    Sock s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (left() <= 0)
+        return done("timeout");
+    // Waits of at most 100 ms, until the deadline or a cancel: >0 ready, 0 deadline, -1 error or cancelled.
+    auto wait = [&](Sock sock, short events) {
+        for (;;)
+        {
+            if (cancel && cancel->load())
+                return -1;
+            int const l = left();
+            if (l <= 0)
+                return 0;
+            int const p = Poll(sock, events, l < 100 ? l : 100);
+            if (p != 0)
+                return p;
+        }
+    };
+    Sock s = socket(family, SOCK_STREAM, IPPROTO_TCP);
     if (Bad(s))
-    {
-        freeaddrinfo(res);
         return done("socket");
-    }
     NonBlocking(s, true);
-    int const c = connect(s, res->ai_addr, int(res->ai_addrlen));
-    freeaddrinfo(res);
+    int const c = connect(s, reinterpret_cast<sockaddr const*>(addr.data()), int(addr.size()));
     if (c != 0 && !InProgress())
     {
         Close(s);
@@ -165,10 +219,10 @@ inline HttpResult Request(std::string const& url, std::string const& body, uint3
     }
     if (c != 0)
     {
-        if (Poll(s, POLLOUT, left()) <= 0)
+        if (wait(s, POLLOUT) <= 0)
         {
             Close(s);
-            return done("connect timeout");
+            return done(cancel && cancel->load() ? "cancelled" : "connect timeout");
         }
         int err = 0;
         socklen_t len = sizeof(err);
@@ -186,10 +240,10 @@ inline HttpResult Request(std::string const& url, std::string const& body, uint3
     req += "\r\n" + body;
     for (size_t sent = 0; sent < req.size();)
     {
-        if (Poll(s, POLLOUT, left()) <= 0)
+        if (wait(s, POLLOUT) <= 0)
         {
             Close(s);
-            return done("send timeout");
+            return done(cancel && cancel->load() ? "cancelled" : "send timeout");
         }
         int const n = int(send(s, req.data() + sent, int(req.size() - sent), 0));
         if (n <= 0)
@@ -203,17 +257,11 @@ inline HttpResult Request(std::string const& url, std::string const& body, uint3
     char buf[8192];
     for (;;)
     {
-        int const wait = left();
-        if (wait <= 0)
-        {
-            Close(s);
-            return done("timeout");
-        }
-        int const p = Poll(s, POLLIN, wait);
+        int const p = wait(s, POLLIN);
         if (p <= 0)
         {
             Close(s);
-            return done("timeout");
+            return done(cancel && cancel->load() ? "cancelled" : "timeout");
         }
         int const n = int(recv(s, buf, sizeof(buf), 0));
         if (n < 0)

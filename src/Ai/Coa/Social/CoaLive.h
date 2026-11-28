@@ -117,7 +117,7 @@ void RegisterWhisperHandler(std::string const& intent, WhisperHandler handler);
 // CoaMind then answers later with WhisperText, or with AnswerFromBank when its model failed.
 void RegisterMindHandler(WhisperHandler handler);
 // A free text whispered by `bot` to `to` after a human typing delay, with a text emote at `to` first when near.
-// Any thread; played by the world thread. False when CoA Live is off or its queue is full.
+// World thread only (it reads the players). False when CoA Live is off or its queue is full.
 bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote);
 // The bank's whisper answer of an intent ("wh_<intent>"), forced (no chance roll).
 bool AnswerFromBank(Player* bot, Player* to, std::string const& intent);
