@@ -95,6 +95,7 @@ struct Ask
     uint64 pair = 0;
     ObjectGuid bot, player;
     std::string intent;
+    CoaLive::MindChannel ch = CoaLive::MindChannel::Whisper;  // the line's channel: the answer goes back on it
     bool free = false, sameGroup = false;  // the sheet at the time of the line, for AllowedAction
     std::string source;                    // a condense: what its facts may rest on (MemorySource)
 };
@@ -436,7 +437,8 @@ uint32 EmoteId(std::string const& name)
 
 // The job's token, 0 when refused (full queue, a job in flight for this pair, stopped).
 uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string const& intent, std::string const& path,
-            std::string body, std::string const& line = "", Sheet const* sheet = nullptr)
+            std::string body, std::string const& line = "", Sheet const* sheet = nullptr,
+            CoaLive::MindChannel ch = CoaLive::MindChannel::Whisper)
 {
     Job job;
     {
@@ -450,6 +452,7 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         ask.bot = bot ? bot->GetGUID() : ObjectGuid::Empty;
         ask.player = player ? player->GetGUID() : ObjectGuid::Empty;
         ask.intent = intent;
+        ask.ch = ch;
         ask.free = sheet && sheet->free;
         ask.sameGroup = sheet && sheet->playerGroup;
         if (conf.logConversations && !line.empty())
@@ -468,7 +471,8 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
     return 0;
 }
 
-bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string const& intent)
+// CoA Live's handler (lot L2): a whisper, a party line that gave this bot the floor, or a /say at it.
+bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
 {
     if (!from || !to || !to->IsInWorld() || !sRandomPlayerbotMgr.IsRandomBot(to))
         return false;
@@ -486,7 +490,7 @@ bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string
     if (ForgetAsked(Lowered(msg)))
     {
         Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
-        CoaLive::WhisperText(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD);
+        CoaLive::MindSay(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
         return true;
     }
@@ -514,7 +518,7 @@ bool OnMindWhisper(Player* from, Player* to, std::string const& msg, std::string
     std::string const line = Head(msg, 255);
     Sheet const sheet = SheetOf(to, from, fr);
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts);
-    if (!Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet))
+    if (!Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch))
         return false;  // full queue, or a reply already in flight for this pair: the bank answers now
 
     std::lock_guard<std::mutex> guard(stateLock);
@@ -582,7 +586,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (!r.ok)
             why = "filter";
     }
-    bool const said = why.empty() && CoaLive::WhisperText(bot, player, r.say, EmoteId(r.emote));
+    bool const said = why.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
     if (!said)
     {
         {
@@ -598,7 +602,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         }
         LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: the bank answers ({} {})", bot->GetName(), player->GetName(),
                   why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
-        CoaLive::AnswerFromBank(bot, player, ask.intent);
+        CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;
     }
     {
@@ -626,12 +630,36 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (l != lines.end())
             lines.erase(l);
     }
-    // The model only proposes; the code checks (AllowedAction), then CoaLive acts (lot L2: invite, follow, wait).
+    // The model only proposes; the code checks (AllowedAction), then CoA Live checks again and acts (lot L2), right
+    // after the line it goes with.
     std::string const action = AllowedAction(r.action, ask.free, ask.sameGroup);
     if (!action.empty() && action != "forget")
-        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: action {}", bot->GetName(), player->GetName(), action);
+    {
+        bool const done = CoaLive::MindAct(bot, player, action, ask.ch);
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: action {} ({})", bot->GetName(), player->GetName(), action,
+                  done ? "done" : "refused");
+    }
     if (action == "forget")
         Forget(player->GetGUID().GetCounter(), bot->GetGUID().GetCounter());
+}
+
+// CoA Live's sink (lot L2, world thread, no CoA Live lock held): a moment lived together, kept in the pair's memory.
+void OnMindEvent(uint32 botGuid, uint32 playerGuid, std::string const& key, std::string const& detail)
+{
+    Memory noted;
+    uint64 const pair = PairOf(botGuid, playerGuid);
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        if (!conf.enable)
+            return;
+        auto it = memories.find(pair);
+        Memory const old = it != memories.end() && !Expired(it->second, Now(), conf.memoryDays) ? it->second : Memory();
+        noted = Note(old, key, detail, Now());
+        if (noted.events == old.events)
+            return;  // an unknown key, or an empty or banned detail
+        memories[pair] = noted;
+    }
+    SaveMemory(pair, noted);
 }
 
 void OnCondense(Ask const& ask, Done const& d, Conf const& c)
@@ -975,7 +1003,11 @@ public:
 
     void OnAfterConfigLoad(bool /*reload*/) override { Apply(ReadConf()); }
 
-    void OnStartup() override { CoaLive::RegisterMindHandler(&OnMindWhisper); }
+    void OnStartup() override
+    {
+        CoaLive::RegisterMindHandler(CoaLive::MindHandler(&OnMindLine));
+        CoaLive::RegisterMindEventSink(&OnMindEvent);
+    }
 
     void OnUpdate(uint32 /*diff*/) override { Update(); }
 
