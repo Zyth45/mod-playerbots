@@ -107,13 +107,25 @@ namespace
         bg->SendPacketToAll(&data);
     }
 
-    void Countdown(Battleground* bg, ArenaReadyState& state)
+    // Issue #3: StatesLock is held for every read and write of an arena's state, and only for that. The update runs
+    // on the world thread and the pylon gossip on the arena's map thread: what they decide under the lock is written
+    // here, and done on the core (packets, pylons) after it.
+    struct ArenaReadyWork
+    {
+        std::vector<std::pair<std::string, ChatMsg>> announces;
+        std::vector<ObjectGuid> despawn;
+        bool spawn = false;
+        int32 startIn = 0;  // > 0: every combatant is ready, the gates open in that many ms
+        uint32 expected = 0;
+    };
+
+    void Countdown(Battleground* bg, ArenaReadyState& state, ArenaReadyWork& work)
     {
         int32 const left = (bg->GetStartDelayTime() + IN_MILLISECONDS - 1) / IN_MILLISECONDS;
         if (left < 1 || left > 5 || left == state.lastCount)
             return;
         state.lastCount = left;
-        Announce(bg, std::to_string(left), CHAT_MSG_RAID_WARNING);
+        work.announces.emplace_back(std::to_string(left), CHAT_MSG_RAID_WARNING);
     }
 
     uint32 Expected(Battleground* bg) { return uint32(bg->GetArenaType()) * 2; }
@@ -127,24 +139,24 @@ namespace
         return count;
     }
 
-    void Despawn(Battleground* bg, ArenaReadyState& state)
+    void Despawn(Battleground* bg, std::vector<ObjectGuid> const& pylons)
     {
         if (BattlegroundMap* map = bg->FindBgMap())
-            for (ObjectGuid const& guid : state.pylons)
+            for (ObjectGuid const& guid : pylons)
                 if (GameObject* go = map->GetGameObject(guid))
                 {
                     go->SetRespawnTime(0);
                     go->Delete();
                 }
-        state.pylons.clear();
     }
 
-    void SpawnPylons(Battleground* bg, ArenaReadyState& state)
+    // Called without StatesLock: the caller stores the pylons' guids under it.
+    std::vector<ObjectGuid> SpawnPylons(Battleground* bg)
     {
+        std::vector<ObjectGuid> pylons;
         BattlegroundMap* map = bg->FindBgMap();
         if (!map)
-            return;
-        state.spawned = true;
+            return pylons;
         uint32 const display = PylonDisplay();
         Position const* starts[2] = { bg->GetTeamStartPosition(TEAM_ALLIANCE), bg->GetTeamStartPosition(TEAM_HORDE) };
         KnownSpot const* nearest[2] = { nullptr, nullptr };
@@ -210,18 +222,20 @@ namespace
             go->SetObjectScale(PylonScale());
             go->SetUInt32Value(GAMEOBJECT_FACTION, 0);
             go->RemoveGameObjectFlag(GameObjectFlags(GO_FLAG_LOCKED | GO_FLAG_INTERACT_COND | GO_FLAG_NOT_SELECTABLE));
-            state.pylons.push_back(go->GetGUID());
+            pylons.push_back(go->GetGUID());
         }
+        return pylons;
     }
 
-    void Evaluate(Battleground* bg, ArenaReadyState& state)
+    void Evaluate(Battleground* bg, ArenaReadyState& state, ArenaReadyWork& work)
     {
         uint32 const expected = Expected(bg);
         uint32 const ready = ReadyPresent(bg, state);
         if (ready != state.announced)
         {
             state.announced = ready;
-            Announce(bg, "Players Ready: " + std::to_string(ready) + "/" + std::to_string(expected));
+            work.announces.emplace_back("Players Ready: " + std::to_string(ready) + "/" + std::to_string(expected),
+                                        CHAT_MSG_RAID_BOSS_EMOTE);
         }
         if (state.shortened || !expected || ready < expected || bg->GetPlayersSize() < expected)
             return;
@@ -229,12 +243,25 @@ namespace
         int32 const countdown = CountdownMs();
         if (bg->GetStartDelayTime() <= countdown)
             return;
-        bg->SetStartDelayTime(countdown);
+        work.startIn = countdown;
+        work.expected = expected;
+    }
+
+    // After StatesLock.
+    void Apply(Battleground* bg, ArenaReadyWork const& work)
+    {
+        if (!work.despawn.empty())
+            Despawn(bg, work.despawn);
+        for (auto const& [text, type] : work.announces)
+            Announce(bg, text, type);
+        if (work.startIn <= 0)
+            return;
+        bg->SetStartDelayTime(work.startIn);
         bg->AddStartingEventFlag(BG_STARTING_EVENT_1 | BG_STARTING_EVENT_2 | BG_STARTING_EVENT_3);
-        Announce(bg, "Prepare for Battle! Arena will start in " + std::to_string(countdown / IN_MILLISECONDS) +
+        Announce(bg, "Prepare for Battle! Arena will start in " + std::to_string(work.startIn / IN_MILLISECONDS) +
                          " Seconds!");
         LOG_INFO("playerbots.coa", "coa arena ready: arena {} all {} ready, start in {} s", bg->GetInstanceID(),
-                 expected, countdown / IN_MILLISECONDS);
+                 work.expected, work.startIn / IN_MILLISECONDS);
     }
 }
 
@@ -255,12 +282,7 @@ public:
         if (!bg || !bg->isArena())
             return;
 
-        // The lock covers the map only: the pylons, the resurrections and the packets are sent after it (issue #3: a
-        // lock held while calling into the core). An arena's entry is only used by that arena's own update and its
-        // players' gossip, on its map, and the map's elements keep their address when another arena is added.
-        ArenaReadyState* entry = nullptr;
-        ArenaReadyState ended;
-        bool over = false;
+        ArenaReadyWork work;
         {
             std::lock_guard<std::mutex> lock(StatesLock);
             auto found = States.find(bg->GetInstanceID());
@@ -268,31 +290,45 @@ public:
             {
                 if (found == States.end())
                     return;
-                ended = std::move(found->second);
+                work.despawn = std::move(found->second.pylons);
                 States.erase(found);
-                over = true;
             }
             else if (Enabled() && bg->GetPlayersSize())
-                entry = &States[bg->GetInstanceID()];
+            {
+                ArenaReadyState& state = found != States.end() ? found->second : States[bg->GetInstanceID()];
+                state.tick += diff;
+                if (state.tick < 1000)
+                    return;
+                state.tick = 0;
+                if (!state.spawned && bg->FindBgMap())
+                    state.spawned = work.spawn = true;
+                Countdown(bg, state, work);
+            }
+            else
+                return;
         }
-        if (over)
+        if (bg->GetStatus() != STATUS_WAIT_JOIN)
         {
-            Despawn(bg, ended);
+            Apply(bg, work);
             return;
         }
-        if (!entry)
-            return;
 
-        ArenaReadyState& state = *entry;
-        state.tick += diff;
-        if (state.tick < 1000)
-            return;
-        state.tick = 0;
-
-        if (!state.spawned)
-            SpawnPylons(bg, state);
-
-        Countdown(bg, state);
+        if (work.spawn)
+        {
+            std::vector<ObjectGuid> pylons = SpawnPylons(bg);
+            bool kept = false;
+            {
+                std::lock_guard<std::mutex> lock(StatesLock);
+                auto found = States.find(bg->GetInstanceID());
+                if (found != States.end())
+                {
+                    found->second.pylons.insert(found->second.pylons.end(), pylons.begin(), pylons.end());
+                    kept = true;
+                }
+            }
+            if (!kept)
+                Despawn(bg, pylons);
+        }
 
         uint32 const now = GameTime::GetGameTimeMS().count();
         // Nobody should be dead before the gates open: a combatant who arrives dead or falls in the starting
@@ -306,24 +342,33 @@ public:
                 player->ResurrectPlayer(1.0f);
                 player->SpawnCorpseBones();
             }
-        for (auto const& [guid, player] : bg->GetPlayers())
-        {
-            if (state.ready.count(guid) || !player || !player->IsInWorld() || !player->IsAlive())
-                continue;
-            auto arrived = state.arrival.find(guid);
-            if (arrived == state.arrival.end())
-                arrived = state.arrival.emplace(guid, now).first;
-            int32 const elapsed = int32(now - arrived->second);
-            bool const settled = elapsed >= BotSettleMs();
-            bool const overdue = elapsed >= BotSettleMs() + 12 * IN_MILLISECONDS;
-            if (!settled)
-                continue;
-            if (!GET_PLAYERBOT_AI(player) || player->IsBeingTeleported() || (!overdue && player->IsNonMeleeSpellCast(false)))
-                continue;
-            state.ready.insert(guid);
-        }
 
-        Evaluate(bg, state);
+        {
+            std::lock_guard<std::mutex> lock(StatesLock);
+            auto found = States.find(bg->GetInstanceID());
+            if (found == States.end())
+                return;
+            ArenaReadyState& state = found->second;
+            for (auto const& [guid, player] : bg->GetPlayers())
+            {
+                if (state.ready.count(guid) || !player || !player->IsInWorld() || !player->IsAlive())
+                    continue;
+                auto arrived = state.arrival.find(guid);
+                if (arrived == state.arrival.end())
+                    arrived = state.arrival.emplace(guid, now).first;
+                int32 const elapsed = int32(now - arrived->second);
+                bool const settled = elapsed >= BotSettleMs();
+                bool const overdue = elapsed >= BotSettleMs() + 12 * IN_MILLISECONDS;
+                if (!settled)
+                    continue;
+                if (!GET_PLAYERBOT_AI(player) || player->IsBeingTeleported() ||
+                    (!overdue && player->IsNonMeleeSpellCast(false)))
+                    continue;
+                state.ready.insert(guid);
+            }
+            Evaluate(bg, state, work);
+        }
+        Apply(bg, work);
     }
 
     void OnBattlegroundAddPlayer(Battleground* bg, Player* player) override
@@ -400,24 +445,26 @@ public:
         if (!bg || !bg->isArena() || bg->GetStatus() != STATUS_WAIT_JOIN)
             return false;
 
-        ArenaReadyState* entry = nullptr;
+        ArenaReadyWork work;
+        bool already = false;
         {
             std::lock_guard<std::mutex> lock(StatesLock);
             auto found = States.find(bg->GetInstanceID());
             if (found == States.end())
                 return false;
-            entry = &found->second;
+            ArenaReadyState& state = found->second;
+            if (std::find(state.pylons.begin(), state.pylons.end(), go->GetGUID()) == state.pylons.end())
+                return false;
+            already = !state.ready.insert(player->GetGUID()).second;
+            if (!already)
+                Evaluate(bg, state, work);
         }
-        ArenaReadyState& state = *entry;
-        if (std::find(state.pylons.begin(), state.pylons.end(), go->GetGUID()) == state.pylons.end())
-            return false;
-
-        if (!state.ready.insert(player->GetGUID()).second)
+        if (already)
         {
             ChatHandler(player->GetSession()).SendSysMessage("You are already ready.");
             return true;
         }
-        Evaluate(bg, state);
+        Apply(bg, work);
         return true;
     }
 };
