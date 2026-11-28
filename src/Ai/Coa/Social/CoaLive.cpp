@@ -107,6 +107,14 @@
 
 using namespace CoaLive;
 
+// IA MIND+ (L2/L4): defined in namespace CoaLive below, called from the scripts of the anonymous namespace.
+namespace CoaLive
+{
+bool HearMindLine(Player* player, std::string const& msg, Group* group);
+void GreetPassings();
+void GiveMindEvents();
+}  // namespace CoaLive
+
 namespace
 {
 constexpr uint32 SCAN_MS = 5000;        // how often a bot looks around
@@ -466,7 +474,6 @@ MindEventSink mindEventSink;  // IA MIND+: the moments noted by the code, under 
 std::atomic<std::thread::id> worldThread{};  // CoA Live's update thread, set at its first update
 CoaLiveMindRules::Floor mindFloor;  // IA MIND+: the bot that has the floor with each player, under liveLock
 CoaLiveMindRules::Pace mindPace;    // IA MIND+: one model answer per player's party lines, under liveLock
-bool HearMindLine(Player* player, std::string const& msg, Group* group);
 MindGreeter mindGreeter;  // IA MIND+ L4, under liveLock
 struct Passing
 {
@@ -474,8 +481,6 @@ struct Passing
 };
 std::vector<Passing> passings;  // IA MIND+ L4: noted on the bots' map threads, greeted on the world thread (liveLock)
 constexpr size_t PASSINGS_MAX = 200;
-void GreetPassings();
-void GiveMindEvents();
 
 // The Trade channel of the CoA client: ChatChannels.dbc id 4, named "Trade" (id 2 is "Newcomers" there, not the
 // "Trade - City" of the stock client, so the stock Trade code never reached the players' /4). World thread.
@@ -2625,7 +2630,7 @@ public:
         // "heal please", "cc please", "taunt please" in /say, by a real player of a group (CoaQuickAsk).
         if (player && type == CHAT_MSG_SAY && player->GetGroup() && IsRealPlayer(player))
             CoaQuickAsk::HearChat(player, msg, CoaQuickAsk::Origin::Say, nullptr);
-        bool const mind = player && type == CHAT_MSG_SAY && HearMindLine(player, msg, nullptr);
+        bool const mind = player && type == CHAT_MSG_SAY && CoaLive::HearMindLine(player, msg, nullptr);
         if (!mind && GreetRepliesOn() && player && type == CHAT_MSG_SAY &&
             IsRealPlayer(player))
             HearGreeting(player, msg, GREET_SAY, std::string());
@@ -2684,7 +2689,7 @@ public:
     {
         if (LootNeedAskOn() && player && group && IsRealPlayer(player))
             HearLootAnswer(player, msg, nullptr);
-        bool const mind = player && group && HearMindLine(player, msg, group);
+        bool const mind = player && group && CoaLive::HearMindLine(player, msg, group);
         if (!mind && GreetRepliesOn() && player && group && IsRealPlayer(player))
             HearGreeting(player, msg, GREET_PARTY, std::string());
         // "heal please", "cc please", "taunt please" (CoaQuickAsk).
@@ -2836,8 +2841,8 @@ public:
         if (worldThread.load(std::memory_order_relaxed) != std::this_thread::get_id())
             worldThread.store(std::this_thread::get_id(), std::memory_order_relaxed);
         CoaWorldFile::Tick(GameTime::GetGameTimeMS().count());  // world.json, only while the dashboard watches
-        GiveMindEvents();
-        GreetPassings();
+        CoaLive::GiveMindEvents();
+        CoaLive::GreetPassings();
         CountOnlineRandomBots(GameTime::GetGameTimeMS().count());
         PurgePvpStats(GameTime::GetGameTimeMS().count());
         CoaCatchUp::Tick(GameTime::GetGameTimeMS().count());  // the human front of a new living realm
