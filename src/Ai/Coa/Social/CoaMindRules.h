@@ -1,0 +1,708 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
+// IA MIND+ (CoA 3.4): the rules of a bot's line written by a local language model, with no game type in them, so that
+// tests/coa_mind_rules.cpp checks them alone. The reference is mind/mind.py (D:\CoA-IALLM): the same sheet, memory and
+// filter, case for case (tests/coa_mind_cases.inc is generated from it, CoaMindTexts.h too).
+//
+// What lives here: a small JSON reader and writer, the output filter (Clean), the bot's sheet and memory as text, the
+// /api/chat request bodies, and the memory merge. The network and the game are in CoaMind.cpp.
+
+#ifndef PLAYERBOTS_COAMINDRULES_H
+#define PLAYERBOTS_COAMINDRULES_H
+
+#include "CoaMindTexts.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace CoaMind
+{
+// ------------------------------------------------------------------ UTF-8
+
+inline std::vector<uint32_t> Decode(std::string const& s)
+{
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < s.size();)
+    {
+        unsigned char const c = static_cast<unsigned char>(s[i]);
+        uint32_t cp = c;
+        size_t n = 1;
+        if (c >= 0xF0)
+            cp = c & 0x07, n = 4;
+        else if (c >= 0xE0)
+            cp = c & 0x0F, n = 3;
+        else if (c >= 0xC0)
+            cp = c & 0x1F, n = 2;
+        if (i + n > s.size())
+            n = 1, cp = 0xFFFD;
+        for (size_t k = 1; k < n; ++k)
+            cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
+        out.push_back(cp);
+        i += n;
+    }
+    return out;
+}
+
+inline void Append(std::string& out, uint32_t cp)
+{
+    if (cp < 0x80)
+        out += static_cast<char>(cp);
+    else if (cp < 0x800)
+        out += static_cast<char>(0xC0 | (cp >> 6)), out += static_cast<char>(0x80 | (cp & 0x3F));
+    else if (cp < 0x10000)
+        out += static_cast<char>(0xE0 | (cp >> 12)), out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F)),
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+    else
+        out += static_cast<char>(0xF0 | (cp >> 18)), out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F)),
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F)), out += static_cast<char>(0x80 | (cp & 0x3F));
+}
+
+inline std::string Encode(std::vector<uint32_t> const& cps, size_t from = 0, size_t to = std::string::npos)
+{
+    std::string out;
+    for (size_t i = from; i < cps.size() && i < to; ++i)
+        Append(out, cps[i]);
+    return out;
+}
+
+// The first `n` code points (Python's s[:n]).
+inline std::string Head(std::string const& s, size_t n) { return Encode(Decode(s), 0, n); }
+
+// ------------------------------------------------------------------ JSON (only what our two answers use)
+
+struct JValue
+{
+    enum Kind { Null, Str, Arr, Obj, Other } kind = Null;
+    std::string str;
+    std::vector<JValue> arr;
+    std::map<std::string, JValue> obj;
+};
+
+class JReader
+{
+public:
+    explicit JReader(std::string const& s) : s_(s) {}
+    bool Parse(JValue& v)
+    {
+        if (!Value(v, 0))
+            return false;
+        Ws();
+        return i_ == s_.size();
+    }
+
+private:
+    void Ws()
+    {
+        while (i_ < s_.size() && (s_[i_] == ' ' || s_[i_] == '\t' || s_[i_] == '\n' || s_[i_] == '\r'))
+            ++i_;
+    }
+    bool Hex4(uint32_t& v)
+    {
+        if (i_ + 4 > s_.size())
+            return false;
+        v = 0;
+        for (int k = 0; k < 4; ++k)
+        {
+            char const c = s_[i_++];
+            v <<= 4;
+            if (c >= '0' && c <= '9')
+                v |= uint32_t(c - '0');
+            else if (c >= 'a' && c <= 'f')
+                v |= uint32_t(c - 'a' + 10);
+            else if (c >= 'A' && c <= 'F')
+                v |= uint32_t(c - 'A' + 10);
+            else
+                return false;
+        }
+        return true;
+    }
+    bool String(std::string& out)
+    {
+        if (i_ >= s_.size() || s_[i_] != '"')
+            return false;
+        ++i_;
+        while (i_ < s_.size())
+        {
+            char const c = s_[i_++];
+            if (c == '"')
+                return true;
+            if (c != '\\')
+            {
+                out += c;
+                continue;
+            }
+            if (i_ >= s_.size())
+                return false;
+            char const e = s_[i_++];
+            switch (e)
+            {
+                case '"': out += '"'; break;
+                case '\\': out += '\\'; break;
+                case '/': out += '/'; break;
+                case 'b': out += '\b'; break;
+                case 'f': out += '\f'; break;
+                case 'n': out += '\n'; break;
+                case 'r': out += '\r'; break;
+                case 't': out += '\t'; break;
+                case 'u':
+                {
+                    uint32_t cp;
+                    if (!Hex4(cp))
+                        return false;
+                    if (cp >= 0xD800 && cp <= 0xDBFF && i_ + 1 < s_.size() && s_[i_] == '\\' && s_[i_ + 1] == 'u')
+                    {
+                        i_ += 2;
+                        uint32_t lo;
+                        if (!Hex4(lo))
+                            return false;
+                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                    }
+                    Append(out, cp);
+                    break;
+                }
+                default: return false;
+            }
+        }
+        return false;
+    }
+    bool Value(JValue& v, int depth)
+    {
+        if (depth > 16)
+            return false;
+        Ws();
+        if (i_ >= s_.size())
+            return false;
+        char const c = s_[i_];
+        if (c == '"')
+            return v.kind = JValue::Str, String(v.str);
+        if (c == '[')
+        {
+            v.kind = JValue::Arr;
+            ++i_;
+            Ws();
+            if (i_ < s_.size() && s_[i_] == ']')
+                return ++i_, true;
+            for (;;)
+            {
+                v.arr.emplace_back();
+                if (!Value(v.arr.back(), depth + 1))
+                    return false;
+                Ws();
+                if (i_ < s_.size() && s_[i_] == ',')
+                {
+                    ++i_;
+                    continue;
+                }
+                if (i_ < s_.size() && s_[i_] == ']')
+                    return ++i_, true;
+                return false;
+            }
+        }
+        if (c == '{')
+        {
+            v.kind = JValue::Obj;
+            ++i_;
+            Ws();
+            if (i_ < s_.size() && s_[i_] == '}')
+                return ++i_, true;
+            for (;;)
+            {
+                Ws();
+                std::string key;
+                if (!String(key))
+                    return false;
+                Ws();
+                if (i_ >= s_.size() || s_[i_] != ':')
+                    return false;
+                ++i_;
+                JValue item;
+                if (!Value(item, depth + 1))
+                    return false;
+                v.obj[key] = std::move(item);
+                Ws();
+                if (i_ < s_.size() && s_[i_] == ',')
+                {
+                    ++i_;
+                    continue;
+                }
+                if (i_ < s_.size() && s_[i_] == '}')
+                    return ++i_, true;
+                return false;
+            }
+        }
+        // number, true, false, null: skipped, kind Other or Null
+        size_t const start = i_;
+        while (i_ < s_.size() && std::strchr("+-.0123456789eEtruefalsn", s_[i_]))
+            ++i_;
+        if (i_ == start)
+            return false;
+        v.kind = s_.compare(start, 4, "null") == 0 ? JValue::Null : JValue::Other;
+        return true;
+    }
+
+    std::string const& s_;
+    size_t i_ = 0;
+};
+
+inline bool ParseJson(std::string const& s, JValue& v) { return JReader(s).Parse(v); }
+
+inline std::string Quote(std::string const& s)
+{
+    std::string out = "\"";
+    for (unsigned char c : s)
+    {
+        switch (c)
+        {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20)
+                {
+                    char buf[8];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                    out += buf;
+                }
+                else
+                    out += static_cast<char>(c);
+        }
+    }
+    return out + "\"";
+}
+
+// ------------------------------------------------------------------ filter (mind.py: mots, interdit, typo, nettoyer)
+
+inline std::vector<std::string> Words(std::string const& s)
+{
+    std::vector<std::string> out;
+    std::string cur;
+    for (unsigned char c : s)
+    {
+        if (c >= 'A' && c <= 'Z')
+            cur += static_cast<char>(c - 'A' + 'a');
+        else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80)
+            cur += static_cast<char>(c);
+        else if (!cur.empty())
+            out.push_back(std::move(cur)), cur.clear();
+    }
+    if (!cur.empty())
+        out.push_back(std::move(cur));
+    return out;
+}
+
+inline bool Banned(std::string const& s)
+{
+    std::vector<std::string> const w = Words(s);
+    for (size_t i = 0; i < w.size(); ++i)
+    {
+        for (char const* b : CoaMindTexts::BannedWords)
+            if (w[i] == b)
+                return true;
+        if (w[i] == "ai" && (i == 0 || w[i - 1] != "j"))
+            return true;
+        for (char const* p : CoaMindTexts::BannedPhrases)
+        {
+            std::vector<std::string> const e = Words(p);
+            if (i + e.size() <= w.size() && std::equal(e.begin(), e.end(), w.begin() + i))
+                return true;
+        }
+    }
+    std::string low = s;
+    for (char& c : low)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    for (char const* d : CoaMindTexts::BannedDomains)
+        if (low.find(d) != std::string::npos)
+            return true;
+    return false;
+}
+
+inline bool Symbol(uint32_t o)
+{
+    return (o < 0x20 && o != 9 && o != 10 && o != 13) || (o >= 0x2190 && o <= 0x2BFF) || (o >= 0x1F000 && o <= 0x1FAFF) ||
+           o == 0xFE0F || o == 0x200D;
+}
+
+inline std::string Typo(std::string const& s)
+{
+    std::string out;
+    for (uint32_t cp : Decode(s))
+    {
+        if (Symbol(cp))
+            continue;
+        std::string one;
+        Append(one, cp);
+        bool replaced = false;
+        for (auto const& t : CoaMindTexts::Typos)
+            if (one == t.from)
+            {
+                out += t.to;
+                replaced = true;
+                break;
+            }
+        if (!replaced)
+            out += one;
+    }
+    return out;
+}
+
+inline bool Space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
+
+// Python's " ".join(s.split()) for ASCII white space.
+inline std::string Squeeze(std::string const& s)
+{
+    std::string out;
+    bool gap = false;
+    for (char c : s)
+    {
+        if (Space(c))
+        {
+            gap = !out.empty();
+            continue;
+        }
+        if (gap)
+            out += ' ';
+        gap = false;
+        out += c;
+    }
+    return out;
+}
+
+inline std::string StripChars(std::string s, char const* set)
+{
+    size_t a = 0, b = s.size();
+    while (a < b && std::strchr(set, s[a]))
+        ++a;
+    while (b > a && std::strchr(set, s[b - 1]))
+        --b;
+    return s.substr(a, b - a);
+}
+
+inline bool OneOf(std::string const& v, char const* const* list, size_t n)
+{
+    for (size_t i = 0; i < n; ++i)
+        if (v == list[i])
+            return true;
+    return false;
+}
+
+struct Reply
+{
+    bool ok = false;
+    std::string say, emote, action, reason;
+};
+
+// The model's raw answer -> a line we may say, or the reason it was refused (json, vide, markdown, interdit, long).
+inline Reply Clean(std::string const& raw)
+{
+    Reply r;
+    JValue v;
+    if (!ParseJson(raw, v) || v.kind != JValue::Obj || !v.obj.count("say") || v.obj["say"].kind != JValue::Str)
+        return r.reason = "json", r;
+    std::string say = Typo(v.obj["say"].str);
+    if (StripChars(say, " \t\r\v\f\n").find('\n') != std::string::npos)
+        return r.reason = "markdown", r;
+    say = Squeeze(say);
+    say = StripChars(StripChars(StripChars(StripChars(say, "\""), " \t"), "*"), " \t");
+    if (say.empty())
+        return r.reason = "vide", r;
+    if (say.find_first_of("*_#`|") != std::string::npos ||
+        (say.size() > 2 && (say[0] == '-' || (say[0] >= '0' && say[0] <= '9')) && (say[1] == '.' || say[1] == ')') && say[2] == ' '))
+        return r.reason = "markdown", r;
+    if (Banned(say))
+        return r.reason = "interdit", r;
+    std::vector<uint32_t> const cps = Decode(say);
+    if (cps.size() > CoaMindTexts::MaxSay)
+    {
+        std::vector<uint32_t> cut(cps.begin(), cps.begin() + CoaMindTexts::MaxSay);
+        cut.push_back(' ');
+        long end = -1;
+        for (size_t i = 0; i + 1 < cut.size(); ++i)
+            if ((cut[i] == '.' || cut[i] == '!' || cut[i] == '?') && cut[i + 1] == ' ')
+                end = long(i);
+        if (end + 1 < 20)
+            return r.reason = "long", r;
+        say = Encode(cut, 0, size_t(end + 1));
+    }
+    std::string const emote = v.obj.count("emote") && v.obj["emote"].kind == JValue::Str ? v.obj["emote"].str : "";
+    std::string const action = v.obj.count("action") && v.obj["action"].kind == JValue::Str ? v.obj["action"].str : "";
+    r.ok = true;
+    r.reason = "ok";
+    r.say = say;
+    r.emote = OneOf(emote, CoaMindTexts::Emotes, sizeof(CoaMindTexts::Emotes) / sizeof(char const*)) ? emote : "";
+    r.action = OneOf(action, CoaMindTexts::Actions, sizeof(CoaMindTexts::Actions) / sizeof(char const*)) ? action : "";
+    return r;
+}
+
+// ------------------------------------------------------------------ the bot's sheet and memory (mind.py: fiche, souvenir)
+
+struct Sheet
+{
+    std::string name, gender, race, cls, guild, zone, subzone, doing, voice, style;
+    uint32_t level = 1;
+    bool free = false;
+    char archetype = 'w';
+    std::vector<std::string> facts;
+    std::string playerName, playerRace, playerClass;
+    uint32_t playerLevel = 1;
+    bool playerGroup = false, playerGuild = false;
+};
+
+inline std::string Join(std::vector<std::string> const& v, char const* sep)
+{
+    std::string out;
+    for (size_t i = 0; i < v.size(); ++i)
+        out += (i ? sep : "") + v[i];
+    return out;
+}
+
+inline std::string SheetText(Sheet const& b, bool fr)
+{
+    std::vector<std::string> L;
+    std::vector<std::string> who;
+    for (std::string const* x : {&b.gender, &b.race, &b.cls})
+        if (!x->empty())
+            who.push_back(*x);
+    L.push_back(std::string(fr ? "Ta fiche : " : "Your sheet: ") + b.name + ", " + Join(who, " ") + ", " +
+                (fr ? "niveau " : "level ") + std::to_string(b.level) + ".");
+    if (!b.guild.empty())
+        L.push_back(std::string(fr ? "Guilde : " : "Guild: ") + b.guild + ".");
+    L.push_back(std::string(fr ? "Tu es \xc3\xa0 : " : "You are in: ") + b.zone + (b.subzone.empty() ? "" : ", " + b.subzone) + ".");
+    if (!b.doing.empty())
+        L.push_back(std::string(fr ? "Tu es en train de : " : "Right now you are: ") + b.doing + ".");
+    L.push_back(std::string(fr ? "Libre pour grouper : " : "Free to group: ") + (b.free ? (fr ? "oui" : "yes") : (fr ? "non" : "no")) + ".");
+    std::string perso;
+    for (auto const& a : CoaMindTexts::Archetypes)
+        if (a.code == b.archetype)
+            perso = fr ? a.fr : a.en;
+    if (perso.empty())
+        for (auto const& a : CoaMindTexts::Archetypes)
+            if (a.code == 'w')
+                perso = fr ? a.fr : a.en;
+    if (!b.voice.empty())
+        perso += "; " + b.voice;
+    L.push_back(std::string(fr ? "Personnalit\xc3\xa9 : " : "Personality: ") + perso + ".");
+    if (!b.style.empty())
+        L.push_back(std::string(fr ? "Style d'\xc3\xa9" "criture : " : "Writing style: ") + b.style + ".");
+    if (!b.facts.empty())
+        L.push_back(std::string(fr ? "Ce que tu sais du monde : " : "What you know about the world: ") + Join(b.facts, "; ") + ".");
+    std::vector<std::string> rel;
+    if (b.playerGroup)
+        rel.push_back(fr ? "dans ton groupe" : "in your group");
+    if (b.playerGuild)
+        rel.push_back(fr ? "dans ta guilde" : "in your guild");
+    L.push_back(std::string(fr ? "Tu parles avec " : "You are talking with ") + b.playerName + ", " + b.playerRace + " " +
+                b.playerClass + " " + (fr ? "niveau " : "level ") + std::to_string(b.playerLevel) +
+                (rel.empty() ? "" : ", " + Join(rel, ", ")) + ".");
+    return Join(L, "\n");
+}
+
+struct Memory
+{
+    bool known = false;
+    uint32_t met = 0;
+    int64_t last = 0;  // unix seconds
+    std::string summary;
+    std::vector<std::string> facts;
+};
+
+inline std::string MemoryText(Memory const& m, std::string const& player, bool fr, int64_t now)
+{
+    if (!m.known)
+        return fr ? "Tu n'as jamais parl\xc3\xa9 \xc3\xa0 " + player + " avant." : "You have never talked to " + player + " before.";
+    int64_t const days = (now - m.last) / 86400;  // now >= last: Python's // and C++'s / agree
+    std::string const when = days == 0 ? (fr ? "aujourd'hui" : "today")
+                                        : (fr ? "il y a " + std::to_string(days) + " jours" : std::to_string(days) + " days ago");
+    std::string s = fr ? "Tu connais " + player + " : vous avez parl\xc3\xa9 " + std::to_string(m.met) + " fois, la derni\xc3\xa8re " + when + "."
+                       : "You know " + player + ": you talked " + std::to_string(m.met) + " times, last " + when + ".";
+    if (!m.summary.empty())
+        s += std::string(fr ? " La derni\xc3\xa8re fois : " : " Last time: ") + m.summary;
+    if (!m.facts.empty())
+        s += std::string(fr ? " Ce que tu sais de lui ou d'elle : " : " What you know about them: ") + Join(m.facts, "; ") + ".";
+    return s;
+}
+
+inline bool Expired(Memory const& m, int64_t now) { return !m.known || now - m.last > int64_t(CoaMindTexts::MemoryDays) * 86400; }
+
+// mind.py fusionner: after a conversation; raw = the model's JSON, or empty when it failed (the date still moves).
+inline Memory Merge(Memory old, std::string const& raw, int64_t now)
+{
+    Memory m = std::move(old);
+    m.known = true;
+    ++m.met;
+    m.last = now;
+    JValue v;
+    if (raw.empty() || !ParseJson(raw, v) || v.kind != JValue::Obj)
+        return m;
+    if (v.obj.count("summary") && v.obj["summary"].kind == JValue::Str)
+    {
+        std::string const s = Squeeze(Typo(v.obj["summary"].str));
+        if (!s.empty() && !Banned(s))
+            m.summary = Head(s, 200);
+    }
+    if (v.obj.count("facts") && v.obj["facts"].kind == JValue::Arr)
+    {
+        std::vector<std::string> facts;
+        for (JValue const& f : v.obj["facts"].arr)
+        {
+            if (f.kind != JValue::Str)
+                continue;
+            std::string const t = Head(Squeeze(Typo(f.str)), 80);
+            if (!t.empty() && !Banned(t))
+                facts.push_back(t);
+        }
+        if (!facts.empty())
+        {
+            if (facts.size() > 5)
+                facts.resize(5);
+            m.facts = std::move(facts);
+        }
+    }
+    return m;
+}
+
+// ------------------------------------------------------------------ request bodies (mind.py: messages, demander)
+
+struct Turn
+{
+    bool player;
+    std::string text;
+};
+
+struct Options
+{
+    double temperature = 0.8;
+    uint32_t numPredict = 80;
+    uint32_t numCtx = 4096;
+};
+
+inline std::string ReplySchema()
+{
+    std::string e = "[\"\"";
+    for (char const* x : CoaMindTexts::Emotes)
+        e += ",\"" + std::string(x) + "\"";
+    std::string a = "[\"\"";
+    for (char const* x : CoaMindTexts::Actions)
+        a += ",\"" + std::string(x) + "\"";
+    return "{\"type\":\"object\",\"properties\":{\"say\":{\"type\":\"string\"},\"emote\":{\"type\":\"string\",\"enum\":" + e +
+           "]},\"action\":{\"type\":\"string\",\"enum\":" + a + "]}},\"required\":[\"say\",\"emote\",\"action\"]}";
+}
+
+inline std::string MemorySchema()
+{
+    return "{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\"},\"facts\":{\"type\":\"array\",\"items\":"
+           "{\"type\":\"string\"}}},\"required\":[\"summary\",\"facts\"]}";
+}
+
+inline std::string Body(std::string const& model, std::string const& messages, std::string const& schema, Options const& o)
+{
+    char opts[160];
+    std::snprintf(opts, sizeof(opts), "{\"temperature\":%.2f,\"top_p\":0.9,\"num_predict\":%u,\"num_ctx\":%u,\"repeat_penalty\":1.1}",
+                  o.temperature, o.numPredict, o.numCtx);
+    return "{\"model\":" + Quote(model) + ",\"messages\":" + messages + ",\"stream\":false,\"format\":" + schema +
+           ",\"think\":false,\"keep_alive\":\"30m\",\"options\":" + opts + "}";
+}
+
+inline std::string Msg(char const* role, std::string const& content)
+{
+    return "{\"role\":\"" + std::string(role) + "\",\"content\":" + Quote(content) + "}";
+}
+
+// The /api/chat body of one line: the FIXED preamble first (Ollama's prompt cache), then sheet + memory, the last
+// exchanges (12 turns at most) and the player's line.
+inline std::string ChatBody(std::string const& model, Sheet const& b, Memory const& m, std::vector<Turn> const& history,
+                            std::string const& line, bool fr, int64_t now, Options const& o = Options())
+{
+    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
+    msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
+    size_t const from = history.size() > 12 ? history.size() - 12 : 0;
+    for (size_t i = from; i < history.size(); ++i)
+        msgs += "," + (history[i].player ? Msg("user", history[i].text)
+                                          : Msg("assistant", "{\"say\": " + Quote(history[i].text) + ", \"emote\": \"\", \"action\": \"\"}"));
+    msgs += "," + Msg("user", line) + "]";
+    return Body(model, msgs, ReplySchema(), o);
+}
+
+inline std::string Replace(std::string s, std::string const& from, std::string const& to)
+{
+    for (size_t p = s.find(from); p != std::string::npos; p = s.find(from, p + to.size()))
+        s.replace(p, from.size(), to);
+    return s;
+}
+
+inline std::string CondenseBody(std::string const& model, std::string const& bot, std::string const& player,
+                                std::vector<Turn> const& history, Memory const& old, bool fr)
+{
+    // Python's str.format with {bot}, {player}, and {{ }} for braces.
+    std::string sys = Replace(Replace(fr ? CoaMindTexts::Condense_fr : CoaMindTexts::Condense_en, "{bot}", bot), "{player}", player);
+    sys = Replace(Replace(sys, "{{", "{"), "}}", "}");
+    std::vector<std::string> lines;
+    for (Turn const& t : history)
+        lines.push_back((t.player ? player : bot) + ": " + t.text);
+    std::string const before = old.facts.empty() ? "-" : Join(old.facts, "; ");
+    std::string msgs = "[" + Msg("system", sys) + "," + Msg("user", Join(lines, "\n") + "\n---\n" + before) + "]";
+    Options o;
+    o.temperature = 0.2;
+    o.numPredict = 160;
+    return Body(model, msgs, MemorySchema(), o);
+}
+
+// /api/chat's answer -> message.content, or empty.
+inline std::string Content(std::string const& response)
+{
+    JValue v;
+    if (!ParseJson(response, v) || v.kind != JValue::Obj || !v.obj.count("message"))
+        return "";
+    JValue& msg = v.obj["message"];
+    if (msg.kind != JValue::Obj || !msg.obj.count("content") || msg.obj["content"].kind != JValue::Str)
+        return "";
+    return msg.obj["content"].str;
+}
+
+// /api/tags -> model names (the dashboard and `.coamind status`).
+inline std::vector<std::string> Models(std::string const& response)
+{
+    std::vector<std::string> out;
+    JValue v;
+    if (!ParseJson(response, v) || v.kind != JValue::Obj || !v.obj.count("models") || v.obj["models"].kind != JValue::Arr)
+        return out;
+    for (JValue& m : v.obj["models"].arr)
+        if (m.kind == JValue::Obj && m.obj.count("name") && m.obj["name"].kind == JValue::Str)
+            out.push_back(m.obj["name"].str);
+    return out;
+}
+
+// Memory row <-> JSON array text (column `facts` / `events`).
+inline std::string ListJson(std::vector<std::string> const& v)
+{
+    std::string out = "[";
+    for (size_t i = 0; i < v.size(); ++i)
+        out += (i ? "," : "") + Quote(v[i]);
+    return out + "]";
+}
+
+inline std::vector<std::string> ListFromJson(std::string const& s)
+{
+    std::vector<std::string> out;
+    JValue v;
+    if (ParseJson(s, v) && v.kind == JValue::Arr)
+        for (JValue const& x : v.arr)
+            if (x.kind == JValue::Str)
+                out.push_back(x.str);
+    return out;
+}
+}  // namespace CoaMind
+
+#endif
