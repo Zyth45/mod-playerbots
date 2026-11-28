@@ -146,6 +146,19 @@ using MindEventSink =
 void RegisterMindEventSink(MindEventSink sink);
 // Notes a moment (AiPlayerbot.CoaMind.Events): any thread; CoA Live gives it to the sink at its next world update.
 void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail);
+// IA MIND+ L4 (Approach): a bot passing a real player it knows may greet them first. CoA Live asks the greeter
+// on the BOT'S MAP THREAD (the bot's own update, LookAround), with no CoA Live lock held, only when the greet pace
+// allows a greeting (one bot greets a player at a time, a bot greets the same player once an hour). The greeter
+// reads its own state and queues work; it calls nothing of CoA Live from there (MindSay comes later, from its
+// update on the world thread).
+enum class MindGreet : uint8
+{
+    None,   // not known: the bank's "greet_pass", as with CoaMind off
+    Bank,   // known: the bank's "greet_known" (with %player), else "greet_pass"
+    Taken   // known: CoaMind greets with MindSay(..., MindChannel::Say) once its model answers
+};
+using MindGreeter = std::function<MindGreet(Player* bot, Player* player)>;
+void RegisterMindGreeter(MindGreeter greeter);
 // True on the world thread (CoA Live's update thread).
 bool OnWorldThread();
 
