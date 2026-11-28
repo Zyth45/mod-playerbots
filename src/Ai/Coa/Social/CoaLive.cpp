@@ -3382,15 +3382,6 @@ void RegisterMindHandler(MindHandler handler)
     mindHandler = std::move(handler);
 }
 
-void RegisterMindHandler(WhisperHandler handler)
-{
-    if (!handler)
-        return RegisterMindHandler(MindHandler());
-    RegisterMindHandler(MindHandler(
-        [handler = std::move(handler)](Player* from, Player* to, std::string const& msg, std::string const& intent,
-                                       MindChannel ch) { return ch == MindChannel::Whisper && handler(from, to, msg, intent); }));
-}
-
 bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch)
 {
     if (!OnWorldThread() || !Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
@@ -3427,11 +3418,6 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
     if (ch != MindChannel::Party)
         CoaLiveMind::StartHold(bot, to);  // after liveLock: it asks the random bot manager
     return true;
-}
-
-bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote)
-{
-    return MindSay(bot, to, text, textEmote, MindChannel::Whisper);
 }
 
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel /*ch*/)

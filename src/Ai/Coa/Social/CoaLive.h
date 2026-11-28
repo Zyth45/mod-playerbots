@@ -146,9 +146,6 @@ using MindEventSink =
 void RegisterMindEventSink(MindEventSink sink);
 // Notes a moment (AiPlayerbot.CoaMind.Events): any thread; CoA Live gives it to the sink at its next world update.
 void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail);
-// Until CoaMind takes the channel: the whisper-only forms (a handler without the channel, MindSay on a whisper).
-void RegisterMindHandler(WhisperHandler handler);
-bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote);
 // True on the world thread (CoA Live's update thread).
 bool OnWorldThread();
 
