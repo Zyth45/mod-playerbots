@@ -1,0 +1,2 @@
+### Inscription and Jewelcrafting stay on realms capped above level 60
+Since 3.3.1 the bots have neither Inscription nor Jewelcrafting. That now holds only on a realm capped at level 60 or less, read from `MaxPlayerLevel` like the Classic gear and bag rules. A realm that goes past 60 has Outland and Northrend open, so both professions belong to its game: its bots keep them, the profession draw can give them, and gems, glyphs and jewelcrafted jewelry are made, learned and listed as before 3.3.1. Nothing changes on a level 60 realm.

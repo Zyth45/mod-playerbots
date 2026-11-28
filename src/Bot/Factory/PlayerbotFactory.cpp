@@ -3641,8 +3641,10 @@ void PlayerbotFactory::InitTradeSkills()
     std::vector<WeightedProfessionPair> professionPairs = professionRollType == ProfessionRollType::Class
                                                               ? GetClassProfessionPairs(bot)
                                                               : GetRandomProfessionPairs();
-    // CoA 3.3.1: no pair with a profession the bots no longer have (Inscription, Jewelcrafting).
-    CoaProfessionRules::DropRetired(professionPairs);
+    // CoA 3.3.1: no pair with a profession the bots no longer have (Inscription, Jewelcrafting), where the rule holds
+    // (a realm capped at 60 or less).
+    if (CoaEconomy::Professions::Active())
+        CoaProfessionRules::DropRetired(professionPairs);
 
     std::vector<uint16> knownPrimarySkills;
     for (uint32 tradeSkill : tradeSkills)

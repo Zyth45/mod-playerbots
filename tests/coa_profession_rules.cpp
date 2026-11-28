@@ -21,6 +21,11 @@ int main()
     assert(Retired(773) && Retired(755));
     assert(!Retired(333) && !Retired(186) && !Retired(164) && !Retired(202) && !Retired(182) && !Retired(171));
 
+    // The realm: the rule holds up to a level ceiling of 60; a realm that goes past it (Outland and Northrend open)
+    // keeps both professions.
+    assert(Applies(60) && Applies(58) && Applies(1));
+    assert(!Applies(61) && !Applies(70) && !Applies(80));
+
     // The draw: every pair that names one goes, the others keep their weight. Mining stays with Blacksmithing and
     // Engineering; Herbalism with Alchemy.
     std::vector<Pair> pairs = {{186, 164, 45}, {186, 202, 30}, {186, 755, 15}, {182, 171, 10}, {182, 773, 25},

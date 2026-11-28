@@ -22,7 +22,11 @@ struct ItemTemplate;
 //    run out.
 namespace CoaEconomy::Professions
 {
-// A primary profession the bots no longer have.
+// The rule holds on this realm: its level ceiling is 60 or less (CoaProfessionRules::Applies). On a realm that goes
+// past 60 nothing below retires anything: the bots keep both professions, the draw gives them, their items are listed.
+bool Active();
+
+// A primary profession the bots no longer have (none where the rule does not hold).
 bool Retired(uint32 skillId);
 
 // An item only a retired profession gives.
