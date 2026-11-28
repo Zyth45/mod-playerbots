@@ -6,6 +6,18 @@
 # sources move to modules-playerbots, which modules links publicly, so worldserver gets both libraries. A core that
 # already builds a modules-playerbots target is left as it is. Other compilers keep the stock layout.
 
+# Dungeon finder bot fill provider (src/Ai/Coa/World/CoaWorldLfgFillProvider.cpp): only on a core whose GlobalScript
+# has the HasLfgAutoFillProvider hook (Corfirean's coa-bots core, with mod-coa-content-scaling). It is set on modules
+# because the module's own library and the core's modules-part-N libraries take their definitions from there.
+set(_coa_pb_global_script "${CMAKE_SOURCE_DIR}/src/server/game/Scripting/ScriptDefines/GlobalScript.h")
+if (TARGET modules AND EXISTS "${_coa_pb_global_script}")
+  file(STRINGS "${_coa_pb_global_script}" _coa_pb_lfg_fill_hook REGEX "GLOBALHOOK_HAS_LFG_AUTO_FILL_PROVIDER")
+  if (_coa_pb_lfg_fill_hook)
+    target_compile_definitions(modules PRIVATE COA_CORE_HAS_LFG_AUTO_FILL_PROVIDER)
+    message(STATUS "mod-playerbots: the core has the dungeon finder fill provider hook, random bots answer it")
+  endif()
+endif()
+
 if (MSVC AND TARGET modules AND NOT TARGET modules-playerbots)
   get_target_property(_coa_pb_all modules SOURCES)
   set(_coa_pb_sources)

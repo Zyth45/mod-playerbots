@@ -32,6 +32,7 @@ void AddSC_coa_world_config_reload();
 void AddSC_coa_world_guild_ask();
 void AddSC_coa_world_chatter();
 void AddSC_coa_world_item_origin();
+void AddSC_coa_world_lfg_fill_provider();
 
 void AddCoaWorldScripts()
 {
@@ -59,4 +60,5 @@ void AddCoaWorldScripts()
     AddSC_coa_world_guild_ask();
     AddSC_coa_world_chatter();
     AddSC_coa_world_item_origin();
+    AddSC_coa_world_lfg_fill_provider();
 }

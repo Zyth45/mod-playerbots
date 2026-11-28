@@ -6,6 +6,7 @@
 
 #include "LfgActions.h"
 #include "CoaLfgRules.h"
+#include "CoaWorldLfgLevelRules.h"
 #include "AiFactory.h"
 #include "ItemVisitors.h"
 #include "LFGMgr.h"
@@ -148,10 +149,9 @@ bool LfgJoinAction::JoinLFG()
 
         auto const& botLevel = bot->GetLevel();
 
-        /*LFG_TYPE_RANDOM on classic is 15-58 so bot over level 25 will never queue*/
-        if ((dungeon->MinLevel && (botLevel < dungeon->MinLevel || botLevel > dungeon->MaxLevel)) ||
-            (botLevel > dungeon->MinLevel + 10 && dungeon->TypeID == LFG_TYPE_DUNGEON) ||
-            !RandomPlayerbotMgr::instance().IsNearLfgPlayerLevels(bot->GetTeamId(), dungeon->ID, botLevel))
+        if (!CoaWorldLfgLevelRules::BotLevelFits(
+                botLevel, dungeon->MinLevel, dungeon->MaxLevel, dungeon->TypeID == LFG_TYPE_DUNGEON,
+                RandomPlayerbotMgr::instance().NearLfgPlayerLevels(bot->GetTeamId(), dungeon->ID, botLevel)))
             continue;
 
         // The finder range comes from the DBC, the entrance checks dungeon_access_template: a bot below

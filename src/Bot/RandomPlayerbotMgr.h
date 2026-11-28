@@ -15,6 +15,7 @@
 #include <array>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -234,6 +235,8 @@ public:
     // A random dungeon spans the whole range of its dungeons: true when a bot of this level is within a few
     // levels of the real players of its team waiting for that dungeon (or when none waits for it).
     bool IsNearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level);
+    // Empty when no real player of that team waits for that dungeon.
+    std::optional<bool> NearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level);
     // A queued real player of this team still lacks a tank or a healer: damage dealers hold back.
     std::array<std::atomic<bool>, 2> LfgNeedTankOrHeal{};
     // 3.2.1: the same, role by role (CoaLfgRolePriority: a bot of the missing role queues first).
