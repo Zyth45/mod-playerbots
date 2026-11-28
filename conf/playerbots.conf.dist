@@ -4539,6 +4539,52 @@ AiPlayerbot.CoaLive.QuestFollowNotice = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.InviteFinderLevel = 1
 
+# CoA Mind, the game side (IA MIND+, 3.4). These keys act only with AiPlayerbot.CoaMind.Enable = 1 (the CoA Mind
+# block, with your own Ollama): turning CoaMind on gives the whole system, each part can be turned off here.
+
+#    AiPlayerbot.CoaMind.Group
+#        Description: Besides whispers, a bot answers your party or raid line and your /say when you target it. In a
+#                     party, one bot answers: the one you name, or the one you were talking to, or, for a line to the
+#                     whole group (a question, a hello), one bot of the group.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Group = 1
+
+#    AiPlayerbot.CoaMind.FloorSeconds
+#        Description: The bot that answered you keeps the floor this long after its last line: no other bot answers
+#                     you with the model meanwhile.
+#        Default:     60 (10 to 600)
+AiPlayerbot.CoaMind.FloorSeconds = 60
+
+#    AiPlayerbot.CoaMind.PartyPaceSeconds
+#        Description: At most one model answer to your party lines in this time; the others are left to the bank.
+#        Default:     10 (0 to 120; 0: no limit)
+AiPlayerbot.CoaMind.PartyPaceSeconds = 10
+
+#    AiPlayerbot.CoaMind.Hold
+#        Description: A random bot you talk with (not one of your group) stops, faces you and waits while you talk,
+#                     until AiPlayerbot.CoaMind.HoldSeconds after its last line. Never in combat; it leaves when you
+#                     walk away or when its own plans call it.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Hold = 1
+
+#    AiPlayerbot.CoaMind.HoldSeconds
+#        Description: How long the bot waits by you after its last line.
+#        Default:     60 (0 to 300)
+AiPlayerbot.CoaMind.HoldSeconds = 60
+
+#    AiPlayerbot.CoaMind.Actions
+#        Description: The bot does what it says, through the usual paths only: it invites you (the same test as its
+#                     "sure, invite me"), and a bot of your group follows or waits (as if you typed the command, with
+#                     the same rights). The model only proposes; the code checks.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Actions = 1
+
+#    AiPlayerbot.CoaMind.Events
+#        Description: The bot remembers moments you lived together, noted by the game with no model call: a dungeon
+#                     done together, a resurrection, a duel, an order delivered.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Events = 1
+
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
 #

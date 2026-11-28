@@ -135,6 +135,14 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveLootNeedRecipe = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.LootNeedRecipe", true, false);
     coaLiveInviteFinderLevel = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.InviteFinderLevel", true, false);
     coaLiveQuestFollowNotice = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestFollowNotice", true, false);
+    coaMindGroup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Group", true, false);
+    coaMindHold = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Hold", true, false);
+    coaMindActions = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Actions", true, false);
+    coaMindEvents = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Events", true, false);
+    coaMindFloorSeconds = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.FloorSeconds", 60, false), 10, 600);
+    coaMindHoldSeconds = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.HoldSeconds", 60, false), 0, 300);
+    coaMindPartyPaceSeconds =
+        std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.PartyPaceSeconds", 10, false), 0, 120);
     coaLivePvpStatsKeepDays = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.PvpStatsKeepDays", 30, false);
     coaLiveCitySquares = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.City.Squares", true, false);
     coaLiveCitySquareMaxBots =

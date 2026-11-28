@@ -112,15 +112,45 @@ bool SayOffer(Player* bot, std::string const& situation, ObjectGuid item, uint32
 using WhisperHandler =
     std::function<bool(Player* from, Player* to, std::string const& lowered, std::string const& intent)>;
 void RegisterWhisperHandler(std::string const& intent, WhisperHandler handler);
-// IA MIND+ (CoaMind.cpp): sees the whispers the bank would answer (not group, guild, where), after the other
-// sessions' handlers and before the whisper talk's escape; the message keeps its case. True takes the whisper:
-// CoaMind then answers later with WhisperText, or with AnswerFromBank when its model failed.
+// ---- IA MIND+ (3.4): the interface between CoA Live (this file, CoA SquidBot) and CoaMind (IA MIND).
+// Every call below is for the WORLD THREAD only: CoaMind calls them from its update (the drain of its workers'
+// answers), never from a worker. Each returns false (or does nothing) when called from another thread.
+// CoA Live calls CoaMind's handler and sink with no lock of its own held.
+enum class MindChannel : uint8
+{
+    Whisper,  // a whisper to the bot
+    Party,    // a party or raid line: the one bot that has the floor answers
+    Say       // a /say line of a player who targets the bot
+};
+// CoaMind's answer to a conversation line (CoaMind::MindIntent) of a real player `from` to the random bot `to`. CoA
+// Live has already chosen the bot (one per line), the floor and the party pace. True takes the line: CoaMind answers
+// later with MindSay, or with AnswerFromBank when its model failed. False: the bank and the whisper talk's escape
+// answer as with CoaMind off.
+using MindHandler = std::function<bool(Player* from, Player* to, std::string const& msg, std::string const& intent,
+                                       MindChannel ch)>;
+void RegisterMindHandler(MindHandler handler);
+// A free text of `bot` to `to` on `ch`, after a human typing delay, with a text emote at `to` first when near. It
+// gives the bot the floor with `to` and holds it by them (AiPlayerbot.CoaMind.FloorSeconds, .HoldSeconds). False
+// when CoA Live is off, its queue is full, or off the world thread.
+bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch);
+// The model's proposed action ("invite", "follow", "wait"; anything else does nothing), checked here before it is
+// done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
+bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);
+// The bank's answer of an intent ("wh_<intent>"), forced (no chance roll), on the line's channel.
+bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChannel ch = MindChannel::Whisper);
+// Moments a bot and a real player lived together, noted by the code with no model call: "dungeon" (detail: the
+// dungeon's name), "rez" (the zone), "duel_won" and "duel_lost" (the zone; won or lost by the bot), "order" (the
+// item's name). CoaMind keeps them in its memory of the pair.
+using MindEventSink =
+    std::function<void(uint32 botGuid, uint32 playerGuid, std::string const& key, std::string const& detail)>;
+void RegisterMindEventSink(MindEventSink sink);
+// World thread: notes a moment (AiPlayerbot.CoaMind.Events); nothing without a sink or with the key off.
+void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail);
+// Until CoaMind takes the channel: the whisper-only forms (a handler without the channel, MindSay on a whisper).
 void RegisterMindHandler(WhisperHandler handler);
-// A free text whispered by `bot` to `to` after a human typing delay, with a text emote at `to` first when near.
-// World thread only (it reads the players). False when CoA Live is off or its queue is full.
 bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote);
-// The bank's whisper answer of an intent ("wh_<intent>"), forced (no chance roll).
-bool AnswerFromBank(Player* bot, Player* to, std::string const& intent);
+// True on the world thread (CoA Live's update thread).
+bool OnWorldThread();
 
 // World thread: the item of the bot's bags by mail to "to", cash on delivery (the delivery delay of a player's
 // mail to another account). False when the bot no longer has a tradable item under that guid.

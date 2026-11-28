@@ -96,6 +96,7 @@
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
+#include <thread>
 #include <tuple>
 #include <unordered_set>
 #include <vector>
@@ -157,6 +158,7 @@ struct Pending
     uint32 cod = 0;
     std::string sayChannel;  // said in this public channel (its name) instead of the line's channel
     bool asked = false;      // an answer the player asked for (ReactOptions::asked)
+    bool mind = false;       // an IA MIND+ answer: said on its channel even with the chat off
 };
 
 // A Trade announce that a real player may answer (spec: never an announce that leads nowhere).
@@ -455,7 +457,9 @@ void SendCod(Player* bot, Player* to, Item* item, uint32 price)
 }
 
 std::unordered_map<std::string, WhisperHandler> whisperHandlers;  // other sessions' intents (under liveLock)
-WhisperHandler mindHandler;  // IA MIND+ (CoaMind.cpp, AiPlayerbot.CoaMind.Enable), under liveLock
+MindHandler mindHandler;      // IA MIND+ (CoaMind.cpp, AiPlayerbot.CoaMind.Enable), under liveLock
+MindEventSink mindEventSink;  // IA MIND+: the moments noted by the code, under liveLock
+std::atomic<std::thread::id> worldThread{};  // CoA Live's update thread, set at its first update
 
 // The Trade channel of the CoA client: ChatChannels.dbc id 4, named "Trade" (id 2 is "Newcomers" there, not the
 // "Trade - City" of the stock client, so the stock Trade code never reached the players' /4). World thread.
@@ -585,7 +589,7 @@ void Play(Due isDue)
         // Chat off (AiPlayerbot.CoaLive.Chat.Enable = 0): no text, the rest of the line still happens.
         // An answer a real player asked for by whisper is a function, not chat (as "heal please"): it is whispered.
         CoaChat::Parts parts = CoaChat::PartsOf(sPlayerbotAIConfig.coaLiveChatEnable);
-        if (p.asked && p.channel == CH_WHISPER)
+        if ((p.asked && p.channel == CH_WHISPER) || p.mind)
             parts.text = true;
         if (parts.emote && p.emote && p.channel == CH_NEAR)
         {
@@ -2760,6 +2764,8 @@ public:
 
     void OnUpdate(uint32 /*diff*/) override
     {
+        if (worldThread.load(std::memory_order_relaxed) != std::this_thread::get_id())
+            worldThread.store(std::this_thread::get_id(), std::memory_order_relaxed);
         CoaWorldFile::Tick(GameTime::GetGameTimeMS().count());  // world.json, only while the dashboard watches
         CountOnlineRandomBots(GameTime::GetGameTimeMS().count());
         PurgePvpStats(GameTime::GetGameTimeMS().count());
@@ -3156,12 +3162,12 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     // (AnswerFromBank). Never for the answers that do something (group, guild, where): the bank keeps them.
     if (intent != "group" && intent != "guild" && intent != "where")
     {
-        WhisperHandler mind;
+        MindHandler mind;
         {
             std::lock_guard<std::mutex> guard(liveLock);
             mind = mindHandler;
         }
-        if (mind && !CoaBotMute::IsMuted(to) && mind(from, to, msg, intent))
+        if (mind && !CoaBotMute::IsMuted(to) && mind(from, to, msg, intent, MindChannel::Whisper))
             return true;
     }
     if (ChatFeature(sPlayerbotAIConfig.coaLiveWhisperEscape))
@@ -3349,15 +3355,28 @@ void RegisterWhisperHandler(std::string const& intent, WhisperHandler handler)
     whisperHandlers[intent] = std::move(handler);
 }
 
-void RegisterMindHandler(WhisperHandler handler)
+bool OnWorldThread() { return worldThread.load(std::memory_order_relaxed) == std::this_thread::get_id(); }
+
+void RegisterMindHandler(MindHandler handler)
 {
     std::lock_guard<std::mutex> guard(liveLock);
     mindHandler = std::move(handler);
 }
 
-bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote)
+void RegisterMindHandler(WhisperHandler handler)
 {
-    if (!Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
+    if (!handler)
+        return RegisterMindHandler(MindHandler());
+    RegisterMindHandler(MindHandler(
+        [handler = std::move(handler)](Player* from, Player* to, std::string const& msg, std::string const& intent,
+                                       MindChannel ch) { return ch == MindChannel::Whisper && handler(from, to, msg, intent); }));
+}
+
+bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch)
+{
+    if (!OnWorldThread() || !Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
+        return false;
+    if (ch == MindChannel::Party && (!bot->GetGroup() || bot->GetGroup() != to->GetGroup()))
         return false;
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     Rule typing;
@@ -3369,6 +3388,7 @@ bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEm
     Pending p;
     p.bot = bot->GetGUID();
     p.subject = to->GetGUID();
+    p.mind = true;
     if (textEmote)  // at the player, when near (Play checks the range)
     {
         p.dueMs = nowMs + 400;
@@ -3377,20 +3397,53 @@ bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEm
         liveQueue.push_back(p);
     }
     p.dueMs = nowMs + TypingMs(typing, text.size(), MsPerChar(bot), rng);
-    p.channel = CH_WHISPER;
+    p.channel = ch == MindChannel::Party ? CH_PARTY : ch == MindChannel::Say ? CH_NEAR : CH_WHISPER;
     p.emote = 0;
     p.text = text;
     liveQueue.push_back(std::move(p));
     return true;
 }
 
-bool AnswerFromBank(Player* bot, Player* to, std::string const& intent)
+bool WhisperText(Player* bot, Player* to, std::string const& text, uint32 textEmote)
 {
-    if (!Enabled() || !bot || !to)
+    return MindSay(bot, to, text, textEmote, MindChannel::Whisper);
+}
+
+bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel /*ch*/)
+{
+    if (!OnWorldThread() || !bot || !player || action.empty())
+        return false;
+    return false;  // invite, follow, wait: the next step of IA MIND+ L2
+}
+
+bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChannel ch)
+{
+    if (!OnWorldThread() || !Enabled() || !bot || !to)
         return false;
     ReactOptions opt;
     opt.force = true;
+    opt.sayParty = ch == MindChannel::Party;
+    opt.sayNear = ch == MindChannel::Say;
     return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
+}
+
+void RegisterMindEventSink(MindEventSink sink)
+{
+    std::lock_guard<std::mutex> guard(liveLock);
+    mindEventSink = std::move(sink);
+}
+
+void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail)
+{
+    if (!OnWorldThread() || !bot || !player || key.empty() || !sPlayerbotAIConfig.coaMindEvents)
+        return;
+    MindEventSink sink;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        sink = mindEventSink;
+    }
+    if (sink)
+        sink(bot->GetGUID().GetCounter(), player->GetGUID().GetCounter(), key, detail);
 }
 
 bool MailCod(Player* bot, Player* to, ObjectGuid item, uint32 price)
