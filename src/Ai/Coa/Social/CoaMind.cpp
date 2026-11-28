@@ -34,6 +34,7 @@
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "QuestDef.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
 #include "Util.h"
@@ -374,6 +375,23 @@ bool French(Player* player)
     return player->GetSession() && player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR;
 }
 
+// The title of the first quest of the bot's log still to do, in `loc` (the bot's real activity; empty when none).
+std::string QuestOfLog(Player* bot, LocaleConstant loc)
+{
+    for (uint8 slot = 0; slot < MAX_QUEST_LOG_SIZE; ++slot)
+    {
+        uint32 const id = bot->GetQuestSlotQuestId(slot);
+        Quest const* quest = id ? sObjectMgr->GetQuestTemplate(id) : nullptr;
+        if (!quest || bot->GetQuestStatus(id) != QUEST_STATUS_INCOMPLETE)
+            continue;
+        std::string title = quest->GetTitle();
+        if (QuestLocale const* ql = sObjectMgr->GetQuestLocale(id))
+            ObjectMgr::GetLocaleString(ql->Title, loc, title);
+        return Head(title, 60);
+    }
+    return "";
+}
+
 Sheet SheetOf(Player* bot, Player* player, bool fr)
 {
     LocaleConstant const loc = fr ? LOCALE_frFR : LOCALE_enUS;
@@ -406,6 +424,14 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
         else
             s.doing = fr ? "en groupe" : "in a group";
     }
+    else if (bot->IsInFlight())
+        s.doing = fr ? "en vol, sur une monture de transport" : "on a flight path";
+    else if (AreaTableEntry const* zone = sAreaTableStore.LookupEntry(bot->GetZoneId());
+             (zone && (zone->flags & AREA_FLAG_CAPITAL)) || bot->HasRestFlag(REST_FLAG_IN_CITY))
+        s.doing = fr ? "en ville" : "in town";
+    else if (std::string const quest = QuestOfLog(bot, loc); !quest.empty())
+        s.doing = (fr ? "sur la qu\xc3\xaate \xc2\xab " : "on the quest \"") + quest + (fr ? " \xc2\xbb" : "\"");
+    // otherwise nothing: the prompt has the bot stay vague ("just farming a bit"), never a made-up task
     // The same test as the bank's wh_group_yes: a "sure, invite me" is never a lie.
     s.free = !bot->GetGroup() && !player->GetGroup() && !instance && !bot->IsInCombat() &&
              std::abs(int32(bot->GetLevel()) - int32(player->GetLevel())) <= 5;
