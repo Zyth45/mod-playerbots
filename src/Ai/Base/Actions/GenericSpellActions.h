@@ -405,6 +405,9 @@ public:
     ActionThreatType getThreatType() override { return ActionThreatType::None; }
 
 protected:
+    // CoA: near the gate it was sent to, a siege vehicle aims at the gate (nullptr = the "bg siege" position) unless it is attacked.
+    Unit* GetVehicleSpellTarget();
+
     WorldObject* spellTarget;
 };
 

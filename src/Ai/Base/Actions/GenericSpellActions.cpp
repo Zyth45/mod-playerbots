@@ -14,6 +14,8 @@
 #include "Opcodes.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "PositionValue.h"
+#include "Vehicle.h"
 #include "Spell.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -489,10 +491,42 @@ std::string const CastProtectSpellAction::GetTargetName() { return "party member
 
 bool CastProtectSpellAction::isUseful() { return GetTarget() && !botAI->HasAura(spell, GetTarget()); }
 
+// CoA (Isle of Conquest): a siege vehicle sent to a gate makes the gate its main target. The battleground tactics set
+// "bg siege" on the gate when they send a vehicle there. Within the 120 yd CastVehicleSpell accepts, the spell goes out
+// with no unit target, so CastVehicleSpell aims it at that position, unless someone is attacking the bot or its vehicle:
+// then it fights back (its current target if that is one of the attackers, otherwise one of them) and returns to the
+// gate once nobody is attacking. Further away, or with no gate to hit, the vehicle keeps its current target as before.
+Unit* CastVehicleSpellAction::GetVehicleSpellTarget()
+{
+    Unit* target = GetTarget();
+    Vehicle* vehicle = bot->GetVehicle();
+    Unit* vehicleBase = vehicle ? vehicle->GetBase() : nullptr;
+    if (!vehicleBase)
+        return target;
+
+    PositionInfo siegePos = AI_VALUE(PositionMap&, "position")["bg siege"];
+    if (!siegePos.isSet() || siegePos.mapId != bot->GetMapId() ||
+        ServerFacade::instance().GetDistance2d(vehicleBase, siegePos.x, siegePos.y) > 120.0f)
+        return target;
+
+    // Being attacked: fight back, the current target first if it is one of the attackers.
+    if (target && (vehicleBase->getAttackers().count(target) || bot->getAttackers().count(target)))
+        return target;
+    for (Unit* attacker : vehicleBase->getAttackers())
+        if (attacker && attacker->IsAlive())
+            return attacker;
+    for (Unit* attacker : bot->getAttackers())
+        if (attacker && attacker->IsAlive())
+            return attacker;
+
+    // Nobody attacking: the gate.
+    return nullptr;
+}
+
 bool CastVehicleSpellAction::isPossible()
 {
     uint32 spellId = AI_VALUE2(uint32, "vehicle spell id", spell);
-    return botAI->CanCastVehicleSpell(spellId, GetTarget());
+    return botAI->CanCastVehicleSpell(spellId, GetVehicleSpellTarget());
 }
 
 bool CastVehicleSpellAction::isUseful() { return botAI->IsInVehicle(false, true); }
@@ -500,7 +534,7 @@ bool CastVehicleSpellAction::isUseful() { return botAI->IsInVehicle(false, true)
 bool CastVehicleSpellAction::Execute(Event /*event*/)
 {
     uint32 spellId = AI_VALUE2(uint32, "vehicle spell id", spell);
-    return botAI->CastVehicleSpell(spellId, GetTarget());
+    return botAI->CastVehicleSpell(spellId, GetVehicleSpellTarget());
 }
 
 bool CastEveryManForHimselfAction::isPossible()
