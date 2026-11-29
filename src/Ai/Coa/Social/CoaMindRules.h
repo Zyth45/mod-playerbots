@@ -1383,6 +1383,13 @@ inline std::string LoadBody(std::string const& model, Options const& o = {})
 }
 
 // The model is still in the player's video memory: a call less than keep_alive ago (30 s of margin).
+// The first /api/tags that lists the model after a start or a reload loads it once (EXE final 8: the first channel
+// questions went to the bank while the model loaded). Not while a load is in flight, nor once the model was used.
+inline bool PreloadAtStart(bool pending, uint64_t lastUseMs, uint64_t loadToken)
+{
+    return pending && !lastUseMs && !loadToken;
+}
+
 inline bool Warm(uint64_t lastUseMs, uint64_t nowMs, uint32_t keepAliveMin)
 {
     return lastUseMs && nowMs - lastUseMs + 30000 < uint64_t(keepAliveMin) * 60000;

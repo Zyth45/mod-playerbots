@@ -155,6 +155,8 @@ uint64 nextPingMs = 0, nextStatusMs = 0, nextEndMs = 0, nextPurgeMs = 0;
 uint64 lastUseMs = 0;
 // The cold load in flight (its job token, 0 if none): until it ends, the bank answers and no second load is sent.
 uint64 loadToken = 0;
+// A start or a reload: the first /api/tags that lists the model loads it (PreloadAtStart).
+bool startLoad = true;
 uint32 startedWorkers = 0, startedQueueMax = 0;
 
 // The live queue (world thread only). A change of Workers or QueueMax, or CoaMind turned off, retires it: it stops
@@ -225,6 +227,7 @@ void Apply(Conf const& c)
         {
             loadToken = 0;
             lastUseMs = 0;
+            startLoad = true;
         }
         conf = c;
         if (restart || stop)
@@ -597,6 +600,14 @@ void SendLoad(Conf const& c)
 
 // CoA Live's greeter (lot L4), on the world thread with no CoA Live lock held, for a real player passing near the bot
 // while greet_pass's pace allows a greeting. Taken: the model's line comes later through MindSay, from Update.
+// CoA Live asks it before the bank answers a paced channel question: the model is on, reachable and warm.
+bool MindReady()
+{
+    std::lock_guard<std::mutex> guard(stateLock);
+    return conf.enable && !conf.model.empty() && reachable && !loadToken &&
+           Warm(lastUseMs, NowMs(), conf.opts.keepAliveMin);
+}
+
 CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
 {
     if (!bot || !player || !sRandomPlayerbotMgr.IsRandomBot(bot) || sRandomPlayerbotMgr.IsRandomBot(player))
@@ -1017,13 +1028,23 @@ void OnTags(Done const& d, Conf const& c)
     else
     {
         SetReachable(true, "");
-        bool warm;
+        bool warm, start = false;
         {
             std::lock_guard<std::mutex> guard(stateLock);
             warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+            if (!c.model.empty() && !warm && PreloadAtStart(startLoad, lastUseMs, loadToken))
+            {
+                loadToken = ~uint64(0);  // taken, as WarmOrLoad; the bank answers until it ends
+                lastUseMs = NowMs();
+                start = true;
+            }
+            startLoad = false;
         }
-        // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it).
-        if (!c.model.empty() && warm)
+        // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it). Once
+        // after a start or a reload, the model listed: loaded now, not at the first player's line.
+        if (start)
+            SendLoad(c);
+        else if (!c.model.empty() && warm)
             Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
     }
 }
@@ -1370,6 +1391,7 @@ public:
         CoaLive::RegisterMindHandler(CoaLive::MindHandler(&OnMindLine));
         CoaLive::RegisterMindEventSink(&OnMindEvent);
         CoaLive::RegisterMindGreeter(&OnMindGreet);
+        CoaLive::RegisterMindReady(&MindReady);
     }
 
     void OnUpdate(uint32 /*diff*/) override { Update(); }

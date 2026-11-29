@@ -49,17 +49,39 @@ inline uint32_t TypingMs(uint32_t draw)
     return TYPING_MIN_MS + uint32_t(uint64_t(TYPING_MAX_MS - TYPING_MIN_MS) * (draw > 1000 ? 1000 : draw) / 1000);
 }
 
+// The bot that answers: the one the line names; else the one with the floor while out of its own pace; else 0 (one
+// of BOTS_DRAWN is drawn). EXE final 8: the floor's bot, in its 60 s, took every question and lost them all.
+inline uint64_t Speaker(uint64_t named, uint64_t holder, bool holderFree)
+{
+    return named ? named : (holder && holderFree) ? holder : 0;
+}
+
+// What became of a channel line on the model's side (ChannelMind).
+enum class Outcome
+{
+    Answered,  // the model takes it
+    Paced,     // the model is ready but a pace refuses (player, channel, bot, the realm's minute)
+    NoModel    // no model now (off, cold, loading, busy queue) or the line is not for the bots
+};
+
+// The bank answers a channel question only when the model could not: a paced line stays unanswered (EXE final 8: the
+// bank's English line, off topic, to a player writing French).
+inline bool BankAfter(Outcome o) { return o == Outcome::NoModel; }
+
 // The governor: Allow checks, Take counts an answer the model took. Under the caller's lock.
 class Gate
 {
 public:
     bool BotFree(uint64_t bot, uint64_t nowMs, Limits const& l) const { return Free(bots_, bot, nowMs, l.botSeconds); }
 
-    bool Allow(uint64_t player, std::string const& scope, uint64_t bot, uint64_t nowMs, Limits const& l)
+    // named: the line names the bot, the player talks to it; only its own 60 s is skipped (EXE final 8: "Dunok tu
+    // es ou ?" then "Dunok tu joues quoi ?" 30 s on got nothing), the player's, the channel's and the realm's stay.
+    bool Allow(uint64_t player, std::string const& scope, uint64_t bot, uint64_t nowMs, Limits const& l,
+               bool named = false)
     {
         Expire(nowMs);
         return Free(players_, player, nowMs, l.playerSeconds) && Free(channels_, scope, nowMs, l.channelSeconds) &&
-               BotFree(bot, nowMs, l) && (l.perMinute == 0 || minute_.size() < l.perMinute);
+               (named || BotFree(bot, nowMs, l)) && (l.perMinute == 0 || minute_.size() < l.perMinute);
     }
 
     void Take(uint64_t player, std::string const& scope, uint64_t bot, uint64_t nowMs)
