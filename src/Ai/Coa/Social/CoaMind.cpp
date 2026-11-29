@@ -103,12 +103,16 @@ struct Ask
     CoaLive::MindChannel ch = CoaLive::MindChannel::Whisper;  // the line's channel: the answer goes back on it
     bool free = false, sameGroup = false;  // the sheet at the time of the line, for AllowedAction
     std::string source;                    // a condense: what its facts may rest on (MemorySource)
+    uint32 heard = 0;                      // a chat: the talk's count of player lines when it was asked (a burst)
 };
 
 struct Talk
 {
     std::vector<Turn> history;
     uint32 answers = 0;  // the model's answers in this conversation (AiPlayerbot.CoaMind.MaxTurns)
+    uint32 sinceEmote = 3;  // the answers said since the last emote (KeepEmote: one in four at most)
+    uint32 heard = 0;       // the player's lines heard (NoteHeard): newer than a chat's own, its answer is stale
+    std::string lastIntent;  // the intent of the player's last line, asked again after a burst
     uint64 lastMs = 0;
     bool fr = false;
     std::string botName, playerName;
@@ -123,6 +127,7 @@ struct Logged
 struct Stats
 {
     uint64 answers = 0, timeout = 0, http = 0, filter = 0, queue = 0, forgets = 0;
+    std::map<std::string, uint64> filters;  // the refusals by reason (Clean's, "length", "abrev"): counts, never texts
     std::deque<uint32> ms;
 };
 
@@ -553,7 +558,7 @@ bool WarmOrLoad(Conf const& c, bool& load)
 void SendLoad(Conf const& c)
 {
     uint64 const token =
-        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
     std::lock_guard<std::mutex> guard(stateLock);
     if (loadToken == ~uint64(0))
         loadToken = token;  // 0: the queue refused it, the next line tries again
@@ -603,6 +608,27 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
 }
 
 // CoA Live's handler (lot L2): a whisper, a party line that gave this bot the floor, or a /say at it.
+// Under stateLock: a player's line the bank answers (or no one: the group's pace) still enters the talk, for the
+// next answers and the memory ("call me Alex" lost in a group, 29/11).
+void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& line, bool fr)
+{
+    Talk& talk = talks[pair];
+    talk.history.push_back({true, line});
+    if (talk.history.size() > HISTORY)
+        talk.history.erase(talk.history.begin(), talk.history.end() - HISTORY);
+    ++talk.heard;
+    talk.lastMs = NowMs();
+    talk.fr = fr;
+    talk.botName = to->GetName();
+    talk.playerName = from->GetName();
+}
+
+void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, bool fr)
+{
+    std::lock_guard<std::mutex> guard(stateLock);
+    NoteHeardLocked(pair, from, to, line, fr);
+}
+
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
 {
     if (!from || !to || !to->IsInWorld() || !sRandomPlayerbotMgr.IsRandomBot(to))
@@ -615,7 +641,17 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (!c.enable)
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
-    bool const fr = French(from);
+    // The language of the line; not sure: the talk's, else the client's locale (LineLanguage).
+    bool fr = French(from);
+    if (int const said = LineLanguage(msg); said >= 0)
+        fr = said == 1;
+    else
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto t = talks.find(pair);
+        if (t != talks.end() && !t->second.history.empty())
+            fr = t->second.fr;
+    }
 
     // "forget me": the code decides, never the model, and it works with no model set.
     if (ForgetAsked(Lowered(msg)))
@@ -625,13 +661,24 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
         return true;
     }
-    if (c.model.empty() || !MindIntent(intent))
+    std::string const line = Head(msg, 255);
+    // "note": CoA Live heard a line no one answers (the group's pace): only the talk keeps it.
+    if (intent == "note")
+    {
+        if (!c.model.empty())
+            NoteHeard(pair, from, to, line, fr);
+        return false;
+    }
+    if (c.model.empty() || !MindIntent(intent) || !HasLetter(line))
         return false;
     {
         // Ollama down (the last check or call): the bank answers at once, no deadline to wait (matrix case b).
         std::lock_guard<std::mutex> guard(stateLock);
         if (!reachable)
+        {
+            NoteHeardLocked(pair, from, to, line, fr);
             return false;
+        }
     }
     {
         // The model left the GPU (no talk for KeepAliveMinutes): it loads now, and the bank answers this first line at
@@ -644,7 +691,24 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         if (load)
             SendLoad(c);
         if (!warm)
+        {
+            NoteHeard(pair, from, to, line, fr);
             return false;
+        }
+    }
+    {
+        // A burst: the model is still on an earlier line of this player. One answer, to the last line: this one joins
+        // the talk, and the answer in flight, now stale, is asked again with it (OnChat). No bank answer meanwhile.
+        std::lock_guard<std::mutex> guard(stateLock);
+        bool busy = false;
+        for (auto const& [token, a] : asks)
+            busy = busy || (a.kind == Kind::Chat && a.pair == pair);
+        if (busy)
+        {
+            NoteHeardLocked(pair, from, to, line, fr);
+            talks[pair].lastIntent = intent;
+            return true;
+        }
     }
 
     Memory mem;
@@ -653,28 +717,26 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         std::lock_guard<std::mutex> guard(stateLock);
         Talk& talk = talks[pair];
         if (talk.answers >= c.maxTurns)
+        {
+            NoteHeardLocked(pair, from, to, line, fr);
             return false;  // the bank, and its whisper talk's escape, take the end of a long talk
+        }
         history = talk.history;
         auto it = memories.find(pair);
         if (it != memories.end() && !Expired(it->second, Now(), c.memoryDays))
             mem = it->second;
     }
-    std::string const line = Head(msg, 255);
     Sheet const sheet = SheetOf(to, from, fr);
-    std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts);
-    if (!Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch))
-        return false;  // full queue, or a reply already in flight for this pair: the bank answers now
-
+    std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
+    uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
+    // Queued or not (full queue: the bank answers now), the line enters the talk.
     std::lock_guard<std::mutex> guard(stateLock);
+    NoteHeardLocked(pair, from, to, line, fr);
     Talk& talk = talks[pair];
-    talk.history.push_back({true, line});
-    if (talk.history.size() > HISTORY)
-        talk.history.erase(talk.history.begin(), talk.history.end() - HISTORY);
-    talk.lastMs = NowMs();
-    talk.fr = fr;
-    talk.botName = to->GetName();
-    talk.playerName = from->GetName();
-    return true;
+    talk.lastIntent = intent;
+    if (auto a = asks.find(token); token && a != asks.end())
+        a->second.heard = talk.heard;
+    return token != 0;
 }
 
 // ---------------------------------------------------------------- the answers (world thread, each update)
@@ -728,18 +790,57 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     {
         r = Clean(Content(d.body));
         if (!r.ok)
+        {
             why = "filter";
+            // A JSON cut short: the answer ran out of NumPredict, not a broken model.
+            if (r.reason == "json" && d.body.find("\"done_reason\":\"length\"") != std::string::npos)
+                r.reason = "length";
+        }
     }
+    std::string again, againIntent;
     if (why.empty())
     {
         std::lock_guard<std::mutex> guard(stateLock);
         std::string prev;
         auto t = talks.find(ask.pair);
+        // Stale: the player said more since this line was asked (a burst). Its last line is asked again, alone.
+        if (ask.kind == Kind::Chat && t != talks.end() && t->second.heard > ask.heard)
+            for (auto it = t->second.history.rbegin(); it != t->second.history.rend(); ++it)
+                if (it->player)
+                {
+                    again = it->text;
+                    againIntent = t->second.lastIntent;
+                    t->second.history.erase(std::next(it).base());
+                    --t->second.heard;
+                    break;
+                }
+        if (!again.empty())
+            why = "stale";
         if (t != talks.end())
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
         r.say = Rarer(r.say, prev);
+        bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
+        bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers, t->second.sinceEmote, inSight)
+                                            : KeepEmote(r.emote, 0, 3, inSight);
+        if (!emote)
+            r.emote.clear();
+        if (why.empty() && r.say.empty())
+            why = "filter", r.reason = "abrev";  // nothing left but abbreviations (counted as a queue refusal before)
+        std::vector<std::string> said;
+        if (t != talks.end())
+            for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && said.size() < 3; ++it)
+                if (!it->player)
+                    said.push_back(it->text);
+        if (why.empty() && Repeats(r.say, said))
+            why = "filter", r.reason = "repete";
+    }
+    if (why == "stale")
+    {
+        if (!OnMindLine(player, bot, again, againIntent, ask.ch))
+            CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
+        return;
     }
     bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
     if (!said)
@@ -747,11 +848,17 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         {
             std::lock_guard<std::mutex> guard(stateLock);
             if (why == "timeout")
+            {
                 ++stats.timeout;
+                // A chat that timed out may have hung up on a load (Ollama drops it then): the next line is cold and
+                // sends a load with its own deadline instead of another short chat.
+                if (!loadToken)
+                    lastUseMs = 0;
+            }
             else if (why == "http")
                 ++stats.http, lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
             else if (why == "filter")
-                ++stats.filter;
+                ++stats.filter, ++stats.filters[r.reason];
             else
                 ++stats.queue;
         }
@@ -775,6 +882,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             if (t->second.history.size() > HISTORY)
                 t->second.history.erase(t->second.history.begin(), t->second.history.end() - HISTORY);
             ++t->second.answers;
+            t->second.sinceEmote = r.emote.empty() ? t->second.sinceEmote + 1 : 0;
             t->second.lastMs = NowMs();
         }
         auto l = lines.find(d.job.token);
@@ -855,7 +963,7 @@ void OnTags(Done const& d, Conf const& c)
         }
         // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it).
         if (!c.model.empty() && warm)
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
     }
 }
 
@@ -881,7 +989,11 @@ void EndTalks(uint64 nowMs, Conf const& c)
                 ++it;
                 continue;
             }
-            if (it->second.answers)
+            size_t said = 0;
+            for (Turn const& t : it->second.history)
+                said += t.player ? 1 : 0;
+            // The model answered, or the player said enough for a memory even when the bank answered it all.
+            if (it->second.answers || said >= 2)
             {
                 auto m = memories.find(it->first);
                 ended.push_back({it->first, std::move(it->second),
@@ -892,7 +1004,8 @@ void EndTalks(uint64 nowMs, Conf const& c)
     }
     for (Ended& e : ended)
     {
-        std::string body = CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, e.talk.fr);
+        std::string body =
+            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, e.talk.fr, c.opts);
         uint64 const token =
             c.model.empty() ? 0 : Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body));
         if (token)
@@ -957,6 +1070,14 @@ bool MindWatched()
     return Watched(text, "mind", fileEpoch, Now());
 }
 
+std::string CountsJson(std::map<std::string, uint64> const& m)
+{
+    std::string s = "{";
+    for (auto const& [k, v] : m)
+        s += (s.size() > 1 ? "," : "") + Quote(k) + ":" + std::to_string(v);
+    return s + "}";
+}
+
 std::string StatusJson()
 {
     std::lock_guard<std::mutex> guard(stateLock);
@@ -969,7 +1090,8 @@ std::string StatusJson()
                     ",\"queued\":" + std::to_string(asks.size()) + ",\"refused\":" + std::to_string(queue->Refused()) +
                     ",\"answers\":" + std::to_string(stats.answers) + ",\"fallback\":{\"timeout\":" +
                     std::to_string(stats.timeout) + ",\"http\":" + std::to_string(stats.http) +
-                    ",\"filter\":" + std::to_string(stats.filter) + ",\"queue\":" + std::to_string(stats.queue) +
+                    ",\"filter\":" + std::to_string(stats.filter) + ",\"filters\":" + CountsJson(stats.filters) +
+                    ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
                     ",\"memories\":" + std::to_string(memories.size()) + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";

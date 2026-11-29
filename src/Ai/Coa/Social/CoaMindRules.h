@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -710,7 +711,10 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string
         {
             if (f.kind != JValue::Str)
                 continue;
-            std::string const t = Head(Squeeze(Typo(f.str)), 80);
+            // The model's leftovers around a fact: a bracket or quote of the JSON template ("...?']", 29/11).
+            std::string t = Squeeze(Typo(f.str));
+            size_t const a = t.find_first_not_of(" []\"'"), z = t.find_last_not_of(" []\"'");
+            t = a == std::string::npos ? "" : Head(t.substr(a, z - a + 1), 80);
             if (t.empty() || Banned(t) || Insulting(t))
                 continue;
             if (source)
@@ -779,7 +783,8 @@ inline std::string Msg(char const* role, std::string const& content)
 // The /api/chat body of one line: the FIXED preamble first (Ollama's prompt cache), then sheet + memory, the last
 // exchanges (12 turns at most) and the player's line.
 inline std::string ChatBody(std::string const& model, Sheet const& b, Memory const& m, std::vector<Turn> const& history,
-                            std::string const& line, bool fr, int64_t now, Options const& o = Options())
+                            std::string const& line, bool fr, int64_t now, Options const& o = Options(),
+                            std::string const& intent = "")
 {
     std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
     msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
@@ -787,6 +792,13 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     for (size_t i = from; i < history.size(); ++i)
         msgs += "," + (history[i].player ? Msg("user", history[i].text)
                                           : Msg("assistant", "{\"say\": " + Quote(history[i].text) + ", \"emote\": \"\", \"action\": \"\"}"));
+    // "where are you?": the zone of the sheet by name, never a vague "in town" nor a place made up (29/11).
+    if (intent == "where_me" && !b.zone.empty())
+    {
+        std::string const at = b.zone + (b.subzone.empty() || b.subzone == b.zone ? "" : ", " + b.subzone);
+        msgs += "," + Msg("system", fr ? "Le joueur demande o\xc3\xb9 tu es : nomme ta zone (" + at + "), jamais un autre lieu."
+                                       : "The player asks where you are: name your zone (" + at + "), never another place.");
+    }
     msgs += "," + Msg("user", line) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
@@ -847,6 +859,114 @@ inline std::string Rarer(std::string const& say, std::string const& prev)
     return b == std::string::npos ? "" : out.substr(b, e - b + 1);
 }
 
+// The language of a player's line, without asking the model: 1 French, 0 English, -1 not sure ("ok", "lol", "?").
+// A French player on an English client is answered in French (29/11); not sure: the talk's language, else the
+// client's locale. French accents count double; a word both languages use ("a", "me", "no") counts for neither.
+inline int LineLanguage(std::string const& line)
+{
+    static char const* const fr[] = {"je", "j", "tu", "t", "il", "elle", "on", "nous", "vous", "moi", "toi", "est", "es",
+                                     "suis", "pas", "oui", "ouais", "non", "salut", "slt", "coucou", "bonjour", "bonsoir",
+                                     "merci", "quoi", "pourquoi", "comment", "pour", "avec", "dans", "sur", "le", "la",
+                                     "les", "un", "une", "des", "du", "et", "mais", "ou", "qui", "que", "qu", "c", "ce",
+                                     "ca", "bien", "mdr", "stp", "svp", "tkt", "jsp", "veux", "peux", "fais", "fait",
+                                     "niveau", "quel", "quelle", "mon", "ton", "ma", "ta", "mes", "tes", "vais", "va",
+                                     "aussi", "encore", "toujours", "beaucoup", "trop", "rien", "grouper", "groupe",
+                                     "appelle", "appel", "joue", "jusqu"};
+    static char const* const en[] = {"i", "you", "u", "the", "is", "are", "am", "what", "my", "your", "and", "to", "do",
+                                     "does", "how", "hi", "hey", "hello", "thanks", "thank", "thx", "yes", "yeah", "of",
+                                     "it", "this", "that", "with", "for", "want", "wanna", "can", "where", "who", "why",
+                                     "we", "us", "im", "dont", "not", "have", "be", "was", "call", "play", "group", "join",
+                                     "level", "too", "much", "nice", "cool", "good", "man", "bro", "buddy", "love", "name"};
+    int f = 0, e = 0;
+    for (unsigned char const* p = reinterpret_cast<unsigned char const*>(line.c_str()); *p; ++p)
+        if (*p == 0xC3 && p[1] && (p[1] == 0xA0 || p[1] == 0xA2 || p[1] == 0xA7 || (p[1] >= 0xA8 && p[1] <= 0xAB) ||
+                                   p[1] == 0xAE || p[1] == 0xAF || p[1] == 0xB4 || p[1] == 0xB9 || p[1] == 0xBB))
+            f += 2;  // à â ç è é ê ë î ï ô ù û
+    std::string w;
+    for (char ch : line + " ")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80)
+            w += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : ch;
+        else if (!w.empty())
+        {
+            for (char const* k : fr)
+                f += w == k;
+            for (char const* k : en)
+                e += w == k;
+            w.clear();
+        }
+    }
+    if (f > e)
+        return 1;
+    if (e > f)
+        return 0;
+    return -1;
+}
+
+// A line with no letter nor digit ("?", ".", "..."): never sent to the model (29/11: it answered a lone "?").
+inline bool HasLetter(std::string const& line)
+{
+    for (char ch : line)
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c >= 0x80)
+            return true;
+    }
+    return false;
+}
+
+inline std::set<std::string> WordSet(std::string const& s)
+{
+    std::set<std::string> out;
+    std::string w;
+    for (char ch : s + " ")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80)
+            w += ch;
+        else if (c >= 'A' && c <= 'Z')
+            w += char(c - 'A' + 'a');
+        else if (!w.empty())
+            out.insert(w), w.clear();
+    }
+    return out;
+}
+
+// The model says again what it already said in this talk (29/11: the same sentence twice in a row): six words in ten
+// shared with one of its last answers, or the same short line.
+inline bool Repeats(std::string const& say, std::vector<std::string> const& before)
+{
+    std::set<std::string> const a = WordSet(say);
+    for (std::string const& prev : before)
+    {
+        std::set<std::string> const b = WordSet(prev);
+        if (a.empty() || b.empty())
+            continue;
+        size_t common = 0;
+        for (std::string const& w : a)
+            common += b.count(w);
+        size_t const all = a.size() + b.size() - common;
+        if ((a.size() < 3 && a == b) || (a.size() >= 3 && common * 10 >= all * 6))
+            return true;
+    }
+    return false;
+}
+
+// The model's emote, now and then and tied to the sense (the user, 29/11: "de temps a autre une emote c'est sympa
+// surtout quand lie au sens / un hello ok mais la ca spam"): one answer in four at most, never two in a row, a wave or
+// a hello only on the first answer, no shrug (its "Who knows?" says the opposite of the line), none out of sight.
+inline bool KeepEmote(std::string const& emote, uint32_t answers, uint32_t sinceEmote, bool inSight)
+{
+    static char const* const kept[] = {"wave", "hello", "bye", "bow", "laugh", "cheer", "thank", "nod", "salute"};
+    bool known = false;
+    for (char const* k : kept)
+        known = known || emote == k;
+    if (!known || !inSight || sinceEmote < 3)
+        return false;
+    return answers == 0 || (emote != "wave" && emote != "hello");
+}
+
 // mind.connu (L4 Approach): the bot greets first only a player it talked to or lived a moment with, not expired.
 inline bool Known(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
 {
@@ -873,8 +993,9 @@ inline std::string Replace(std::string s, std::string const& from, std::string c
     return s;
 }
 
+// base: the chat's options (its num_ctx and keep_alive: another context loads the model again, 29/11).
 inline std::string CondenseBody(std::string const& model, std::string const& bot, std::string const& player,
-                                std::vector<Turn> const& history, Memory const& old, bool fr)
+                                std::vector<Turn> const& history, Memory const& old, bool fr, Options const& base = Options())
 {
     // Python's str.format with {bot}, {player}, and {{ }} for braces.
     std::string sys = Replace(Replace(fr ? CoaMindTexts::Condense_fr : CoaMindTexts::Condense_en, "{bot}", bot), "{player}", player);
@@ -884,9 +1005,9 @@ inline std::string CondenseBody(std::string const& model, std::string const& bot
         lines.push_back((t.player ? player : bot) + ": " + t.text);
     std::string const before = old.facts.empty() ? "-" : Join(old.facts, "; ");
     std::string msgs = "[" + Msg("system", sys) + "," + Msg("user", Join(lines, "\n") + "\n---\n" + before) + "]";
-    Options o;
+    Options o = base;
     o.temperature = 0.2;
-    o.numPredict = 160;
+    o.numPredict = 256;  // 160 cut French memories mid-JSON
     return Body(model, msgs, MemorySchema(), o);
 }
 
@@ -1019,9 +1140,12 @@ inline std::string AllowedAction(std::string const& action, bool free, bool same
 }
 
 // Ollama loads the model on a request with no prompt and keeps it keep_alive (a cold first answer took 3 to 6 s).
-inline std::string LoadBody(std::string const& model, uint32_t keepAliveMin = 10)
+// Same num_ctx as the chat: a runner loaded with another context is loaded AGAIN by the first chat (test of 29/11:
+// the reload outran TimeoutMs, the chat hung up, Ollama dropped the load, and so on for ever).
+inline std::string LoadBody(std::string const& model, Options const& o = {})
 {
-    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + std::to_string(keepAliveMin) + "m\"}";
+    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + std::to_string(o.keepAliveMin) +
+           "m\",\"options\":{\"num_ctx\":" + std::to_string(o.numCtx) + "}}";
 }
 
 // The model is still in the player's video memory: a call less than keep_alive ago (30 s of margin).

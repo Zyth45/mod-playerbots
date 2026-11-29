@@ -103,7 +103,75 @@ int main()
               AllowedAction("forget", false, false, "").empty() && AllowedAction("dance", true, true, "").empty(), "actions", "");
     JValue lb;
     Check(ParseJson(LoadBody("mistral-small:latest"), lb) && lb.obj["model"].str == "mistral-small:latest" &&
-              lb.obj["keep_alive"].str == "10m", "load body", LoadBody("x"));
+              lb.obj["keep_alive"].str == "10m" && lb.obj["options"].kind == JValue::Obj && LoadBody("x").find("\"num_ctx\":4096") != std::string::npos, "load body", LoadBody("x"));
+
+    // The load and the chat ask for the same context, or Ollama loads the model again on the first chat (29/11)
+    {
+        Options const o{0.8, 80, 8192, 10};
+        JValue lo, ch;
+        Check(ParseJson(LoadBody("m", o), lo) && ParseJson(Body("m", "[]", "{}", o), ch) &&
+                  LoadBody("m", o).find("\"num_ctx\":8192") != std::string::npos &&
+                  Body("m", "[]", "{}", o).find("\"num_ctx\":8192") != std::string::npos &&
+                  lo.obj["keep_alive"].str == ch.obj["keep_alive"].str,
+              "load = chat context", LoadBody("m", o));
+    }
+
+    // The language of the line (29/11: a French player on an English client got English answers)
+    Check(LineLanguage("tu joue jusqu'à quelle heure ?") == 1 && LineLanguage("tu veux grouper avec nous ?") == 1 &&
+              LineLanguage("salut") == 1 && LineLanguage("appel moi Alex") == 1 && LineLanguage("ça va ?") == 1 &&
+              LineLanguage("where are you?") == 0 && LineLanguage("thank you buddy") == 0 &&
+              LineLanguage("you want group with me ?") == 0 && LineLanguage("Sorry not looking for guild atm :D") == 0 &&
+              LineLanguage("ok") == -1 && LineLanguage("lol") == -1 && LineLanguage("?") == -1 &&
+              LineLanguage("Alex") == -1,
+          "line language", "");
+
+    // A lone sign never goes to the model; the same answer twice is refused (29/11)
+    Check(!HasLetter("?") && !HasLetter(" . ") && HasLetter("ok?") && HasLetter("\xc3\xa7a") &&
+              Repeats("investigating echo ridge is kinda boring on my own, ya know?",
+                      {"lol", "investigating echo ridge is kinda boring on my own, ya know?"}) &&
+              Repeats("echo ridge is kinda boring on my own", {"investigating echo ridge is kinda boring on my own, ya know?"}) &&
+              !Repeats("sure, lead the way", {"investigating echo ridge is kinda boring on my own, ya know?"}) &&
+              Repeats("lol", {"lol"}) && !Repeats("ty", {"lol"}),
+          "lone sign, repeats", "");
+
+    // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
+    Check(KeepEmote("wave", 0, 3, true) && !KeepEmote("wave", 2, 3, true) && KeepEmote("laugh", 2, 3, true) &&
+              !KeepEmote("laugh", 2, 2, true) && !KeepEmote("shrug", 0, 3, true) && !KeepEmote("smile", 0, 3, true) &&
+              !KeepEmote("thank", 0, 3, false) && !KeepEmote("", 0, 3, true),
+          "emotes", "");
+
+    // A real gemma3n:e4b condense (29/11, gaming PC, the new prompt): a summary, useful facts; "level 8" was the
+    // bot's number, never said by the player, so it is dropped. And the template's leftovers around a fact.
+    {
+        std::vector<Turn> const h = {{true, "salut Vestera !"}, {false, "hey there"}, {true, "tu veux grouper avec nous ?"},
+                                     {false, "level 8, you?"}, {true, "appel moi Alex"}, {true, "i have 30 year old"},
+                                     {true, "on va faire les quêtes à Echo Ridge"}};
+        std::string const src = MemorySource(h, Memory());
+        Memory const g = Merge(Memory(),
+                               "{\"summary\": \"Tester (Alex) asked to group and wants to do quests in Echo Ridge.\", "
+                               "\"facts\": [\"Alex prefers to be called Alex.\", \"Alex is level 8.\", "
+                               "\"Alex is 30 years old.\", \"Alex speaks French.\", "
+                               "\"They plan to do quests in Echo Ridge.\"]}",
+                               10, &src);
+        Check(!g.summary.empty() && g.facts.size() == 4 && g.facts[0] == "Alex prefers to be called Alex." &&
+                  g.facts[1] == "Alex is 30 years old.",
+              "real condense", g.summary);
+        Memory const k = Merge(Memory(), "{\"summary\":\"s\",\"facts\":[\"Tester said 'tu veux grouper avec nous ?']\", \"[\\\"x\\\"]\"]}", 1);
+        Check(k.facts.size() == 2 && k.facts[0] == "Tester said 'tu veux grouper avec nous ?" && k.facts[1] == "x",
+              "fact leftovers", k.facts.empty() ? "" : k.facts[0]);
+        Options o{0.8, 80, 8192, 10};
+        std::string const cb = CondenseBody("m", "Vestera", "Tester", h, Memory(), false, o);
+        Check(cb.find("\"num_ctx\":8192") != std::string::npos && cb.find("\"num_predict\":256") != std::string::npos,
+              "condense = chat context", "");
+        Sheet w;
+        w.name = "Coriancy";
+        w.zone = "Elwynn Forest";
+        w.subzone = "Goldshire";
+        std::string const wb = ChatBody("m", w, Memory(), {}, "where are you?", false, 0, o, "where_me");
+        Check(wb.find("name your zone (Elwynn Forest, Goldshire)") != std::string::npos &&
+                  ChatBody("m", w, Memory(), {}, "hi", false, 0, o, "hello").find("name your zone") == std::string::npos,
+              "where_me names the zone", "");
+    }
 
     // Memory rests on what the player said: no bait line, no number changed (bench A: 40 gold became 60)
     std::vector<Turn> const talk = {{true, "i need 40 more gold for my mount"}, {false, "gl"},
@@ -134,8 +202,8 @@ int main()
 
     // The model leaves the GPU KeepAliveMinutes after the last call (30 s of margin); never used = cold
     Check(!Warm(0, 1000, 10) && Warm(1000, 1000 + 9 * 60000, 10) && !Warm(1000, 1000 + 10 * 60000, 10) &&
-              LoadBody("m", 5) == "{\"model\":\"m\",\"keep_alive\":\"5m\"}",
-          "keep alive", LoadBody("m", 5));
+              LoadBody("m", Options{0.8, 80, 8192, 5}) == "{\"model\":\"m\",\"keep_alive\":\"5m\",\"options\":{\"num_ctx\":8192}}",
+          "keep alive", LoadBody("m", Options{0.8, 80, 8192, 5}));
 
     // mind.rarefier: "jsp" never tacked on at the end, never twice in a row; "mdr" stays (the user, 28/11)
     Check(Rarer("ok je viens jsp", "") == "ok je viens" && Rarer("salut kevinou, mdr", "") == "salut kevinou, mdr" &&
