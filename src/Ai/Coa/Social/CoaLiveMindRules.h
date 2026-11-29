@@ -205,25 +205,35 @@ private:
     std::unordered_map<uint64_t, Held> held_;
 };
 
-// One model answer to a player's party lines per `seconds` (0: no limit).
+// One model answer to a player's party lines per `seconds` (0: no limit). Two kinds of lines pass within the pace
+// (29/11, the user's test: "un", "deux", "Wadron tu as faim ?" got "un quoi ?" and the line naming Wadron no answer;
+// "Nobumos tu es quel race ?" just after Wadron's answer, none either): a line to the bot that took the last one (a
+// burst: CoaMind answers once, the last line), and a line that names its bot or asks its role (`directed`). bot 0:
+// the pace alone, as before.
 class Pace
 {
 public:
-    bool Take(uint64_t player, uint64_t nowMs, uint32_t seconds)
+    bool Take(uint64_t player, uint64_t nowMs, uint32_t seconds, uint64_t bot = 0, bool directed = false)
     {
         if (!seconds)
             return true;
         if (last_.size() > TABLE_MAX)
             last_.clear();
         auto it = last_.find(player);
-        if (it != last_.end() && nowMs < it->second + uint64_t(seconds) * 1000)
+        if (it != last_.end() && nowMs < it->second.ms + uint64_t(seconds) * 1000 && !directed &&
+            (!bot || bot != it->second.bot))
             return false;
-        last_[player] = nowMs;
+        last_[player] = {nowMs, bot};
         return true;
     }
 
 private:
-    std::unordered_map<uint64_t, uint64_t> last_;
+    struct Last
+    {
+        uint64_t ms = 0;
+        uint64_t bot = 0;
+    };
+    std::unordered_map<uint64_t, Last> last_;
 };
 
 // The bot that stays by its player while they talk.
@@ -361,6 +371,28 @@ inline bool ActAsked(Act act, std::string const& normalized, bool asksGroup)
         return asksGroup;
     return false;
 }
+
+// A clear order to one bot of the player's group, never left to the model's choice (29/11: "Wadron Bot suis-moi"
+// got "je suis déjà avec toi" and no "Following"): the code does it, the model may still talk. A party line must
+// name the bot; a whisper is to it. Not a question ("tu me suis ?"), never both orders. normalized: NormalizeWhisper.
+inline Act OrderOf(std::string const& normalized, bool question)
+{
+    if (question)
+        return Act::None;
+    static std::vector<char const*> const follow = {
+        " suis moi ", " suivez moi ", " suis nous ", " suivez nous ", " viens avec moi ", " venez avec moi ",
+        " follow ", " follow me ", " follow us ", " come with me ", " come with us "};
+    static std::vector<char const*> const wait = {
+        " attends moi ", " attendez moi ", " attends ici ", " attend ici ", " attendez ici ", " reste ici ",
+        " restez ici ", " reste là ", " restez là ", " bouge pas ", " bougez pas ", " stay ", " stay here ",
+        " wait here ", " wait for me "};
+    bool const f = HasAny(normalized, follow);
+    bool const w = HasAny(normalized, wait);
+    return f == w ? Act::None : f ? Act::Follow : Act::Wait;
+}
+
+// The code did this order for this pair a moment ago: the model's same action is not typed again ("Following" twice).
+constexpr uint64_t ORDER_DONE_MS = 15 * 1000;
 
 // The playerbots command the action types, as the player would.
 inline char const* CommandOf(Act act) { return act == Act::Follow ? "follow" : act == Act::Wait ? "stay" : ""; }

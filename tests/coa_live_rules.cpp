@@ -249,6 +249,8 @@ int main()
         assert(!AsksGroup(NormalizeWhisper("je suis en groupe avec mes potes")));
         assert(!AsksGroup(NormalizeWhisper("j ai quitté mon groupe")));
         assert(!AsksGroup(NormalizeWhisper("je veux pas grouper")) && !AsksGroup(NormalizeWhisper("don't invite me")));
+        // B (29/11, EXE final 5): the leader proposes a dungeon to its own party: no request to group, the model talks.
+        assert(!AsksGroup(NormalizeWhisper("d accord et vous voulez faire une donjon ?")));
         assert(!AsksGroup(NormalizeWhisper("my raid group sucks")));
         assert(AsksGroup(NormalizeWhisper("tu veux pas grouper ?")) && AsksGroup(NormalizeWhisper("wanna group up?")));
         assert(AsksGroup(NormalizeWhisper("tu veux faire groupe avec moi ?")));
