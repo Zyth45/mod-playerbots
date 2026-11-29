@@ -62,6 +62,7 @@ using Acore::ChatCommands::ChatCommandTable;
 using Acore::ChatCommands::Console;
 
 char const* const TABLE = "playerbots_coa_mind_memory";
+uint32 const LOAD_TIMEOUT_MS = 120000;  // a cold load of the model (Kind::Load), never a chat
 constexpr uint64 CONDENSE_BIT = 1ull << 63;  // a condense job of a pair: never refused because a reply is in flight
 constexpr uint64 TAGS_PAIR = 0;              // the connection check
 constexpr uint64 LOAD_PAIR = 1ull << 62;     // the model preload
@@ -144,6 +145,8 @@ uint32 pingMs = 0;
 uint64 nextPingMs = 0, nextStatusMs = 0, nextEndMs = 0, nextPurgeMs = 0;
 // The last chat or greeting sent to Ollama: the model stays loaded KeepAliveMinutes after it, then leaves the GPU.
 uint64 lastUseMs = 0;
+// The cold load in flight (its job token, 0 if none): until it ends, the bank answers and no second load is sent.
+uint64 loadToken = 0;
 uint32 startedWorkers = 0, startedQueueMax = 0;
 
 // The live queue (world thread only). A change of Workers or QueueMax, or CoaMind turned off, retires it: it stops
@@ -500,7 +503,9 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         std::lock_guard<std::mutex> guard(stateLock);
         job.token = nextToken++;
         job.url = conf.url + path;
-        job.timeoutMs = conf.timeoutMs;
+        // A load reads the model from disk into the player's GPU: often more than the chat deadline with the game
+        // running. Cut at TimeoutMs, Ollama dropped it and every later line met a cold model again (test of 29/11).
+        job.timeoutMs = kind == Kind::Load ? std::max<uint32>(conf.timeoutMs, LOAD_TIMEOUT_MS) : conf.timeoutMs;
         Ask& ask = asks[job.token];
         ask.kind = kind;
         ask.pair = pair;
@@ -526,6 +531,29 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
     return 0;
 }
 
+// Under stateLock. Warm only when no cold load is in flight; `load`: the caller sends one (this call took the slot).
+bool WarmOrLoad(Conf const& c, bool& load)
+{
+    bool const warm = !loadToken && Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+    load = !warm && !loadToken;
+    if (load)
+        loadToken = ~uint64(0);  // taken; the real token once pushed
+    lastUseMs = NowMs();
+    return warm;
+}
+
+// A cold load (WarmOrLoad said so), with a deadline of its own (LOAD_TIMEOUT_MS); the bank answers meanwhile.
+void SendLoad(Conf const& c)
+{
+    uint64 const token =
+        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+    std::lock_guard<std::mutex> guard(stateLock);
+    if (loadToken == ~uint64(0))
+        loadToken = token;  // 0: the queue refused it, the next line tries again
+    if (!token)
+        lastUseMs = 0;
+}
+
 // CoA Live's greeter (lot L4), on the world thread with no CoA Live lock held, for a real player passing near the bot
 // while greet_pass's pace allows a greeting. Taken: the model's line comes later through MindSay, from Update.
 CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
@@ -536,7 +564,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
     int64 const now = Now();
     Conf c;
     Memory mem;
-    bool model = false, warm = false;
+    bool model = false, warm = false, load = false;
     {
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
@@ -552,12 +580,11 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
         last = now;
         mem = it->second;
         model = !c.model.empty() && reachable && queue;
-        warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
         if (model)
-            lastUseMs = NowMs();
+            warm = WarmOrLoad(c, load);
     }
-    if (model && !warm)
-        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+    if (load)
+        SendLoad(c);
     if (!model || !warm)
         return CoaLive::MindGreet::Bank;  // no Ollama, or the model is loading: the bank's greet_known
     bool const fr = French(player);
@@ -602,17 +629,15 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     {
         // The model left the GPU (no talk for KeepAliveMinutes): it loads now, and the bank answers this first line at
         // once instead of a cold call that could miss the deadline.
-        bool warm;
+        bool warm, load;
         {
             std::lock_guard<std::mutex> guard(stateLock);
-            warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
-            lastUseMs = NowMs();
+            warm = WarmOrLoad(c, load);
         }
+        if (load)
+            SendLoad(c);
         if (!warm)
-        {
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
             return false;
-        }
     }
 
     Memory mem;
@@ -1012,6 +1037,16 @@ void Update()
             OnCondense(ask, d, c);
         else if (ask.kind == Kind::Tags)
             OnTags(d, c);
+        else if (ask.kind == Kind::Load)
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (d.job.token == loadToken)
+            {
+                loadToken = 0;
+                if (d.status != 200)
+                    lastUseMs = 0;  // not loaded: the next line sends a new load
+            }
+        }
     }
     uint64 const nowMs = NowMs();
     uint64 ping = 0, status = 0, end = 0, purge = 0;
