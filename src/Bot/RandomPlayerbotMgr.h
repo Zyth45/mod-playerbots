@@ -376,6 +376,8 @@ private:
     // CoA World: the longest wait of those players (seconds), and since when each one waits (CheckLfgQueue only).
     std::map<TeamId, std::map<uint32, time_t>> lfgPlayerWaited;
     std::unordered_map<ObjectGuid, time_t> lfgQueuedSince;
+    // When each waiting party last got a bot made to play its missing role (CheckLfgQueue only).
+    std::unordered_map<ObjectGuid, time_t> lfgRoleBotMadeAt;
     std::mutex lfgPlayerLevelsLock;
     // Map and zone of the real players, for RandomBotConcentrateInPlayerZone. Written on the world thread, read
     // from the map update threads.

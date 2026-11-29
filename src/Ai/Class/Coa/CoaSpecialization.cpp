@@ -16,6 +16,7 @@
 #include "CoaRaidRoles.h"
 #include "CoaReborn.h"
 #include "CoaTankDifficultyRules.h"
+#include "CoaWorldLfgRoleFillRules.h"
 #include "Channel.h"
 #include "Chat.h"
 #include "Config.h"
@@ -934,7 +935,7 @@ static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTole
 }
 
 Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<ObjectGuid> const& skip, bool& chosenFits,
-                       uint32 levelTolerance, uint32 onlyGuildId, bool noInstance)
+                       uint32 levelTolerance, uint32 onlyGuildId, bool noInstance, bool forQueue)
 {
     // A free random bot whose class can fill the role, preferably on the master's map (a
     // dungeon instance has none, so any map will do), then one that already holds a
@@ -997,7 +998,9 @@ Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<Obj
         // A bot close to the master's level needs no rebuild below, and keeps its own gear.
         uint32 const levelGap = uint32(std::abs(int32(bot->GetLevel()) - int32(master->GetLevel())));
         bool better = !chosen;
-        if (!better && sameMap != chosenSameMap)
+        if (!better && forQueue)
+            better = CoaWorldLfgRoleFillRules::Better({ fits, levelGap }, { chosenFits, chosenLevelGap });
+        else if (!better && sameMap != chosenSameMap)
             better = sameMap;
         else if (!better && fits != chosenFits)
             better = fits;

@@ -24,6 +24,7 @@
 #include "CoaRulesetPvpRules.h"  // CoA World: High Risk / War Mode bots keep PvP on
 #include "CoaWorldBots.h"  // CoA World: CoaWorldIsBotHeld, CoaWorldHearthInstead, CoaWorldDensityOrderAccounts
 #include "CoaWorldLfgLevelRules.h"  // CoA World: bots near the player's level first
+#include "CoaWorldLfgRoleFillRules.h"  // CoA World: a bot made to fit a party's missing role
 #include "AscensionRulesets.h"
 #include "BattlegroundUtils.h"
 #include "AiFactory.h"
@@ -1713,6 +1714,103 @@ void RandomPlayerbotMgr::LogBattlegroundInfo()
     LOG_DEBUG("playerbots", "BG Queue check finished");
 }
 
+namespace
+{
+// A party of real players in the dungeon finder (CheckLfgQueue), and a random bot queued alone.
+struct LfgWaitingParty
+{
+    ObjectGuid guid;  // the group, or the player queued alone
+    Player* member;   // a real player of it, whose level a made bot takes
+    TeamId team;
+    uint8 minLevel;
+    uint8 maxLevel;
+    time_t waited;
+    bool missingTank;
+    bool missingHeal;
+};
+
+struct LfgQueuedBot
+{
+    TeamId team;
+    uint8 level;
+    uint8 roles;
+};
+
+// CoaWorldLfgRoleFillRules: the first party that waited too long for a tank or a healer no queued bot near its levels
+// covers gets one free online random bot made to play the role. One per check: a rebuild is heavy for the world thread.
+// Returns the role made, or the role of a free bot near the party that only needs to queue (None: neither) and, in
+// madeTeam, the party's team.
+CoaWorldLfgRoleFillRules::Role CoaMakeLfgRoleBot(std::vector<LfgWaitingParty> const& parties,
+                                                 std::vector<LfgQueuedBot> const& queued,
+                                                 std::unordered_map<ObjectGuid, time_t>& madeAt, time_t now,
+                                                 TeamId& madeTeam)
+{
+    using namespace CoaWorldLfgRoleFillRules;
+    for (auto itr = madeAt.begin(); itr != madeAt.end();)
+        itr = now - itr->second >= PARTY_COOLDOWN_SECONDS ? madeAt.erase(itr) : std::next(itr);
+
+    for (LfgWaitingParty const& party : parties)
+    {
+        auto const made = madeAt.find(party.guid);
+        if (!PartyMayGetBot(party.waited, made != madeAt.end() ? made->second : 0, now))
+            continue;
+
+        bool coveredTank = false;
+        bool coveredHeal = false;
+        for (LfgQueuedBot const& bot : queued)
+            if (bot.team == party.team &&
+                CoaWorldLfgLevelRules::NearPlayers(bot.level, party.minLevel, party.maxLevel, party.waited))
+            {
+                coveredTank |= (bot.roles & lfg::PLAYER_ROLE_TANK) != 0;
+                coveredHeal |= (bot.roles & lfg::PLAYER_ROLE_HEALER) != 0;
+            }
+
+        Role const wanted = WantedRole(party.missingTank, party.missingHeal, coveredTank, coveredHeal);
+        if (wanted == Role::None)
+            continue;
+        CoaRole const role = wanted == Role::Tank ? CoaRole::Tank : CoaRole::Heal;
+
+        bool fits = false;
+        Player* chosen = FindCoaRecruit(party.member, role, 0, {}, fits, LEVEL_TOLERANCE, 0, false, true);
+        if (!chosen || !sRandomPlayerbotMgr.IsRandomBot(chosen))
+        {
+            LOG_DEBUG("playerbots", "LFG: no free bot can play {} for {}", role == CoaRole::Tank ? "tank" : "heal",
+                      party.member->GetName());
+            continue;
+        }
+        uint32 const levelGap = uint32(std::abs(int32(chosen->GetLevel()) - int32(party.member->GetLevel())));
+        Fix const fix = FixFor({ fits, levelGap });
+        // Already of the role and near the party: "lfg role wanted" queues it once the team's need for the role is on
+        // (a bot of the role queued far from this party's levels may have turned it off).
+        if (fix == Fix::None)
+        {
+            madeTeam = party.team;
+            return wanted;
+        }
+
+        uint32 const oldLevel = chosen->GetLevel();
+        std::string message;
+        // Set before the attempt: a bot that cannot be made is not tried again on every check.
+        madeAt[party.guid] = now;
+        if (!PrepareCoaRecruit(party.member, chosen, role, fits, LEVEL_TOLERANCE, message))
+        {
+            LOG_INFO("playerbots", "LFG: could not make {} play {} for {}: {}", chosen->GetName(),
+                     role == CoaRole::Tank ? "tank" : "heal", party.member->GetName(), message);
+            continue;
+        }
+        if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(chosen))
+            botAI->ResetStrategies();
+
+        LOG_INFO("playerbots", "LFG: {} (level {} -> {}) made to play {} for {} ({} s in the queue, {})",
+                 chosen->GetName(), oldLevel, chosen->GetLevel(), role == CoaRole::Tank ? "tank" : "heal",
+                 party.member->GetName(), party.waited, fix == Fix::Rebuild ? "rebuilt" : "specialization changed");
+        madeTeam = party.team;
+        return wanted;
+    }
+    return Role::None;
+}
+}  // namespace
+
 void RandomPlayerbotMgr::CheckLfgQueue()
 {
     if (!LfgCheckTimer || time(nullptr) > (LfgCheckTimer + 30))
@@ -1733,6 +1831,7 @@ void RandomPlayerbotMgr::CheckLfgQueue()
     uint32 partiesWithoutTank[2] = {0, 0};
     uint32 partiesWithoutHeal[2] = {0, 0};
     std::unordered_set<ObjectGuid> countedParties;
+    std::vector<LfgWaitingParty> waitingParties;
 
     for (std::vector<Player*>::iterator i = players.begin(); i != players.end(); ++i)
     {
@@ -1782,11 +1881,17 @@ void RandomPlayerbotMgr::CheckLfgQueue()
                 continue;
 
             uint8 partyRoles = 0;
+            uint8 minLevel = player->GetLevel();
+            uint8 maxLevel = player->GetLevel();
             if (group)
             {
                 for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
                     if (Player* member = ref->GetSource())
+                    {
                         partyRoles |= sLFGMgr->GetRoles(member->GetGUID());
+                        minLevel = std::min(minLevel, member->GetLevel());
+                        maxLevel = std::max(maxLevel, member->GetLevel());
+                    }
             }
             else
                 partyRoles = sLFGMgr->GetRoles(player->GetGUID());
@@ -1795,6 +1900,10 @@ void RandomPlayerbotMgr::CheckLfgQueue()
                 ++partiesWithoutTank[player->GetTeamId()];
             if (!(partyRoles & lfg::PLAYER_ROLE_HEALER))
                 ++partiesWithoutHeal[player->GetTeamId()];
+            if (!(partyRoles & lfg::PLAYER_ROLE_TANK) || !(partyRoles & lfg::PLAYER_ROLE_HEALER))
+                waitingParties.push_back({guid, player, player->GetTeamId(), minLevel, maxLevel, lfgNow - queuedAt,
+                                          !(partyRoles & lfg::PLAYER_ROLE_TANK),
+                                          !(partyRoles & lfg::PLAYER_ROLE_HEALER)});
         }
     }
 
@@ -1804,6 +1913,7 @@ void RandomPlayerbotMgr::CheckLfgQueue()
     {
         uint32 queuedTanks[2] = {0, 0};
         uint32 queuedHeals[2] = {0, 0};
+        std::vector<LfgQueuedBot> queuedBots;
         for (auto itr = GetPlayerBotsBegin(); itr != GetPlayerBotsEnd(); ++itr)
         {
             Player* bot = itr->second;
@@ -1816,6 +1926,8 @@ void RandomPlayerbotMgr::CheckLfgQueue()
                 ++queuedTanks[bot->GetTeamId()];
             if (roles & lfg::PLAYER_ROLE_HEALER)
                 ++queuedHeals[bot->GetTeamId()];
+            if (roles & (lfg::PLAYER_ROLE_TANK | lfg::PLAYER_ROLE_HEALER))
+                queuedBots.push_back({bot->GetTeamId(), bot->GetLevel(), roles});
         }
 
         for (uint8 team : {TEAM_ALLIANCE, TEAM_HORDE})
@@ -1823,6 +1935,21 @@ void RandomPlayerbotMgr::CheckLfgQueue()
             needTank[team] = partiesWithoutTank[team] > queuedTanks[team];
             needHeal[team] = partiesWithoutHeal[team] > queuedHeals[team];
             needTankOrHeal[team] = needTank[team] || needHeal[team];
+        }
+
+        // The "lfg role wanted" trigger queues the bot made here: off with it (AiPlayerbot.CoaLfgRolePriority = 0).
+        // The trigger reads the team's need, and a bot of the role queued far from this party's levels may have
+        // turned it off: it is turned on again for the role made.
+        if (sPlayerbotAIConfig.coaLfgRolePriority)
+        {
+            using CoaWorldLfgRoleFillRules::Role;
+            TeamId madeTeam = TEAM_NEUTRAL;
+            Role const made = CoaMakeLfgRoleBot(waitingParties, queuedBots, lfgRoleBotMadeAt, lfgNow, madeTeam);
+            if (made != Role::None && madeTeam <= TEAM_HORDE)
+            {
+                (made == Role::Tank ? needTank : needHeal)[madeTeam] = true;
+                needTankOrHeal[madeTeam] = true;
+            }
         }
     }
 
