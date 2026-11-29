@@ -99,6 +99,10 @@ int main()
                       nullptr, 1);
     Check(mw.summary == "On a discuté un moment." && mf.summary == "On a parlé" " du donjon et de sa monture.",
           "memory summary language", mw.summary + " / " + mf.summary);
+    // EXE final 8: the model loads once at start (the first tags that list it), never twice, never once used.
+    Check(PreloadAtStart(true, 0, 0) && !PreloadAtStart(false, 0, 0) && !PreloadAtStart(true, 5, 0) &&
+              !PreloadAtStart(true, 0, 7),
+          "preload at start", "");
     Check(PlayerLanguage({{true, "salut tu fais quoi"}, {false, "hey, I farm"}, {true, "ok"}}, false) == 1 &&
               PlayerLanguage({{true, "ok"}}, true) == 1 && PlayerLanguage({{true, "what do you do"}}, true) == 0,
           "memory player language", "");
@@ -302,6 +306,15 @@ int main()
         Check(Fresh(t, t + 8000) && !Fresh(t, t + 8001), "channel: late after 8 s", "");
         Check(TypingMs(0) == 3000 && TypingMs(1000) == 8000 && TypingMs(5000) == 8000 && TypingMs(500) == 5500,
               "channel: typing 3 to 8 s", "");
+        // EXE final 8: the floor's bot in its own 60 s gives way to a drawn bot; a named bot is always the one.
+        Gate fg;
+        fg.Take(1, "c0|Zone", 500, t);
+        Check(Speaker(0, 500, fg.BotFree(500, t + 30000, l)) == 0 && Speaker(0, 500, fg.BotFree(500, t + 60000, l)) == 500 &&
+                  Speaker(700, 500, true) == 700 && Speaker(0, 0, true) == 0,
+              "channel: the floor's bot in its pace gives way", "");
+        // A paced line while the model is ready: no bank line; no model: the bank, as before.
+        Check(!BankAfter(Outcome::Answered) && !BankAfter(Outcome::Paced) && BankAfter(Outcome::NoModel),
+              "channel: paced = no bank line", "");
     }
 
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)

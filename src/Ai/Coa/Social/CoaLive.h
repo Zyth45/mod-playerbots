@@ -163,6 +163,10 @@ enum class MindGreet : uint8
 };
 using MindGreeter = std::function<MindGreet(Player* bot, Player* player)>;
 void RegisterMindGreeter(MindGreeter greeter);
+// IA MIND+ in the channels: true while CoaMind's model is on, reachable and warm. A channel question its paces refuse
+// then gets no bank answer (CoaMindChannel::BankAfter); any thread, CoaMind's own lock.
+using MindReadyCheck = std::function<bool()>;
+void RegisterMindReady(MindReadyCheck ready);
 // True on the world thread (CoA Live's update thread).
 bool OnWorldThread();
 
