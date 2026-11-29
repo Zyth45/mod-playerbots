@@ -3153,6 +3153,18 @@ bool AnswersWhispers(PlayerbotAI* botAI, ObjectGuid from)
                         master && master->GetGUID() == from);
 }
 
+// The language of a player's line: IA MIND+'s own reading (CoaMind::LineLanguage, the model's answer language), so
+// that the bank and the model answer alike; when it doubts, CoaLiveRules' LineLocaleOf, else the bot's locale.
+uint8 LocaleOfLine(std::string const& normalized)
+{
+    int const said = CoaMind::LineLanguage(normalized);
+    if (said == 1)
+        return LOCALE_frFR;
+    if (said == 0)
+        return LOCALE_enUS;
+    return LineLocaleOf(normalized, BotLocale());
+}
+
 // Lower case with the core (UTF-8: "OÙ" finds "où"), then the keywords of the line's language first (LineLocaleOf: a
 // French line from an enUS client is read in French), the language the bank then answers in (lineLocale).
 std::string LineIntent(Bank const& current, std::string const& msg, std::string& lowered, std::string& normalized,
@@ -3166,7 +3178,7 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
         WStrToUtf8(wide, lowered);
     }
     normalized = NormalizeWhisper(lowered);
-    uint8 const own = LineLocaleOf(normalized, BotLocale());
+    uint8 const own = LocaleOfLine(normalized);
     if (lineLocale)
         *lineLocale = own;
     return LineIntentOf(normalized, current.IntentsOf(own), current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR));
@@ -3738,7 +3750,7 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
     opt.sayParty = ch == MindChannel::Party;
     opt.sayNear = ch == MindChannel::Say;
     // The language of the player's last line to the model (NoteMindLine): its bank answer in that language.
-    opt.locale = LineLocaleOf(MindLastLine(to), BotLocale());
+    opt.locale = LocaleOfLine(MindLastLine(to));
     return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }
 
