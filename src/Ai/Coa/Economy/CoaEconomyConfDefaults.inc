@@ -107,6 +107,8 @@
 {"AiPlayerbot.CoaEconomy.HighRiskReward.Item", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay", R"coa(10)coa"},
 {"AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes", R"coa(30)coa"},
+{"AiPlayerbot.CoaEconomy.ItemTrail.Enable", R"coa(1)coa"},
+{"AiPlayerbot.CoaEconomy.ItemTrail.MinQuality", R"coa(4)coa"},
 {"AiPlayerbot.CoaEconomy.LaunchCurve.AllowLegendary", R"coa(0)coa"},
 {"AiPlayerbot.CoaEconomy.LaunchCurve.Enable", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.LaunchCurve.EpicFromLevel", R"coa(50)coa"},

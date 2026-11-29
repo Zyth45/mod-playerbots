@@ -31,6 +31,7 @@
 #include "CoaEconomyRules.h"
 #include "CoaSellable.h"
 #include "CoaProfessions.h"
+#include "CoaItemTrail.h"
 #include "AuctionHouseSearcher.h"
 #include "AccountMgr.h"
 #include "CharacterCache.h"
@@ -2678,6 +2679,8 @@ void AuctionHouseBot::AddNewAuctionBuyerBotBid(std::vector<Player*> AHBPlayers, 
             auction->bid = price;
 
             // Send mails to buyer & seller
+            // 3.5: the house buys without the core's hook: its purchase of a bot's followed piece is noted here.
+            CoaEconomy::ItemTrail::NoteAuction(auction, CoaItemTrailRules::Step::Sold, price, "ahbot");
             sAuctionMgr->SendAuctionSuccessfulMail(auction, trans);
             sAuctionMgr->SendAuctionWonMail(auction, trans);
             auction->DeleteFromDB(trans);

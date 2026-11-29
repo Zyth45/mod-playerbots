@@ -32,6 +32,7 @@
 #include "CoaReborn.h"
 #include "CoaRebornGuideRules.h"
 #include "CoaRefreshRules.h"
+#include "CoaItemTrail.h"
 #include "CoaEconomyConf.h"
 #include "CoaEconomyRules.h"
 #if __has_include("CoaMaterials.h")
@@ -2356,6 +2357,7 @@ public:
             return true;
         }
 
+        CoaEconomy::ItemTrail::Note(bot, item, CoaItemTrailRules::Step::Destroyed);
         bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
         return true;
     }

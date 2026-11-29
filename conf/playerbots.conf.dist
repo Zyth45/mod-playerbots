@@ -6469,6 +6469,14 @@ AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes = 30
 #                     are made, learned and listed. A realm capped at 60 or less never changes. Read again on reload.
 AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 0
 
+# Item trail (3.5): what becomes of a random bot's bind-on-equip epics, one events.jsonl line (kind "item") per step:
+# looted, equipped, listed at the house (buyout), sold there (price, buyer: player, bot or ahbot), expired, sold to a
+# vendor (price), disenchanted, destroyed. The dashboard shows it next to each find. Needs CoaWorld.Events.Enable.
+#    Enable      1 = on (default), 0 = off. Read again on reload.
+#    MinQuality  The lowest quality followed: 4 = epic (default), 3 = rares too. Never 6-7 (collection, heirloom).
+AiPlayerbot.CoaEconomy.ItemTrail.Enable = 1
+AiPlayerbot.CoaEconomy.ItemTrail.MinQuality = 4
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat
