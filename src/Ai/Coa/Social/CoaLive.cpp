@@ -3154,6 +3154,23 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     if (!botAI)
         return false;
     Player* master = botAI->GetMaster();
+    // "forget me" to a random bot, even one of the player's own group (its master then): IA MIND+ forgets and says so,
+    // never a playerbots command (29/11: no answer from a bot of the group).
+    if (Enabled() && IsRealPlayer(from) && IsRandom(to))
+    {
+        std::string lowered = msg;
+        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        if (CoaMind::ForgetAsked(lowered))
+        {
+            MindHandler mind;
+            {
+                std::lock_guard<std::mutex> guard(liveLock);
+                mind = mindHandler;
+            }
+            if (mind && mind(from, to, msg, "forget", MindChannel::Whisper))
+                return true;
+        }
+    }
     if (!TakesWhisper(Enabled(), IsRealPlayer(from), IsRandom(to), master && master->GetGUID() == from->GetGUID()))
         return false;
     // An insult: one calm whisper back in 30 minutes, then nothing (AiPlayerbot.CoaLive.PlayerReplies.Enable).
@@ -3585,12 +3602,20 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)));
         if (!target)
             return false;
+        bool paced;
         {
             std::lock_guard<std::mutex> guard(liveLock);
-            if (!mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds))
-                return false;
+            paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds);
         }
         bot = ObjectAccessor::FindPlayer(ObjectGuid(target));
+        // Too soon after the last answer: no answer, but the line enters the bot's talk ("note"), for the next answers
+        // and the memory ("call me Alex" lost in a group, 29/11).
+        if (!paced)
+        {
+            if (bot)
+                mind(player, bot, msg, "note", MindChannel::Party);
+            return false;
+        }
         return bot && mind(player, bot, msg, intent, MindChannel::Party);
     }
 
