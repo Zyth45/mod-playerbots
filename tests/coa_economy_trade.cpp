@@ -19,6 +19,12 @@ int main()
     assert(!SellsAtVendor(false, true, true, 94));
     assert(SellsAtVendor(false, true, true, 95));
     assert(!SellsAtVendor(false, false, false, 100));
+    // 3.5: full bags never send a rare or epic piece of auction loot to the vendor while bots use the house.
+    assert(SellsAtVendor(false, true, true, 95, 2));   // a green: still
+    assert(!SellsAtVendor(false, true, true, 99, 3));  // a rare: listed instead
+    assert(!SellsAtVendor(false, true, true, 100, 4)); // an epic
+    assert(SellsAtVendor(false, true, false, 10, 4));  // no BotAuctions: the vendor, as before
+    assert(SellsAtVendor(true, false, true, 10, 4));   // a vendor good (a soulbound epic it wore): the vendor
 
     // What a bot may list: no ammunition (Doomshot, quivers), no vendor good, no later expansion item
     // (Netherweave Bandage 21990: required level 58, item level 64), a consumable only when crafted.

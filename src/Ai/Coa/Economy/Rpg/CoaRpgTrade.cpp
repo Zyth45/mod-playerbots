@@ -112,7 +112,8 @@ namespace
                 (Materials::KeepsInStock(bot, item, stock) || Artisans::KeepsForEnchanting(bot, item, enchanting)))
                 return;
             ItemUsage const usage = UsageOf(botAI, item);
-            if (CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, botAuctions, bagUsed))
+            if (CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, botAuctions, bagUsed,
+                                               proto->Quality))
                 toSell.push_back(item);
         });
 

@@ -504,9 +504,23 @@ namespace
                 return;
             // 3.1.4: beyond that stock, a material of its stock is surplus, sold whatever its use for a profession.
             bool const surplus = stock.count(item->GetEntry()) != 0;
-            if ((surplus || botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", item->GetEntry())->Get() ==
-                                ITEM_USAGE_AH) &&
-                underCap(item))
+            if (!surplus && botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", item->GetEntry())->Get() !=
+                                ITEM_USAGE_AH)
+                return;
+            // 3.5: from afar, what the vendor pays better is left before it takes one of the MaxItems places: two cheap
+            // pieces at the front of the bags no longer keep an epic behind them out of the house turn after turn.
+            if (remote)
+            {
+                uint64 const buyout = std::min<uint64>(MAX_MONEY_AMOUNT, CoaEconomyRules::BotListingPrice(
+                    ReferencePrice(item->GetTemplate()), traits.patience, item->GetCount()));
+                if (!CoaEconomyRules::RemoteSellBeatsVendor(buyout, remote->entry->cutPercent,
+                                                            uint64(item->GetTemplate()->SellPrice) * item->GetCount()))
+                {
+                    ++remoteCounters.vendorBetter;
+                    return;
+                }
+            }
+            if (underCap(item))
             {
                 loot.push_back(item);
                 if (surplus)

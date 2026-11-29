@@ -235,10 +235,18 @@ inline float LaunchPriceFactor(float premium, float progress)
 // ---- Bots that trade (Rpg/CoaRpgTrade) ----
 
 // What goes to the vendor: vendor goods always; auction loot when bots do not use the auction house, or when the
-// bags are 95 % full.
-inline bool SellsAtVendor(bool vendorUsage, bool auctionUsage, bool botAuctionsOn, std::uint32_t bagUsedPercent)
+// bags are 95 % full. 3.5: never a rare or epic piece of auction loot while bots use the house: full bags do not send
+// a Bow of Searing Arrows to the vendor for 92 silver, the house lists it.
+inline bool SellsAtVendor(bool vendorUsage, bool auctionUsage, bool botAuctionsOn, std::uint32_t bagUsedPercent,
+                          std::uint32_t quality = 0)
 {
-    return vendorUsage || (auctionUsage && (!botAuctionsOn || bagUsedPercent >= 95));
+    if (vendorUsage)
+        return true;
+    if (!auctionUsage)
+        return false;
+    if (!botAuctionsOn)
+        return true;
+    return bagUsedPercent >= 95 && quality < 3;  // 3 = rare
 }
 
 // Ammunition is of no use on CoA: projectiles (item class 6) and quivers or ammo pouches (item class 11) are never
