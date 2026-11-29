@@ -178,6 +178,21 @@ int main()
            OrderOf(n("d'accord et vous voulez faire une donjon"), false) == Act::None &&
            OrderOf(n("suis-moi puis attends ici"), false) == Act::None);
 
+    // Who does a party order (29/11, EXE final 7: "all of you stay here" and "brb" made only the bot that answered
+    // stay): the bot named only; "all", "everyone", "tous"... or no name: every bot of the group.
+    {
+        std::vector<Member> const party = {{1, "aryra", true, ROLE_NONE}, {2, "wadron", true, ROLE_TANK},
+                                           {3, "nobumos", true, ROLE_NONE}};
+        auto who = [&](char const* line) { return OrderedBots(line, n(line), party); };
+        std::vector<uint64_t> const all = {1, 2, 3}, aryra = {1};
+        assert(who("ok all stay here") == all && who("all of you stay here") == all && who("brb i go smoke") == all);
+        assert(who("everyone follow me") == all && who("tout le monde me suit") == all && who("restez ici tous") == all);
+        assert(who("stay here") == all && who("attendez ici les gars") == all);
+        assert(who("follow me aryra") == aryra && who("aryra come") == aryra && who("Aryra Bot reste ici") == aryra);
+        assert(who("aryra and all of you stay") == all);
+        assert(OrderedBots("stay", n("stay"), {}).empty());
+    }
+
     // The user's party of 29/11 (EXE final 5): Wadron Bot and Nobumos Bot dps, Relari Bot heal.
     {
         std::vector<Member> const p5 = {{10, "wadron bot", true, ROLE_NONE}, {11, "nobumos bot", true, ROLE_NONE},

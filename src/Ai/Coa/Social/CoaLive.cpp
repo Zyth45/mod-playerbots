@@ -3800,7 +3800,7 @@ bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool qu
     return true;
 }
 
-bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel /*ch*/)
+bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch)
 {
     using namespace CoaLiveMindRules;
     if (!OnWorldThread() || !Enabled() || !bot || !player || !bot->IsInWorld() || !IsRealPlayer(player))
@@ -3840,6 +3840,34 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
         return false;
+    // A party line ("brb i go smoke"): the order is the group's, every bot of it unless the line names some
+    // (OrderedBots, 29/11: only the bot that answered stayed).
+    if (ch == MindChannel::Party && sameGroup)
+    {
+        std::vector<Member> members;
+        for (GroupReference* ref = player->GetGroup()->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource(); member && member != player && GET_PLAYERBOT_AI(member))
+                members.push_back({member->GetGUID().GetRawValue(), member->GetName(), true, ROLE_NONE});
+        std::string lowered = asked;
+        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        uint64 const nowMs = GameTime::GetGameTimeMS().count();
+        for (uint64 const guid : OrderedBots(lowered, NormalizeWhisper(lowered), members))
+        {
+            Player* member = ObjectAccessor::FindPlayer(ObjectGuid(guid));
+            PlayerbotAI* memberAI = member ? GET_PLAYERBOT_AI(member) : nullptr;
+            if (!memberAI)
+                continue;
+            {
+                std::lock_guard<std::mutex> guard(liveLock);
+                auto it = ordersDone.find(OrderKey(member, player));
+                if (it != ordersDone.end() && it->second.act == act && nowMs - it->second.ms < ORDER_DONE_MS)
+                    continue;  // the code already did it for this bot (DoOrder)
+                ordersDone[OrderKey(member, player)] = {act, nowMs};
+            }
+            memberAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
+        }
+        return true;
+    }
     // As if the player typed it: the command checks the player's rights on this bot.
     botAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
     return true;
@@ -3937,9 +3965,12 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
             paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds, target, directed);
         }
         bot = ObjectAccessor::FindPlayer(ObjectGuid(target));
-        // "Wadron Bot suis-moi": the bot named does it, whatever the model says next.
-        if (bot && named)
-            DoOrder(bot, player, normalized, lowered.find('?') != std::string::npos);
+        // "Wadron Bot suis-moi": the bot named does it, whatever the model says next; "all of you stay here" or an
+        // order naming no bot: every bot of the group (OrderedBots, 29/11).
+        if (bool const question = lowered.find('?') != std::string::npos; OrderOf(normalized, question) != Act::None)
+            for (uint64 const guid : OrderedBots(lowered, normalized, members))
+                if (Player* ordered = ObjectAccessor::FindPlayer(ObjectGuid(guid)))
+                    DoOrder(ordered, player, normalized, question);
         NoteMindLine(player, msg);
         // Too soon after the last answer: no answer, but the line enters the bot's talk ("note"), for the next answers
         // and the memory ("call me Alex" lost in a group, 29/11).
