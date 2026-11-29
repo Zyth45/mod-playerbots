@@ -74,11 +74,14 @@ class Gate
 public:
     bool BotFree(uint64_t bot, uint64_t nowMs, Limits const& l) const { return Free(bots_, bot, nowMs, l.botSeconds); }
 
-    bool Allow(uint64_t player, std::string const& scope, uint64_t bot, uint64_t nowMs, Limits const& l)
+    // named: the line names the bot, the player talks to it; only its own 60 s is skipped (EXE final 8: "Dunok tu
+    // es ou ?" then "Dunok tu joues quoi ?" 30 s on got nothing), the player's, the channel's and the realm's stay.
+    bool Allow(uint64_t player, std::string const& scope, uint64_t bot, uint64_t nowMs, Limits const& l,
+               bool named = false)
     {
         Expire(nowMs);
         return Free(players_, player, nowMs, l.playerSeconds) && Free(channels_, scope, nowMs, l.channelSeconds) &&
-               BotFree(bot, nowMs, l) && (l.perMinute == 0 || minute_.size() < l.perMinute);
+               (named || BotFree(bot, nowMs, l)) && (l.perMinute == 0 || minute_.size() < l.perMinute);
     }
 
     void Take(uint64_t player, std::string const& scope, uint64_t bot, uint64_t nowMs)

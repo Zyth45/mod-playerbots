@@ -312,6 +312,10 @@ int main()
         Check(Speaker(0, 500, fg.BotFree(500, t + 30000, l)) == 0 && Speaker(0, 500, fg.BotFree(500, t + 60000, l)) == 500 &&
                   Speaker(700, 500, true) == 700 && Speaker(0, 0, true) == 0,
               "channel: the floor's bot in its pace gives way", "");
+        // A named bot skips its own 60 s only: the player's 20 s and the realm's minute still hold.
+        Check(!fg.Allow(2, "c0|Ascension", 500, t + 30000, l) && fg.Allow(2, "c0|Ascension", 500, t + 30000, l, true) &&
+                  !fg.Allow(1, "c0|Ascension", 500, t + 10000, l, true) && !mg.Allow(20, "c0|other", 300, t + 59999, l, true),
+              "channel: a named bot skips its own pace only", "");
         // A paced line while the model is ready: no bank line; no model: the bank, as before.
         Check(!BankAfter(Outcome::Answered) && !BankAfter(Outcome::Paced) && BankAfter(Outcome::NoModel),
               "channel: paced = no bank line", "");

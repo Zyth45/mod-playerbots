@@ -4124,7 +4124,7 @@ CoaMindChannel::Outcome ChannelMind(Player* player, std::string const& channelNa
             if (!drawn.empty())
                 bot = drawn[rng.between(0, uint32(drawn.size() - 1))];
         }
-        if (!bot || !channelGate.Allow(playerKey, scope, bot->GetGUID().GetRawValue(), nowMs, limits))
+        if (!bot || !channelGate.Allow(playerKey, scope, bot->GetGUID().GetRawValue(), nowMs, limits, named != nullptr))
             return modelReady ? Outcome::Paced : Outcome::NoModel;
         mindChannelOf[OrderKey(bot, player)] = channelName;
         if (mindChannelOf.size() > 20000)
