@@ -490,14 +490,17 @@ namespace
         // 3.4: two passes, the protected bind-on-equip rares and epics first (they never go to a vendor: the house is
         // their way out), then the rest within the turn's places.
         uint32 protectedTaken = 0, othersTaken = uint32(loot.size());
-        auto consider = [&](Item* item, bool protectedPass)
+        auto consider = [&](Item* item, uint32 pass)
         {
             if (item == crafted || item == held)
                 return;
             ItemTemplate const* itemProto = item->GetTemplate();
             bool const isProtected = CoaEconomyRules::ProtectedBoe(itemProto->Bonding == BIND_WHEN_EQUIPPED,
                                                                    item->IsSoulBound(), itemProto->Quality);
-            if (isProtected != protectedPass)
+            // 3.4 (final 8): the green ones before the rest, within the same places.
+            bool const isGreen = CoaEconomyRules::GreenBoe(itemProto->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(),
+                                                           itemProto->Quality);
+            if (CoaEconomyRules::ListingPass(isProtected, isGreen) != pass)
                 return;
             if (!CoaEconomyRules::TakesListingPlace(isProtected, protectedTaken, othersTaken, maxItems) ||
                 item->IsSoulBound() || item->IsInTrade())
@@ -537,8 +540,8 @@ namespace
                     surplusItems.insert(item);
             }
         };
-        ForEachBagItem(bot, [&](Item* item) { consider(item, true); });
-        ForEachBagItem(bot, [&](Item* item) { consider(item, false); });
+        for (uint32 pass = 0; pass < CoaEconomyRules::ListingPasses; ++pass)
+            ForEachBagItem(bot, [&](Item* item) { consider(item, pass); });
         if (crafted && !loot.empty() && loot.front() == crafted && !Sellable::BotMayList(crafted->GetTemplate(), true))
             loot.erase(loot.begin());
 

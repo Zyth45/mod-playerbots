@@ -13,6 +13,29 @@ int main()
     assert(!WantsVendor(true, 90, 70, false));
     assert(!WantsVendor(false, 100, 70, true));
 
+    // 3.4 final 8, the green pieces bound when equipped (not bound yet).
+    assert(GreenBoe(true, false, 2));
+    assert(!GreenBoe(true, true, 2) && !GreenBoe(false, false, 2) && !GreenBoe(true, false, 1) && !GreenBoe(true, false, 3));
+    // a) A bag refresh keeps a green one, the protected ones, and still throws the rest away.
+    assert(RefreshKeepsBoe(true, false, 2) && RefreshKeepsBoe(true, false, 3) && RefreshKeepsBoe(true, false, 4));
+    assert(!RefreshKeepsBoe(true, true, 2));   // bound: worn once, no longer worth the house
+    assert(!RefreshKeepsBoe(false, false, 2)); // bound when picked up, or no bond
+    assert(!RefreshKeepsBoe(true, false, 1) && !RefreshKeepsBoe(false, false, 0) && !RefreshKeepsBoe(true, false, 6));
+    // b) A listing turn: the protected ones, then the green ones, then the rest.
+    assert(ListingPasses == 3);
+    assert(ListingPass(true, false) == 0 && ListingPass(false, true) == 1 && ListingPass(false, false) == 2);
+    assert(ListingPass(false, true) < ListingPass(false, false));
+    // c) At a vendor with full bags the green ones go last, only as many as needed to fall under 95 %.
+    assert(GreenBoeToVendor(96, 100, 0, 5) == 2);   // 96 used: 2 greens bring it to 94
+    assert(GreenBoeToVendor(96, 100, 3, 5) == 0);   // the rest sold already brings it to 93
+    assert(GreenBoeToVendor(100, 100, 2, 3) == 3);  // still full after the rest: every green, no more
+    assert(GreenBoeToVendor(95, 100, 0, 1) == 1);
+    assert(GreenBoeToVendor(94, 100, 0, 4) == 0);   // under 95 % already: none
+    assert(GreenBoeToVendor(40, 40, 0, 10) == 3);   // 40 slots: under 95 % means 37 used or fewer (37 * 100 / 40 = 92)
+    assert(GreenBoeToVendor(50, 0, 0, 5) == 0 && GreenBoeToVendor(50, 50, 0, 0) == 0);
+    // c) and it never reopens the vendor loop: with the house on, a green one is still a vendor's only at 95 %.
+    assert(!SellsAtVendor(false, true, true, 94, 2, false) && SellsAtVendor(false, true, true, 95, 2, false));
+
     // 3.4 fix, the vendor loop: canSell is what the sale would take (SellsAtVendor). Bags at 90 % of auction loot
     // only, with the bots' house on: the vendor takes none of it, so the bot no longer wants a vendor.
     {

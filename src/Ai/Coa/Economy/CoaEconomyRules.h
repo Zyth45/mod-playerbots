@@ -247,6 +247,42 @@ inline bool ProtectedBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality
     return bindOnEquip && !soulbound && quality >= 3 && quality <= 5;
 }
 
+// 3.4 (final 8): a green piece bound when equipped, not bound yet. The house or the enchanter first, a vendor only to
+// make room: a bag refresh keeps it (RefreshKeepsBoe), the house lists it before the rest of the loot (ListingPass),
+// and at a vendor with full bags it goes last, only as many as needed (GreenBoeToVendor).
+inline bool GreenBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality)
+{
+    return bindOnEquip && !soulbound && quality == 2;
+}
+
+// What a bag refresh (PlayerbotFactory) never destroys: the protected pieces and the green ones.
+inline bool RefreshKeepsBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality)
+{
+    return ProtectedBoe(bindOnEquip, soulbound, quality) || GreenBoe(bindOnEquip, soulbound, quality);
+}
+
+// The order of a listing turn: 0 the protected pieces (their own places), 1 the green ones, 2 the rest (1 and 2 share
+// the turn's places, the green ones first).
+constexpr std::uint32_t ListingPasses = 3;
+inline std::uint32_t ListingPass(bool protectedBoe, bool greenBoe)
+{
+    return protectedBoe ? 0 : greenBoe ? 1 : 2;
+}
+
+// How many green pieces a vendor stop with full bags sells, after the rest of what it sells: the fewest that bring
+// the bags under 95 % (as the "bag space" value counts: used * 100 / total), none if the rest already does.
+inline std::uint32_t GreenBoeToVendor(std::uint32_t used, std::uint32_t total, std::uint32_t othersSold,
+                                      std::uint32_t greens)
+{
+    if (!total || !greens)
+        return 0;
+    std::uint32_t const after = used > othersSold ? used - othersSold : 0;
+    std::uint32_t const below = (95 * total + 99) / 100;  // the bags are under 95 % with fewer used slots than this
+    if (after < below)
+        return 0;
+    return std::min(greens, after - below + 1);
+}
+
 // A bot's listing turn: its protected bind-on-equip pieces first, up to ProtectedListPerTurn of them on top of the
 // turn's places (MaxItems from afar, ListPerVisit at an auctioneer); then the rest, within those places.
 constexpr std::uint32_t ProtectedListPerTurn = 4;
