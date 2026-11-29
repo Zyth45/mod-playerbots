@@ -31,7 +31,7 @@ namespace
     using CoaItemTrailRules::Step;
 
     std::atomic<bool> enabled{true};
-    std::atomic<uint32> minQuality{4};
+    std::atomic<uint32> minQuality{3};
 
     std::mutex wearLock;  // the equip checks and equips come from the map threads
     CoaItemTrailRules::FirstWear firstWear;
@@ -40,7 +40,7 @@ namespace
     {
         enabled = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.ItemTrail.Enable", true);
         minQuality = std::clamp<uint32>(
-            CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.ItemTrail.MinQuality", 4), 3, 5);
+            CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.ItemTrail.MinQuality", 3), 3, 5);
     }
 
     bool Followed(ItemTemplate const* proto)

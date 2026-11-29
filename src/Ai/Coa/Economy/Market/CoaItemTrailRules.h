@@ -12,8 +12,8 @@
 #include <string>
 #include <unordered_set>
 
-// CoA 3.4 (AiPlayerbot.CoaEconomy.ItemTrail.*): what becomes of a bot's bind-on-equip epics (and rares, with
-// MinQuality = 3), one events.jsonl line per step, by item guid, for the dashboard: looted, equipped, listed,
+// CoA 3.4 (AiPlayerbot.CoaEconomy.ItemTrail.*): what becomes of a bot's bind-on-equip rares and epics (epics only
+// with MinQuality = 4), one events.jsonl line per step, by item guid, for the dashboard: looted, equipped, listed,
 // sold at the house (to whom), expired, sold to a vendor, disenchanted, destroyed. Pure rules, no game types.
 namespace CoaItemTrailRules
 {

@@ -137,6 +137,24 @@ namespace
             emptyVendorStop[bot->GetGUID().GetRawValue()] = Now();
     }
 
+    // The bags' slots as the "bag space" value counts them (BagSpaceValue): the backpack and the general bags.
+    void BagSlots(Player* bot, uint32& used, uint32& total)
+    {
+        used = 0;
+        total = 16;
+        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+            if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                ++used;
+        for (uint8 bagSlot = INVENTORY_SLOT_BAG_START; bagSlot < INVENTORY_SLOT_BAG_END; ++bagSlot)
+            if (Bag* bag = bot->GetBagByPos(bagSlot))
+                if (bag->GetTemplate()->Class == ITEM_CLASS_CONTAINER &&
+                    bag->GetTemplate()->SubClass == ITEM_SUBCLASS_CONTAINER)
+                {
+                    total += bag->GetBagSize();
+                    used += bag->GetBagSize() - bag->GetFreeSlots();
+                }
+    }
+
     bool WantsVendor(PlayerbotAI* botAI)
     {
         Player* bot = botAI->GetBot();
@@ -174,12 +192,23 @@ namespace
         if (sCoaMissionMgr.IsOnMission(bot))
             return 0;
         VendorPlan const plan = PlanFor(botAI);
-        std::vector<Item*> toSell;
+        std::vector<Item*> toSell, greens;
+        uint32 used = 0, total = 0;
+        BagSlots(bot, used, total);
         ForEachBagItem(bot, [&](Item* item)
         {
-            if (SoldAtVendor(botAI, item, plan))
+            if (!SoldAtVendor(botAI, item, plan))
+                return;
+            // 3.4 (final 8): with the bots' house on, a green piece bound when equipped goes last, only to make room.
+            ItemTemplate const* proto = item->GetTemplate();
+            if (plan.botAuctions &&
+                CoaEconomyRules::GreenBoe(proto->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(), proto->Quality))
+                greens.push_back(item);
+            else
                 toSell.push_back(item);
         });
+        uint32 const greensSold = CoaEconomyRules::GreenBoeToVendor(used, total, uint32(toSell.size()), uint32(greens.size()));
+        toSell.insert(toSell.end(), greens.begin(), greens.begin() + greensSold);
         // A stop that sells nothing holds the next one off (3.4 fix), only when the bags made it wanted.
         if (!toSell.empty())
             NoteVendorStop(bot, true);
