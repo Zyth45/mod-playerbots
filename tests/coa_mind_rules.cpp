@@ -215,7 +215,10 @@ int main()
         std::string const fr = SheetText(s, true);
         Check(none.find("role") == std::string::npos && en.find("Your role: dps.") != std::string::npos &&
                   en.find("In your group, tank: Ardir; healer: nobody.") != std::string::npos &&
-                  en.find("never promise to switch role") != std::string::npos &&
+                  en.find("another role than dps, refuse") != std::string::npos &&
+                  en.find("you don't have the gear for that spec; if asked for dps, say") != std::string::npos &&
+                  fr.find("un autre r\xc3\xb4le que tank, refuse") != std::string::npos &&
+                  fr.find("tu n'as pas le stuff pour cette sp\xc3\xa9 ;") != std::string::npos &&
                   fr.find("Ton r\xc3\xb4le : tank.") != std::string::npos &&
                   fr.find("Dans ton groupe, tank : toi ; soigneur : personne.") != std::string::npos,
               "role in the sheet", en + "\n" + fr);
