@@ -137,6 +137,8 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveCitySquares = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.City.Squares", true, false);
     coaLiveCitySquareMaxBots =
         std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.City.SquareMaxBots", 3, false), 1, 3);
+    coaLfgRoleFillWaitSeconds = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLfgRoleFill.WaitSeconds", 30, false);
+    coaLfgRoleFillCooldownSeconds = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLfgRoleFill.CooldownSeconds", 60, false);
     coaSelfFoundStarterWeapon = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSelfFound.StarterWeapon", true);
     coaSelfFoundRolls = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSelfFound.Rolls", true);
     coaSelfFoundRollLog = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSelfFound.RollLog", false);

@@ -1746,13 +1746,15 @@ CoaWorldLfgRoleFillRules::Role CoaMakeLfgRoleBot(std::vector<LfgWaitingParty> co
                                                  TeamId& madeTeam)
 {
     using namespace CoaWorldLfgRoleFillRules;
+    time_t const waitSeconds = sPlayerbotAIConfig.coaLfgRoleFillWaitSeconds;
+    time_t const cooldownSeconds = sPlayerbotAIConfig.coaLfgRoleFillCooldownSeconds;
     for (auto itr = madeAt.begin(); itr != madeAt.end();)
-        itr = now - itr->second >= PARTY_COOLDOWN_SECONDS ? madeAt.erase(itr) : std::next(itr);
+        itr = now - itr->second >= cooldownSeconds ? madeAt.erase(itr) : std::next(itr);
 
     for (LfgWaitingParty const& party : parties)
     {
         auto const made = madeAt.find(party.guid);
-        if (!PartyMayGetBot(party.waited, made != madeAt.end() ? made->second : 0, now))
+        if (!PartyMayGetBot(party.waited, made != madeAt.end() ? made->second : 0, now, waitSeconds, cooldownSeconds))
             continue;
 
         bool coveredTank = false;

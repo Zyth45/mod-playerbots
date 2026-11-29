@@ -16,10 +16,10 @@
 // trigger then queues it. No bot is logged in for this.
 namespace CoaWorldLfgRoleFillRules
 {
-// The party has waited this long (the bots near its level had their chance).
-constexpr time_t WAIT_SECONDS = 120;
-// At most one bot made for a party in this time.
-constexpr time_t PARTY_COOLDOWN_SECONDS = 300;
+// Defaults for AiPlayerbot.CoaLfgRoleFill.WaitSeconds (the party has waited this long, so the bots near its level
+// had their chance) and AiPlayerbot.CoaLfgRoleFill.CooldownSeconds (at most one bot made for a party in this time).
+constexpr time_t DEFAULT_WAIT_SECONDS = 30;
+constexpr time_t DEFAULT_PARTY_COOLDOWN_SECONDS = 60;
 // A bot this close to the party's level keeps its level (only its specialization may change).
 constexpr uint32_t LEVEL_TOLERANCE = 2;
 
@@ -42,9 +42,9 @@ inline Role WantedRole(bool missingTank, bool missingHeal, bool coveredTank, boo
 }
 
 // Whether a party may get a made bot now. waited: its wait in the queue; lastMadeAt: when it last got one (0: never).
-inline bool PartyMayGetBot(time_t waited, time_t lastMadeAt, time_t now)
+inline bool PartyMayGetBot(time_t waited, time_t lastMadeAt, time_t now, time_t waitSeconds, time_t cooldownSeconds)
 {
-    return waited >= WAIT_SECONDS && (!lastMadeAt || now - lastMadeAt >= PARTY_COOLDOWN_SECONDS);
+    return waited >= waitSeconds && (!lastMadeAt || now - lastMadeAt >= cooldownSeconds);
 }
 
 // A free bot that could play the role. fits: it already holds a specialization of the role; levelGap: how far its

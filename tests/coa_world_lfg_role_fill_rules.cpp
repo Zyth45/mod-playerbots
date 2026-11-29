@@ -14,12 +14,16 @@ int main()
     assert(WantedRole(true, false, true, false) == Role::None);
     assert(WantedRole(false, false, false, false) == Role::None);
 
-    // Two minutes in the queue first, then one bot every five minutes at most.
+    // The configured wait in the queue first, then one bot per cooldown at most.
     time_t const now = 100000;
-    assert(!PartyMayGetBot(WAIT_SECONDS - 1, 0, now));
-    assert(PartyMayGetBot(WAIT_SECONDS, 0, now));
-    assert(!PartyMayGetBot(600, now - PARTY_COOLDOWN_SECONDS + 1, now));
-    assert(PartyMayGetBot(600, now - PARTY_COOLDOWN_SECONDS, now));
+    time_t const wait = DEFAULT_WAIT_SECONDS;
+    time_t const cooldown = DEFAULT_PARTY_COOLDOWN_SECONDS;
+    assert(!PartyMayGetBot(wait - 1, 0, now, wait, cooldown));
+    assert(PartyMayGetBot(wait, 0, now, wait, cooldown));
+    assert(!PartyMayGetBot(600, now - cooldown + 1, now, wait, cooldown));
+    assert(PartyMayGetBot(600, now - cooldown, now, wait, cooldown));
+    // A wait of 0 makes a bot at the first check.
+    assert(PartyMayGetBot(0, 0, now, 0, cooldown));
 
     // A bot that keeps its level beats one of the role that would be rebuilt.
     assert(Better({ false, 2 }, { true, 3 }));
