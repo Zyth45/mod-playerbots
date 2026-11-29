@@ -67,7 +67,8 @@ namespace
 
     void Line(std::string const& bot, Step step, ItemTemplate const* proto, uint64 guid, uint64 copper, char const* by)
     {
-        CoaWorld::LogEvent("item", bot, CoaItemTrailRules::Text(step, proto->ItemId, guid, copper, by, proto->Name1));
+        CoaWorld::LogEvent("item", bot, CoaItemTrailRules::Text(step, proto->ItemId, guid, copper, by, proto->Name1,
+                                                                 proto->Quality));
     }
 
     class CoaItemTrailPlayer : public PlayerScript

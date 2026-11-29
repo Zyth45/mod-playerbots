@@ -87,15 +87,19 @@ inline char const* BuyerKind(bool houseCharacter, bool bot)
     return houseCharacter ? "ahbot" : bot ? "bot" : "player";
 }
 
-// The text of the line (events.jsonl "text"): key=value fields, the name last since it holds spaces.
-//   step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows
+// The text of the line (events.jsonl "text"): key=value fields, the name last since it holds spaces. q= is the
+// piece's quality (3 rare, 4 epic, 5 legendary; left out when 0), so the dashboard knows which qualities are followed.
+//   step=sold id=2825 guid=4812345 copper=325000 by=player q=4 name=Bow of Searing Arrows
 inline std::string Text(Step s, uint32_t itemId, uint64_t itemGuid, uint64_t copper, char const* by,
-                        std::string const& name)
+                        std::string const& name, uint32_t quality = 0)
 {
     std::string out = "step=";
     out += StepName(s);
     out += " id=" + std::to_string(itemId) + " guid=" + std::to_string(itemGuid) + " copper=" + std::to_string(copper) +
-           " by=" + (by && *by ? by : "-") + " name=" + name;
+           " by=" + (by && *by ? by : "-");
+    if (quality)
+        out += " q=" + std::to_string(quality);
+    out += " name=" + name;
     return out;
 }
 }  // namespace CoaItemTrailRules

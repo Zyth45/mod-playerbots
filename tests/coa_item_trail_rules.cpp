@@ -49,6 +49,11 @@ int main()
         assert(w.Size() == 1 && w.Fire(1) && !w.Fire(1000));
     }
 
+    // The quality before the name (3.4 final 8: the dashboard tells the rares it follows from the epics).
+    assert(Text(Step::Sold, 2825, 4812345, 325000, "player", "Bow of Searing Arrows", 4) ==
+           "step=sold id=2825 guid=4812345 copper=325000 by=player q=4 name=Bow of Searing Arrows");
+    assert(Text(Step::Listed, 9, 8, 7, nullptr, "Blue Cloak", 3) == "step=listed id=9 guid=8 copper=7 by=- q=3 name=Blue Cloak");
+
     for (Step s : {Step::Looted, Step::Equipped, Step::Listed, Step::Sold, Step::Expired, Step::Vendor,
                    Step::Disenchanted, Step::Destroyed})
         assert(std::string(StepName(s)) != "?");
