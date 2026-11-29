@@ -3142,7 +3142,8 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
         WStrToUtf8(wide, lowered);
     }
     normalized = NormalizeWhisper(lowered);
-    return Classify(normalized, current.IntentsOf(BotLocale()));
+    uint8 const own = BotLocale();
+    return LineIntentOf(normalized, current.IntentsOf(own), current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR));
 }
 
 bool OnWhisper(Player* from, Player* to, std::string const& msg)
@@ -3548,7 +3549,10 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
     std::string lowered;
     std::string normalized;
     std::string const intent = LineIntent(*current, msg, lowered, normalized);
-    if (!CoaMind::MindIntent(intent))
+    // A request to group in /say: the bank's whisper answer, which invites when the bot is free (never the model,
+    // which would promise a group the bot does not send). In the group, the player is already grouped.
+    bool const sayGroup = !group && intent == "group";
+    if (!sayGroup && !CoaMind::MindIntent(intent))
         return false;
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     uint64 const playerKey = player->GetGUID().GetRawValue();
@@ -3594,6 +3598,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
     if (!bot || !IsRandom(bot) || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() ||
         bot->GetMapId() != player->GetMapId() || !bot->IsWithinDist(player, SAY_RANGE) || CoaBotMute::IsMuted(bot))
         return false;
+    if (sayGroup)
+        return OnWhisper(player, bot, msg);
     return mind(player, bot, msg, intent, MindChannel::Say);
 }
 

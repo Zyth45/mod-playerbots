@@ -402,6 +402,38 @@ inline std::string Classify(std::string const& normalized, std::vector<Intent> c
     return "fallback";
 }
 
+// A line that asks to group, in either language and whatever the bot's locale ("tu veux grouper avec nous ?",
+// "on groupe ?", "invite-moi", "wanna group up"): the bank's keywords are whole words ("groupe" is not "grouper"), and
+// those of one locale only. The user's test of 29/11: the model promised a group the bot never sent.
+inline bool AsksGroup(std::string const& normalized)
+{
+    static char const* const ask[] = {" grouper ", " groupé ", " groupe avec ", " on groupe ", " tu groupes ", " tu groupe ",
+                                      " groupons ", " invite moi ", " inv moi ", " tu m invites ", " tu m invite ",
+                                      " tu m inv ", " m inviter ", " tu viens avec moi ", " tu viens avec nous ",
+                                      " viens avec moi ", " viens avec nous ", " rejoins moi ", " rejoins nous ",
+                                      " tu nous rejoins ", " tu me rejoins ", " faire équipe ", " faire equipe ",
+                                      " on fait équipe ", " on fait equipe ", " group up ", " wanna group ",
+                                      " want to group ", " want group ", " join me ", " join us ", " inv me ",
+                                      " invite me ", " come with me ", " come with us "};
+    for (char const* word : ask)
+        if (normalized.find(word) != std::string::npos)
+            return true;
+    return false;
+}
+
+// The intent of a line: the bot's locale first, the other language when it finds nothing (a French player on an
+// English server), and a request to group whatever the keywords said after the bot and guild intents.
+inline std::string LineIntentOf(std::string const& normalized, std::vector<Intent> const& own,
+                                std::vector<Intent> const& other)
+{
+    std::string intent = Classify(normalized, own);
+    if (intent == "fallback")
+        intent = Classify(normalized, other);
+    if (intent != "bot" && intent != "guild" && AsksGroup(normalized))
+        return "group";
+    return intent;
+}
+
 // A whisper that asks the price ("how much?", "price?", "combien ?"): a question, never a yes.
 // normalized: NormalizeWhisper.
 inline bool AsksPrice(std::string const& normalized)

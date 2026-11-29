@@ -198,6 +198,20 @@ int main()
     assert(answer("combien ?") == OfferAnswer::Quote && answer("oui") == OfferAnswer::Yes);
     assert(answer("|cffffffff|hitem:2590:0:0:0:0:0:0:0:0|h[wool cloth]|h|r") == OfferAnswer::Other);
     assert(answer("lol") == OfferAnswer::Other && answer("looking for a guild ?") == OfferAnswer::Other);
+    {
+        // A request to group in French on an English bank, and English on a French one (29/11)
+        std::vector<Intent> en = {{10, "bot", SplitKeywords("bot")}, {20, "group", SplitKeywords("group,inv,join")},
+                                  {70, "hello", SplitKeywords("hello,hi")}};
+        std::vector<Intent> fr = {{20, "group", SplitKeywords("groupe,inv")}, {70, "hello", SplitKeywords("salut")}};
+        assert(LineIntentOf(NormalizeWhisper("tu veux grouper avec nous ?"), en, fr) == "group");
+        assert(LineIntentOf(NormalizeWhisper("salut, on groupe ?"), en, fr) == "group");
+        assert(LineIntentOf(NormalizeWhisper("invite-moi stp"), en, fr) == "group");
+        assert(LineIntentOf(NormalizeWhisper("tu viens avec moi ?"), en, fr) == "group");
+        assert(LineIntentOf(NormalizeWhisper("salut"), en, fr) == "hello");
+        assert(LineIntentOf(NormalizeWhisper("t es un bot ? invite moi"), en, fr) == "bot");
+        assert(LineIntentOf(NormalizeWhisper("you want group with me ?"), fr, en) == "group");
+        assert(LineIntentOf(NormalizeWhisper("c est quoi ton nom"), en, fr) == "fallback");
+    }
     assert(AsksPrice(NormalizeWhisper("how much")) && AsksPrice(NormalizeWhisper("combien")) &&
            !AsksPrice(NormalizeWhisper("send it")));
     assert(DeclinesDeal(NormalizeWhisper("no thanks")) && DeclinesDeal(NormalizeWhisper("trop cher")) &&
