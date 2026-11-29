@@ -23,6 +23,34 @@ int main()
     assert(Names("lyra, ça va ?", "lyra") && Names("hey lyra!", "lyra") && Names("lyra", "lyra"));
     assert(!Names("lyrandor ?", "lyra") && !Names("malyra", "lyra") && !Names("anything", ""));
     assert(Names("salut éloïse", "éloïse"));
+    // Accents and case aside (29/11: "Ardir tu es là ?" went to another bot of the group).
+    assert(Names("ardir tu es la ?", "Ardír") && Names("ARDIR tu es bien spé tank ?", "Ardir") && Names("salut eloise", "Éloïse"));
+    assert(!Names("ardirion ?", "Ardir") && FoldName("ÀÉÎÕÜÇ àéîõüç Z") == "aeiouc aeiouc z");
+    {
+        std::vector<Member> const party = {{1, "iresera bot", true}, {2, "ardir bot", true}, {3, "treca bot", true}};
+        assert(PartyTarget("ardir tu es bien spé tank pourtant ?", "fallback", party, 1, 0) == 2);  // named beats the floor
+        assert(PartyTarget("ardir tu es la ?", "fallback", party, 1, 0) == 2);
+        assert(PartyTarget("Ardir Bot, tu tank ?", "fallback", party, 1, 0) == 2);
+        assert(PartyTarget("treca, ça va ?", "fallback", party, 1, 0) == 3);
+        assert(PartyTarget("on y va", "fallback", party, 1, 0) == 1);  // no name: the floor
+        assert(PartyTarget("le bot tank ?", "fallback", party, 1, 0) == 1);  // "bot" alone names nobody
+        std::vector<Member> const family = {{4, "lyra stormwind", true}, {5, "bôrin ironhand", true}};
+        assert(PartyTarget("borin tu viens ?", "fallback", family, 4, 0) == 5);
+        assert(PartyTarget("lyra stormwind ?", "fallback", family, 5, 0) == 4);
+        assert(PartyTarget("stormwind c est loin ?", "fallback", family, 5, 0) == 5);  // a family name alone names nobody
+        assert(Names("salut Ardir", "Ardir Bot") && !Names("ardirion", "Ardir Bot") && !Names("bot ?", "Ardir Bot"));
+    }
+
+    // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").
+    {
+        LineOrder o;
+        o.last = 5, o.lastMs = 1000, o.ask = 5;
+        assert(!Outdated(o, 5, 2000));                       // the model answers the last line
+        o.last = 6, o.lastMs = 3000;                         // the bank took a later line
+        assert(Outdated(o, 5, 3500) && !Outdated(o, 6, 3500));
+        assert(!Outdated(o, 5, 3000 + OUTDATED_WINDOW_MS));  // a minute later: no longer an answer race
+        assert(!Outdated(o, 0, 3500));                       // not numbered: said
+    }
 
     // The one bot that answers a party line.
     std::vector<Member> const group = {{1, "lyra", true}, {2, "borin", true}, {3, "kael", false}};

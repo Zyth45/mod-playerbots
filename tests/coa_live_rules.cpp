@@ -232,6 +232,18 @@ int main()
         assert(LineIntentOf(NormalizeWhisper("tu veux rejoindre ma guilde ?"), frg, eng) == "guild");
         assert(LineIntentOf(NormalizeWhisper("je recrute pour ma guilde"), frg, eng) == "guild");
         assert(LineIntentOf(NormalizeWhisper("tu peux m'inviter dans ta guilde ?"), frg, eng) == "guild");
+        // "trade" only about a price (29/11, Ardir: "and you have how much ilevel ?" got the bank's trade answer).
+        std::vector<Intent> ent = {{40, "trade", SplitKeywords("wts,wtb,buy,sell,selling,buying,price,how much")}};
+        std::vector<Intent> frt = {{40, "trade", SplitKeywords("vds,ach,wts,wtb,vends,vendre,achète,achete,acheter,prix,combien")}};
+        auto talk = [&](char const* line) { return LineIntentOf(NormalizeWhisper(line), ent, frt) == "fallback"; };
+        auto deal = [&](char const* line) { return LineIntentOf(NormalizeWhisper(line), ent, frt) == "trade"; };
+        assert(talk("and you have how much ilevel ?") && talk("how much ilvl do you have?") && talk("how much hp u have"));
+        assert(talk("how much time have you played?") && talk("how much dps do you do?") && talk("how old are you, how much years"));
+        assert(talk("tu as combien de niveau ?") && talk("combien de temps tu joues ?") && talk("t as combien d ilvl ?"));
+        assert(talk("combien de dps tu fais ?") && talk("you best item equip is ?"));
+        assert(deal("how much for this?") && deal("how much ?") && deal("wts linen cloth") && deal("do you sell bags?"));
+        assert(deal("combien pour ton sac ?") && deal("tu vends quoi ?") && deal("je vends du lin"));
+        assert(deal("what's the price?") && deal("prix ?"));
         assert(!AsksGroup(NormalizeWhisper("mon groupe de raid est nul")));
         assert(!AsksGroup(NormalizeWhisper("je suis déjà groupé")));
         assert(!AsksGroup(NormalizeWhisper("je suis en groupe avec mes potes")));

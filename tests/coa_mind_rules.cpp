@@ -198,6 +198,29 @@ int main()
         Check(TakeStale(none, n, 1).empty() && n == 5, "stale, no player line", "");
     }
 
+    // The real role in the sheet (29/11: a dps bot said "ok, I'll tank then"), with who tanks and heals in the group;
+    // none of it without a role (the golden sheets stay as they are).
+    {
+        Sheet s;
+        s.name = "Iresera";
+        s.zone = "Elwynn";
+        s.playerName = "Tester";
+        std::string const none = SheetText(s, false);
+        s.role = "dps";
+        s.inGroup = true;
+        s.tanks = {"Ardir"};
+        std::string const en = SheetText(s, false);
+        s.tanks = {"Iresera"};
+        s.role = "tank";
+        std::string const fr = SheetText(s, true);
+        Check(none.find("role") == std::string::npos && en.find("Your role: dps.") != std::string::npos &&
+                  en.find("In your group, tank: Ardir; healer: nobody.") != std::string::npos &&
+                  en.find("never promise to switch role") != std::string::npos &&
+                  fr.find("Ton r\xc3\xb4le : tank.") != std::string::npos &&
+                  fr.find("Dans ton groupe, tank : toi ; soigneur : personne.") != std::string::npos,
+              "role in the sheet", en + "\n" + fr);
+    }
+
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
     Check(KeepEmote("wave", 0, 3, true) && !KeepEmote("wave", 2, 3, true) && KeepEmote("laugh", 2, 3, true) &&
               !KeepEmote("laugh", 2, 2, true) && !KeepEmote("shrug", 0, 3, true) && !KeepEmote("smile", 0, 3, true) &&

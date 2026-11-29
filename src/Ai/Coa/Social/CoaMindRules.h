@@ -521,6 +521,11 @@ struct Sheet
     std::string playerName, playerRace, playerClass;
     uint32_t playerLevel = 1;
     bool playerGroup = false, playerGuild = false;
+    // The bot's real role ("tank", "heal", "dps"; empty: unknown, nothing said) and, in a group, who tanks and who
+    // heals (names; the bot's own name too). 29/11: a dps bot said "ok, I'll tank then" and changed nothing.
+    std::string role;
+    bool inGroup = false;
+    std::vector<std::string> tanks, heals;
 };
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -529,6 +534,24 @@ inline std::string Join(std::vector<std::string> const& v, char const* sep)
     for (size_t i = 0; i < v.size(); ++i)
         out += (i ? sep : "") + v[i];
     return out;
+}
+
+inline std::string RoleWord(std::string const& role, bool fr)
+{
+    if (role == "tank")
+        return "tank";
+    if (role == "heal")
+        return fr ? "soigneur" : "healer";
+    return "dps";
+}
+
+// The names of a role in the bot's group ("you" for the bot itself), or "nobody".
+inline std::string RoleNames(std::vector<std::string> const& names, std::string const& self, bool fr)
+{
+    std::vector<std::string> out;
+    for (std::string const& n : names)
+        out.push_back(n == self ? (fr ? "toi" : "you") : n);
+    return out.empty() ? (fr ? "personne" : "nobody") : Join(out, ", ");
 }
 
 inline std::string SheetText(Sheet const& b, bool fr)
@@ -546,6 +569,19 @@ inline std::string SheetText(Sheet const& b, bool fr)
     if (!b.doing.empty())
         L.push_back(std::string(fr ? "Tu es en train de : " : "Right now you are: ") + b.doing + ".");
     L.push_back(std::string(fr ? "Libre pour grouper : " : "Free to group: ") + (b.free ? (fr ? "oui" : "yes") : (fr ? "non" : "no")) + ".");
+    if (!b.role.empty())
+    {
+        L.push_back(std::string(fr ? "Ton r\xc3\xb4le : " : "Your role: ") + RoleWord(b.role, fr) + ".");
+        if (b.inGroup)
+            L.push_back(std::string(fr ? "Dans ton groupe, tank : " : "In your group, tank: ") +
+                        RoleNames(b.tanks, b.name, fr) + (fr ? " ; soigneur : " : "; healer: ") +
+                        RoleNames(b.heals, b.name, fr) + ".");
+        L.push_back(fr ? "Ton r\xc3\xb4le est fixe : ne pr\xc3\xa9tends jamais en avoir un autre, ne promets jamais de "
+                         "changer de r\xc3\xb4le ni de faire ce que tu ne fais pas ; si on demande qui tank ou soigne, "
+                         "nomme-les d'apr\xc3\xa8s ta fiche."
+                       : "Your role is fixed: never claim another one, never promise to switch role or to do something "
+                         "you do not do; asked who tanks or heals, name them from this sheet.");
+    }
     std::string perso;
     for (auto const& a : CoaMindTexts::Archetypes)
         if (a.code == b.archetype)

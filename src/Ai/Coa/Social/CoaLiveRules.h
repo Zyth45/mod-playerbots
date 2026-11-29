@@ -464,6 +464,33 @@ inline bool AsksGuild(std::string const& normalized)
     return false;
 }
 
+// A line about buying or selling: a trade word, or a "how much" / "combien" about a price. "and you have how much
+// ilevel?" or "combien de temps tu joues ?" ask about the bot, a talk line for IA MIND+ (29/11: the bank's "maybe, what
+// do you need" to an item level question).
+inline bool AsksTrade(std::string const& normalized)
+{
+    static char const* const trade[] = {" wts ", " wtb ", " buy ", " sell ", " selling ", " buying ", " price ",
+                                        " cost ", " costs ", " for sale ", " vds ", " ach ", " vends ", " vendre ",
+                                        " achète ", " achete ", " acheter ", " prix ", " coute ", " coûte ",
+                                        " à vendre ", " a vendre "};
+    for (char const* word : trade)
+        if (normalized.find(word) != std::string::npos)
+            return true;
+    if (normalized.find(" how much ") == std::string::npos && normalized.find(" combien ") == std::string::npos)
+        return false;
+    // "how much" about the bot or its gear, not a price.
+    static char const* const about[] = {
+        " ilevel ", " ilvl ", " ilv ", " item level ", " level ", " lvl ", " lv ", " gs ", " gearscore ", " hp ",
+        " health ", " dps ", " mana ", " armor ", " crit ", " haste ", " xp ", " exp ", " played ", " time ", " old ",
+        " years ", " you have ", " u have ", " do you have ", " have you ", " ans ", " niveau ", " lvl ", " vie ",
+        " temps ", " tu as ", " t as ", " vous avez ", " tu fais ", " t fais ", " de dps ", " d heures ", " heures ",
+        " hours ", " kills ", " morts ", " deaths "};
+    for (char const* word : about)
+        if (normalized.find(word) != std::string::npos)
+            return false;
+    return true;
+}
+
 // Keywords, but a "group" or "guild" intent only on a request form (AsksGroup, AsksGuild): the bank's words
 // ("group", "dungeon", "guild") also catch "my group sucks" or "your guild is cool?", which go to the talk.
 inline std::string ClassifyAsked(std::string const& normalized, std::vector<Intent> const& intents, bool asksGroup,
@@ -471,7 +498,8 @@ inline std::string ClassifyAsked(std::string const& normalized, std::vector<Inte
 {
     for (Intent const& intent : intents)
     {
-        if ((intent.intent == "group" && !asksGroup) || (intent.intent == "guild" && !asksGuild))
+        if ((intent.intent == "group" && !asksGroup) || (intent.intent == "guild" && !asksGuild) ||
+            (intent.intent == "trade" && !AsksTrade(normalized)))
             continue;
         for (std::string const& k : intent.keywords)
             if (normalized.find(k) != std::string::npos)
