@@ -3797,14 +3797,19 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
             std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
             members.push_back({member->GetGUID().GetRawValue(), name,
                                IsRandom(member) && member->IsInWorld() && member->IsAlive() && !member->IsInCombat() &&
-                                   !CoaBotMute::IsMuted(member)});
+                                   !CoaBotMute::IsMuted(member),
+                               PlayerbotAI::IsTank(member) ? ROLE_TANK
+                               : PlayerbotAI::IsHeal(member) ? ROLE_HEAL
+                                                             : ROLE_NONE});
         }
         uint64 holder = 0;
         {
             std::lock_guard<std::mutex> guard(liveLock);
             holder = mindFloor.Holder(playerKey, nowMs);
         }
-        uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)));
+        // "quelqu'un joue tank ?": the bot with the role answers (the user's rule, 29/11).
+        uint8 const role = AsksRole(normalized, lowered.find('?') != std::string::npos);
+        uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role);
         if (!target)
             return false;
         bool paced;

@@ -108,21 +108,60 @@ inline bool ToGroup(std::string const& lowered, std::string const& intent)
            intent == "bye";
 }
 
+enum : uint8_t
+{
+    ROLE_NONE = 0,
+    ROLE_TANK = 1,
+    ROLE_HEAL = 2
+};
+
 struct Member
 {
     uint64_t guid = 0;
     std::string lowerName;
     bool eligible = false;  // a random bot in the world, near enough to hear, not muted
+    uint8_t role = ROLE_NONE;  // PlayerbotAI::IsTank / IsHeal
 };
 
-// The one bot of the party that answers: the one named, else the one with the floor, else (a line to the group) one
-// drawn by `draw`. 0: none, the bank's party ways stay as they are.
+// A party line that asks who holds a role ("quelqu'un joue tank ?", "one of you is tank?", "qui heal ?", "on a un
+// soigneur ?", "who tanks?"): the user's rule of 29/11, the one with the right spec answers. normalized: the line as
+// CoaLiveRules::NormalizeWhisper makes it. A question or a "who/anyone" form only ("passe en tank stp" asks nobody).
+inline uint8_t AsksRole(std::string const& normalized, bool question)
+{
+    static char const* const tank[] = {" tank ", " tanks ", " tanker ", " tanking ", " tankeur ", " tankes ",
+                                       " tankez "};
+    static char const* const heal[] = {" heal ", " heals ", " healer ", " healers ", " healeur ", " heals ",
+                                       " soigneur ", " soigneurs ", " soigneuse ", " soin ", " soins ", " healing "};
+    static char const* const ask[] = {" qui ", " who ", " quelqu un ", " quelqu ", " anyone ", " anybody ",
+                                      " someone ", " somebody ", " one of you ", " any of you ", " on a ",
+                                      " y a ", " ya ", " il y a ", " vous avez ", " any ", " is there "};
+    bool asks = question;
+    for (char const* w : ask)
+        asks = asks || normalized.find(w) != std::string::npos;
+    if (!asks)
+        return ROLE_NONE;
+    for (char const* w : tank)
+        if (normalized.find(w) != std::string::npos)
+            return ROLE_TANK;
+    for (char const* w : heal)
+        if (normalized.find(w) != std::string::npos)
+            return ROLE_HEAL;
+    return ROLE_NONE;
+}
+
+// The one bot of the party that answers: the one named, else (a line asking a role) the first able one holding it,
+// else the one with the floor, else (a line to the group) one drawn by `draw`. 0: none, the bank's party ways stay
+// as they are.
 inline uint64_t PartyTarget(std::string const& lowered, std::string const& intent, std::vector<Member> const& members,
-                            uint64_t floorHolder, uint32_t draw)
+                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE)
 {
     for (Member const& m : members)
         if (Names(lowered, m.lowerName))
             return m.eligible ? m.guid : 0;  // a bot named but unable to answer: no other answers for it
+    if (askedRole != ROLE_NONE)
+        for (Member const& m : members)
+            if (m.eligible && m.role == askedRole)
+                return m.guid;
     for (Member const& m : members)
         if (m.eligible && m.guid == floorHolder)
             return m.guid;

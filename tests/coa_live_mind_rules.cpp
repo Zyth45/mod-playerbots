@@ -41,6 +41,40 @@ int main()
         assert(Names("salut Ardir", "Ardir Bot") && !Names("ardirion", "Ardir Bot") && !Names("bot ?", "Ardir Bot"));
     }
 
+    // A line asking a role: the bot holding it answers, before the floor (the user's rule, 29/11).
+    {
+        auto nw = [](char const* line) {
+            std::string out = " ";
+            for (char const* c = line; *c; ++c)
+            {
+                unsigned char const u = (unsigned char)*c;
+                if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || u >= 0x80)
+                    out += *c;
+                else if (out.back() != ' ')
+                    out += ' ';
+            }
+            if (out.back() != ' ')
+                out += ' ';
+            return out;
+        };
+        auto role = [&](char const* line) { return AsksRole(nw(line), std::string(line).find('?') != std::string::npos); };
+        assert(role("quelqu'un joue tank ?") == ROLE_TANK && role("one of you is tank ?") == ROLE_TANK);
+        assert(role("who tanks") == ROLE_TANK && role("anyone can tank") == ROLE_TANK);
+        assert(role("qui heal ?") == ROLE_HEAL && role("on a un soigneur ?") == ROLE_HEAL && role("who heals") == ROLE_HEAL);
+        assert(role("y a un healer") == ROLE_HEAL && role("is there a healer?") == ROLE_HEAL);
+        assert(role("passe en tank stp") == ROLE_NONE && role("on y va") == ROLE_NONE && role("qui vient ?") == ROLE_NONE);
+        std::vector<Member> party = {{1, "iresera bot", true, ROLE_NONE}, {2, "ardir bot", true, ROLE_TANK},
+                                     {3, "treca bot", true, ROLE_NONE}};
+        assert(PartyTarget("quelqu'un joue tank ?", "fallback", party, 1, 0, role("quelqu'un joue tank ?")) == 2);
+        assert(PartyTarget("one of you is tank ?", "fallback", party, 1, 0, role("one of you is tank ?")) == 2);
+        assert(PartyTarget("treca, qui tank ?", "fallback", party, 1, 0, role("treca, qui tank ?")) == 3);  // named first
+        assert(PartyTarget("qui heal ?", "fallback", party, 1, 0, role("qui heal ?")) == 1);  // no healer: the floor
+        party[1].eligible = false;  // the tank cannot answer (in a fight): as before
+        assert(PartyTarget("who tanks?", "fallback", party, 3, 0, role("who tanks?")) == 3);
+        party.push_back({4, "lyra bot", true, ROLE_HEAL});
+        assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
+    }
+
     // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").
     {
         LineOrder o;
