@@ -70,5 +70,14 @@ int main()
         assert(MindServes(p, 5000 + RESET_MS - 1) && !MindServes(p, 5000 + RESET_MS));
         assert(p.silentUntilMs == 0 && p.answers == 0);
     }
+    // A talk by whisper: no greeting aloud meanwhile; the model's answer never starts an excuse with no limit drawn.
+    {
+        Pair fresh;
+        assert(!TalkingNow(fresh, 1000));
+        MindAnswered(fresh, 1000);
+        assert(TalkingNow(fresh, 1000 + RESET_MS - 1) && !TalkingNow(fresh, 1000 + RESET_MS));
+        assert(Next(fresh, 2000, 5, 60000) == Step::Answer);
+        assert(!Stale(fresh, 3000));
+    }
     return 0;
 }

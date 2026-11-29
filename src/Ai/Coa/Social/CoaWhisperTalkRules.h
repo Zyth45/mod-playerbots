@@ -32,6 +32,7 @@ struct Pair
     uint64_t silentUntilMs = 0;  // the excuse was given: no answer until then
     uint64_t howruMs = 0;        // the bot's last answer was a "how are you" (wh_howru), then; 0: it was not
     uint64_t mindMs = 0;         // IA MIND+ took the player's last whisper to this bot, then; 0: never
+    uint64_t talkMs = 0;         // the last whisper of the player to this bot, whoever answered (TalkingNow)
 };
 
 enum class Step
@@ -96,7 +97,7 @@ inline bool MindServes(Pair const& pair, uint64_t nowMs) { return pair.mindMs &&
 inline void MindAnswered(Pair& pair, uint64_t nowMs)
 {
     pair.mindMs = nowMs;
-    pair.lastMs = nowMs;
+    pair.talkMs = nowMs;
     pair.answers = 0;
     pair.silentUntilMs = 0;
 }
@@ -107,10 +108,14 @@ inline bool MayEscape(std::string const& intent, bool offerLive, bool mindServes
     return !mindServes && !offerLive && intent != "group" && intent != "guild" && intent != "where";
 }
 
+// The player whispered to this bot lately: they talk in private, the bot does not greet them aloud meanwhile (29/11:
+// a /say "heya" in the middle of a whisper talk).
+inline bool TalkingNow(Pair const& pair, uint64_t nowMs) { return pair.talkMs && nowMs - pair.talkMs < RESET_MS; }
+
 // A pair that says nothing any more: its talk is over and its silence too.
 inline bool Stale(Pair const& pair, uint64_t nowMs)
 {
-    return nowMs >= pair.silentUntilMs && (!pair.lastMs || nowMs - pair.lastMs >= RESET_MS) &&
+    return nowMs >= pair.silentUntilMs && (!pair.lastMs || nowMs - pair.lastMs >= RESET_MS) && !TalkingNow(pair, nowMs) &&
            (!pair.howruMs || nowMs - pair.howruMs >= HOWRU_AGAIN_MS);
 }
 

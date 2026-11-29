@@ -213,7 +213,25 @@ int main()
         assert(LineIntentOf(NormalizeWhisper("c est quoi ton nom"), en, fr) == "fallback");
         // Not a request: the other bank's broad "group" keywords stay out, and /say never invites for these.
         assert(LineIntentOf(NormalizeWhisper("mon groupe de raid est nul"), en, fr) == "fallback");
-        assert(LineIntentOf(NormalizeWhisper("mon groupe de raid est nul"), fr, en) == "group");  // own bank, as before
+        assert(LineIntentOf(NormalizeWhisper("mon groupe de raid est nul"), fr, en) == "fallback");  // own bank too now
+        assert(LineIntentOf(NormalizeWhisper("my group sucks"), en, fr) == "fallback");
+        assert(LineIntentOf(NormalizeWhisper("inv"), en, fr) == "group" && LineIntentOf(NormalizeWhisper("inv pls"), en, fr) == "group");
+        assert(LineIntentOf(NormalizeWhisper("hi can u inv"), en, fr) == "group" && LineIntentOf(NormalizeWhisper("group?"), en, fr) == "group");
+        // "guild" only on a request form (29/11, Thestin: two questions about its guild got a recruiting answer).
+        std::vector<Intent> eng = {{15, "guild", SplitKeywords("guild,guilds,lf guild,join my guild,recruiting")},
+                                   {20, "group", SplitKeywords("group,inv,join")}};
+        std::vector<Intent> frg = {{15, "guild", SplitKeywords("guilde,guild,rejoindre ma guilde,recrute")},
+                                   {20, "group", SplitKeywords("groupe,inv")}};
+        assert(LineIntentOf(NormalizeWhisper("ahah this one look good ! your guild is cool ?"), eng, frg) == "fallback");
+        assert(LineIntentOf(NormalizeWhisper("nah does your guild is a good place to be ?"), eng, frg) == "fallback");
+        assert(LineIntentOf(NormalizeWhisper("ta guilde est sympa ?"), frg, eng) == "fallback");
+        assert(LineIntentOf(NormalizeWhisper("c est quoi ta guilde ?"), frg, eng) == "fallback");
+        assert(LineIntentOf(NormalizeWhisper("join my guild?"), eng, frg) == "guild");
+        assert(LineIntentOf(NormalizeWhisper("are you recruiting?"), eng, frg) == "guild");
+        assert(LineIntentOf(NormalizeWhisper("invite me to your guild"), eng, frg) == "guild");
+        assert(LineIntentOf(NormalizeWhisper("tu veux rejoindre ma guilde ?"), frg, eng) == "guild");
+        assert(LineIntentOf(NormalizeWhisper("je recrute pour ma guilde"), frg, eng) == "guild");
+        assert(LineIntentOf(NormalizeWhisper("tu peux m'inviter dans ta guilde ?"), frg, eng) == "guild");
         assert(!AsksGroup(NormalizeWhisper("mon groupe de raid est nul")));
         assert(!AsksGroup(NormalizeWhisper("je suis déjà groupé")));
         assert(!AsksGroup(NormalizeWhisper("je suis en groupe avec mes potes")));

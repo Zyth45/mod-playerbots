@@ -762,6 +762,16 @@ bool HasRule(std::string const& situation)
 }
 
 // A free random bot passing real players of its faction: one helping act per look at most, most needed first.
+// The player talks with this bot by whisper (CoaWhisperTalk::TalkingNow): no greeting aloud meanwhile.
+bool TalkingWith(Player* bot, Player* player)
+{
+    uint64 const key = (uint64(bot->GetGUID().GetCounter()) << 32) | player->GetGUID().GetCounter();
+    uint64 const nowMs = GameTime::GetGameTimeMS().count();
+    std::lock_guard<std::mutex> guard(liveLock);
+    auto it = whisperTalks.find(key);
+    return it != whisperTalks.end() && CoaWhisperTalk::TalkingNow(it->second, nowMs);
+}
+
 bool Social(Player* bot, PlayerbotAI* botAI, std::list<Player*> const& nearby)
 {
     if (!sPlayerbotAIConfig.coaLiveSocialEnable)
@@ -1199,7 +1209,8 @@ void LookAround(Player* bot, PlayerbotAI* botAI)
     }
     for (Player* player : nearby)
     {
-        if (player->GetTeamId() != bot->GetTeamId() || !bot->IsWithinDist(player, greetRange))
+        if (player->GetTeamId() != bot->GetTeamId() || !bot->IsWithinDist(player, greetRange) ||
+            TalkingWith(bot, player))
             continue;
         // IA MIND+ L4: the greeting is decided on the world thread (GreetPassings), where CoaMind may be asked.
         if (greeter)
@@ -3337,10 +3348,26 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     std::string const scope = "w" + std::to_string(to->GetGUID().GetCounter());
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     uint64 const key = (uint64(to->GetGUID().GetCounter()) << 32) | from->GetGUID().GetCounter();
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        whisperTalks[key].talkMs = nowMs;  // a talk by whisper: no /say greeting meanwhile (TalkingWith)
+    }
+    std::string place;
+    if (intent == "where")
+    {
+        // The words after the "where" keyword, looked up as an area or a creature of the world.
+        std::vector<std::string> keywords;
+        for (Intent const& i : current->IntentsOf(lineLocale))
+            if (i.intent == "where")
+                keywords = i.keywords;
+        place = FindPlace(WhereSubjects(normalized, keywords), lineLocale);
+    }
     // IA MIND+ (CoaMind.cpp): the player's own Ollama answers in character, later, from its worker. It takes the
     // whisper only when its job is queued; a deadline, a full queue or a refused line falls back on the bank
-    // (AnswerFromBank). Never for the answers that do something (group, guild, where): the bank keeps them.
-    if (intent != "group" && intent != "guild" && intent != "where")
+    // (AnswerFromBank). Never for the answers that do something (group, guild, a place found): the bank keeps them.
+    // A "where" that names no place of the world ("where did you get that sword?") is a talk line (29/11).
+    bool const placeAsked = intent == "where" && !place.empty();
+    if (intent != "group" && intent != "guild" && !placeAsked)
     {
         MindHandler mind;
         {
@@ -3349,7 +3376,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
         }
         if (mind)
             NoteMindLine(from, msg);
-        if (mind && !CoaBotMute::IsMuted(to) && mind(from, to, msg, intent, MindChannel::Whisper))
+        if (mind && !CoaBotMute::IsMuted(to) &&
+            mind(from, to, msg, intent == "where" ? std::string("fallback") : intent, MindChannel::Whisper))
         {
             std::lock_guard<std::mutex> guard(liveLock);
             CoaWhisperTalk::MindAnswered(whisperTalks[key], nowMs);
@@ -3420,17 +3448,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
                                  botAI->GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, true, from, true);
         situation = GuildAnswer(to->GetGuildId() != 0, wouldAccept);
     }
-    std::string place;
     if (intent == "where")
-    {
-        // The words after the "where" keyword, looked up as an area or a creature of the world.
-        std::vector<std::string> keywords;
-        for (Intent const& i : current->IntentsOf(lineLocale))
-            if (i.intent == "where")
-                keywords = i.keywords;
-        place = FindPlace(WhereSubjects(normalized, keywords), lineLocale);
         situation = place.empty() ? "wh_where_unknown" : "wh_where_known";
-    }
 
     // "ça va" answered by "ça va": a "fine" this time (CoaWhisperTalk::Answered).
     {
@@ -3772,7 +3791,7 @@ void GreetPassings()
         Player* player = ObjectAccessor::FindPlayer(p.player);
         if (!bot || !player || !bot->IsInWorld() || !player->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() ||
             bot->GetMapId() != player->GetMapId() || bot->GetInstanceId() != player->GetInstanceId() ||
-            !bot->IsWithinDist(player, greetRange) || !GreetPace(bot, player, false))
+            !bot->IsWithinDist(player, greetRange) || TalkingWith(bot, player) || !GreetPace(bot, player, false))
             continue;
         std::string const scope = "p" + std::to_string(player->GetGUID().GetCounter());
         MindGreet const how = greeter ? greeter(bot, player) : MindGreet::None;
