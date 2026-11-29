@@ -407,14 +407,24 @@ inline std::string Classify(std::string const& normalized, std::vector<Intent> c
 // those of one locale only. The user's test of 29/11: the model promised a group the bot never sent.
 inline bool AsksGroup(std::string const& normalized)
 {
-    static char const* const ask[] = {" grouper ", " groupé ", " groupe avec ", " on groupe ", " tu groupes ", " tu groupe ",
-                                      " groupons ", " invite moi ", " inv moi ", " tu m invites ", " tu m invite ",
-                                      " tu m inv ", " m inviter ", " tu viens avec moi ", " tu viens avec nous ",
-                                      " viens avec moi ", " viens avec nous ", " rejoins moi ", " rejoins nous ",
-                                      " tu nous rejoins ", " tu me rejoins ", " faire équipe ", " faire equipe ",
-                                      " on fait équipe ", " on fait equipe ", " group up ", " wanna group ",
-                                      " want to group ", " want group ", " join me ", " join us ", " inv me ",
-                                      " invite me ", " come with me ", " come with us "};
+    // Forms of a request only: "je suis groupé", "en groupe avec mes potes", "mon groupe de raid est nul" ask nothing.
+    static char const* const ask[] = {" grouper ", " groupe avec moi ", " groupe avec nous ", " on groupe ",
+                                      " tu groupes ", " tu groupe ", " groupons ", " invite moi ", " inv moi ",
+                                      " tu m invites ", " tu m invite ", " tu m inv ", " m inviter ",
+                                      " tu viens avec moi ", " tu viens avec nous ", " viens avec moi ",
+                                      " viens avec nous ", " rejoins moi ", " rejoins nous ", " tu nous rejoins ",
+                                      " tu me rejoins ", " faire équipe ", " faire equipe ", " on fait équipe ",
+                                      " on fait equipe ", " group up ", " wanna group ", " want to group ",
+                                      " want group ", " join me ", " join us ", " inv me ", " invite me ",
+                                      " come with me ", " come with us "};
+    // A refusal that holds one of the forms ("je veux pas grouper", "don't invite me").
+    static char const* const no[] = {" je veux pas grouper ", " j veux pas grouper ", " je ne veux pas grouper ",
+                                     " pas besoin de grouper ", " m invite pas ", " m inv pas ", " ne m invite ",
+                                     " pas m inviter ", " don t want to group ", " dont want to group ",
+                                     " don t invite ", " dont invite ", " do not invite ", " not grouping "};
+    for (char const* word : no)
+        if (normalized.find(word) != std::string::npos)
+            return false;
     for (char const* word : ask)
         if (normalized.find(word) != std::string::npos)
             return true;
@@ -422,14 +432,20 @@ inline bool AsksGroup(std::string const& normalized)
 }
 
 // The intent of a line: the bot's locale first, the other language when it finds nothing (a French player on an
-// English server), and a request to group whatever the keywords said after the bot and guild intents.
+// English server), and a request to group whatever the keywords said after the bot and guild intents. The other
+// language's "group" keywords are broad ("donjon", "groupe", "party"): from there, only a request form is a "group".
 inline std::string LineIntentOf(std::string const& normalized, std::vector<Intent> const& own,
                                 std::vector<Intent> const& other)
 {
+    bool const asks = AsksGroup(normalized);
     std::string intent = Classify(normalized, own);
     if (intent == "fallback")
+    {
         intent = Classify(normalized, other);
-    if (intent != "bot" && intent != "guild" && AsksGroup(normalized))
+        if (intent == "group" && !asks)
+            intent = "fallback";
+    }
+    if (intent != "bot" && intent != "guild" && asks)
         return "group";
     return intent;
 }

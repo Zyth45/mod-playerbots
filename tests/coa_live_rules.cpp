@@ -211,6 +211,17 @@ int main()
         assert(LineIntentOf(NormalizeWhisper("t es un bot ? invite moi"), en, fr) == "bot");
         assert(LineIntentOf(NormalizeWhisper("you want group with me ?"), fr, en) == "group");
         assert(LineIntentOf(NormalizeWhisper("c est quoi ton nom"), en, fr) == "fallback");
+        // Not a request: the other bank's broad "group" keywords stay out, and /say never invites for these.
+        assert(LineIntentOf(NormalizeWhisper("mon groupe de raid est nul"), en, fr) == "fallback");
+        assert(LineIntentOf(NormalizeWhisper("mon groupe de raid est nul"), fr, en) == "group");  // own bank, as before
+        assert(!AsksGroup(NormalizeWhisper("mon groupe de raid est nul")));
+        assert(!AsksGroup(NormalizeWhisper("je suis déjà groupé")));
+        assert(!AsksGroup(NormalizeWhisper("je suis en groupe avec mes potes")));
+        assert(!AsksGroup(NormalizeWhisper("j ai quitté mon groupe")));
+        assert(!AsksGroup(NormalizeWhisper("je veux pas grouper")) && !AsksGroup(NormalizeWhisper("don't invite me")));
+        assert(!AsksGroup(NormalizeWhisper("my raid group sucks")));
+        assert(AsksGroup(NormalizeWhisper("tu veux pas grouper ?")) && AsksGroup(NormalizeWhisper("wanna group up?")));
+        assert(AsksGroup(NormalizeWhisper("tu veux faire groupe avec moi ?")));
     }
     assert(AsksPrice(NormalizeWhisper("how much")) && AsksPrice(NormalizeWhisper("combien")) &&
            !AsksPrice(NormalizeWhisper("send it")));

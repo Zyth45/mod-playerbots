@@ -3550,8 +3550,9 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
     std::string normalized;
     std::string const intent = LineIntent(*current, msg, lowered, normalized);
     // A request to group in /say: the bank's whisper answer, which invites when the bot is free (never the model,
-    // which would promise a group the bot does not send). In the group, the player is already grouped.
-    bool const sayGroup = !group && intent == "group";
+    // which would promise a group the bot does not send). In the group, the player is already grouped. A request
+    // form only: the bank's "group" keywords ("groupe", "donjon", "party") also catch "mon groupe de raid est nul".
+    bool const sayGroup = !group && intent == "group" && AsksGroup(normalized);
     if (!sayGroup && !CoaMind::MindIntent(intent))
         return false;
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
