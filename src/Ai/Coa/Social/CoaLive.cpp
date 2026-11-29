@@ -2608,8 +2608,10 @@ public:
 
     // The Trade pace counts the players' own Trade lines too (they are let through as before).
     // An open question of a real player in a public channel (AiPlayerbot.CoaLive.ChannelQuestions.Enable).
-    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 /*lang*/, std::string& msg, ::Channel* channel) override
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, ::Channel* channel) override
     {
+        if (lang == LANG_ADDON)
+            return true;  // an addon's message (DBM, SquidBotsLite...): never a line a player said
         if (Enabled() && player && channel && channel->GetChannelId() == COA_TRADE_CHANNEL_ID && IsRealPlayer(player))
             NoteTrade(player);
         // A hello in the Zone (id 3) or Ascension (id 1) channel gets a hello back (AiPlayerbot.CoaLive.GreetReplies).
@@ -2625,8 +2627,10 @@ public:
 
     // A real player's hello in /say gets a hello back (AiPlayerbot.CoaLive.GreetReplies.Enable); an insult that names a
     // bot next to it gets that bot's whisper (AiPlayerbot.CoaLive.PlayerReplies.Enable).
-    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 /*lang*/, std::string& msg) override
+    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 lang, std::string& msg) override
     {
+        if (lang == LANG_ADDON)
+            return true;  // an addon's message (DBM, SquidBotsLite...): never a line a player said
         // "heal please", "cc please", "taunt please" in /say, by a real player of a group (CoaQuickAsk).
         if (player && type == CHAT_MSG_SAY && player->GetGroup() && IsRealPlayer(player))
             CoaQuickAsk::HearChat(player, msg, CoaQuickAsk::Origin::Say, nullptr);
@@ -2685,8 +2689,10 @@ public:
     }
 
     // A real player answers a bot's loot ask (AiPlayerbot.CoaLive.LootNeedAsk) in party or raid chat, or by whisper.
-    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 /*lang*/, std::string& msg, Group* group) override
+    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 lang, std::string& msg, Group* group) override
     {
+        if (lang == LANG_ADDON)
+            return true;  // an addon's message (DBM, SquidBotsLite...): never a line a player said
         if (LootNeedAskOn() && player && group && IsRealPlayer(player))
             HearLootAnswer(player, msg, nullptr);
         bool const mind = player && group && CoaLive::HearMindLine(player, msg, group);
@@ -2701,8 +2707,10 @@ public:
         return true;
     }
 
-    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 /*lang*/, std::string& msg, Player* receiver) override
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Player* receiver) override
     {
+        if (lang == LANG_ADDON)
+            return true;  // an addon's message (DBM, SquidBotsLite...): never a line a player said
         if (LootNeedAskOn() && player && receiver && IsRealPlayer(player) &&
             GET_PLAYERBOT_AI(receiver))
             HearLootAnswer(player, msg, receiver);
