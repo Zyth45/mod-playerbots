@@ -487,6 +487,25 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     s.playerLevel = player->GetLevel();
     s.playerGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
     s.playerGuild = bot->GetGuildId() && bot->GetGuildId() == player->GetGuildId();
+    // The real role (a bot: its strategies, what it does in a fight; a player: the spec), and who tanks and heals in
+    // the bot's group: the model never claims another role nor promises to switch (29/11).
+    auto roleOf = [](Player* p) {
+        return PlayerbotAI::IsTank(p) ? "tank" : PlayerbotAI::IsHeal(p) ? "heal" : "dps";
+    };
+    s.role = roleOf(bot);
+    if (Group* group = bot->GetGroup())
+    {
+        s.inGroup = true;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* m = ref->GetSource(); m && m->IsInWorld())
+            {
+                std::string const r = roleOf(m);
+                if (r == "tank")
+                    s.tanks.push_back(m->GetName());
+                else if (r == "heal")
+                    s.heals.push_back(m->GetName());
+            }
+    }
     return s;
 }
 
