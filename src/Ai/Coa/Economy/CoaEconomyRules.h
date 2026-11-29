@@ -842,9 +842,30 @@ inline bool GuildMayBuy(std::uint32_t listings, std::uint32_t boughtOfItem, std:
     return std::uint64_t(boughtOfItem + 1) * 100 <= std::uint64_t(listings + boughtOfItem) * maxSharePercent;
 }
 
+// canSell: the vendor would really take something (the same test as the sale: SellsAtVendor and the artisan's stock),
+// never the pieces it refuses, such as the auction loot under 95 % of bags or a protected bind-on-equip piece.
 inline bool WantsVendor(bool rpgSellOn, std::uint32_t bagUsedPercent, std::uint32_t thresholdPercent, bool canSell)
 {
     return rpgSellOn && bagUsedPercent >= thresholdPercent && canSell;
+}
+
+// 3.4 fix: a stop at a vendor that sold nothing (its bags full of what the house takes) holds the next one off for
+// EmptyVendorWaitSeconds, so the bot no longer walks back to the vendor at each idle turn. emptyAt 0: no such stop.
+constexpr std::uint32_t EmptyVendorWaitSeconds = 30 * 60;
+inline bool VendorVisitWaits(std::uint32_t emptyAt, std::uint32_t now, std::uint32_t waitSeconds)
+{
+    return emptyAt && now >= emptyAt && now - emptyAt < waitSeconds;
+}
+
+// 3.4 fix: an auctioneer visit refused because the visit queue is full is tried again after QueueFullRetrySeconds,
+// not at the next idle turn: the stamp to keep as the last visit so that "now < last + cooldown" holds that long.
+constexpr std::uint32_t QueueFullRetrySeconds = 5 * 60;
+inline std::uint32_t QueueFullVisitStamp(std::uint32_t now, std::uint32_t cooldownSeconds, std::uint32_t retrySeconds)
+{
+    if (cooldownSeconds <= retrySeconds)
+        return now;
+    std::uint32_t const back = cooldownSeconds - retrySeconds;
+    return now > back ? now - back : 1;  // never 0: 0 is "no visit yet"
 }
 
 // Asking price of a bot's listing: reference x (0.85 .. 1.05 with patience) x count.

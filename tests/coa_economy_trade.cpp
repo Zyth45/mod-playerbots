@@ -13,6 +13,35 @@ int main()
     assert(!WantsVendor(true, 90, 70, false));
     assert(!WantsVendor(false, 100, 70, true));
 
+    // 3.4 fix, the vendor loop: canSell is what the sale would take (SellsAtVendor). Bags at 90 % of auction loot
+    // only, with the bots' house on: the vendor takes none of it, so the bot no longer wants a vendor.
+    {
+        bool const canSell = SellsAtVendor(false, true, true, 90, 1, false) || SellsAtVendor(false, true, true, 90, 3);
+        assert(!canSell && !WantsVendor(true, 90, 70, canSell));
+        // A protected bind-on-equip piece never makes a vendor wanted, even at 99 %.
+        assert(!WantsVendor(true, 99, 70, SellsAtVendor(true, true, true, 99, 4, true)));
+        // At 95 % the common auction loot goes to the vendor: wanted again, the bags never stay stuck there.
+        assert(WantsVendor(true, 95, 70, SellsAtVendor(false, true, true, 95, 2, false)));
+        // Vendor trash is wanted as before.
+        assert(WantsVendor(true, 80, 70, SellsAtVendor(true, false, true, 80, 0, false)));
+    }
+    // A vendor stop that sold nothing holds the next one off for 30 minutes.
+    assert(EmptyVendorWaitSeconds == 1800);
+    assert(!VendorVisitWaits(0, 5000, EmptyVendorWaitSeconds));     // no such stop
+    assert(VendorVisitWaits(1000, 1000, EmptyVendorWaitSeconds));
+    assert(VendorVisitWaits(1000, 2799, EmptyVendorWaitSeconds));
+    assert(!VendorVisitWaits(1000, 2800, EmptyVendorWaitSeconds));  // 30 min later: wanted again
+    assert(!VendorVisitWaits(5000, 1000, EmptyVendorWaitSeconds));  // a clock gone back never holds it
+    // A full auctioneer queue: tried again 5 minutes later, whatever the visit cooldown.
+    {
+        std::uint32_t const cooldown = 45 * 60, now = 100000;
+        std::uint32_t const last = QueueFullVisitStamp(now, cooldown, QueueFullRetrySeconds);
+        assert(now < last + cooldown && now + QueueFullRetrySeconds - 1 < last + cooldown);
+        assert(!(now + QueueFullRetrySeconds < last + cooldown));
+        assert(QueueFullVisitStamp(now, 60, QueueFullRetrySeconds) == now);  // cooldown shorter than the retry
+        assert(QueueFullVisitStamp(10, cooldown, QueueFullRetrySeconds) == 1);  // never 0
+    }
+
     // Vendor goods always go; auction loot only without BotAuctions, or with bags 95 % full.
     assert(SellsAtVendor(true, false, true, 10));
     assert(SellsAtVendor(false, true, false, 10));
