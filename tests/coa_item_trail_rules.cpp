@@ -54,8 +54,33 @@ int main()
            "step=sold id=2825 guid=4812345 copper=325000 by=player q=4 name=Bow of Searing Arrows");
     assert(Text(Step::Listed, 9, 8, 7, nullptr, "Blue Cloak", 3) == "step=listed id=9 guid=8 copper=7 by=- q=3 name=Blue Cloak");
 
+    // The wear ends (3.4 final 8): a slot's next piece ends the followed one that held it; a move to the bags too.
+    {
+        WornSlots w;
+        assert(!w.Put(7, 15, 100, 2164, true).guid);              // a login or a first wear: the slot held nothing
+        assert(!w.Put(7, 15, 100, 2164, true).guid);              // the same piece again: nothing ends
+        WornPiece const e = w.Put(7, 15, 200, 9999, false);       // a green, not followed, takes its place
+        assert(e.guid == 100 && e.entry == 2164 && w.Size() == 0);
+        assert(!w.Put(7, 15, 300, 1, false).guid);                // nothing followed held it
+        w.Put(7, 15, 400, 2, true);
+        w.Put(8, 15, 500, 3, true);                               // another bot, same slot
+        assert(w.Put(7, 15, 600, 4, true).guid == 400 && w.Size() == 2);
+        assert(w.TakeOff(7, 600) && !w.TakeOff(7, 600) && !w.TakeOff(7, 500));  // taken off once; another bot's piece
+        assert(w.TakeOff(8, 500) && w.Size() == 0);
+        assert(WornSlots::Key(1, 18) == 274);
+        // Put on again after its wear ended: "equipped" once more, once.
+        assert(w.Rewears(600) && !w.Rewears(600));
+        assert(w.Rewears(400) && w.Rewears(500) && !w.Rewears(100 + 1));
+        WornSlots v;
+        v.Put(9, 0, 10, 1, true);
+        assert(!v.Rewears(10));                                   // still worn: no new line
+    }
+    assert(std::string(StepName(Step::Unworn)) == "unworn");
+    assert(Text(Step::Unworn, 2164, 5154778, 0, nullptr, "Gut Ripper", 4) ==
+           "step=unworn id=2164 guid=5154778 copper=0 by=- q=4 name=Gut Ripper");
+
     for (Step s : {Step::Looted, Step::Equipped, Step::Listed, Step::Sold, Step::Expired, Step::Vendor,
-                   Step::Disenchanted, Step::Destroyed})
+                   Step::Disenchanted, Step::Destroyed, Step::Unworn})
         assert(std::string(StepName(s)) != "?");
 
     std::puts("coa_item_trail_rules: OK");

@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 // CoA 3.4 (AiPlayerbot.CoaEconomy.ItemTrail.*): what becomes of a bot's bind-on-equip rares and epics (epics only
@@ -34,6 +35,7 @@ enum class Step : uint32_t
     Vendor,
     Disenchanted,
     Destroyed,
+    Unworn,  // 3.4 final 8: a worn piece left its slot (another put on it, or taken off to the bags)
 };
 
 inline char const* StepName(Step s)
@@ -48,6 +50,7 @@ inline char const* StepName(Step s)
         case Step::Vendor: return "vendor";
         case Step::Disenchanted: return "disenchanted";
         case Step::Destroyed: return "destroyed";
+        case Step::Unworn: return "unworn";
     }
     return "?";
 }
@@ -79,6 +82,74 @@ public:
 
 private:
     std::unordered_set<uint64_t> armed;
+};
+
+// The followed pieces a bot wears, by slot (key: the bot's guid << 8 | the slot). The core has no hook when a worn
+// piece is swapped out (Player::OnPlayerUnequip runs only for a move to an empty bag slot), so each equip of a slot
+// ends the wear of the followed piece that held it, and a move to the bags ends it too. The login's equips fill the
+// table without a line (the slot held nothing yet).
+struct WornPiece
+{
+    uint64_t guid = 0;
+    uint32_t entry = 0;
+};
+
+class WornSlots
+{
+public:
+    static constexpr uint32_t Slots = 19;  // EQUIPMENT_SLOT_END
+    static uint64_t Key(uint64_t bot, uint32_t slot) { return (bot << 8) | slot; }
+
+    // A piece put on a slot: the followed piece whose wear it ends (guid 0: none). followed: the new piece is one.
+    WornPiece Put(uint64_t bot, uint32_t slot, uint64_t guid, uint32_t entry, bool followed)
+    {
+        WornPiece ended;
+        auto it = worn.find(Key(bot, slot));
+        if (it != worn.end())
+        {
+            if (it->second.guid != guid)
+                ended = it->second;
+            worn.erase(it);
+        }
+        if (ended.guid)
+            Off(ended.guid);
+        if (followed)
+            worn[Key(bot, slot)] = WornPiece{guid, entry};
+        return ended;
+    }
+
+    // A piece taken off to the bags: true when it was a worn followed piece (its wear ends).
+    bool TakeOff(uint64_t bot, uint64_t guid)
+    {
+        for (uint32_t slot = 0; slot < Slots; ++slot)
+        {
+            auto it = worn.find(Key(bot, slot));
+            if (it != worn.end() && it->second.guid == guid)
+            {
+                worn.erase(it);
+                Off(guid);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A followed piece put on again after its wear ended: true once (the trail writes "equipped" again, so the
+    // dashboard no longer shows it taken off). Not across a restart (the table lives in memory).
+    bool Rewears(uint64_t guid) { return off.erase(guid) > 0; }
+
+    std::size_t Size() const { return worn.size(); }
+
+private:
+    static constexpr std::size_t OffCap = 4096;
+    void Off(uint64_t guid)
+    {
+        if (off.size() >= OffCap)
+            off.clear();
+        off.insert(guid);
+    }
+    std::unordered_map<uint64_t, WornPiece> worn;
+    std::unordered_set<uint64_t> off;  // pieces taken off, until put on again
 };
 
 // Who bought it at the house: the house's own buyer (AHBot), a bot, a real player.

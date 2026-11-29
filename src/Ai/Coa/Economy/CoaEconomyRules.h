@@ -255,6 +255,21 @@ inline bool GreenBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality)
     return bindOnEquip && !soulbound && quality == 2;
 }
 
+// 3.4 final 8 (Gut Ripper): a worn bind-on-equip rare or epic, bound now, gives way to a bought piece of a lower
+// quality only for a clear gain (LqeReplaceMinGainPercent of the worn piece's score): the house no longer sells a bot
+// a marginal green for the epic it just put on. Anything else as before (any gain).
+constexpr float LqeReplaceMinGainPercent = 15.0f;
+inline bool WornBoeGuarded(bool wornBindOnEquip, bool wornSoulbound, std::uint32_t wornQuality,
+                           std::uint32_t candidateQuality)
+{
+    return wornBindOnEquip && wornSoulbound && wornQuality >= 3 && wornQuality <= 5 && candidateQuality < wornQuality;
+}
+
+inline bool BuyReplacesWorn(bool guarded, float gainPercent)
+{
+    return !guarded || gainPercent >= LqeReplaceMinGainPercent;
+}
+
 // What a bag refresh (PlayerbotFactory) never destroys: the protected pieces and the green ones.
 inline bool RefreshKeepsBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality)
 {

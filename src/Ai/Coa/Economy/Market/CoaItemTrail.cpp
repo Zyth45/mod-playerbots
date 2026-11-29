@@ -35,6 +35,7 @@ namespace
 
     std::mutex wearLock;  // the equip checks and equips come from the map threads
     CoaItemTrailRules::FirstWear firstWear;
+    CoaItemTrailRules::WornSlots wornSlots;  // under wearLock
 
     void LoadSettings()
     {
@@ -75,7 +76,8 @@ namespace
     {
     public:
         CoaItemTrailPlayer()
-            : PlayerScript("CoaItemTrailPlayer", {PLAYERHOOK_ON_LOOT_ITEM, PLAYERHOOK_CAN_EQUIP_ITEM, PLAYERHOOK_ON_EQUIP})
+            : PlayerScript("CoaItemTrailPlayer", {PLAYERHOOK_ON_LOOT_ITEM, PLAYERHOOK_CAN_EQUIP_ITEM, PLAYERHOOK_ON_EQUIP,
+                                                  PLAYERHOOK_ON_UNEQUIP_ITEM})
         {
         }
 
@@ -98,16 +100,41 @@ namespace
             return true;
         }
 
-        void OnPlayerEquip(Player* player, Item* item, uint8 /*bag*/, uint8 /*slot*/, bool /*update*/) override
+        void OnPlayerEquip(Player* player, Item* item, uint8 /*bag*/, uint8 slot, bool /*update*/) override
         {
-            if (!enabled || !item || !Followed(item->GetTemplate()))
+            if (!enabled || !item || !player || slot >= CoaItemTrailRules::WornSlots::Slots || !IsBotPlayer(player))
                 return;
+            bool const followed = Followed(item->GetTemplate());
+            bool first = false;
+            CoaItemTrailRules::WornPiece ended;
             {
                 std::lock_guard<std::mutex> guard(wearLock);
-                if (!firstWear.Fire(item->GetGUID().GetCounter()))
-                    return;  // a login, a re-equip, the factory's piece
+                // 3.4 final 8: the followed piece this slot held ends its wear (no hook for a swap).
+                ended = wornSlots.Put(player->GetGUID().GetCounter(), slot, item->GetGUID().GetCounter(),
+                                      item->GetEntry(), followed);
+                // The first wear (not a login, the factory's piece), or a wear again after an "unworn".
+                first = followed && (firstWear.Fire(item->GetGUID().GetCounter()) ||
+                                     wornSlots.Rewears(item->GetGUID().GetCounter()));
             }
-            CoaEconomy::ItemTrail::Note(player, item, Step::Equipped);
+            if (ended.guid)
+                if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(ended.entry))
+                    Line(player->GetName(), Step::Unworn, proto, ended.guid, 0, nullptr);
+            if (first)
+                CoaEconomy::ItemTrail::Note(player, item, Step::Equipped);
+        }
+
+        // A worn piece moved to an empty bag slot (the core's only unequip hook).
+        void OnPlayerUnequip(Player* player, Item* item) override
+        {
+            if (!enabled || !item || !player || !Followed(item->GetTemplate()) || !IsBotPlayer(player))
+                return;
+            bool taken = false;
+            {
+                std::lock_guard<std::mutex> guard(wearLock);
+                taken = wornSlots.TakeOff(player->GetGUID().GetCounter(), item->GetGUID().GetCounter());
+            }
+            if (taken)
+                CoaEconomy::ItemTrail::Note(player, item, Step::Unworn);
         }
     };
 

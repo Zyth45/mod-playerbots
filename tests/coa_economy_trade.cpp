@@ -13,6 +13,13 @@ int main()
     assert(!WantsVendor(true, 90, 70, false));
     assert(!WantsVendor(false, 100, 70, true));
 
+    // 3.4 final 8, the house's buy: a worn bound LQE rare or epic gives way to a lower quality only at 15 % or more.
+    assert(WornBoeGuarded(true, true, 4, 2) && WornBoeGuarded(true, true, 3, 2) && WornBoeGuarded(true, true, 4, 3));
+    assert(!WornBoeGuarded(true, true, 4, 4) && !WornBoeGuarded(true, true, 3, 4));  // same or better quality: as before
+    assert(!WornBoeGuarded(false, true, 4, 2));  // bound when picked up
+    assert(!WornBoeGuarded(true, true, 2, 1) && !WornBoeGuarded(true, true, 6, 2));
+    assert(!BuyReplacesWorn(true, 5.0f) && !BuyReplacesWorn(true, 14.9f) && BuyReplacesWorn(true, 15.0f));
+    assert(BuyReplacesWorn(false, 0.1f));        // not guarded: any gain
     // 3.4 final 8, the green pieces bound when equipped (not bound yet).
     assert(GreenBoe(true, false, 2));
     assert(!GreenBoe(true, true, 2) && !GreenBoe(false, false, 2) && !GreenBoe(true, false, 1) && !GreenBoe(true, false, 3));
