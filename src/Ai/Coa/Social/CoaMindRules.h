@@ -710,7 +710,10 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string
         {
             if (f.kind != JValue::Str)
                 continue;
-            std::string const t = Head(Squeeze(Typo(f.str)), 80);
+            // The model's leftovers around a fact: a bracket or quote of the JSON template ("...?']", 29/11).
+            std::string t = Squeeze(Typo(f.str));
+            size_t const a = t.find_first_not_of(" []\"'"), z = t.find_last_not_of(" []\"'");
+            t = a == std::string::npos ? "" : Head(t.substr(a, z - a + 1), 80);
             if (t.empty() || Banned(t) || Insulting(t))
                 continue;
             if (source)
@@ -779,7 +782,8 @@ inline std::string Msg(char const* role, std::string const& content)
 // The /api/chat body of one line: the FIXED preamble first (Ollama's prompt cache), then sheet + memory, the last
 // exchanges (12 turns at most) and the player's line.
 inline std::string ChatBody(std::string const& model, Sheet const& b, Memory const& m, std::vector<Turn> const& history,
-                            std::string const& line, bool fr, int64_t now, Options const& o = Options())
+                            std::string const& line, bool fr, int64_t now, Options const& o = Options(),
+                            std::string const& intent = "")
 {
     std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
     msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
@@ -787,6 +791,13 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     for (size_t i = from; i < history.size(); ++i)
         msgs += "," + (history[i].player ? Msg("user", history[i].text)
                                           : Msg("assistant", "{\"say\": " + Quote(history[i].text) + ", \"emote\": \"\", \"action\": \"\"}"));
+    // "where are you?": the zone of the sheet by name, never a vague "in town" nor a place made up (29/11).
+    if (intent == "where_me" && !b.zone.empty())
+    {
+        std::string const at = b.zone + (b.subzone.empty() || b.subzone == b.zone ? "" : ", " + b.subzone);
+        msgs += "," + Msg("system", fr ? "Le joueur demande o\xc3\xb9 tu es : nomme ta zone (" + at + "), jamais un autre lieu."
+                                       : "The player asks where you are: name your zone (" + at + "), never another place.");
+    }
     msgs += "," + Msg("user", line) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
@@ -887,8 +898,9 @@ inline std::string Replace(std::string s, std::string const& from, std::string c
     return s;
 }
 
+// base: the chat's options (its num_ctx and keep_alive: another context loads the model again, 29/11).
 inline std::string CondenseBody(std::string const& model, std::string const& bot, std::string const& player,
-                                std::vector<Turn> const& history, Memory const& old, bool fr)
+                                std::vector<Turn> const& history, Memory const& old, bool fr, Options const& base = Options())
 {
     // Python's str.format with {bot}, {player}, and {{ }} for braces.
     std::string sys = Replace(Replace(fr ? CoaMindTexts::Condense_fr : CoaMindTexts::Condense_en, "{bot}", bot), "{player}", player);
@@ -898,9 +910,9 @@ inline std::string CondenseBody(std::string const& model, std::string const& bot
         lines.push_back((t.player ? player : bot) + ": " + t.text);
     std::string const before = old.facts.empty() ? "-" : Join(old.facts, "; ");
     std::string msgs = "[" + Msg("system", sys) + "," + Msg("user", Join(lines, "\n") + "\n---\n" + before) + "]";
-    Options o;
+    Options o = base;
     o.temperature = 0.2;
-    o.numPredict = 160;
+    o.numPredict = 256;  // 160 cut French memories mid-JSON
     return Body(model, msgs, MemorySchema(), o);
 }
 
