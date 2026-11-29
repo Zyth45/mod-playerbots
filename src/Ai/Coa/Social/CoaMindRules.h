@@ -897,6 +897,33 @@ inline std::string Rarer(std::string const& say, std::string const& prev)
     return b == std::string::npos ? "" : out.substr(b, e - b + 1);
 }
 
+// A newer line of the player while the bot's answer was still being typed (CoaLive::DropMindLine dropped it): that
+// answer leaves the talk too, never said (29/11: "fine fine" answered after "what is your class ?").
+inline bool Unsay(std::vector<Turn>& history)
+{
+    if (history.empty() || history.back().player)
+        return false;
+    history.pop_back();
+    return true;
+}
+
+// The answer to an older line of a burst (the player said more since it was asked: `heard` > `asked`), model answer
+// or failure alike: the last line of the player leaves the talk, to be asked again alone. Empty: not stale.
+inline std::string TakeStale(std::vector<Turn>& history, uint32_t& heard, uint32_t asked)
+{
+    if (heard <= asked)
+        return "";
+    for (auto it = history.rbegin(); it != history.rend(); ++it)
+        if (it->player)
+        {
+            std::string const again = it->text;
+            history.erase(std::next(it).base());
+            --heard;
+            return again;
+        }
+    return "";
+}
+
 // The language of a player's line, without asking the model: 1 French, 0 English, -1 not sure ("ok", "lol", "?").
 // A French player on an English client is answered in French (29/11); not sure: the talk's language, else the
 // client's locale. French accents count double; a word both languages use ("a", "me", "no") counts for neither.
