@@ -109,6 +109,7 @@ struct Talk
 {
     std::vector<Turn> history;
     uint32 answers = 0;  // the model's answers in this conversation (AiPlayerbot.CoaMind.MaxTurns)
+    uint32 sinceEmote = 3;  // the answers said since the last emote (KeepEmote: one in four at most)
     uint64 lastMs = 0;
     bool fr = false;
     std::string botName, playerName;
@@ -746,6 +747,11 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 if (!it->player)
                     prev = it->text;
         r.say = Rarer(r.say, prev);
+        bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
+        bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers, t->second.sinceEmote, inSight)
+                                            : KeepEmote(r.emote, 0, 3, inSight);
+        if (!emote)
+            r.emote.clear();
         if (r.say.empty())
             why = "filter", r.reason = "abrev";  // nothing left but abbreviations (counted as a queue refusal before)
     }
@@ -789,6 +795,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             if (t->second.history.size() > HISTORY)
                 t->second.history.erase(t->second.history.begin(), t->second.history.end() - HISTORY);
             ++t->second.answers;
+            t->second.sinceEmote = r.emote.empty() ? t->second.sinceEmote + 1 : 0;
             t->second.lastMs = NowMs();
         }
         auto l = lines.find(d.job.token);

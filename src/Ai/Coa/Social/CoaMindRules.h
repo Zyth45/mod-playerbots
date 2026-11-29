@@ -847,6 +847,20 @@ inline std::string Rarer(std::string const& say, std::string const& prev)
     return b == std::string::npos ? "" : out.substr(b, e - b + 1);
 }
 
+// The model's emote, now and then and tied to the sense (the user, 29/11: "de temps a autre une emote c'est sympa
+// surtout quand lie au sens / un hello ok mais la ca spam"): one answer in four at most, never two in a row, a wave or
+// a hello only on the first answer, no shrug (its "Who knows?" says the opposite of the line), none out of sight.
+inline bool KeepEmote(std::string const& emote, uint32_t answers, uint32_t sinceEmote, bool inSight)
+{
+    static char const* const kept[] = {"wave", "hello", "bye", "bow", "laugh", "cheer", "thank", "nod", "salute"};
+    bool known = false;
+    for (char const* k : kept)
+        known = known || emote == k;
+    if (!known || !inSight || sinceEmote < 3)
+        return false;
+    return answers == 0 || (emote != "wave" && emote != "hello");
+}
+
 // mind.connu (L4 Approach): the bot greets first only a player it talked to or lived a moment with, not expired.
 inline bool Known(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
 {
