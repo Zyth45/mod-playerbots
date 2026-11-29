@@ -779,7 +779,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     Player* player = ObjectAccessor::FindPlayer(ask.player);
     if (!bot || !player)
         return;
-    std::string why;
+    std::string why, raw;
     Reply r;
     if (d.status != 200)
         why = d.error == "timeout" ? "timeout" : "http";
@@ -788,7 +788,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         SetReachable(false, d.error.empty() ? "http " + std::to_string(d.status) : d.error);
     else
     {
-        r = Clean(Content(d.body));
+        raw = Content(d.body);
+        r = Clean(raw);
         if (!r.ok)
         {
             why = "filter";
@@ -822,7 +823,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                     prev = it->text;
         r.say = Rarer(r.say, prev);
         bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
-        bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers, t->second.sinceEmote, inSight)
+        bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers + (t->second.history.size() > 1 ? 1 : 0),
+                                                        t->second.sinceEmote, inSight)
                                             : KeepEmote(r.emote, 0, 3, inSight);
         if (!emote)
             r.emote.clear();
@@ -858,7 +860,13 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             else if (why == "http")
                 ++stats.http, lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
             else if (why == "filter")
+            {
                 ++stats.filter, ++stats.filters[r.reason];
+                // LogConversations only: the refused answer and why, to find a filter's false positive (29/11).
+                if (c.logConversations)
+                    LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: refused ({}): {}", bot->GetName(), player->GetName(),
+                             r.reason, Head(raw, 400));
+            }
             else
                 ++stats.queue;
         }
