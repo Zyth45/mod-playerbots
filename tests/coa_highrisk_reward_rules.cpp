@@ -91,6 +91,22 @@ int main()
         if (i.itemClass != 15)
             assert(!Junk(i));
 
+    // The config's bounds: 0 or a huge value comes back within them, a normal one stays, the defaults do not move.
+    bool clamped = true;
+    Settings b = Bounded(10, 100, 30, clamped);
+    assert(!clamped && b.killsPerDay == 10 && b.copperPerLevelPerDay == 100 && b.rekillSeconds == 1800);
+    Settings const def;
+    assert(def.killsPerDay == 10 && def.copperPerLevelPerDay == 100 && def.rekillSeconds == 1800);
+    b = Bounded(0, 0, 0, clamped);
+    assert(clamped && b.killsPerDay == 1 && b.copperPerLevelPerDay == 1 && b.rekillSeconds == 5 * 60);
+    b = Bounded(4000000000u, 4000000000u, 4000000000u, clamped);
+    assert(clamped && b.killsPerDay == 100 && b.copperPerLevelPerDay == 1000 && b.rekillSeconds == 1440 * 60);
+    b = Bounded(50, 100, 30, clamped);
+    assert(!clamped && b.killsPerDay == 50);
+    b = Bounded(10, 100, 1441, clamped);
+    assert(clamped && b.killsPerDay == 10 && b.rekillSeconds == 1440 * 60);
+    assert(Copper(500, 60, Today(Daily{}, 1), Bounded(0, 0, 0, clamped)) == 60);  // 0 never turns it off
+
     std::puts("coa_highrisk_reward_rules: OK");
     return 0;
 }

@@ -58,11 +58,19 @@ namespace
     {
         enabled = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.HighRiskReward.Enable", true);
         giveItem = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.HighRiskReward.Item", true);
-        settings.killsPerDay = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay", 10);
-        settings.copperPerLevelPerDay =
+        uint32 const kills = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay", 10);
+        uint32 const copper =
             CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay", 100);
-        settings.rekillSeconds =
-            CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes", 30) * MINUTE;
+        uint32 const minutes = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes", 30);
+        bool clamped = false;
+        Settings const bounded = Bounded(kills, copper, minutes, clamped);
+        if (clamped)
+            LOG_WARN("playerbots.coa", "CoaEconomy: High-Risk reward: KillsPerDay {}, CopperPerLevelPerDay {}, "
+                     "RekillMinutes {} brought within bounds ({}-{}, {}-{}, {}-{}): {}, {}, {}", kills, copper, minutes,
+                     MinKillsPerDay, MaxKillsPerDay, MinCopperPerLevelPerDay, MaxCopperPerLevelPerDay, MinRekillMinutes,
+                     MaxRekillMinutes, bounded.killsPerDay, bounded.copperPerLevelPerDay, bounded.rekillSeconds / 60);
+        std::lock_guard<std::mutex> guard(lock);
+        settings = bounded;
     }
 
     void BuildPools()
@@ -146,7 +154,7 @@ namespace
         uint32 const account = killer->GetSession()->GetAccountId();
         uint32 const now = uint32(GameTime::GetGameTime().count());
         uint64 const pairKey = (uint64(account) << 32) | victim->GetGUID().GetCounter();
-        uint32 copper = 0, item = 0;
+        uint32 copper = 0, item = 0, maxKills = 0;
         Daily paid;
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -166,6 +174,7 @@ namespace
             if (giveItem && !junkByLevel[level].empty())
                 item = junkByLevel[level][urand(0, uint32(junkByLevel[level].size()) - 1)];
             paid = Pay(today, copper);
+            maxKills = settings.killsPerDay;
             days[account] = paid;
             lastReward[pairKey] = now;
             if (lastReward.size() > 20000)  // old pairs go, so the map stays small
@@ -181,10 +190,10 @@ namespace
         ChatHandler(killer->GetSession())
             .SendSysMessage(Acore::StringFormat("High-Risk: you take {}{} from {} ({} of {} rewarded kills today).",
                                                 CoinText(copper), stored ? " and an item" : "", victim->GetName(),
-                                                paid.kills, settings.killsPerDay));
+                                                paid.kills, maxKills));
         LOG_INFO("playerbots.coa", "CoaEconomy: High-Risk reward: {} (account {}) killed bot {} (level {}): {}c{}, "
                  "{} of {} today", killer->GetName(), account, victim->GetName(), kill.victimLevel, copper,
-                 stored ? Acore::StringFormat(" and item {}", item) : std::string(), paid.kills, settings.killsPerDay);
+                 stored ? Acore::StringFormat(" and item {}", item) : std::string(), paid.kills, maxKills);
     }
 
     class CoaHighRiskRewardWorld : public WorldScript

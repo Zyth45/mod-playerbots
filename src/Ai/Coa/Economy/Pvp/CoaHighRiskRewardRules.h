@@ -26,6 +26,23 @@ struct Settings
     uint32_t rekillSeconds = 1800;        // the same bot pays the same account once in this window
 };
 
+// The config's bounds (the launcher's too): no value turns the reward off or opens a farm; Enable is the only off switch.
+constexpr uint32_t MinKillsPerDay = 1, MaxKillsPerDay = 100;
+constexpr uint32_t MinCopperPerLevelPerDay = 1, MaxCopperPerLevelPerDay = 1000;
+constexpr uint32_t MinRekillMinutes = 5, MaxRekillMinutes = 1440;
+
+// The settings from the config's values, each brought within its bounds. clamped = a value was out of them.
+inline Settings Bounded(uint32_t killsPerDay, uint32_t copperPerLevelPerDay, uint32_t rekillMinutes, bool& clamped)
+{
+    Settings s;
+    s.killsPerDay = std::clamp(killsPerDay, MinKillsPerDay, MaxKillsPerDay);
+    s.copperPerLevelPerDay = std::clamp(copperPerLevelPerDay, MinCopperPerLevelPerDay, MaxCopperPerLevelPerDay);
+    uint32_t const minutes = std::clamp(rekillMinutes, MinRekillMinutes, MaxRekillMinutes);
+    s.rekillSeconds = minutes * 60;
+    clamped = s.killsPerDay != killsPerDay || s.copperPerLevelPerDay != copperPerLevelPerDay || minutes != rekillMinutes;
+    return s;
+}
+
 // An account's day: kills rewarded and copper paid since the day began (realm time, UTC days).
 struct Daily
 {
