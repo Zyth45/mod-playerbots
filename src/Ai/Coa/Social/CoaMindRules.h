@@ -788,23 +788,115 @@ inline std::vector<std::string> Numbers(std::string const& s)
     return out;
 }
 
+inline int LineLanguage(std::string const& line);  // below, with the talk's language
+
+// At most `n` code points, cut at the end of a word (29/11, the dashboard: "pour Th", "Aesera Bo"). One word longer
+// than `n`: cut as before.
+inline std::string HeadWords(std::string const& s, size_t n)
+{
+    std::vector<uint32_t> const cps = Decode(s);
+    if (cps.size() <= n)
+        return s;
+    size_t end = n;
+    while (end > 0 && cps[end] != ' ')
+        --end;
+    if (end == 0)
+        end = n;
+    while (end > 0 && (cps[end - 1] == ' ' || cps[end - 1] == ',' || cps[end - 1] == ';' || cps[end - 1] == ':'))
+        --end;
+    return Encode(cps, 0, end);
+}
+
+// A fact about the language the player writes in: the code knows it (LineLanguage); the model's guess was wrong
+// ("uses English to communicate" of a player writing French, 29/11).
+inline bool AboutLanguage(std::string const& fact)
+{
+    static char const* const tongues[] = {"english", "anglais", "french", "fran\xc3\xa7" "ais", "francais", "language",
+                                          "languages", "langue", "langues", "german", "allemand", "spanish", "espagnol"};
+    for (std::string const& w : Words(fact))
+        for (char const* t : tongues)
+            if (w == t)
+                return true;
+    return false;
+}
+
+// A name to call the player by that their own lines never wrote ("prefers to be called 'buddy'", "a demandé à être
+// appelé X": the prompt's example copied, 29/11). `source`: MemorySource.
+inline bool UnfoundedName(std::string const& fact, std::string const& source)
+{
+    static char const* const markers[] = {"call", "called", "calls", "nickname", "surnom", "appelle", "appeler",
+                                          "appel\xc3\xa9", "appel\xc3\xa9" "e", "appelez"};
+    static char const* const skip[] = {"me", "him", "her", "them", "as", "by", "be", "to", "is", "just", "simply",
+                                       "comme", "moi", "lui", "le", "la", "l", "par", "simplement", "juste"};
+    std::vector<std::string> const w = Words(fact);
+    for (size_t i = 0; i < w.size(); ++i)
+    {
+        bool marker = false;
+        for (char const* m : markers)
+            marker = marker || w[i] == m;
+        if (!marker)
+            continue;
+        for (size_t j = i + 1; j < w.size(); ++j)
+        {
+            bool skipped = false;
+            for (char const* k : skip)
+                skipped = skipped || w[j] == k;
+            if (skipped)
+                continue;
+            std::vector<std::string> const said = Words(source);
+            return std::find(said.begin(), said.end(), w[j]) == said.end();
+        }
+        return true;  // "asked to be called": no name at all
+    }
+    return false;
+}
+
+// The language the player wrote the talk in: most of their lines (LineLanguage), else `fallback` (the talk's).
+// 1: French, 0: English.
+inline int PlayerLanguage(std::vector<Turn> const& history, bool fallbackFr)
+{
+    int fr = 0, en = 0;
+    for (Turn const& t : history)
+        if (t.player)
+        {
+            int const l = LineLanguage(t.text);
+            fr += l == 1;
+            en += l == 0;
+        }
+    return fr > en ? 1 : en > fr ? 0 : (fallbackFr ? 1 : 0);
+}
+
+// A summary when the model gave none, an empty one, a refused one or one in the other language (3 of 18 empty, 29/11).
+inline char const* SummaryFallback(bool fr) { return fr ? "On a discut\xc3\xa9 un moment." : "We chatted for a while."; }
+
 // mind.fusionner: after a conversation; raw = the model's JSON, or empty when it failed (the date still moves).
-// `source` (MemorySource): a fact with a number the player never said (40 gold become 60) is dropped.
-inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string const* source = nullptr)
+// `source` (MemorySource): a fact with a number the player never said (40 gold become 60) is dropped, and so is a
+// name to call them by that they never wrote. `lang` (PlayerLanguage; -1: not known): the summary is in it, or the
+// fallback. A fact about the player's language is dropped. Memories already saved are not rewritten.
+inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string const* source = nullptr, int lang = -1)
 {
     Memory m = std::move(old);
     m.known = true;
     ++m.met;
     m.last = now;
+    auto fallback = [&m, lang]() {
+        if (m.summary.empty() && lang >= 0)
+            m.summary = SummaryFallback(lang == 1);
+    };
     JValue v;
     if (raw.empty() || !ParseJson(raw, v) || v.kind != JValue::Obj)
+    {
+        fallback();
         return m;
+    }
     if (v.obj.count("summary") && v.obj["summary"].kind == JValue::Str)
     {
         std::string const s = Squeeze(Typo(v.obj["summary"].str));
-        if (!s.empty() && !Banned(s))
-            m.summary = Head(s, 200);
+        int const said = s.empty() ? -1 : LineLanguage(s);
+        if (!s.empty() && !Banned(s) && (lang < 0 || said < 0 || said == lang))
+            m.summary = HeadWords(s, 200);
     }
+    fallback();
     if (v.obj.count("facts") && v.obj["facts"].kind == JValue::Arr)
     {
         std::vector<std::string> facts;
@@ -815,8 +907,8 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string
             // The model's leftovers around a fact: a bracket or quote of the JSON template ("...?']", 29/11).
             std::string t = Squeeze(Typo(f.str));
             size_t const a = t.find_first_not_of(" []\"'"), z = t.find_last_not_of(" []\"'");
-            t = a == std::string::npos ? "" : Head(t.substr(a, z - a + 1), 80);
-            if (t.empty() || Banned(t) || Insulting(t))
+            t = a == std::string::npos ? "" : HeadWords(t.substr(a, z - a + 1), 80);
+            if (t.empty() || Banned(t) || Insulting(t) || AboutLanguage(t) || (source && UnfoundedName(t, *source)))
                 continue;
             if (source)
             {

@@ -106,6 +106,7 @@ struct Ask
     std::string source;                    // a condense: what its facts may rest on (MemorySource)
     uint32 heard = 0;                      // a chat: the talk's count of player lines when it was asked (a burst)
     uint64 atMs = 0;                       // game time of the ask: a channel answer later than FRESH_MS is not said
+    int lang = -1;                         // a condense: the player's language (PlayerLanguage), the summary's
 };
 
 struct Talk
@@ -994,7 +995,7 @@ void OnCondense(Ask const& ask, Done const& d, Conf const& c)
         std::lock_guard<std::mutex> guard(stateLock);
         auto it = memories.find(ask.pair);
         Memory old = it != memories.end() && !Expired(it->second, Now(), c.memoryDays) ? it->second : Memory();
-        merged = Merge(old, d.status == 200 ? Content(d.body) : "", Now(), &ask.source);
+        merged = Merge(old, d.status == 200 ? Content(d.body) : "", Now(), &ask.source, ask.lang);
         memories[ask.pair] = merged;
     }
     SaveMemory(ask.pair, merged);
@@ -1064,8 +1065,9 @@ void EndTalks(uint64 nowMs, Conf const& c)
     }
     for (Ended& e : ended)
     {
+        int const lang = PlayerLanguage(e.talk.history, e.talk.fr);  // the summary in the player's language
         std::string body =
-            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, e.talk.fr, c.opts);
+            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, c.opts);
         uint64 const token =
             c.model.empty() ? 0 : Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body));
         if (token)
@@ -1073,11 +1075,14 @@ void EndTalks(uint64 nowMs, Conf const& c)
             std::lock_guard<std::mutex> guard(stateLock);
             auto it = asks.find(token);
             if (it != asks.end())
+            {
                 it->second.source = MemorySource(e.talk.history, e.old);
+                it->second.lang = lang;
+            }
         }
         else
         {
-            Memory const merged = Merge(e.old, "", Now());
+            Memory const merged = Merge(e.old, "", Now(), nullptr, lang);
             {
                 std::lock_guard<std::mutex> guard(stateLock);
                 memories[e.pair] = merged;

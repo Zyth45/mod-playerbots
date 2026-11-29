@@ -74,6 +74,34 @@ int main()
     Check(m2.met == 2 && m2.last == 2000 && m2.facts == m.facts, "merge empty", "");
     Check(!Expired(m2, 2000 + 29 * 86400) && Expired(m2, 2000 + 31 * 86400) && Expired(Memory(), 0), "expired", "");
     Check(ListFromJson(ListJson({"a\"b", "c"})) == std::vector<std::string>({"a\"b", "c"}), "list json", ListJson({"a\"b", "c"}));
+    // The memory (29/11): cut at a word; no name to call the player they never wrote; no fact on their language;
+    // a summary in the player's language, else the fallback.
+    Check(HeadWords("Alex aime grouper pour Thrall", 25) == "Alex aime grouper pour" &&
+              HeadWords("abcdefghij", 4) == "abcd" && HeadWords("court", 80) == "court",
+          "memory word cut", HeadWords("Alex aime grouper pour Thrall", 25));
+    std::string const said = "salut tu groupes ? appelle moi Al";
+    Memory mn = Merge(Memory(), "{\"summary\":\"On a parlé de donjons.\",\"facts\":[\"veut être appelé X\","
+                                "\"prefers to be called buddy\",\"asked to be called Al\",\"joue un paladin\"]}",
+                      1000, &said, 1);
+    Check(mn.facts == std::vector<std::string>({"asked to be called Al", "joue un paladin"}), "memory unfounded name",
+          ListJson(mn.facts));
+    Memory ml = Merge(Memory(), "{\"summary\":\"x\",\"facts\":[\"uses English to communicate\","
+                                "\"écrit en français\",\"farme du cuivre\"]}", 1000, nullptr, 1);
+    Check(ml.facts == std::vector<std::string>({"farme du cuivre"}), "memory language fact", ListJson(ml.facts));
+    Memory me = Merge(Memory(), "{\"summary\":\"\",\"facts\":[]}", 1000, nullptr, 0);
+    Memory mr = Merge(Memory(), "", 1000, nullptr, 1);
+    Check(me.summary == "We chatted for a while." && mr.summary == "On a discuté un moment." &&
+              Merge(m, "", 3000, nullptr, 1).summary == m.summary,
+          "memory summary fallback", me.summary + " / " + mr.summary + " / " + Merge(m, "", 3000, nullptr, 1).summary);
+    Memory mw = Merge(Memory(), "{\"summary\":\"We talked about the dungeon and his mount.\",\"facts\":[]}", 1000,
+                      nullptr, 1);
+    Memory mf = Merge(Memory(), "{\"summary\":\"On a parlé du donjon et de sa monture.\",\"facts\":[]}", 1000,
+                      nullptr, 1);
+    Check(mw.summary == "On a discuté un moment." && mf.summary == "On a parlé" " du donjon et de sa monture.",
+          "memory summary language", mw.summary + " / " + mf.summary);
+    Check(PlayerLanguage({{true, "salut tu fais quoi"}, {false, "hey, I farm"}, {true, "ok"}}, false) == 1 &&
+              PlayerLanguage({{true, "ok"}}, true) == 1 && PlayerLanguage({{true, "what do you do"}}, true) == 0,
+          "memory player language", "");
 
     // Request bodies are valid JSON, and the preamble (first message) never depends on the game
     Sheet b;
@@ -295,7 +323,7 @@ int main()
                                "\"Alex is 30 years old.\", \"Alex speaks French.\", "
                                "\"They plan to do quests in Echo Ridge.\"]}",
                                10, &src);
-        Check(!g.summary.empty() && g.facts.size() == 4 && g.facts[0] == "Alex prefers to be called Alex." &&
+        Check(!g.summary.empty() && g.facts.size() == 3 && g.facts[0] == "Alex prefers to be called Alex." &&
                   g.facts[1] == "Alex is 30 years old.",
               "real condense", g.summary);
         Memory const k = Merge(Memory(), "{\"summary\":\"s\",\"facts\":[\"Tester said 'tu veux grouper avec nous ?']\", \"[\\\"x\\\"]\"]}", 1);

@@ -171,35 +171,35 @@ int main()
 
     // A clear order to a bot of the group is the code's (29/11, EXE final 5: "Wadron Bot suis-moi" got "je suis déjà
     // avec toi" and no Following, after "attends-moi ici").
-    assert(OrderOf(n("wadron bot suis-moi"), false) == Act::Follow && OrderOf(n("wadron bot attends-moi ici"), false) == Act::Wait);
+    assert(OrderOf(n("bram bot suis-moi"), false) == Act::Follow && OrderOf(n("bram bot attends-moi ici"), false) == Act::Wait);
     assert(OrderOf(n("follow me"), false) == Act::Follow && OrderOf(n("stay here"), false) == Act::Wait &&
            OrderOf(n("reste là"), false) == Act::Wait && OrderOf(n("bouge pas"), false) == Act::Wait);
-    assert(OrderOf(n("tu me suis ?"), true) == Act::None && OrderOf(n("wadron bot suis-moi"), true) == Act::None);
-    assert(OrderOf(n("je suis mage"), false) == Act::None && OrderOf(n("wadron tu va bien"), false) == Act::None &&
+    assert(OrderOf(n("tu me suis ?"), true) == Act::None && OrderOf(n("bram bot suis-moi"), true) == Act::None);
+    assert(OrderOf(n("je suis mage"), false) == Act::None && OrderOf(n("bram tu va bien"), false) == Act::None &&
            OrderOf(n("d'accord et vous voulez faire une donjon"), false) == Act::None &&
            OrderOf(n("suis-moi puis attends ici"), false) == Act::None);
 
     // Who does a party order (29/11, EXE final 7: "all of you stay here" and "brb" made only the bot that answered
     // stay): the bot named only; "all", "everyone", "tous"... or no name: every bot of the group.
     {
-        std::vector<Member> const party = {{1, "aryra", true, ROLE_NONE}, {2, "wadron", true, ROLE_TANK},
-                                           {3, "nobumos", true, ROLE_NONE}};
+        std::vector<Member> const party = {{1, "aldo", true, ROLE_NONE}, {2, "bram", true, ROLE_TANK},
+                                           {3, "cora", true, ROLE_NONE}};
         auto who = [&](char const* line) { return OrderedBots(line, n(line), party); };
-        std::vector<uint64_t> const all = {1, 2, 3}, aryra = {1};
+        std::vector<uint64_t> const all = {1, 2, 3}, aldo = {1};
         assert(who("ok all stay here") == all && who("all of you stay here") == all && who("brb i go smoke") == all);
         assert(who("everyone follow me") == all && who("tout le monde me suit") == all && who("restez ici tous") == all);
         assert(who("stay here") == all && who("attendez ici les gars") == all);
-        assert(who("follow me aryra") == aryra && who("aryra come") == aryra && who("Aryra Bot reste ici") == aryra);
-        assert(who("aryra and all of you stay") == all);
+        assert(who("follow me aldo") == aldo && who("aldo come") == aldo && who("Aldo Bot reste ici") == aldo);
+        assert(who("aldo and all of you stay") == all);
         assert(OrderedBots("stay", n("stay"), {}).empty());
     }
 
     // The user's party of 29/11 (EXE final 5): Wadron Bot and Nobumos Bot dps, Relari Bot heal.
     {
-        std::vector<Member> const p5 = {{10, "wadron bot", true, ROLE_NONE}, {11, "nobumos bot", true, ROLE_NONE},
+        std::vector<Member> const p5 = {{10, "bram bot", true, ROLE_NONE}, {11, "cora bot", true, ROLE_NONE},
                                         {12, "relari bot", true, ROLE_HEAL}};
-        assert(PartyTarget("nobumos tu est quel race ?", "fallback", p5, 10, 0) == 11);
-        assert(PartyTarget("wadron tu as faim ?", "fallback", p5, 12, 0) == 10);
+        assert(PartyTarget("cora tu est quel race ?", "fallback", p5, 10, 0) == 11);
+        assert(PartyTarget("bram tu as faim ?", "fallback", p5, 12, 0) == 10);
         assert(PartyTarget("wardon tu va bien ?", "howru", p5, 12, 0) == 12);  // a typo names nobody: the floor
         assert(PartyTarget("un", "fallback", p5, 10, 0) == 10 && PartyTarget("deux", "fallback", p5, 10, 0) == 10);
         // A: "Wadron tu va bien ?" answered, then "Nobumos tu est quel race ?" names its bot: answered in the pace.
