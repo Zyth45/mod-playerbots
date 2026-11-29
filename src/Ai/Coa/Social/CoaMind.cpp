@@ -16,6 +16,7 @@
 #include "CoaClassNames.h"
 #include "CoaDbCheck.h"
 #include "CoaLive.h"
+#include "CoaMindChannelRules.h"
 #include "CoaMindHttp.h"
 #include "CoaMindQueue.h"
 #include "CoaMindRules.h"
@@ -104,6 +105,7 @@ struct Ask
     bool free = false, sameGroup = false;  // the sheet at the time of the line, for AllowedAction
     std::string source;                    // a condense: what its facts may rest on (MemorySource)
     uint32 heard = 0;                      // a chat: the talk's count of player lines when it was asked (a burst)
+    uint64 atMs = 0;                       // game time of the ask: a channel answer later than FRESH_MS is not said
 };
 
 struct Talk
@@ -550,6 +552,7 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         ask.player = player ? player->GetGUID() : ObjectGuid::Empty;
         ask.intent = intent;
         ask.ch = ch;
+        ask.atMs = GameTime::GetGameTimeMS().count();
         ask.free = sheet && sheet->free;
         ask.sameGroup = sheet && sheet->playerGroup;
         if (conf.logConversations && !line.empty())
@@ -664,6 +667,10 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         c = conf;
     }
     if (!c.enable)
+        return false;
+    // A public channel's line (AiPlayerbot.CoaMind.Channels): whispers and party lines first, the bank answers it
+    // when jobs already wait.
+    if (ch == CoaLive::MindChannel::Channel && !CoaMindChannel::QueueHasRoom(queue->Waiting()))
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
     // The language of the line; not sure: the talk's, else the client's locale (LineLanguage).
@@ -873,6 +880,10 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (why.empty() && Repeats(r.say, said))
             why = "filter", r.reason = "repete";
     }
+    // A channel answer that comes too late is not said: the bank's channel line instead (never a late answer).
+    if (why.empty() && ask.ch == CoaLive::MindChannel::Channel &&
+        !CoaMindChannel::Fresh(ask.atMs, GameTime::GetGameTimeMS().count()))
+        why = "late";
     if (why == "stale")
     {
         if (!OnMindLine(player, bot, again, againIntent, ask.ch))

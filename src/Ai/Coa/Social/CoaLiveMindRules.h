@@ -391,6 +391,31 @@ inline Act OrderOf(std::string const& normalized, bool question)
     return f == w ? Act::None : f ? Act::Follow : Act::Wait;
 }
 
+// A party line to every bot of the group ("all of you stay here", "tout le monde me suit"). `normalized`: the line
+// with spaces around its words, as for OrderOf.
+inline bool ToEveryone(std::string const& normalized)
+{
+    static std::vector<char const*> const everyone = {" all ",        " all of you ", " everyone ", " everybody ",
+                                                      " you guys ",   " guys ",       " tous ",     " tout le monde ",
+                                                      " vous tous ",  " les gars "};
+    return HasAny(normalized, everyone);
+}
+
+// The bots that do a party order (29/11: "all of you stay here" and "brb" made one bot stay, the one that
+// answered): the bots the line names, unless it speaks to everyone; no bot named: every bot of the group.
+inline std::vector<uint64_t> OrderedBots(std::string const& lowered, std::string const& normalized,
+                                         std::vector<Member> const& members)
+{
+    std::vector<uint64_t> named, all;
+    for (Member const& m : members)
+    {
+        all.push_back(m.guid);
+        if (Names(lowered, m.lowerName))
+            named.push_back(m.guid);
+    }
+    return named.empty() || ToEveryone(normalized) ? all : named;
+}
+
 // The code did this order for this pair a moment ago: the model's same action is not typed again ("Following" twice).
 constexpr uint64_t ORDER_DONE_MS = 15 * 1000;
 
