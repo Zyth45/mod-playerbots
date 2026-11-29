@@ -526,6 +526,9 @@ struct Sheet
     std::string role;
     bool inGroup = false;
     std::vector<std::string> tanks, heals;
+    // In the player's group: "follow" (the bot follows) or "stay" (it waits where it is), from its strategies; empty:
+    // unknown. 29/11: "suis-moi" after "attends-moi ici" got "je suis déjà avec toi".
+    std::string move;
 };
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -568,7 +571,30 @@ inline std::string SheetText(Sheet const& b, bool fr)
     L.push_back(std::string(fr ? "Tu es \xc3\xa0 : " : "You are in: ") + b.zone + (b.subzone.empty() ? "" : ", " + b.subzone) + ".");
     if (!b.doing.empty())
         L.push_back(std::string(fr ? "Tu es en train de : " : "Right now you are: ") + b.doing + ".");
-    L.push_back(std::string(fr ? "Libre pour grouper : " : "Free to group: ") + (b.free ? (fr ? "oui" : "yes") : (fr ? "non" : "no")) + ".");
+    // Already in the player's group (29/11: "vous voulez faire un donjon ?" got "je suis dans un groupe déjà"): not
+    // the "free to group" line, an activity they propose is about the activity; and the bot's move, orders agreed.
+    bool const together = b.inGroup && b.playerGroup;
+    if (together)
+    {
+        L.push_back(fr ? "Tu es d\xc3\xa9j\xc3\xa0 dans le m\xc3\xaame groupe que " + b.playerName +
+                             " : ce qu'on te propose (un donjon, une qu\xc3\xaa" "te, du farm) parle de cette activit\xc3\xa9 : "
+                             "dis si tu es partant, ou une raison (ton niveau, ce que tu fais) ; ne dis jamais que tu as "
+                             "d\xc3\xa9j\xc3\xa0 un groupe."
+                       : "You are already in the same group as " + b.playerName +
+                             ": what they propose (a dungeon, a quest, farming) is about that activity: say if you're up "
+                             "for it, or a reason (your level, what you are doing); never say you already have a group.");
+        if (b.move == "follow")
+            L.push_back(fr ? "En ce moment tu suis " + b.playerName + "." : "Right now you follow " + b.playerName + ".");
+        else if (b.move == "stay")
+            L.push_back(fr ? "En ce moment tu attends sur place." : "Right now you wait where you are.");
+        // "follow me" got "leading the way" (the bot leading) 2 times in 3: who does what is said
+        L.push_back(fr ? "\xc3\x80 un ordre clair (suis-moi : tu le suis ; attends ici : tu restes sur place) : acquiesce en "
+                         "quelques mots, ne le conteste jamais."
+                       : "A clear order (follow me: you go behind them; wait here: you stay put): agree in a few words, "
+                         "never argue with it.");
+    }
+    else
+        L.push_back(std::string(fr ? "Libre pour grouper : " : "Free to group: ") + (b.free ? (fr ? "oui" : "yes") : (fr ? "non" : "no")) + ".");
     if (!b.role.empty())
     {
         L.push_back(std::string(fr ? "Ton r\xc3\xb4le : " : "Your role: ") + RoleWord(b.role, fr) + ".");

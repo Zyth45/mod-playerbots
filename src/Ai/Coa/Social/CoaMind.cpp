@@ -496,6 +496,10 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     if (Group* group = bot->GetGroup())
     {
         s.inGroup = true;
+        if (PlayerbotAI* ai = GET_PLAYERBOT_AI(bot))
+            s.move = ai->HasStrategy("stay", BOT_STATE_NON_COMBAT)     ? "stay"
+                     : ai->HasStrategy("follow", BOT_STATE_NON_COMBAT) ? "follow"
+                                                                       : "";
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             if (Player* m = ref->GetSource(); m && m->IsInWorld())
             {
