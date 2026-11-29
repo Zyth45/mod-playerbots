@@ -2340,6 +2340,10 @@ public:
     bool Visit(Item* item) override
     {
         uint32 id = item->GetTemplate()->ItemId;
+        // CoA 3.4: a rare or epic piece bound when equipped, not bound yet, stays (worth gold at the house).
+        if (CoaEconomyRules::ProtectedBoe(item->GetTemplate()->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(),
+                                          item->GetTemplate()->Quality))
+            return true;
         if (stock && CoaEconomyRules::RefreshKeepsStock(true, stock->count(id) != 0, kept[id], item->GetCount(),
                                                         item->GetTemplate()->GetMaxStackSize(), stacks))
         {

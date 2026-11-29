@@ -25,6 +25,15 @@ int main()
     assert(!SellsAtVendor(false, true, true, 100, 4)); // an epic
     assert(SellsAtVendor(false, true, false, 10, 4));  // no BotAuctions: the vendor, as before
     assert(SellsAtVendor(true, false, true, 10, 4));   // a vendor good (a soulbound epic it wore): the vendor
+    // 3.4, the user's rule: a rare or epic bound when equipped, not bound yet, never goes to a vendor.
+    assert(ProtectedBoe(true, false, 4) && ProtectedBoe(true, false, 3));
+    assert(!ProtectedBoe(true, false, 2));                  // a green: as before
+    assert(!ProtectedBoe(true, true, 4));                   // worn once, bound: a vendor good
+    assert(!ProtectedBoe(false, false, 4));                 // bound when picked up: disenchanted or sold
+    assert(!ProtectedBoe(true, false, 6) && !ProtectedBoe(true, false, 7));  // collection, heirloom
+    assert(!SellsAtVendor(false, true, false, 100, 4, true));  // without BotAuctions, bags full: still kept
+    assert(!SellsAtVendor(true, false, true, 100, 4, true));   // whatever its usage
+    assert(SellsAtVendor(false, true, false, 100, 4, false));
 
     // What a bot may list: no ammunition (Doomshot, quivers), no vendor good, no later expansion item
     // (Netherweave Bandage 21990: required level 58, item level 64), a consumable only when crafted.

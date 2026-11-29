@@ -237,9 +237,20 @@ inline float LaunchPriceFactor(float premium, float progress)
 // What goes to the vendor: vendor goods always; auction loot when bots do not use the auction house, or when the
 // bags are 95 % full. 3.5: never a rare or epic piece of auction loot while bots use the house: full bags do not send
 // a Bow of Searing Arrows to the vendor for 92 silver, the house lists it.
-inline bool SellsAtVendor(bool vendorUsage, bool auctionUsage, bool botAuctionsOn, std::uint32_t bagUsedPercent,
-                          std::uint32_t quality = 0)
+// 3.4 (the user's rule): a rare or epic piece bound when equipped and not bound yet is worth gold at the house. It
+// never goes to a vendor and is never destroyed to make room or by a refresh of the bags, whatever the bags and even
+// without BotAuctions: it stays in the bags until the house takes it. Never the collection or heirloom qualities (6, 7).
+// A piece bound when picked up is not one (replaced by better: disenchanted by an enchanter, else sold).
+inline bool ProtectedBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality)
 {
+    return bindOnEquip && !soulbound && quality >= 3 && quality <= 5;
+}
+
+inline bool SellsAtVendor(bool vendorUsage, bool auctionUsage, bool botAuctionsOn, std::uint32_t bagUsedPercent,
+                          std::uint32_t quality = 0, bool protectedBoe = false)
+{
+    if (protectedBoe)
+        return false;
     if (vendorUsage)
         return true;
     if (!auctionUsage)

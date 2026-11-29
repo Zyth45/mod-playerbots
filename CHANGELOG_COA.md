@@ -49,6 +49,11 @@
 - **Stability**: four places no longer keep a lock while they message the player or call into the core (the "not a
   Warcraft Reborn realm" and "not a Wildcard realm" replies, the alt bags queue, the arena ready check). A lock held
   there could stall or crash a busy server.
+- **Bots keep their bind-on-equip rares and epics for the auction house**: a rare or epic piece bound when equipped,
+  not yet bound, is never sold to a vendor, whatever the bags, and never destroyed to make room or by a bag refresh:
+  it waits for the house, where it sells for far more. Bound-when-picked-up pieces are unchanged (disenchanted by an
+  enchanter, else sold). And a bot listing from afar no longer lets two cheap pieces at the front of its bags keep a
+  better one out of the house.
 
 ## v2.9.4 (6 November 2026)
 

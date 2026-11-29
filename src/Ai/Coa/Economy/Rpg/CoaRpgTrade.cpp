@@ -113,7 +113,9 @@ namespace
                 return;
             ItemUsage const usage = UsageOf(botAI, item);
             if (CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, botAuctions, bagUsed,
-                                               proto->Quality))
+                                               proto->Quality,
+                                               CoaEconomyRules::ProtectedBoe(proto->Bonding == BIND_WHEN_EQUIPPED,
+                                                                             item->IsSoulBound(), proto->Quality)))
                 toSell.push_back(item);
         });
 
