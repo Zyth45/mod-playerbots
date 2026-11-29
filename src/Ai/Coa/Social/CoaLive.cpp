@@ -25,6 +25,7 @@
 #include "CoaLiveRules.h"
 #include "CoaLiveMind.h"
 #include "CoaLiveMindRules.h"
+#include "CoaMindChannelRules.h"
 #include "CoaMindRules.h"
 #include "ChatTriggerContext.h"
 #include "CoaGroupEmoteRules.h"
@@ -112,6 +113,8 @@ namespace CoaLive
 {
 bool HearMindLine(Player* player, std::string const& msg, Group* group);
 bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool question);
+bool ChannelMind(Player* player, std::string const& channelName, std::string const& msg, bool question,
+                 std::vector<Player*> const& hearers);
 void GreetPassings();
 void GiveMindEvents();
 }  // namespace CoaLive
@@ -1680,8 +1683,13 @@ struct ChannelAsk
     uint32 channelId = 0;
     std::string channelName;
     CoaChanAsk::Topic topic = CoaChanAsk::Topic::None;
+    std::string msg;      // the line, for the model (AiPlayerbot.CoaMind.Channels)
+    bool bank = true;     // the bank may answer it (its own pace passed; a line that is no question: never)
 };
 std::vector<ChannelAsk> channelAsks;
+CoaMindChannel::Gate channelGate;  // IA MIND+ in the channels: the paces of the model's answers, under liveLock
+// IA MIND+: the channel a model answer of a bot to a player goes to (OrderKey -> name), under liveLock
+std::unordered_map<uint64, std::string> mindChannelOf;
 std::unordered_map<uint64, uint64> channelAskLast;  // player -> when a bot last took one of their questions (s)
 std::unordered_map<std::string, uint64> channelAnswerLast;  // "c<team>|<channel>" -> last answer (s), world thread
 
@@ -2188,18 +2196,28 @@ void HearChannelQuestion(Player* player, std::string const& msg, ::Channel* chan
     if (id != 1 && id != 2 && id != 3 && id != 26)  // Ascension, Newcomers, Zone, LookingForGroup
         return;
     CoaChanAsk::Topic const topic = CoaChanAsk::Classify(msg);
-    if (topic == CoaChanAsk::Topic::None)
+    // IA MIND+ (AiPlayerbot.CoaMind.Channels): a line that is no question may still name a bot (looked for once, at
+    // the world update); the model's own paces are in AnswerChannelQuestions.
+    bool const mindOn = sPlayerbotAIConfig.coaMindChannels;
+    if (topic == CoaChanAsk::Topic::None && !mindOn)
         return;
     uint64 const nowS = uint64(GameTime::GetGameTime().count());
     uint64 const key = player->GetGUID().GetRawValue();
     std::lock_guard<std::mutex> guard(liveLock);
-    auto const last = channelAskLast.find(key);
-    if (!CoaChanAsk::PlayerMayAsk(last == channelAskLast.end() ? 0 : last->second, nowS) || channelAsks.size() >= 64)
+    if (!mindHandler && topic == CoaChanAsk::Topic::None)
         return;
-    channelAskLast[key] = nowS;
-    if (channelAskLast.size() > 20000)
-        channelAskLast.clear();
-    channelAsks.push_back({player->GetGUID(), id, channel->GetName(), topic});
+    auto const last = channelAskLast.find(key);
+    bool const bankMay = topic != CoaChanAsk::Topic::None &&
+                         CoaChanAsk::PlayerMayAsk(last == channelAskLast.end() ? 0 : last->second, nowS);
+    if ((!bankMay && !(mindOn && mindHandler)) || channelAsks.size() >= 64)
+        return;
+    if (bankMay)
+    {
+        channelAskLast[key] = nowS;
+        if (channelAskLast.size() > 20000)
+            channelAskLast.clear();
+    }
+    channelAsks.push_back({player->GetGUID(), id, channel->GetName(), topic, msg, bankMay});
 }
 
 // One bot of the player's faction that hears that channel (for Zone, one in the player's zone) answers.
@@ -2224,6 +2242,12 @@ void AnswerChannelQuestions()
                     hearers.push_back(bot);
         }
         if (hearers.empty())
+            continue;
+        // IA MIND+ first (AiPlayerbot.CoaMind.Channels): one bot, the model; else the bank, as before.
+        if (sPlayerbotAIConfig.coaMindChannels &&
+            ChannelMind(player, ask.channelName, ask.msg, ask.topic != CoaChanAsk::Topic::None, hearers))
+            continue;
+        if (!ask.bank)
             continue;
         // A real player's question gets its answer: no chance roll, no scope pace of the bank (the player and the
         // channel have theirs, CoaChanAskRules.h), and the first of a few bots out of its own cooldown speaks.
@@ -3691,6 +3715,21 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
         p.subject = to->GetGUID();
         p.mind = true;
         p.answers = answers;
+        // A channel line (AiPlayerbot.CoaMind.Channels): said in that channel, 3 to 8 s on, no emote, no hold.
+        if (ch == MindChannel::Channel)
+        {
+            auto const where = mindChannelOf.find(OrderKey(bot, to));
+            if (where == mindChannelOf.end())
+                return false;
+            p.sayChannel = where->second;
+            p.channel = CH_NEAR;
+            p.dueMs = nowMs + CoaMindChannel::TypingMs(rng.between(0, 1000));
+            p.text = text;
+            liveQueue.push_back(std::move(p));
+            mindFloor.Give(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), nowMs,
+                           sPlayerbotAIConfig.coaMindFloorSeconds);
+            return true;
+        }
         if (textEmote)  // at the player, when near (Play checks the range)
         {
             p.dueMs = nowMs + 400;
@@ -3956,11 +3995,16 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
             bot = nearest;
         if (!bot)
             return false;
+        // A bot the line does not name keeps the old ways for a hello (the greeting replies of HearGreeting, two bots)
+        // and a group ask (no invite from a bot nobody asked; SquidBot's review, 29/11).
+        bool const named = Names(lowered, bot->GetName());
+        if (!named && (sayGroup || intent == "hello"))
+            return false;
         bool paced;
         {
             std::lock_guard<std::mutex> guard(liveLock);
             paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds,
-                                  bot->GetGUID().GetRawValue());
+                                  bot->GetGUID().GetRawValue(), named || bot->GetGUID().GetRawValue() == holder);
         }
         if (!paced)
             return false;
@@ -3971,6 +4015,84 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
     NoteLineTo(bot, player);
     return AskMind(mind, player, bot, msg, intent, MindChannel::Say) ||
            BankTalk(bot, player, intent, normalized, MindChannel::Say);
+}
+
+// A real player's line in a public channel (AiPlayerbot.CoaMind.Channels; AnswerChannelQuestions, world thread):
+// ONE bot of `hearers` (free, of the player's faction, in their zone for Zone) answers it with the model. The bot
+// the line names; else, for a question, the one that has the floor with the player, else one of BOTS_DRAWN drawn
+// out of its own pace. The paces of CoaMindChannel::Gate (player, channel and faction, bot, the realm's minute).
+// False: the bank answers as before (CoaMind's queue too busy, no bot, a pace, the model off).
+bool ChannelMind(Player* player, std::string const& channelName, std::string const& msg, bool question,
+                 std::vector<Player*> const& hearers)
+{
+    using namespace CoaLiveMindRules;
+    if (!OnWorldThread() || !Enabled() || !player || msg.empty() || hearers.empty())
+        return false;
+    MindHandler mind;
+    std::shared_ptr<Bank const> current;
+    uint64 holder = 0;
+    uint64 const nowMs = GameTime::GetGameTimeMS().count();
+    uint64 const playerKey = player->GetGUID().GetRawValue();
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        mind = mindHandler;
+        current = bank;
+        holder = mindFloor.Holder(playerKey, nowMs);
+    }
+    if (!mind || !current)
+        return false;
+    std::string lowered;
+    std::string normalized;
+    std::string intent = LineIntent(*current, msg, lowered, normalized);
+    CoaMindChannel::Limits limits;
+    limits.playerSeconds = sPlayerbotAIConfig.coaMindChannelPlayerSeconds;
+    limits.botSeconds = sPlayerbotAIConfig.coaMindChannelBotSeconds;
+    limits.perMinute = sPlayerbotAIConfig.coaMindChannelPerMinute;
+    Player* bot = nullptr;
+    for (Player* b : hearers)
+        if (Names(lowered, b->GetName()))
+        {
+            bot = b;
+            break;
+        }
+    if (!bot && !question)
+        return false;  // no question, no bot named: the line is not for the bots
+    if (!bot)
+        for (Player* b : hearers)
+            if (b->GetGUID().GetRawValue() == holder)
+                bot = b;
+    std::string const scope = "c" + std::to_string(player->GetTeamId()) + "|" + channelName;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        if (!bot)
+        {
+            std::vector<Player*> drawn;
+            for (uint32 i = 0; i < CoaMindChannel::BOTS_DRAWN * 4 && drawn.size() < CoaMindChannel::BOTS_DRAWN; ++i)
+            {
+                Player* b = hearers[rng.between(0, uint32(hearers.size() - 1))];
+                if (channelGate.BotFree(b->GetGUID().GetRawValue(), nowMs, limits))
+                    drawn.push_back(b);
+            }
+            if (!drawn.empty())
+                bot = drawn[rng.between(0, uint32(drawn.size() - 1))];
+        }
+        if (!bot || !channelGate.Allow(playerKey, scope, bot->GetGUID().GetRawValue(), nowMs, limits))
+            return false;
+        mindChannelOf[OrderKey(bot, player)] = channelName;
+        if (mindChannelOf.size() > 20000)
+            mindChannelOf.clear();
+    }
+    // A greeting, a trade or a group line never reaches here as a question (CoaChanAsk::Classify); a named bot's line
+    // is talk to the model.
+    if (!CoaMind::MindIntent(intent))
+        intent = "fallback";
+    NoteMindLine(player, msg);
+    NoteLineTo(bot, player);
+    if (!AskMind(mind, player, bot, msg, intent, MindChannel::Channel))
+        return false;
+    std::lock_guard<std::mutex> guard(liveLock);
+    channelGate.Take(playerKey, scope, bot->GetGUID().GetRawValue(), nowMs);
+    return true;
 }
 
 // The moments noted since the last update, to CoaMind's sink (world thread, no CoA Live lock held).
@@ -4005,6 +4127,18 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
     opt.sayNear = ch == MindChannel::Say;
     // The language of the player's last line to the model (NoteMindLine): its bank answer in that language.
     opt.locale = LocaleOfLine(MindLastLine(to));
+    // A channel line the model did not take (busy, late, refused): the bank's channel answer, in that channel.
+    if (ch == MindChannel::Channel)
+    {
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            auto const where = mindChannelOf.find(OrderKey(bot, to));
+            if (where == mindChannelOf.end())
+                return false;
+            opt.sayChannel = where->second;
+        }
+        return React(bot, "chan_question", to, "c" + std::to_string(to->GetTeamId()) + "|" + opt.sayChannel, opt);
+    }
     return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }
 

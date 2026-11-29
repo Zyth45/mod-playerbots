@@ -143,6 +143,13 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaMindHoldSeconds = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.HoldSeconds", 60, false), 0, 300);
     coaMindPartyPaceSeconds =
         std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.PartyPaceSeconds", 3, false), 0, 120);
+    coaMindChannels = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Channels", true, false);
+    coaMindChannelPerMinute =
+        std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.ChannelPerMinute", 6, false), 0, 60);
+    coaMindChannelPlayerSeconds =
+        std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.ChannelPlayerSeconds", 20, false), 5, 600);
+    coaMindChannelBotSeconds =
+        std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.ChannelBotSeconds", 60, false), 10, 3600);
     coaLivePvpStatsKeepDays = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.PvpStatsKeepDays", 30, false);
     coaLiveCitySquares = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.City.Squares", true, false);
     coaLiveCitySquareMaxBots =

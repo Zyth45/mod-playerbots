@@ -4562,6 +4562,30 @@ AiPlayerbot.CoaMind.FloorSeconds = 60
 #        Default:     3 (0 to 120; 0: no limit)
 AiPlayerbot.CoaMind.PartyPaceSeconds = 3
 
+#    AiPlayerbot.CoaMind.Channels
+#        Description: A real player's line in Zone, the realm channel, Newcomers or LookingForGroup that names a bot
+#                     of their faction, or asks a question, gets ONE bot's answer from the model. Trade and group
+#                     ads stay with the usual lines. Whispers and party lines go first: with two lines waiting for
+#                     the model, or no answer within 8 seconds, the usual line answers. Only with CoaMind.Enable.
+#        Default:     1
+AiPlayerbot.CoaMind.Channels = 1
+
+#    AiPlayerbot.CoaMind.ChannelPerMinute
+#        Description: At most this many channel answers from the model per minute, the whole realm.
+#        Default:     6 (0 to 60; 0: no limit)
+AiPlayerbot.CoaMind.ChannelPerMinute = 6
+
+#    AiPlayerbot.CoaMind.ChannelPlayerSeconds
+#        Description: At most one channel answer from the model to the same player in this time (one per channel
+#                     and faction every 10 seconds too).
+#        Default:     20 (5 to 600)
+AiPlayerbot.CoaMind.ChannelPlayerSeconds = 20
+
+#    AiPlayerbot.CoaMind.ChannelBotSeconds
+#        Description: A bot answers in a channel with the model at most once in this time.
+#        Default:     60 (10 to 3600)
+AiPlayerbot.CoaMind.ChannelBotSeconds = 60
+
 #    AiPlayerbot.CoaMind.Hold
 #        Description: A random bot you talk with (not one of your group) stops, faces you and waits while you talk,
 #                     until AiPlayerbot.CoaMind.HoldSeconds after its last line. Never in combat; it leaves when you

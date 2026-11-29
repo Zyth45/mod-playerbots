@@ -120,7 +120,8 @@ enum class MindChannel : uint8
 {
     Whisper,  // a whisper to the bot
     Party,    // a party or raid line: the one bot that has the floor answers
-    Say       // a /say line of a player who targets the bot
+    Say,      // a /say line of a player who targets the bot
+    Channel   // a line in a public channel (AiPlayerbot.CoaMind.Channels): the answer goes back in that channel
 };
 // CoaMind's answer to a conversation line (CoaMind::MindIntent) of a real player `from` to the random bot `to`. CoA
 // Live has already chosen the bot (one per line), the floor and the party pace. True takes the line: CoaMind answers

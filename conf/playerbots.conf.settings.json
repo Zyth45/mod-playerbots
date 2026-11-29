@@ -1016,6 +1016,52 @@
    "new_in": "3.4"
   },
   {
+   "key": "AiPlayerbot.CoaMind.Channels",
+   "group": "live",
+   "title": "IA MIND+: answers in the public channels",
+   "description": "A real player's line in Zone, the realm channel, Newcomers or LookingForGroup that names a bot of their faction, or asks a question, gets one bot's answer from the model. Trade and group ads keep the usual lines. Whispers and party lines go first; when the model is busy or late, the usual line answers. Only with IA MIND+ on.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaMind.ChannelPerMinute",
+   "group": "live",
+   "title": "IA MIND+: channel answers per minute",
+   "description": "At most this many channel answers from the model per minute, the whole realm (0: no limit).",
+   "type": "int",
+   "default": 6,
+   "coa": true,
+   "min": 0,
+   "max": 60,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaMind.ChannelPlayerSeconds",
+   "group": "live",
+   "title": "IA MIND+: seconds between channel answers to a player",
+   "description": "At most one channel answer from the model to the same player in this time.",
+   "type": "int",
+   "default": 20,
+   "coa": true,
+   "min": 5,
+   "max": 600,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaMind.ChannelBotSeconds",
+   "group": "live",
+   "title": "IA MIND+: seconds between channel answers of a bot",
+   "description": "A bot answers in a channel with the model at most once in this time.",
+   "type": "int",
+   "default": 60,
+   "coa": true,
+   "min": 10,
+   "max": 3600,
+   "new_in": "3.4"
+  },
+  {
    "key": "AiPlayerbot.CoaLive.QuestFollowNotice",
    "group": "live",
    "title": "Group bots say why they do not follow your quest",
