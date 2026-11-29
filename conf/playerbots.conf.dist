@@ -6701,8 +6701,9 @@ AiPlayerbot.CoaMind.Enable = 0
 
 # Your Ollama, http only (a local or LAN address). Model: one of "ollama list" ("name" finds "name:latest"; empty:
 # nothing is called). Pick it by the video memory of the PC that runs Ollama (the game shares it):
-# 8 and 12 GB: gemma3n:e4b (3.4 GB loaded, the default); 16 GB or more: gemma3:12b (7.5 GB);
-# light, for 6 GB cards or a weaker PC: gemma3:4b (2.7 GB). mistral-small (14 GB) only on a GPU of its own.
+# 8 and 12 GB: gemma3n:e4b, the default (measured: 3.7 GB of video memory with a 4096 context, and Ollama also takes
+# about 6 GB of RAM with it, whatever the context); 16 GB or more: gemma3:12b; light, for 6 GB cards or a weaker PC:
+# gemma3:4b. mistral-small only on a GPU of its own.
 # Default: "http://127.0.0.1:11434", "gemma3n:e4b"
 AiPlayerbot.CoaMind.Url = "http://127.0.0.1:11434"
 AiPlayerbot.CoaMind.Model = "gemma3n:e4b"
