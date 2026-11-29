@@ -4556,9 +4556,11 @@ AiPlayerbot.CoaMind.Group = 1
 AiPlayerbot.CoaMind.FloorSeconds = 60
 
 #    AiPlayerbot.CoaMind.PartyPaceSeconds
-#        Description: At most one model answer to your party lines in this time; the others are left to the bank.
-#        Default:     10 (0 to 120; 0: no limit)
-AiPlayerbot.CoaMind.PartyPaceSeconds = 10
+#        Description: At most one model answer to your party lines in this time; the others only enter the bot's
+#                     talk. A line that names a bot or asks a role, and a line to the bot you are talking to, are
+#                     always answered.
+#        Default:     3 (0 to 120; 0: no limit)
+AiPlayerbot.CoaMind.PartyPaceSeconds = 3
 
 #    AiPlayerbot.CoaMind.Hold
 #        Description: A random bot you talk with (not one of your group) stops, faces you and waits while you talk,

@@ -196,6 +196,21 @@ int main()
         assert(!c5.Take(2, 3000, 10, 11, false) && c5.Take(2, 12600, 10, 11, false));
     }
 
+    // A model answer the player asked is typed in about 2 s (29/11, the user: "on part sur 2 secondes").
+    {
+        assert(AnswerTypingMs(40, 60, 0) == 2000 && AnswerTypingMs(40, 90, 300) == 2500);
+        assert(AnswerTypingMs(12, 60, 0) == 1440 && AnswerTypingMs(12, 90, 300) == 1860);
+        assert(AnswerTypingMs(400, 90, 300) == ANSWER_WAIT_MAX_MS + ANSWER_TYPING_MAX_MS);  // a long line: 2.5 s at most
+        assert(AnswerTypingMs(0, 60, 0) == ANSWER_WAIT_MIN_MS && AnswerTypingMs(40, 75, 999) <= 2500);
+        LineOrder said;
+        assert(!Asked(said, 5000));  // no line of the player (CoaMind's greeting): the bank's pace
+        said.last = 1, said.lastMs = 5000;
+        assert(Asked(said, 5450) && !Asked(said, 5000 + ASKED_WINDOW_MS));
+        // The party pace's default (AiPlayerbot.CoaMind.PartyPaceSeconds = 3): a line to the group 3 s later is answered.
+        Pace d;
+        assert(d.Take(3, 1000, 3, 10, false) && !d.Take(3, 3999, 3, 11, false) && d.Take(3, 4000, 3, 11, false));
+    }
+
     assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));
     return 0;
 }
