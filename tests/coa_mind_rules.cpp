@@ -126,7 +126,7 @@ int main()
           "line language", "");
 
     // A lone sign never goes to the model; the same answer twice is refused (29/11)
-    Check(!HasLetter("?") && !HasLetter(" . ") && HasLetter("ok?") && HasLetter("\xc3\xa7a") &&
+    Check(!HasLetter("?") && !HasLetter(" . ") && HasLetter("ok?") && HasLetter("\xc3\xa7" "a") &&
               Repeats("investigating echo ridge is kinda boring on my own, ya know?",
                       {"lol", "investigating echo ridge is kinda boring on my own, ya know?"}) &&
               Repeats("echo ridge is kinda boring on my own", {"investigating echo ridge is kinda boring on my own, ya know?"}) &&
