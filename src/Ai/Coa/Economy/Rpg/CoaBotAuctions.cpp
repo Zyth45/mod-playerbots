@@ -1023,6 +1023,9 @@ bool RequestVisit(Player* bot, ObjectGuid auctioneer)
     if (queue.size() >= MaxQueue)
     {
         ++pathCounters.queueFull;
+        // 3.4 fix: tried again in QueueFullRetrySeconds, not at once (the bot walked back to the auctioneer at each
+        // idle turn while the queue stayed full).
+        last = CoaEconomyRules::QueueFullVisitStamp(now, settings.cooldownSeconds, CoaEconomyRules::QueueFullRetrySeconds);
         return false;
     }
     last = now;

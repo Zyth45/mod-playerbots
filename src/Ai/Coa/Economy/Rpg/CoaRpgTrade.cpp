@@ -14,6 +14,7 @@
 #include "CoaMissionMgr.h"
 #include "Creature.h"
 #include "Event.h"
+#include "GameTime.h"
 #include "Item.h"
 #include "ItemPackets.h"
 #include "ItemUsageValue.h"
@@ -25,6 +26,8 @@
 #include "WorldPacket.h"
 #include "WorldSession.h"
 
+#include <mutex>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace CoaEconomy::RpgTrade
@@ -74,10 +77,83 @@ namespace
         return found;
     }
 
+    // What a vendor stop sells (SellToVendor) and what makes a bot want one (WantsVendor): one test for both, so a bot
+    // never walks to a vendor for what the vendor will not take (3.4 fix: "can sell" counted the auction loot too).
+    struct VendorPlan
+    {
+        bool botAuctions = false;
+        uint8 bagUsed = 0;
+        std::unordered_set<uint32> stock;
+        std::unordered_set<uint32> enchanting;
+    };
+
+    VendorPlan PlanFor(PlayerbotAI* botAI)
+    {
+        Player* bot = botAI->GetBot();
+        return {BotAuctions::IsEnabled(), BagUsed(botAI), Materials::StockReagents(bot), Artisans::EnchantReagents(bot)};
+    }
+
+    bool SoldAtVendor(PlayerbotAI* botAI, Item* item, VendorPlan const& plan)
+    {
+        ItemTemplate const* proto = item->GetTemplate();
+        if (!proto || !proto->SellPrice || item->IsInTrade())
+            return false;
+        Player* bot = botAI->GetBot();
+        // An artisan keeps its reagents, an enchanter those of its enchantments (3.2.2), unless the bags are nearly full.
+        if (plan.bagUsed < 95 && (Materials::KeepsInStock(bot, item, plan.stock) ||
+                                  Artisans::KeepsForEnchanting(bot, item, plan.enchanting)))
+            return false;
+        ItemUsage const usage = UsageOf(botAI, item);
+        return CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, plan.botAuctions,
+                                              plan.bagUsed, proto->Quality,
+                                              CoaEconomyRules::ProtectedBoe(proto->Bonding == BIND_WHEN_EQUIPPED,
+                                                                            item->IsSoulBound(), proto->Quality));
+    }
+
+    // The bots whose last vendor stop sold nothing, and when (GameTime): the next one waits (VendorVisitWaits).
+    std::mutex emptyLock;  // the bots' AI runs on the map threads
+    std::unordered_map<uint64, uint32> emptyVendorStop;
+
+    uint32 Now() { return uint32(GameTime::GetGameTime().count()); }
+
+    bool VendorWaits(Player* bot)
+    {
+        std::lock_guard<std::mutex> guard(emptyLock);
+        auto it = emptyVendorStop.find(bot->GetGUID().GetRawValue());
+        if (it == emptyVendorStop.end())
+            return false;
+        if (CoaEconomyRules::VendorVisitWaits(it->second, Now(), CoaEconomyRules::EmptyVendorWaitSeconds))
+            return true;
+        emptyVendorStop.erase(it);
+        return false;
+    }
+
+    void NoteVendorStop(Player* bot, bool soldSomething)
+    {
+        std::lock_guard<std::mutex> guard(emptyLock);
+        if (soldSomething)
+            emptyVendorStop.erase(bot->GetGUID().GetRawValue());
+        else
+            emptyVendorStop[bot->GetGUID().GetRawValue()] = Now();
+    }
+
     bool WantsVendor(PlayerbotAI* botAI)
     {
-        return CoaEconomyRules::WantsVendor(sPlayerbotAIConfig.coaEconomyRpgSellEnable, BagUsed(botAI),
-            sPlayerbotAIConfig.coaEconomyRpgSellBagPercent, botAI->GetAiObjectContext()->GetValue<bool>("can sell")->Get());
+        Player* bot = botAI->GetBot();
+        uint8 const bagUsed = BagUsed(botAI);
+        // The cheap tests first: most bots stop here.
+        if (!CoaEconomyRules::WantsVendor(sPlayerbotAIConfig.coaEconomyRpgSellEnable, bagUsed,
+                                          sPlayerbotAIConfig.coaEconomyRpgSellBagPercent, true) ||
+            sCoaMissionMgr.IsOnMission(bot) || VendorWaits(bot))
+            return false;
+        VendorPlan const plan = PlanFor(botAI);
+        bool canSell = false;
+        ForEachBagItem(bot, [&](Item* item)
+        {
+            if (!canSell && SoldAtVendor(botAI, item, plan))
+                canSell = true;
+        });
+        return CoaEconomyRules::WantsVendor(true, bagUsed, sPlayerbotAIConfig.coaEconomyRpgSellBagPercent, canSell);
     }
 
     bool WantsAuctioneer(PlayerbotAI* botAI)
@@ -97,28 +173,18 @@ namespace
         // A bot on a gathering mission keeps what it gathers for its owner (as SellAction).
         if (sCoaMissionMgr.IsOnMission(bot))
             return 0;
-        bool const botAuctions = BotAuctions::IsEnabled();
-        uint8 const bagUsed = BagUsed(botAI);
+        VendorPlan const plan = PlanFor(botAI);
         std::vector<Item*> toSell;
-        std::unordered_set<uint32> const stock = Materials::StockReagents(bot);
-        std::unordered_set<uint32> const enchanting = Artisans::EnchantReagents(bot);
         ForEachBagItem(bot, [&](Item* item)
         {
-            ItemTemplate const* proto = item->GetTemplate();
-            if (!proto || !proto->SellPrice || item->IsInTrade())
-                return;
-            // An artisan keeps its reagents, an enchanter those of its enchantments (3.2.2), unless the bags are nearly
-            // full.
-            if (bagUsed < 95 &&
-                (Materials::KeepsInStock(bot, item, stock) || Artisans::KeepsForEnchanting(bot, item, enchanting)))
-                return;
-            ItemUsage const usage = UsageOf(botAI, item);
-            if (CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, botAuctions, bagUsed,
-                                               proto->Quality,
-                                               CoaEconomyRules::ProtectedBoe(proto->Bonding == BIND_WHEN_EQUIPPED,
-                                                                             item->IsSoulBound(), proto->Quality)))
+            if (SoldAtVendor(botAI, item, plan))
                 toSell.push_back(item);
         });
+        // A stop that sells nothing holds the next one off (3.4 fix), only when the bags made it wanted.
+        if (!toSell.empty())
+            NoteVendorStop(bot, true);
+        else if (plan.bagUsed >= sPlayerbotAIConfig.coaEconomyRpgSellBagPercent)
+            NoteVendorStop(bot, false);
 
         for (Item* item : toSell)
         {

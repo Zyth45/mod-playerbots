@@ -66,6 +66,9 @@
   (looted, first worn, listed at the auction house, sold there for how much and to a player, a bot or the house,
   expired, sold to a vendor, disenchanted, destroyed), so a vanished piece can be told. Settings
   `AiPlayerbot.CoaEconomy.ItemTrail.Enable` (on by default) and `MinQuality` (4: epics; 3: rares too).
+- **Bots no longer walk back and forth to a vendor that buys nothing**: a bot whose bags held mostly auction-house
+  loot went to a vendor at each idle turn for nothing. It now goes only for what the vendor buys, waits 30 minutes
+  after a stop that sold nothing, and tries a full auctioneer queue again 5 minutes later instead of at once.
 
 ## v2.9.4 (6 November 2026)
 
