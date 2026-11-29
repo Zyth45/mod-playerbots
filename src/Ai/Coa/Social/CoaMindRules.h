@@ -1019,9 +1019,12 @@ inline std::string AllowedAction(std::string const& action, bool free, bool same
 }
 
 // Ollama loads the model on a request with no prompt and keeps it keep_alive (a cold first answer took 3 to 6 s).
-inline std::string LoadBody(std::string const& model, uint32_t keepAliveMin = 10)
+// Same num_ctx as the chat: a runner loaded with another context is loaded AGAIN by the first chat (test of 29/11:
+// the reload outran TimeoutMs, the chat hung up, Ollama dropped the load, and so on for ever).
+inline std::string LoadBody(std::string const& model, Options const& o = {})
 {
-    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + std::to_string(keepAliveMin) + "m\"}";
+    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + std::to_string(o.keepAliveMin) +
+           "m\",\"options\":{\"num_ctx\":" + std::to_string(o.numCtx) + "}}";
 }
 
 // The model is still in the player's video memory: a call less than keep_alive ago (30 s of margin).

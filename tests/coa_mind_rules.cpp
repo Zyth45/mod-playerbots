@@ -103,7 +103,18 @@ int main()
               AllowedAction("forget", false, false, "").empty() && AllowedAction("dance", true, true, "").empty(), "actions", "");
     JValue lb;
     Check(ParseJson(LoadBody("mistral-small:latest"), lb) && lb.obj["model"].str == "mistral-small:latest" &&
-              lb.obj["keep_alive"].str == "10m", "load body", LoadBody("x"));
+              lb.obj["keep_alive"].str == "10m" && lb.obj["options"].kind == JValue::Obj && LoadBody("x").find("\"num_ctx\":4096") != std::string::npos, "load body", LoadBody("x"));
+
+    // The load and the chat ask for the same context, or Ollama loads the model again on the first chat (29/11)
+    {
+        Options const o{0.8, 80, 8192, 10};
+        JValue lo, ch;
+        Check(ParseJson(LoadBody("m", o), lo) && ParseJson(Body("m", "[]", "{}", o), ch) &&
+                  LoadBody("m", o).find("\"num_ctx\":8192") != std::string::npos &&
+                  Body("m", "[]", "{}", o).find("\"num_ctx\":8192") != std::string::npos &&
+                  lo.obj["keep_alive"].str == ch.obj["keep_alive"].str,
+              "load = chat context", LoadBody("m", o));
+    }
 
     // Memory rests on what the player said: no bait line, no number changed (bench A: 40 gold became 60)
     std::vector<Turn> const talk = {{true, "i need 40 more gold for my mount"}, {false, "gl"},
@@ -134,8 +145,8 @@ int main()
 
     // The model leaves the GPU KeepAliveMinutes after the last call (30 s of margin); never used = cold
     Check(!Warm(0, 1000, 10) && Warm(1000, 1000 + 9 * 60000, 10) && !Warm(1000, 1000 + 10 * 60000, 10) &&
-              LoadBody("m", 5) == "{\"model\":\"m\",\"keep_alive\":\"5m\"}",
-          "keep alive", LoadBody("m", 5));
+              LoadBody("m", Options{0.8, 80, 8192, 5}) == "{\"model\":\"m\",\"keep_alive\":\"5m\",\"options\":{\"num_ctx\":8192}}",
+          "keep alive", LoadBody("m", Options{0.8, 80, 8192, 5}));
 
     // mind.rarefier: "jsp" never tacked on at the end, never twice in a row; "mdr" stays (the user, 28/11)
     Check(Rarer("ok je viens jsp", "") == "ok je viens" && Rarer("salut kevinou, mdr", "") == "salut kevinou, mdr" &&

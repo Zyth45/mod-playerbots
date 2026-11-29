@@ -553,7 +553,7 @@ bool WarmOrLoad(Conf const& c, bool& load)
 void SendLoad(Conf const& c)
 {
     uint64 const token =
-        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+        Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
     std::lock_guard<std::mutex> guard(stateLock);
     if (loadToken == ~uint64(0))
         loadToken = token;  // 0: the queue refused it, the next line tries again
@@ -747,7 +747,13 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         {
             std::lock_guard<std::mutex> guard(stateLock);
             if (why == "timeout")
+            {
                 ++stats.timeout;
+                // A chat that timed out may have hung up on a load (Ollama drops it then): the next line is cold and
+                // sends a load with its own deadline instead of another short chat.
+                if (!loadToken)
+                    lastUseMs = 0;
+            }
             else if (why == "http")
                 ++stats.http, lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
             else if (why == "filter")
@@ -855,7 +861,7 @@ void OnTags(Done const& d, Conf const& c)
         }
         // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it).
         if (!c.model.empty() && warm)
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts.keepAliveMin));
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
     }
 }
 
