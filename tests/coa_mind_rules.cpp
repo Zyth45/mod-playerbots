@@ -83,7 +83,7 @@ int main()
     b.playerName = "Thechicken";
     std::string const body = ChatBody("qwen3:8b", b, Memory(), {{true, "yo"}, {false, "hey"}}, "how are you", false, 0);
     JValue jb;
-    Check(ParseJson(body, jb) && jb.obj["messages"].arr.size() == 5, "chat body", body.substr(0, 200));
+    Check(ParseJson(body, jb) && jb.obj["messages"].arr.size() == 6, "chat body", body.substr(0, 200));
     b.name = "Autre";
     JValue jb2;
     ParseJson(ChatBody("qwen3:8b", b, m, {}, "hey", false, 5000), jb2);
@@ -133,6 +133,53 @@ int main()
               !Repeats("sure, lead the way", {"investigating echo ridge is kinda boring on my own, ya know?"}) &&
               Repeats("lol", {"lol"}) && !Repeats("ty", {"lol"}),
           "lone sign, repeats", "");
+
+    // Short words of the filter against everyday French (29/11: "je n'ai" was refused as "ai"), both apostrophes
+    Check(!Banned("je n'ai jamais p\xc3\xaa" "ch\xc3\xa9") && !Banned("j'en ai marre") && !Banned("je l'ai vu hier") &&
+              !Banned("je vous ai dit") && !Banned("J'AI FAIM") && !Banned("je n\xe2\x80\x99" "ai pas le temps") &&
+              !Banned("j\xe2\x80\x99y ai pens\xc3\xa9") && !Banned("bon...comme tu veux") && !Banned("hmm...franchement") &&
+              !Banned("gg...gg") && !Banned("wow trop bien") && !Banned("c'est net") && !Banned("je t'ai vu"),
+          "short words: french", "");
+    Check(Banned("i'm not an ai") && Banned("I am an AI") && Banned("the ai said") && Banned("l'IA") &&
+              Banned("l\xe2\x80\x99" "IA") && Banned("check site.com") && Banned("go to coa.fr now") &&
+              Banned("I play WoW") && Banned("j\xe2\x80\x99" "ai pas le droit de"),
+          "short words: still banned", "");
+
+    // A line the model never answered (the bank did: a cold model, 29/11) is told, not asked: one question, the last
+    // line; and the language of the line last, just before it, even after a long talk in the other language.
+    {
+        Sheet w;
+        w.name = "Elwen";
+        Options o{0.8, 80, 8192, 10};
+        auto users = [](std::string const& body) {
+            size_t k = 0;
+            for (size_t at = body.find("\"role\":\"user\""); at != std::string::npos; at = body.find("\"role\":\"user\"", at + 1))
+                ++k;
+            return k;
+        };
+        std::string const banked = ChatBody("m", w, Memory(), {{true, "salut, tu fais quoi de beau ?"}},
+                                            "tu pr\xc3\xa9" "f\xc3\xa8res les donjons ou les qu\xc3\xaates ?", true, 0, o);
+        Check(users(banked) == 1 && banked.find("d\xc3\xa9j\xc3\xa0 r\xc3\xa9pondu") != std::string::npos &&
+                  banked.find("salut, tu fais quoi de beau ?") < banked.find("\"role\":\"user\""),
+              "bank line told, not asked", banked);
+        std::string const talked = ChatBody("m", w, Memory(), {{true, "hi"}, {false, "hey"}}, "how are you?", false, 0, o);
+        Check(users(talked) == 2 && talked.find("already answered") == std::string::npos, "answered line asked", talked);
+
+        std::vector<Turn> fr, en;
+        for (int i = 0; i < 6; ++i)
+        {
+            fr.push_back({true, "tu joues quoi ce soir ?"}), fr.push_back({false, "des qu\xc3\xaates, et toi ?"});
+            en.push_back({true, "what do you play tonight?"}), en.push_back({false, "quests, you?"});
+        }
+        std::string const toEn = ChatBody("m", w, Memory(), fr, "what is your favorite zone?", false, 0, o);
+        std::string const toFr = ChatBody("m", w, Memory(), en, "c'est quoi ta zone pr\xc3\xa9" "f\xc3\xa9r\xc3\xa9" "e ?", true, 0, o);
+        Check(toEn.find("Answer in English.\"},{\"role\":\"user\",\"content\":\"what is your favorite zone?\"}]") !=
+                      std::string::npos &&
+                  toFr.find("R\xc3\xa9ponds en fran\xc3\xa7" "ais.\"},{\"role\":\"user\",\"content\":\"c'est quoi") !=
+                      std::string::npos &&
+                  toEn.find("R\xc3\xa9ponds en") == std::string::npos && toFr.find("Answer in English") == std::string::npos,
+              "language note last", toEn.substr(toEn.size() > 300 ? toEn.size() - 300 : 0));
+    }
 
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
     Check(KeepEmote("wave", 0, 3, true) && !KeepEmote("wave", 2, 3, true) && KeepEmote("laugh", 2, 3, true) &&

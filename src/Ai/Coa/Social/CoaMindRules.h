@@ -289,8 +289,18 @@ inline std::vector<std::string> Words(std::string const& s)
 {
     std::vector<std::string> out;
     std::string cur;
-    for (unsigned char c : s)
+    for (size_t i = 0; i < s.size(); ++i)
     {
+        unsigned char const c = static_cast<unsigned char>(s[i]);
+        // U+2018 and U+2019: an apostrophe, as the straight one ("n'ai" = "n ai", "l'IA" = "l ia").
+        if (c == 0xE2 && i + 2 < s.size() && static_cast<unsigned char>(s[i + 1]) == 0x80 &&
+            (static_cast<unsigned char>(s[i + 2]) == 0x98 || static_cast<unsigned char>(s[i + 2]) == 0x99))
+        {
+            if (!cur.empty())
+                out.push_back(std::move(cur)), cur.clear();
+            i += 2;
+            continue;
+        }
         if (c >= 'A' && c <= 'Z')
             cur += static_cast<char>(c - 'A' + 'a');
         else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80)
@@ -336,7 +346,9 @@ inline bool Banned(std::string const& s)
         for (char const* b : CoaMindTexts::BannedWords)
             if (w[i] == b)
                 return true;
-        if (w[i] == "ai" && (i == 0 || w[i - 1] != "j"))
+        // "ai": the English AI after an article ("an ai", "the ai"), never the French verb ("je n'ai", "j'en ai",
+        // "je l'ai", "je vous ai": refused before 29/11). "AI" written so is checked below.
+        if (w[i] == "ai" && i > 0 && (w[i - 1] == "an" || w[i - 1] == "the" || w[i - 1] == "my" || w[i - 1] == "your"))
             return true;
         for (char const* p : CoaMindTexts::BannedPhrases)
         {
@@ -345,24 +357,36 @@ inline bool Banned(std::string const& s)
                 return true;
         }
     }
-    // The game's name, written "WoW" (mind.interdit); "wow" and "woah" are normal chat.
+    // The game's name, written "WoW" (mind.interdit); "wow" and "woah" are normal chat. "AI" written so, but not
+    // a shouted French "J'AI" (an apostrophe before it).
     std::string run;
-    for (char c : s + " ")
+    std::string const t = s + " ";
+    for (size_t i = 0; i < t.size(); ++i)
+    {
+        char const c = t[i];
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
             run += c;
         else
         {
-            if (run == "WoW")
+            size_t const at = i - run.size();  // the run's first char
+            bool const elided = at > 0 && (t[at - 1] == '\'' || (at >= 3 && t.compare(at - 3, 3, "\xe2\x80\x99") == 0));
+            if (run == "WoW" || (run == "AI" && !elided))
                 return true;
             run.clear();
         }
+    }
     std::string low = s;
     for (char& c : low)
         if (c >= 'A' && c <= 'Z')
             c = static_cast<char>(c - 'A' + 'a');
+    auto alnum = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); };
     for (char const* d : CoaMindTexts::BannedDomains)
-        if (low.find(d) != std::string::npos)
-            return true;
+    {
+        size_t const n = std::strlen(d);
+        for (size_t at = low.find(d); at != std::string::npos; at = low.find(d, at + 1))
+            if (at > 0 && alnum(low[at - 1]) && (at + n == low.size() || !alnum(low[at + n])))
+                return true;
+    }
     return false;
 }
 
@@ -786,12 +810,24 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
                             std::string const& line, bool fr, int64_t now, Options const& o = Options(),
                             std::string const& intent = "")
 {
-    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
-    msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
+    // A line of the player the model never answered (the bank did, or no one: the group's pace, a burst) is told in
+    // the sheet, not sent as a question: else the model answers it instead of the last line (29/11, a cold model).
     size_t const from = history.size() > 12 ? history.size() - 12 : 0;
+    auto heard = [&](size_t i) { return history[i].player && (i + 1 == history.size() || history[i + 1].player); };
+    std::string earlier;
     for (size_t i = from; i < history.size(); ++i)
-        msgs += "," + (history[i].player ? Msg("user", history[i].text)
-                                          : Msg("assistant", "{\"say\": " + Quote(history[i].text) + ", \"emote\": \"\", \"action\": \"\"}"));
+        if (heard(i))
+            earlier += (earlier.empty() ? "" : " / ") + ("\"" + history[i].text + "\"");
+    std::string notes = SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now);
+    if (!earlier.empty())
+        notes += fr ? "\nPlus t\xc3\xb4t, le joueur a aussi dit (d\xc3\xa9j\xc3\xa0 r\xc3\xa9pondu, n'y r\xc3\xa9ponds pas) : " + earlier
+                    : "\nEarlier the player also said (already answered, do not answer it again): " + earlier;
+    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
+    msgs += "," + Msg("system", notes);
+    for (size_t i = from; i < history.size(); ++i)
+        if (!heard(i))
+            msgs += "," + (history[i].player ? Msg("user", history[i].text)
+                                              : Msg("assistant", "{\"say\": " + Quote(history[i].text) + ", \"emote\": \"\", \"action\": \"\"}"));
     // "where are you?": the zone of the sheet by name, never a vague "in town" nor a place made up (29/11).
     if (intent == "where_me" && !b.zone.empty())
     {
@@ -799,6 +835,8 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
         msgs += "," + Msg("system", fr ? "Le joueur demande o\xc3\xb9 tu es : nomme ta zone (" + at + "), jamais un autre lieu."
                                        : "The player asks where you are: name your zone (" + at + "), never another place.");
     }
+    // The language of the line, last: a long talk in the other language wins over the preamble (29/11).
+    msgs += "," + Msg("system", fr ? "R\xc3\xa9ponds en fran\xc3\xa7" "ais." : "Answer in English.");
     msgs += "," + Msg("user", line) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
