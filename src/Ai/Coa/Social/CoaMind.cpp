@@ -662,6 +662,15 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         return true;
     }
     std::string const line = Head(msg, 255);
+    // The bot was still typing its answer to an earlier line: dropped, and out of the talk (Unsay). Not for a "note"
+    // (the group's talk around the bot).
+    if (intent != "note" && CoaLive::DropMindLine(to, from))
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto t = talks.find(pair);
+        if (t != talks.end() && Unsay(t->second.history) && t->second.answers)
+            --t->second.answers;
+    }
     // "note": CoA Live heard a line no one answers (the group's pace): only the talk keeps it.
     if (intent == "note")
     {
@@ -798,23 +807,24 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 r.reason = "length";
         }
     }
+    // Stale: the player said more since this line was asked (a burst). Its last line is asked again, alone, whether
+    // the model answered or failed (a failure answered the old line from the bank before, 29/11).
     std::string again, againIntent;
+    if (ask.kind == Kind::Chat)
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto t = talks.find(ask.pair);
+        if (t != talks.end())
+        {
+            again = TakeStale(t->second.history, t->second.heard, ask.heard);
+            againIntent = t->second.lastIntent;
+        }
+    }
     if (why.empty())
     {
         std::lock_guard<std::mutex> guard(stateLock);
         std::string prev;
         auto t = talks.find(ask.pair);
-        // Stale: the player said more since this line was asked (a burst). Its last line is asked again, alone.
-        if (ask.kind == Kind::Chat && t != talks.end() && t->second.heard > ask.heard)
-            for (auto it = t->second.history.rbegin(); it != t->second.history.rend(); ++it)
-                if (it->player)
-                {
-                    again = it->text;
-                    againIntent = t->second.lastIntent;
-                    t->second.history.erase(std::next(it).base());
-                    --t->second.heard;
-                    break;
-                }
         if (!again.empty())
             why = "stale";
         if (t != talks.end())
@@ -874,6 +884,12 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                   why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
         if (ask.kind == Kind::Greet)
             return;  // a greeting that failed: the bot just walks by (the pace is already counted)
+        if (!again.empty())
+        {
+            if (!OnMindLine(player, bot, again, againIntent, ask.ch))
+                CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
+            return;
+        }
         CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;
     }

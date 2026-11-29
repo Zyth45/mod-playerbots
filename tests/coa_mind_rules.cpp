@@ -181,6 +181,23 @@ int main()
               "language note last", toEn.substr(toEn.size() > 300 ? toEn.size() - 300 : 0));
     }
 
+    // A burst (29/11: "how are you today !", "fine fine", "what is your class ?"): an answer still typed when the
+    // player says more leaves the talk; a stale ask, answered or failed, gives back the last line, asked again alone.
+    {
+        std::vector<Turn> h = {{true, "how are you today !"}, {false, "doing alright, you?"}, {true, "fine fine"},
+                               {false, "good. you heading anywhere interesting?"}};
+        Check(Unsay(h) && h.size() == 3 && h.back().text == "fine fine" && !Unsay(h) && h.size() == 3, "unsay", "");
+        h.push_back({true, "what is your class ?"});
+        uint32_t heard = 3;
+        Check(TakeStale(h, heard, 3).empty() && h.size() == 4, "not stale", "");
+        std::string const again = TakeStale(h, heard, 2);
+        Check(again == "what is your class ?" && heard == 2 && h.size() == 3 && h.back().text == "fine fine", "stale",
+              again);
+        std::vector<Turn> none = {{false, "hi"}};
+        uint32_t n = 5;
+        Check(TakeStale(none, n, 1).empty() && n == 5, "stale, no player line", "");
+    }
+
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
     Check(KeepEmote("wave", 0, 3, true) && !KeepEmote("wave", 2, 3, true) && KeepEmote("laugh", 2, 3, true) &&
               !KeepEmote("laugh", 2, 2, true) && !KeepEmote("shrug", 0, 3, true) && !KeepEmote("smile", 0, 3, true) &&
