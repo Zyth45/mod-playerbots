@@ -3620,6 +3620,22 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
     return true;
 }
 
+bool DropMindLine(Player* bot, Player* to)
+{
+    if (!bot || !to)
+        return false;
+    bool dropped = false;
+    std::lock_guard<std::mutex> guard(liveLock);
+    liveQueue.erase(std::remove_if(liveQueue.begin(), liveQueue.end(),
+                                   [&](Pending const& p) {
+                                       bool const mine = p.mind && p.bot == bot->GetGUID() && p.subject == to->GetGUID();
+                                       dropped = dropped || (mine && !p.text.empty());
+                                       return mine;
+                                   }),
+                    liveQueue.end());
+    return dropped;
+}
+
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel /*ch*/)
 {
     using namespace CoaLiveMindRules;

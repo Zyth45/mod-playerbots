@@ -133,6 +133,9 @@ void RegisterMindHandler(MindHandler handler);
 // gives the bot the floor with `to` and holds it by them (AiPlayerbot.CoaMind.FloorSeconds, .HoldSeconds). False
 // when CoA Live is off, its queue is full, or off the world thread.
 bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch);
+// World thread: the MindSay lines of `bot` to `to` still being typed are dropped (the player said more meanwhile:
+// never an answer after the player moved on). True when a text was dropped.
+bool DropMindLine(Player* bot, Player* to);
 // The model's proposed action ("invite", "follow", "wait"; anything else does nothing), checked here before it is
 // done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);
