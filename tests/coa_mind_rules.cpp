@@ -222,6 +222,19 @@ int main()
                   fr.find("Ton r\xc3\xb4le : tank.") != std::string::npos &&
                   fr.find("Dans ton groupe, tank : toi ; soigneur : personne.") != std::string::npos,
               "role in the sheet", en + "\n" + fr);
+        // In the player's group: no "free to group", an activity is about the activity; the bot's move; orders
+        s.playerGroup = true;
+        s.move = "stay";
+        std::string const togetherEn = SheetText(s, false);
+        s.move = "follow";
+        std::string const togetherFr = SheetText(s, true);
+        Check(en.find("Free to group") != std::string::npos && togetherEn.find("Free to group") == std::string::npos &&
+                  togetherEn.find("already in the same group as Tester") != std::string::npos &&
+                  togetherEn.find("Right now you wait where you are.") != std::string::npos &&
+                  togetherEn.find("never argue with it") != std::string::npos &&
+                  togetherFr.find("En ce moment tu suis Tester.") != std::string::npos &&
+                  togetherFr.find("Libre pour grouper") == std::string::npos,
+              "together in the sheet", togetherEn + "\n" + togetherFr);
     }
 
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
