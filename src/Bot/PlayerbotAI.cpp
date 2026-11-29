@@ -3923,6 +3923,10 @@ bool PlayerbotAI::IsTellAllowed(PlayerbotSecurityLevel securityLevel)
     return true;
 }
 
+void PlayerbotAI::HushNextAck() { coaAckHush.Arm(GameTime::GetGameTimeMS().count()); }
+
+bool PlayerbotAI::TakeAckHush() { return coaAckHush.Take(GameTime::GetGameTimeMS().count()); }
+
 bool PlayerbotAI::TellMaster(std::ostringstream& stream, PlayerbotSecurityLevel securityLevel)
 {
     return TellMaster(stream.str(), securityLevel);

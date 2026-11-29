@@ -27,6 +27,7 @@
 #include "CoaAltAddon.h"
 #include "CoaBotIdentify.h"
 #include "CoaLive.h"
+#include "CoaLiveMindRules.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
 #include "DatabaseLoader.h"
@@ -409,6 +410,10 @@ public:
             return true;
         }
 
+        // An order naming bots of the group ("follow me <name>"): those only; any other line, every bot as before
+        // (CoaLiveMindRules::NativeTakers, 29/11 final 8).
+        std::vector<PlayerbotAI*> bots;
+        std::vector<std::string> names;
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* const member = itr->GetSource();
@@ -421,8 +426,13 @@ public:
             if (botAI == nullptr)
                 continue;
 
-            botAI->HandleCommand(type, msg, player);
+            bots.push_back(botAI);
+            names.push_back(member->GetName());
         }
+        std::vector<bool> const takers = CoaLiveMindRules::NativeTakers(msg, names);
+        for (size_t i = 0; i < bots.size(); ++i)
+            if (takers[i])
+                bots[i]->HandleCommand(type, msg, player);
 
         return true;
     }

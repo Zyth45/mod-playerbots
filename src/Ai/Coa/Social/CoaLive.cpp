@@ -3864,6 +3864,7 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
                     continue;  // the code already did it for this bot (DoOrder)
                 ordersDone[OrderKey(member, player)] = {act, nowMs};
             }
+            memberAI->HushNextAck();  // the model's party line answers the order (CoaAckHush)
             memberAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
         }
         return true;
@@ -3967,10 +3968,12 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         bot = ObjectAccessor::FindPlayer(ObjectGuid(target));
         // "Wadron Bot suis-moi": the bot named does it, whatever the model says next; "all of you stay here" or an
         // order naming no bot: every bot of the group (OrderedBots, 29/11).
+        std::vector<Player*> orderedNow;
         if (bool const question = lowered.find('?') != std::string::npos; OrderOf(normalized, question) != Act::None)
             for (uint64 const guid : OrderedBots(lowered, normalized, members))
                 if (Player* ordered = ObjectAccessor::FindPlayer(ObjectGuid(guid)))
-                    DoOrder(ordered, player, normalized, question);
+                    if (DoOrder(ordered, player, normalized, question))
+                        orderedNow.push_back(ordered);
         NoteMindLine(player, msg);
         // Too soon after the last answer: no answer, but the line enters the bot's talk ("note"), for the next answers
         // and the memory ("call me Alex" lost in a group, 29/11).
@@ -3983,8 +3986,15 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         if (!bot)
             return false;
         NoteLineTo(bot, player);
-        return AskMind(mind, player, bot, msg, intent, MindChannel::Party) ||
-               BankTalk(bot, player, intent, normalized, MindChannel::Party);
+        if (AskMind(mind, player, bot, msg, intent, MindChannel::Party))
+        {
+            // The model answers the order in party chat: no "Following"/"Staying" whisper on top (CoaAckHush).
+            for (Player* ordered : orderedNow)
+                if (PlayerbotAI* orderedAI = GET_PLAYERBOT_AI(ordered))
+                    orderedAI->HushNextAck();
+            return true;
+        }
+        return BankTalk(bot, player, intent, normalized, MindChannel::Party);
     }
 
     // /say: the random bot the player targets, near enough to hear it.
