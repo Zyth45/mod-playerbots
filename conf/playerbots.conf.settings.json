@@ -1,9 +1,9 @@
 {
  "format": 1,
  "module": "SquidBots (mod-playerbots for Conquest of Azeroth)",
- "version": "3.3.1",
- "tag": "v3.3.1",
- "commit": "53b7e0a4",
+ "version": "3.4",
+ "tag": "v3.4",
+ "commit": "2feef7ee",
  "file": "configs/modules/playerbots.conf",
  "notes": "The options a server owner usually changes, not all of playerbots.conf.dist. default = value in playerbots.conf.dist; default_if_missing = what the code uses when the key is absent; min/max where the code or the meaning bounds the value; coa = option added for Conquest of Azeroth; new_in / changed_in compare with 3.3. Every option needs a world server restart, except those whose description in the .dist says \".reload config\". commit = the commit the options were read from; the build itself is identified by its tag.",
  "groups": {
@@ -974,6 +974,68 @@
    "coa": true
   },
   {
+   "key": "AiPlayerbot.CoaMind.Enable",
+   "group": "live",
+   "title": "IA MIND+: bots talk with your own AI",
+   "description": "Bots answer real players with a local language model (your own Ollama): whispers, a party line, a targeted /say; they remember the players they talked with. Off, or with no Model, nothing is called and the usual lines answer. Needs Ollama running and the model pulled.",
+   "type": "bool",
+   "default": false,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaMind.Url",
+   "group": "live",
+   "title": "IA MIND+: Ollama address",
+   "description": "Your Ollama, http only (a local or LAN address).",
+   "type": "string",
+   "default": "http://127.0.0.1:11434",
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaMind.Model",
+   "group": "live",
+   "title": "IA MIND+: model",
+   "description": "One of \"ollama list\". Pick it by the video memory of the PC that runs Ollama: 8 and 12 GB gemma3n:e4b (default), 16 GB or more gemma3:12b, light gemma3:4b. Empty: nothing is called.",
+   "type": "string",
+   "default": "gemma3n:e4b",
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaMind.KeepAliveMinutes",
+   "group": "live",
+   "title": "IA MIND+: minutes the model stays loaded",
+   "description": "Minutes the model stays in video memory after the last line; after that Ollama frees the GPU for the game.",
+   "type": "int",
+   "default": 10,
+   "coa": true,
+   "min": 1,
+   "max": 60,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaLive.QuestFollowNotice",
+   "group": "live",
+   "title": "Group bots say why they do not follow your quest",
+   "description": "A bot of your group that cannot take the quest you take or share, or cannot hand in the one you hand in, says why: one line for the group, once per quest.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaLive.InviteFinderLevel",
+   "group": "live",
+   "title": "A bot you invite does not block the Dungeon Finder",
+   "description": "A random bot you invite by hand that would keep your group out of the Dungeon Finder is brought to your level first; on a realm where bots keep their level it declines and says why.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
    "key": "AiPlayerbot.CoaWorld.Guilds.Enable",
    "group": "world",
    "title": "Living bot guilds",
@@ -1310,6 +1372,72 @@
    "coa": true,
    "min": 1,
    "new_in": "3.2"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.HighRiskReward.Enable",
+   "group": "economy",
+   "title": "High-Risk bot kills pay a small reward",
+   "description": "A player who kills an enemy bot in High-Risk (open world, honorable kill) gets the gold of one creature of its level. Capped per account and day; never the bot's gear.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.HighRiskReward.Item",
+   "group": "economy",
+   "title": "High-Risk reward: a grey item too",
+   "description": "A grey junk item of the bot's level with the gold.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay",
+   "group": "economy",
+   "title": "High-Risk reward: rewarded kills per account and day",
+   "description": "Rewarded kills per account and day.",
+   "type": "int",
+   "default": 10,
+   "coa": true,
+   "min": 1,
+   "max": 100,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay",
+   "group": "economy",
+   "title": "High-Risk reward: gold per account and day (copper x bot level)",
+   "description": "The day's gold per account is at most this times the killed bot's level (100: 60 silver at level 60).",
+   "type": "int",
+   "default": 100,
+   "coa": true,
+   "min": 1,
+   "max": 1000,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes",
+   "group": "economy",
+   "title": "High-Risk reward: minutes before the same bot pays again",
+   "description": "The same bot pays the same account once in this time.",
+   "type": "int",
+   "default": 30,
+   "coa": true,
+   "min": 5,
+   "max": 1440,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap",
+   "group": "economy",
+   "title": "Inscription and Jewelcrafting on realms capped above 60",
+   "description": "1: on a realm whose level cap is above 60, new bots can get Inscription and Jewelcrafting again. A realm capped at 60 or less never changes.",
+   "type": "bool",
+   "default": false,
+   "coa": true,
+   "new_in": "3.4"
   },
   {
    "key": "AiPlayerbot.CoaCombat.MoltenCore.Enable",

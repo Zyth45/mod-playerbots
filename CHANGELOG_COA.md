@@ -1,5 +1,55 @@
 # CoA Bots — changelog
 
+## v3.4 (29 November 2026)
+
+- **IA MIND+: whisper conversations with your own Ollama, and bots that greet you first**: IA MIND+ is off by default.
+  Turn it on in the launcher or the dashboard (`AiPlayerbot.CoaMind.Enable`, `.Url`, `.Model`) and point it to an Ollama
+  running on your PC or your network; `.coamind reload` applies it, no restart. Whisper a random bot and it answers in
+  character: its own voice, what it is really doing (fighting, fishing, a dungeon, its current quest), your talk so far.
+  A bot remembers you for 30 days (`AiPlayerbot.CoaMind.MemoryDays`): your name, what you told it, the moments you
+  shared, and it brings them back next time. `.mind forget` erases what the bots know of you. Lines that insult, break
+  character or leak how the bot works are dropped by the server, never sent. The usual lines answer whenever the model
+  cannot: Ollama off or slow, the queue full, a long talk, or the first line while the model loads. The model leaves
+  your video memory after `AiPlayerbot.CoaMind.KeepAliveMinutes` without a talk (10 by default) and comes back on the
+  next whisper. Models: gemma3n:e4b for 8 and 12 GB cards (the default), gemma3:12b for 16 GB and more, gemma3:4b for a
+  light setup. A bot that knows you also greets you first when you pass by, at most once an hour.
+- **IA MIND+: bots that talk with you in the world** (off by default, `AiPlayerbot.CoaMind.Enable` and your own
+  Ollama): a bot answers you in the world, not only by whisper. One bot answers your party line: the one you name, the
+  one you were talking to, or one of the group for a line to everyone. A bot also answers your /say when you target it.
+  A random bot you talk with stops, faces you and waits while you talk, never in combat. A random bot of your own group
+  answers your whispers too; a playerbots command stays a command. It answers in the language of your line. It does
+  what you ask, through the usual paths and with your usual rights, and only when your own line asks it: it invites
+  you, and a bot of your group follows or waits. "Forget me" works with any random bot, of your group too. It remembers
+  moments you lived together, with no model call: a dungeon done together, a resurrection, a duel, an order delivered.
+  Addon messages (SquidBots Lite, DBM...) are never heard as your lines.
+  Settings `AiPlayerbot.CoaMind.Group`, `.Hold`, `.Actions` and `.Events`, all on when IA MIND+ is on, plus
+  `.FloorSeconds`, `.HoldSeconds` and `.PartyPaceSeconds`.
+- **Killing a High-Risk bot pays a small reward**: a player who kills an enemy bot that is in High-Risk, in the open
+  world and on an honorable kill (the bot level 15 or more, not grey to you), takes the gold of one creature of the
+  bot's level, plus a grey junk item of its level. Never the bot's own gear: the High-Risk chest stays for player kills.
+  It cannot be farmed: 10 rewarded kills per account and day, at most the bot's level x 1 silver of gold a day (60
+  silver at level 60), the same bot pays you once in 30 minutes, and your own bots, your group and the bots you command
+  pay nothing. The counts are kept in the database, so a relog or a restart does not reset them. On by default;
+  `AiPlayerbot.CoaEconomy.HighRiskReward.Enable = 0` turns it off (issue #63).
+- **Option: Inscription and Jewelcrafting for bots on realms capped above level 60** (by Nightlund, #69): since 3.3.1
+  the bots have neither profession, and by default that stays so. A realm that goes past level 60 can give them back
+  with `AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 1`: new bots can get both professions from the profession
+  draw, and gems, glyphs and jewelcrafted jewelry are made, learned and listed as before 3.3.1. Bots that already
+  swapped them away keep their replacement profession. A realm capped at 60 or less never changes.
+- **Bots say why they don't follow your quest**: when a bot of your group can't take the quest you take or share, or
+  can't hand in the one you hand in because it never had it, it says why: one line in the middle of the screen and in
+  the chat for the whole group, once per quest, for example "Not taking [Burning Blade Medallion]: Alisha (needs level
+  2), Borin (needs [Vile Familiars] first)". Nothing changes in what the bots take or hand in. Setting
+  `AiPlayerbot.CoaLive.QuestFollowNotice`, on by default.
+- **A bot you invite no longer blocks the Dungeon Finder**: a random bot you invite by hand that would keep your group
+  out of the Dungeon Finder (under level 15 when you are 15 or more, or below your level at the level cap) is brought
+  to your level first, as the bots of the SquidBots bar already are. On a realm where bots keep their level
+  (self-found or fresh start) it declines and tells you why. Your own characters are never changed. Setting
+  `AiPlayerbot.CoaLive.InviteFinderLevel`, on by default.
+- **Stability**: four places no longer keep a lock while they message the player or call into the core (the "not a
+  Warcraft Reborn realm" and "not a Wildcard realm" replies, the alt bags queue, the arena ready check). A lock held
+  there could stall or crash a busy server.
+
 ## v2.9.4 (6 November 2026)
 
 - **Player main tank and bot off-tanks** (SquidBots Lite Main Tank bar, or whispered): `tank main on|off|status` makes
