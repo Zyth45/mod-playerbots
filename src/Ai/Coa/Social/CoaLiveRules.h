@@ -450,6 +450,59 @@ inline std::string LineIntentOf(std::string const& normalized, std::vector<Inten
     return intent;
 }
 
+// The answer to a request to group, with its reason (29/11: "tu veux grouper ?" got "not now, sorry" twice, no
+// reason given). Never a draw: only a hard reason refuses. The player already in a group with room, and the bot that
+// would accept the invite (PlayerbotSecurity: PLAYERBOT_SECURITY_INVITE): "invite me", the player invites.
+// wh_group_yes (the bot invites), wh_group_invite_me, wh_group_no_busy (the bot in a group, an instance, a fight),
+// wh_group_no_level (more than 5 levels apart), wh_group_no_full. Without lines in the bank: wh_group_no.
+inline char const* GroupAnswer(bool botGrouped, bool instance, bool combat, int32_t levelGap, bool playerGrouped,
+                               bool playerGroupFull, bool botAcceptsInvite)
+{
+    if (botGrouped || instance || combat)
+        return "wh_group_no_busy";
+    if (levelGap > 5 || levelGap < -5)
+        return "wh_group_no_level";
+    if (!playerGrouped)
+        return "wh_group_yes";
+    if (playerGroupFull)
+        return "wh_group_no_full";
+    return botAcceptsInvite ? "wh_group_invite_me" : "wh_group_no";
+}
+
+// The language of a player's line, for the bank's answer: French (2) or English (0) by its common words and accents,
+// else `fallback` (the bot's locale). A French player with an enUS client gets French lines (29/11: "salut, tu fais
+// quoi de beau ?" got "killing stuff, the usual"). Words in both languages ("on", "me", "a") count for neither.
+// normalized: NormalizeWhisper.
+inline uint8_t LineLocaleOf(std::string const& normalized, uint8_t fallback)
+{
+    static char const* const fr[] = {
+        " je ", " j ", " tu ", " il ", " elle ", " nous ", " vous ", " est ", " es ", " suis ", " sont ",
+        " pas ", " ne ", " ça ", " ca ", " quoi ", " qui ", " que ", " qu ", " le ", " les ", " une ", " des ",
+        " du ", " de ", " et ", " avec ", " pour ", " dans ", " sur ", " mais ", " où ", " oui ", " non ",
+        " bonjour ", " salut ", " merci ", " moi ", " toi ", " fais ", " fait ", " veux ", " peux ", " bien ",
+        " beau ", " coucou ", " stp ", " svp ", " groupe ", " donjon ", " cc ", " slt ", " bjr ", " mdr "};
+    static char const* const en[] = {
+        " the ", " you ", " your ", " is ", " are ", " am ", " not ", " what ", " who ", " with ", " for ",
+        " my ", " it ", " to ", " and ", " do ", " does ", " doing ", " how ", " hi ", " hello ", " hey ",
+        " thanks ", " thx ", " yes ", " no ", " can ", " want ", " wanna ", " lets ", " let ", " group ",
+        " dungeon ", " i ", " im ", " where ", " why ", " up ", " sup ", " ty ", " lol "};
+    int score = 0;
+    for (char const* w : fr)
+        if (normalized.find(w) != std::string::npos)
+            ++score;
+    for (char const* w : en)
+        if (normalized.find(w) != std::string::npos)
+            --score;
+    static char const* const accents[] = {"é", "è", "ê", "à", "ç", "ù", "û", "ô", "î"};
+    for (char const* a : accents)
+        if (normalized.find(a) != std::string::npos)
+        {
+            ++score;
+            break;
+        }
+    return score > 0 ? uint8_t(2) : score < 0 ? uint8_t(0) : fallback;
+}
+
 // A whisper that asks the price ("how much?", "price?", "combien ?"): a question, never a yes.
 // normalized: NormalizeWhisper.
 inline bool AsksPrice(std::string const& normalized)

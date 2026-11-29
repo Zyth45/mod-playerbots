@@ -305,6 +305,7 @@ struct ReactOptions
     bool sayWhisper = false;                       // whispered to the subject, whatever the line's channel
     uint32 emote = 0;                              // a text emote played with the line (said aloud only)
     bool asked = false;  // an answer a real player asked for (a craft quote): whispered even with the chat off
+    int16 locale = -1;   // the language of the player's line (LineLocaleOf); -1: the bot's (BotLocale)
     std::string avoidLead;                         // draw again a line naming this first (a second class answer)
     struct Said { uint64 dueMs = 0; std::string lead; } * said = nullptr;  // filled when the line is queued
 };
@@ -345,7 +346,7 @@ bool React(Player* bot, std::string const& situation, Player* subject, std::stri
         rule = &forced;
     }
 
-    uint8 const locale = BotLocale();
+    uint8 const locale = opt.locale >= 0 && opt.locale < TOTAL_LOCALES ? uint8(opt.locale) : BotLocale();
     std::map<std::string, std::string> values = Values(bot, subject, opt.boss, locale);
     for (auto const& [key, value] : opt.extra)
         values[key] = value;
@@ -3152,8 +3153,10 @@ bool AnswersWhispers(PlayerbotAI* botAI, ObjectGuid from)
                         master && master->GetGUID() == from);
 }
 
-// Lower case with the core (UTF-8: "OÙ" finds "où"), then the keywords of the bot's language.
-std::string LineIntent(Bank const& current, std::string const& msg, std::string& lowered, std::string& normalized)
+// Lower case with the core (UTF-8: "OÙ" finds "où"), then the keywords of the line's language first (LineLocaleOf: a
+// French line from an enUS client is read in French), the language the bank then answers in (lineLocale).
+std::string LineIntent(Bank const& current, std::string const& msg, std::string& lowered, std::string& normalized,
+                       uint8* lineLocale = nullptr)
 {
     std::wstring wide;
     lowered = msg;
@@ -3163,7 +3166,9 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
         WStrToUtf8(wide, lowered);
     }
     normalized = NormalizeWhisper(lowered);
-    uint8 const own = BotLocale();
+    uint8 const own = LineLocaleOf(normalized, BotLocale());
+    if (lineLocale)
+        *lineLocale = own;
     return LineIntentOf(normalized, current.IntentsOf(own), current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR));
 }
 
@@ -3235,10 +3240,12 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     if (!current)
         return false;
 
-    // Lower case with the core (UTF-8: "OÙ" finds "où"), then the keywords of the bot's language.
+    // Lower case with the core (UTF-8: "OÙ" finds "où"), then the keywords of the line's language, the language of
+    // the bank's answer (a French line from an enUS client: French).
     std::string lowered;
     std::string normalized;
-    std::string const intent = LineIntent(*current, msg, lowered, normalized);
+    uint8 lineLocale = BotLocale();
+    std::string const intent = LineIntent(*current, msg, lowered, normalized, &lineLocale);
 
     // An intent another session answers itself (CoA Economy: "craft"): it takes the whisper when it says so.
     // "*": a deal another session is waiting on (an artisan's quote): it sees every whisper first.
@@ -3264,6 +3271,7 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     // of the stack (wh_offer_price, nothing is sent) and the offer waits for a yes; any other whisper gets the usual
     // answer. These answers are forced: a deal never stays unanswered because of a chance roll (the soul's
     // sociability scales the rule's chance).
+    bool offerLive = false;
     if (intent != "bot" && intent != "hello" && intent != "thanks")
     {
         Offer offer;
@@ -3279,10 +3287,12 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
                 answer = AnswerToOffer(normalized, lowered, offer.itemId);
             }
         }
+        offerLive = live;
         if (live)
         {
             ReactOptions opt;
             opt.force = true;
+            opt.locale = lineLocale;
             Item* item = offer.wts ? to->GetItemByGuid(offer.item) : nullptr;
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(offer.itemId);
             if (proto)
@@ -3310,7 +3320,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     }
 
     // A long talk ends on an excuse that fits what the bot is doing, then the bot is silent a while for that player
-    // (AiPlayerbot.CoaLive.WhisperEscape.Enable). A deal or a handled intent above is never cut.
+    // (AiPlayerbot.CoaLive.WhisperEscape.Enable). A deal or a handled intent above is never cut, nor a request that
+    // acts (group, guild, where, a live offer), nor a talk IA MIND+ serves (CoaWhisperTalk::MayEscape).
     std::string const scope = "w" + std::to_string(to->GetGUID().GetCounter());
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     uint64 const key = (uint64(to->GetGUID().GetCounter()) << 32) | from->GetGUID().GetCounter();
@@ -3327,9 +3338,19 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
         if (mind)
             NoteMindLine(from, msg);
         if (mind && !CoaBotMute::IsMuted(to) && mind(from, to, msg, intent, MindChannel::Whisper))
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            CoaWhisperTalk::MindAnswered(whisperTalks[key], nowMs);
             return true;
+        }
     }
-    if (ChatFeature(sPlayerbotAIConfig.coaLiveWhisperEscape))
+    bool mindServes = false;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        auto it = whisperTalks.find(key);
+        mindServes = it != whisperTalks.end() && CoaWhisperTalk::MindServes(it->second, nowMs);
+    }
+    if (ChatFeature(sPlayerbotAIConfig.coaLiveWhisperEscape) && CoaWhisperTalk::MayEscape(intent, offerLive, mindServes))
     {
         CoaWhisperTalk::Step step;
         {
@@ -3348,6 +3369,7 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             Map* map = to->GetMap();
             ReactOptions escape;
             escape.force = true;
+            escape.locale = lineLocale;
             char const* const excuse =
                 CoaWhisperTalk::EscapeSituation(to->GetLevel(), map && map->Instanceable(), to->IsInCombat(),
                                                 to->GetGroup() != nullptr, rng.between(0, 1) == 1);
@@ -3367,11 +3389,17 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     bool invite = false;
     if (intent == "group")
     {
-        // Yes when the bot is free: no group, not in an instance or a fight, level within 5 of the player's.
-        bool const free = !to->GetGroup() && !from->GetGroup() && !to->GetMap()->Instanceable() && !to->IsInCombat() &&
-                          std::abs(int32(to->GetLevel()) - int32(from->GetLevel())) <= 5;
-        situation = free ? "wh_group_yes" : "wh_group_no";
-        invite = free;
+        // Yes when the bot is free: no group, not in an instance or a fight, level within 5 of the player's. Else its
+        // reason; the player in a group with room gets "invite me" when the bot would accept (GroupAnswer).
+        Group* playerGroup = from->GetGroup();
+        situation = GroupAnswer(to->GetGroup() != nullptr, to->GetMap()->Instanceable(), to->IsInCombat(),
+                                int32(to->GetLevel()) - int32(from->GetLevel()), playerGroup != nullptr,
+                                playerGroup && playerGroup->IsFull(),
+                                botAI->GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, true, from, true));
+        // A reason the bank has no line for yet: the plain "not now".
+        if (!current->LinesOf(situation, lineLocale))
+            situation = "wh_group_no";
+        invite = situation == "wh_group_yes";
     }
     if (intent == "guild")
     {
@@ -3385,10 +3413,10 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     {
         // The words after the "where" keyword, looked up as an area or a creature of the world.
         std::vector<std::string> keywords;
-        for (Intent const& i : current->IntentsOf(BotLocale()))
+        for (Intent const& i : current->IntentsOf(lineLocale))
             if (i.intent == "where")
                 keywords = i.keywords;
-        place = FindPlace(WhereSubjects(normalized, keywords), BotLocale());
+        place = FindPlace(WhereSubjects(normalized, keywords), lineLocale);
         situation = place.empty() ? "wh_where_unknown" : "wh_where_known";
     }
 
@@ -3403,6 +3431,7 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
 
     ReactOptions opt;
     opt.invite = invite;
+    opt.locale = lineLocale;
     if (!place.empty())
         opt.extra["place"] = place;
     React(to, situation, from, scope, opt);
@@ -3708,6 +3737,8 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
     opt.force = true;
     opt.sayParty = ch == MindChannel::Party;
     opt.sayNear = ch == MindChannel::Say;
+    // The language of the player's last line to the model (NoteMindLine): its bank answer in that language.
+    opt.locale = LineLocaleOf(MindLastLine(to), BotLocale());
     return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }
 

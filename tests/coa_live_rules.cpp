@@ -345,5 +345,26 @@ int main()
         assert(PickSpeaker(0, {}, {}, rng) == SIZE_MAX);
     }
 
+// 29/11: a French line from an enUS client gets French; a request to group gets its reason, never a draw.
+    {
+        auto nw = [](char const* line) { return NormalizeWhisper(line); };
+        assert(LineLocaleOf(nw("salut, tu fais quoi de beau ?"), 0) == 2 && LineLocaleOf(nw("on groupe ?"), 0) == 2);
+        assert(LineLocaleOf(nw("tu veux grouper ?"), 0) == 2 && LineLocaleOf(nw("ça va ?"), 0) == 2);
+        assert(LineLocaleOf(nw("what's your class?"), 2) == 0 && LineLocaleOf(nw("hey, wanna group?"), 2) == 0);
+        assert(LineLocaleOf(nw("don't know"), 0) == 0 && LineLocaleOf(nw("ok"), 2) == 2 && LineLocaleOf(nw("ok"), 0) == 0);
+        std::vector<Intent> const none;
+        assert(AsksGroup(nw("tu veux grouper ?")) && AsksGroup(nw("on groupe ?")));
+        assert(LineIntentOf(nw("tu veux grouper ?"), none, none) == "group" &&
+               LineIntentOf(nw("on groupe ?"), none, none) == "group");
+        assert(std::string(GroupAnswer(false, false, false, 2, false, false, false)) == "wh_group_yes");
+        assert(std::string(GroupAnswer(true, false, false, 0, false, false, true)) == "wh_group_no_busy");
+        assert(std::string(GroupAnswer(false, true, false, 0, false, false, true)) == "wh_group_no_busy");
+        assert(std::string(GroupAnswer(false, false, true, 0, false, false, true)) == "wh_group_no_busy");
+        assert(std::string(GroupAnswer(false, false, false, -6, false, false, true)) == "wh_group_no_level");
+        assert(std::string(GroupAnswer(false, false, false, 0, true, false, true)) == "wh_group_invite_me");
+        assert(std::string(GroupAnswer(false, false, false, 0, true, true, true)) == "wh_group_no_full");
+        assert(std::string(GroupAnswer(false, false, false, 0, true, false, false)) == "wh_group_no");
+    }
+
     return 0;
 }

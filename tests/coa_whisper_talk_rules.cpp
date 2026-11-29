@@ -58,5 +58,17 @@ int main()
     assert(Answered(talk, "wh_hello", 70000 + HOWRU_AGAIN_MS) == "wh_hello" && talk.howruMs == 0);
     assert(Answered(talk, "wh_howru", 80000 + HOWRU_AGAIN_MS) == "wh_howru");
     assert(!Stale(talk, 80000 + HOWRU_AGAIN_MS + 1000));
+// 29/11: no excuse on a request that acts, nor while IA MIND+ serves the talk.
+    {
+        Pair p;
+        assert(!MindServes(p, 1000) && MayEscape("fallback", false, false));
+        assert(!MayEscape("group", false, false) && !MayEscape("guild", false, false) && !MayEscape("where", false, false));
+        assert(!MayEscape("fallback", true, false) && !MayEscape("doing", false, true));
+        p.silentUntilMs = 999999;
+        p.answers = 7;
+        MindAnswered(p, 5000);
+        assert(MindServes(p, 5000 + RESET_MS - 1) && !MindServes(p, 5000 + RESET_MS));
+        assert(p.silentUntilMs == 0 && p.answers == 0);
+    }
     return 0;
 }
