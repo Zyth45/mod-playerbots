@@ -1,4 +1,5 @@
 // CoA 3.4, IA MIND+ L2: the game side kept by CoA Live (CoaLiveMindRules.h).
+#include "CoaAckHush.h"
 #include "CoaLiveMindRules.h"
 
 #include <cassert>
@@ -224,6 +225,42 @@ int main()
         // The party pace's default (AiPlayerbot.CoaMind.PartyPaceSeconds = 3): a line to the group 3 s later is answered.
         Pace d;
         assert(d.Take(3, 1000, 3, 10, false) && !d.Take(3, 3999, 3, 11, false) && d.Take(3, 4000, 3, 11, false));
+    }
+
+    // A playerbots order in party chat goes to the bots it names (29/11, final 8: "follow me <name>" made the three
+    // bots follow); every bot for "all", no name, or a command out of the order list.
+    {
+        std::vector<std::string> const names = {"Lyra Bot", "Borin Bot", "Kael Bot"};
+        using Takers = std::vector<bool>;
+        Takers const all = {true, true, true};
+        assert(NativeTakers("follow me lyra", names) == (Takers{true, false, false}));        // one named
+        assert(NativeTakers("Follow me Lyra", names) == (Takers{true, false, false}));        // case aside
+        assert(NativeTakers("stay borin kael", names) == (Takers{false, true, true}));        // two named
+        assert(NativeTakers("attack lyra bot", names) == (Takers{true, false, false}));       // the whole name
+        assert(NativeTakers("tank attack kael", names) == (Takers{false, false, true}));
+        assert(NativeTakers("follow me all", names) == all && NativeTakers("stay here everyone", names) == all);
+        assert(NativeTakers("follow tous lyra", names) == all);                               // to everyone
+        assert(NativeTakers("follow", names) == all && NativeTakers("stay", names) == all);  // no name: as before
+        assert(NativeTakers("follow me", names) == all);
+        assert(NativeTakers("q lyra's lost necklace", names) == all);  // out of the list: a free argument
+        assert(NativeTakers("u borin's brew", names) == all && NativeTakers("cast kael", names) == all);
+        assert(NativeTakers("attackers lyra", names) == all);  // "attackers" is not "attack"
+        assert(NativeTakers("lyra follow", names) == all);     // not a command first: the commands see it as before
+        assert(NativeTakers("@heal follow lyra", names) == all && NativeTakers("", names).empty() == false);
+        assert(NativeTakers("follow me lyra", {}) .empty());
+        assert(OrderCommand("  stay") && OrderCommand("pull back") && !OrderCommand("stayed") && !OrderCommand(""));
+    }
+
+    // The order's acknowledgment hushed once (29/11, final 8: "Staying" whispered on top of the model's party line).
+    {
+        CoaAckHush::Token typed;
+        assert(!typed.Take(1000));  // a command the player typed, or no IA MIND+: "Following" as before
+        CoaAckHush::Token armed;
+        armed.Arm(1000);
+        assert(armed.Take(1200) && !armed.Take(1300));  // once: the next follow or stay is whispered again
+        CoaAckHush::Token stale;
+        stale.Arm(1000);
+        assert(!stale.Take(1000 + CoaAckHush::WINDOW_MS));  // never used in time: no lasting silence
     }
 
     assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));

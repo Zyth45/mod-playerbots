@@ -49,6 +49,8 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
     Player* master = GetMaster();
     if (!master)
         return false;
+    // CoA Live gave this order while IA MIND+ answers it in party chat: no "Following"/"Staying" whisper on top.
+    bool const hushed = botAI->TakeAckHush();
 
     // botAI->Reset();
     botAI->ChangeStrategy("+follow,-passive,-grind,-move from group", BOT_STATE_NON_COMBAT);
@@ -87,8 +89,9 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
 
         if (moved)
         {
-            botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "following", "Following", {}));
+            if (!hushed)
+                botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+                    "following", "Following", {}));
             return true;
         }
     }
@@ -112,8 +115,9 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
     */
 
     CoaPetStay::Apply(bot, false);
-    botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "following", "Following", {}));
+    if (!hushed)
+        botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+            "following", "Following", {}));
     return true;
 }
 
@@ -122,6 +126,8 @@ bool StayChatShortcutAction::Execute(Event /*event*/)
     Player* master = GetMaster();
     if (!master)
         return false;
+    // CoA Live gave this order while IA MIND+ answers it in party chat: no "Following"/"Staying" whisper on top.
+    bool const hushed = botAI->TakeAckHush();
 
     botAI->Reset();
     botAI->ChangeStrategy("+stay,-passive,-move from group", BOT_STATE_NON_COMBAT);
@@ -131,8 +137,9 @@ bool StayChatShortcutAction::Execute(Event /*event*/)
     SetStayPosition(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
     CoaPetStay::Apply(bot, true);
 
-    botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "staying", "Staying", {}));
+    if (!hushed)
+        botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+            "staying", "Staying", {}));
     return true;
 }
 

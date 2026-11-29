@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_PLAYERBOTAI_H
 #define PLAYERBOTS_PLAYERBOTAI_H
 
+#include "CoaAckHush.h"
 #include "CoaAltAddon.h"
 #include "CoaBotWhy.h"
 #include "Chat.h"
@@ -497,6 +498,9 @@ public:
     static std::string GetLocalizedGameObjectName(uint32 entry);
     bool TellMaster(std::ostringstream& stream, PlayerbotSecurityLevel securityLevel = PLAYERBOT_SECURITY_ALLOW_ALL);
     bool TellMaster(std::string const text, PlayerbotSecurityLevel securityLevel = PLAYERBOT_SECURITY_ALLOW_ALL);
+    // CoA Live (IA MIND+ answers the order in party chat): the next "Following"/"Staying" is not whispered, once.
+    void HushNextAck();
+    bool TakeAckHush();
     bool TellMasterNoFacing(std::ostringstream& stream,
                             PlayerbotSecurityLevel securityLevel = PLAYERBOT_SECURITY_ALLOW_ALL);
     bool TellMasterNoFacing(std::string const text,
@@ -712,6 +716,7 @@ protected:
     // to a master who turned bot whispers off.
     time_t lastCommandAt = 0;
     time_t lastMasterWakeAt = 0;
+    CoaAckHush::Token coaAckHush;  // CoA Live: the next follow/stay acknowledgment is not whispered (HushNextAck)
     void OnMasterCommand(std::string const& filtered, Player* fromPlayer);
     bool greeting = false;
     bool MasterWantsThis();

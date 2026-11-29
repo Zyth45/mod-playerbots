@@ -416,6 +416,54 @@ inline std::vector<uint64_t> OrderedBots(std::string const& lowered, std::string
     return named.empty() || ToEveryone(normalized) ? all : named;
 }
 
+// The playerbots party commands that move a bot or send it to fight (29/11, final 8: "follow me <name>" in party chat
+// made every bot of the group follow). A closed list: a command with a free argument ("q <quest>", "u <item>",
+// "cast <spell>") is never cut by a name it happens to hold. lowered: the line in lower case.
+inline bool OrderCommand(std::string const& lowered)
+{
+    static char const* const orders[] = {"follow", "stay",        "flee", "runaway",        "grind",
+                                         "attack", "tank attack", "pull", "move from group"};
+    size_t const start = lowered.find_first_not_of(' ');
+    if (start == std::string::npos)
+        return false;
+    for (char const* o : orders)
+    {
+        std::string const order(o);
+        if (lowered.compare(start, order.size(), order) == 0 &&
+            (start + order.size() == lowered.size() || lowered[start + order.size()] == ' '))
+            return true;
+    }
+    return false;
+}
+
+// Which bots of the group take a party line as a playerbots command: every one, as before, unless the line is an
+// order (OrderCommand) that names some of them ("follow me lyra"): those only. "all", "tous"... (ToEveryone): every
+// one. botNames: the bots' names, in the group's order.
+inline std::vector<bool> NativeTakers(std::string const& line, std::vector<std::string> const& botNames)
+{
+    std::vector<bool> take(botNames.size(), true);
+    std::string const lowered = FoldName(line);
+    if (!OrderCommand(lowered))
+        return take;
+    std::string normalized = " ";
+    for (char c : lowered)
+    {
+        if (Letter(c))
+            normalized += c;
+        else if (normalized.back() != ' ')
+            normalized += ' ';
+    }
+    if (normalized.back() != ' ')
+        normalized += ' ';
+    if (ToEveryone(normalized))
+        return take;
+    std::vector<bool> named(botNames.size(), false);
+    bool any = false;
+    for (size_t i = 0; i < botNames.size(); ++i)
+        any = (named[i] = Names(lowered, botNames[i])) || any;
+    return any ? named : take;
+}
+
 // The code did this order for this pair a moment ago: the model's same action is not typed again ("Following" twice).
 constexpr uint64_t ORDER_DONE_MS = 15 * 1000;
 
