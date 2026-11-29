@@ -3687,7 +3687,11 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
             p.emote = textEmote;
             liveQueue.push_back(p);
         }
-        p.dueMs = nowMs + TypingMs(typing, text.size(), MsPerChar(bot), rng);
+        // An answer to the player's line: quick (AnswerTypingMs); CoaMind's greeting, asked by no line: the bank's pace.
+        auto const order = lineOrders.find(OrderKey(bot, to));
+        p.dueMs = nowMs + (order != lineOrders.end() && CoaLiveMindRules::Asked(order->second, nowMs)
+                               ? CoaLiveMindRules::AnswerTypingMs(text.size(), MsPerChar(bot), rng.between(0, 1000))
+                               : TypingMs(typing, text.size(), MsPerChar(bot), rng));
         p.channel = ch == MindChannel::Party ? CH_PARTY : ch == MindChannel::Say ? CH_NEAR : CH_WHISPER;
         p.emote = 0;
         p.text = text;

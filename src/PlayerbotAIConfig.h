@@ -782,7 +782,7 @@ public:
     bool coaMindEvents = true;          // AiPlayerbot.CoaMind.Events: moments lived together, noted by the code
     uint32 coaMindFloorSeconds = 60;    // AiPlayerbot.CoaMind.FloorSeconds: the bot that answered keeps the floor
     uint32 coaMindHoldSeconds = 60;     // AiPlayerbot.CoaMind.HoldSeconds: after the last line
-    uint32 coaMindPartyPaceSeconds = 10;  // AiPlayerbot.CoaMind.PartyPaceSeconds: one model answer per player
+    uint32 coaMindPartyPaceSeconds = 3;   // AiPlayerbot.CoaMind.PartyPaceSeconds: one model answer per player
     bool coaLiveQuestFollowNotice = true;  // AiPlayerbot.CoaLive.QuestFollowNotice: a group bot says why it skips a quest (3.3.2)
     // ---- end of CoA Live ----
 

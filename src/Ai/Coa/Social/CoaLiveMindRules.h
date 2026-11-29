@@ -415,6 +415,24 @@ inline bool Outdated(LineOrder const& o, uint64_t answered, uint64_t nowMs)
     return answered && o.last > answered && nowMs - o.lastMs < OUTDATED_WINDOW_MS;
 }
 
+// The typing time of a model answer to a line the player said (whisper, bot named, party, targeted /say), the
+// user's wish of 29/11 ("un peu mou", then "on part sur 2 secondes"): about 2 s, 1.4 to 2.5 s by the line's length,
+// never 4 to 7 s. A wait, then a third of the bot's typing speed per character, capped. A line the player did not
+// ask (CoaMind's greeting of a known player) keeps the bank's pace (the caller's rule). draw: any number.
+constexpr uint32_t ANSWER_WAIT_MIN_MS = 1200;
+constexpr uint32_t ANSWER_WAIT_MAX_MS = 1500;
+constexpr uint32_t ANSWER_TYPING_MAX_MS = 1000;
+constexpr uint64_t ASKED_WINDOW_MS = 30 * 1000;  // the player's line this recent: the answer was asked
+
+inline bool Asked(LineOrder const& o, uint64_t nowMs) { return o.lastMs && nowMs - o.lastMs < ASKED_WINDOW_MS; }
+
+inline uint32_t AnswerTypingMs(size_t length, uint32_t msPerChar, uint32_t draw)
+{
+    uint64_t const typing = uint64_t(length) * msPerChar / 3;
+    return ANSWER_WAIT_MIN_MS + draw % (ANSWER_WAIT_MAX_MS - ANSWER_WAIT_MIN_MS + 1) +
+           uint32_t(typing < ANSWER_TYPING_MAX_MS ? typing : ANSWER_TYPING_MAX_MS);
+}
+
 // The moments the code notes (CoaLive::NoteEvent).
 inline bool EventKey(std::string const& key)
 {
