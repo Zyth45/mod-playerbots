@@ -12,6 +12,13 @@ int main()
     assert(IsCommand("follow", commands) && IsCommand("  stay here please", commands) && IsCommand("q 123", commands));
     assert(!IsCommand("how are you?", commands) && !IsCommand("", commands) && !IsCommand("following you!", commands));
 
+    // A whisper to a bot of the player's own group: talk only when it can be no command.
+    assert(TalkToOwnBot("salut !", commands) && TalkToOwnBot("what is your class ?", commands));
+    assert(!TalkToOwnBot("follow", commands) && !TalkToOwnBot("q 123", commands) && !TalkToOwnBot("@tank attack", commands));
+    assert(!TalkToOwnBot("#a stay", commands) && !TalkToOwnBot("+dps", commands) && !TalkToOwnBot("-loot", commands));
+    assert(!TalkToOwnBot("u |cffffffff|hitem:2590|h[wool]|h|r", commands) && !TalkToOwnBot("  ", commands));
+    assert(!TalkToOwnBot("follow\\\\stay", commands));
+
     // Named, as a word.
     assert(Names("lyra, ça va ?", "lyra") && Names("hey lyra!", "lyra") && Names("lyra", "lyra"));
     assert(!Names("lyrandor ?", "lyra") && !Names("malyra", "lyra") && !Names("anything", ""));

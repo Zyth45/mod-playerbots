@@ -35,6 +35,22 @@ inline bool IsCommand(std::string const& lowered, std::set<std::string> const& c
     return commands.count(lowered.substr(start, end == std::string::npos ? std::string::npos : end - start)) != 0;
 }
 
+// A whisper of the player to a random bot of its own group (its master): talk for IA MIND+ only when it can be no
+// playerbots command. Not a command word ("follow", "stay", "q 123"), not a filter ("@tank attack", "#a stay",
+// "+dps"), no link ("|Hitem"), no command separator. Else the commands take it as before.
+inline bool TalkToOwnBot(std::string const& lowered, std::set<std::string> const& commands)
+{
+    size_t const start = lowered.find_first_not_of(' ');
+    if (start == std::string::npos)
+        return false;
+    char const first = lowered[start];
+    if (first == '@' || first == '#' || first == '+' || first == '-' || first == '!' || first == '.' || first == '~')
+        return false;
+    if (lowered.find('|') != std::string::npos || lowered.find('\\') != std::string::npos)
+        return false;
+    return !IsCommand(lowered, commands);
+}
+
 inline bool Letter(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80; }
 
 // "lyra, ça va ?" names Lyra; "lyrandor" does not.

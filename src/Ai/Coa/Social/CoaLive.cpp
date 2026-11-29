@@ -3191,6 +3191,32 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             if (mind && mind(from, to, msg, "forget", MindChannel::Whisper))
                 return true;
         }
+        // A talk line whispered to a random bot of the player's own group: IA MIND+ answers it by whisper. Anything
+        // that could be a playerbots command (a command word, a filter, a link) stays with the commands.
+        static std::set<std::string> const commands = ChatTriggerContext().supports();
+        if (master && master->GetGUID() == from->GetGUID() && !CoaBotMute::IsMuted(to) &&
+            CoaLiveMindRules::TalkToOwnBot(lowered, commands))
+        {
+            MindHandler mind;
+            std::shared_ptr<Bank const> current;
+            {
+                std::lock_guard<std::mutex> guard(liveLock);
+                mind = mindHandler;
+                current = bank;
+            }
+            if (mind && current)
+            {
+                std::string low;
+                std::string normalized;
+                std::string const intent = LineIntent(*current, msg, low, normalized);
+                if (CoaMind::MindIntent(intent))
+                {
+                    NoteMindLine(from, msg);
+                    if (mind(from, to, msg, intent, MindChannel::Whisper))
+                        return true;
+                }
+            }
+        }
     }
     if (!TakesWhisper(Enabled(), IsRealPlayer(from), IsRandom(to), master && master->GetGUID() == from->GetGUID()))
         return false;
