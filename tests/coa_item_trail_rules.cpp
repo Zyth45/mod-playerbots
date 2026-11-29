@@ -1,4 +1,4 @@
-// CoA 3.5: the item trail's pure rules (CoaItemTrailRules.h).
+// CoA 3.4: the item trail's pure rules (CoaItemTrailRules.h).
 #include "CoaItemTrailRules.h"
 
 #include <cassert>
@@ -26,6 +26,29 @@ int main()
            "step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows");
     assert(Text(Step::Looted, 940, 7, 0, nullptr, "Robes of Insight") ==
            "step=looted id=940 guid=7 copper=0 by=- name=Robes of Insight");
+    // A name with a quote or a backslash is kept as it is: CoaWorld::LogEvent escapes the whole text for JSON.
+    assert(Text(Step::Vendor, 1, 2, 3, nullptr, "The \"Bow\" \ of") ==
+           "step=vendor id=1 guid=2 copper=3 by=- name=The \"Bow\" \ of");
+
+    // The first wear: armed at the check before the equip (not loading, not yet bound), noted once.
+    assert(ArmsFirstWear(true, false, true));
+    assert(!ArmsFirstWear(true, true, true));    // worn before: bound
+    assert(!ArmsFirstWear(true, false, false));  // the login's check (_LoadInventory)
+    assert(!ArmsFirstWear(false, false, true));  // not followed
+    {
+        FirstWear w;
+        assert(!w.Fire(7));                      // a login, a re-equip, the factory's piece: never armed
+        w.Arm(7);
+        w.Arm(7);
+        assert(w.Size() == 1);
+        assert(w.Fire(7) && !w.Fire(7));         // once
+        for (uint64_t g = 0; g < FirstWear::Cap; ++g)
+            w.Arm(1000 + g);
+        assert(w.Size() == FirstWear::Cap);
+        w.Arm(1);                                // past the cap: the old armed guids go
+        assert(w.Size() == 1 && w.Fire(1) && !w.Fire(1000));
+    }
+
     for (Step s : {Step::Looted, Step::Equipped, Step::Listed, Step::Sold, Step::Expired, Step::Vendor,
                    Step::Disenchanted, Step::Destroyed})
         assert(std::string(StepName(s)) != "?");

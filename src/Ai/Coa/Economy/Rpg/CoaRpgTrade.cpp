@@ -9,6 +9,7 @@
 #include "CoaArtisans.h"
 #include "CoaBotAuctions.h"
 #include "CoaEconomyRules.h"
+#include "CoaItemTrail.h"
 #include "CoaMaterials.h"
 #include "CoaMissionMgr.h"
 #include "Creature.h"
@@ -125,7 +126,9 @@ namespace
             packet << vendor->GetGUID() << item->GetGUID() << uint32(item->GetCount());
             WorldPackets::Item::SellItem sell(std::move(packet));
             sell.Read();
+            CoaEconomy::ItemTrail::VendorSale trail(bot, item);
             bot->GetSession()->HandleSellItemOpcode(sell);
+            trail.Done();
         }
         return uint32(toSell.size());
     }

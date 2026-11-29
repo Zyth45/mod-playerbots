@@ -7,10 +7,12 @@
 #ifndef PLAYERBOTS_COAITEMTRAILRULES_H
 #define PLAYERBOTS_COAITEMTRAILRULES_H
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_set>
 
-// CoA 3.5 (AiPlayerbot.CoaEconomy.ItemTrail.*): what becomes of a bot's bind-on-equip epics (and rares, with
+// CoA 3.4 (AiPlayerbot.CoaEconomy.ItemTrail.*): what becomes of a bot's bind-on-equip epics (and rares, with
 // MinQuality = 3), one events.jsonl line per step, by item guid, for the dashboard: looted, equipped, listed,
 // sold at the house (to whom), expired, sold to a vendor, disenchanted, destroyed. Pure rules, no game types.
 namespace CoaItemTrailRules
@@ -49,6 +51,35 @@ inline char const* StepName(Step s)
     }
     return "?";
 }
+
+// The first wear only. The core binds a bind-on-equip piece in Player::VisualizeItem, before its equip hook runs
+// (EquipItem, QuickEquipItem), so the hook cannot tell a first wear from a login or a re-equip by the piece's bond.
+// The piece is armed instead at the check before (CanEquipItem with not_loading, the piece not yet bound) and noted at
+// the equip of the same guid, once. The login's check (_LoadInventory) is a loading one and never arms; a piece worn
+// before is bound and never arms; the factory's new piece is checked under a probe's guid (CanEquipNewItem) and never
+// arms. Armed guids that are never worn are dropped all at once past Cap, so the set stays small.
+inline bool ArmsFirstWear(bool tracked, bool soulbound, bool notLoading)
+{
+    return tracked && !soulbound && notLoading;
+}
+
+class FirstWear
+{
+public:
+    static constexpr std::size_t Cap = 4096;
+    void Arm(uint64_t guid)
+    {
+        if (armed.size() >= Cap)
+            armed.clear();
+        armed.insert(guid);
+    }
+    // True once for an armed guid, then false until it is armed again.
+    bool Fire(uint64_t guid) { return armed.erase(guid) > 0; }
+    std::size_t Size() const { return armed.size(); }
+
+private:
+    std::unordered_set<uint64_t> armed;
+};
 
 // Who bought it at the house: the house's own buyer (AHBot), a bot, a real player.
 inline char const* BuyerKind(bool houseCharacter, bool bot)

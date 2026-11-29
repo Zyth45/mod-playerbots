@@ -1440,6 +1440,28 @@
    "new_in": "3.4"
   },
   {
+   "key": "AiPlayerbot.CoaEconomy.ItemTrail.Enable",
+   "group": "economy",
+   "title": "Item trail: follow the bots' bind-on-equip epics",
+   "description": "One events.jsonl line per step of a random bot's bind-on-equip epic: looted, first worn, listed at the auction house, sold there (price, and to a player, a bot or the house), expired, sold to a vendor, disenchanted, destroyed. The dashboard shows it next to each find. Needs AiPlayerbot.CoaWorld.Events.Enable. Read again on .reload config.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.4"
+  },
+  {
+   "key": "AiPlayerbot.CoaEconomy.ItemTrail.MinQuality",
+   "group": "economy",
+   "title": "Item trail: lowest quality followed",
+   "description": "4: epics (default); 3: rares too; 5: legendaries only.",
+   "type": "int",
+   "default": 4,
+   "coa": true,
+   "min": 3,
+   "max": 5,
+   "new_in": "3.4"
+  },
+  {
    "key": "AiPlayerbot.CoaCombat.MoltenCore.Enable",
    "group": "combat",
    "title": "Molten Core fixes",
