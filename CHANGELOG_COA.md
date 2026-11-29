@@ -70,6 +70,9 @@
 - **Bots keep their green bind-on-equip pieces for the auction house**: a bag refresh no longer destroys them, the
   bots list them before the rest of their loot, and a vendor gets them only when the bags are full, last and only as
   many as needed to make room.
+- **A bot keeps the epic it just put on**: a lower-quality piece bought at the auction house replaces a worn
+  bind-on-equip rare or epic only when it is at least 15 % better; the item trail notes when a followed piece leaves
+  its slot (`unworn`).
 - **Bots no longer walk back and forth to a vendor that buys nothing**: a bot whose bags held mostly auction-house
   loot went to a vendor at each idle turn for nothing. It now goes only for what the vendor buys, waits 30 minutes
   after a stop that sold nothing, and tries a full auctioneer queue again 5 minutes later instead of at once.

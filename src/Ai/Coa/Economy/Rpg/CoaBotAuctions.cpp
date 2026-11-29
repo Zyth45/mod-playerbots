@@ -662,6 +662,22 @@ namespace
         return true;
     }
 
+    // 3.4 final 8: the worn bind-on-equip rare or epic of the candidate's slot keeps it out without a clear gain
+    // (CoaEconomyRules::BuyReplacesWorn). The score's percentage is computed for such a slot only.
+    bool KeepsWornBoe(Player* bot, ItemTemplate const* proto, Item* item)
+    {
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        uint8 const slot = botAI ? botAI->FindEquipSlot(proto, NULL_SLOT, true) : uint8(NULL_SLOT);
+        Item* worn = slot != NULL_SLOT ? bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) : nullptr;
+        ItemTemplate const* wornProto = worn ? worn->GetTemplate() : nullptr;
+        if (!wornProto || !CoaEconomyRules::WornBoeGuarded(wornProto->Bonding == BIND_WHEN_EQUIPPED, worn->IsSoulBound(),
+                                                           wornProto->Quality, proto->Quality))
+            return false;
+        bool emptySlot = false;
+        float const pct = CoaGearScore::UpgradePct(bot, proto->ItemId, item ? item->GetItemRandomPropertyId() : 0, emptySlot);
+        return !CoaEconomyRules::BuyReplacesWorn(true, pct);
+    }
+
     bool BuyOne(Player* bot, ObjectGuid auctioneer, AuctionHouseObject* house, Traits const& traits, bool remote = false)
     {
         // A thrifty bot spends down to 30 % of its share.
@@ -708,7 +724,7 @@ namespace
 
             Item* item = sAuctionMgr->GetAItem(auction->item_guid);
             float const gain = CoaGearScore::UpgradeGain(bot, proto->ItemId, item ? item->GetItemRandomPropertyId() : 0);
-            if (gain > bestGain)
+            if (gain > bestGain && !KeepsWornBoe(bot, proto, item))
             {
                 bestGain = gain;
                 best = auction;
