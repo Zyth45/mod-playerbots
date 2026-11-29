@@ -23,6 +23,25 @@ int main()
     assert(Names("lyra, ça va ?", "lyra") && Names("hey lyra!", "lyra") && Names("lyra", "lyra"));
     assert(!Names("lyrandor ?", "lyra") && !Names("malyra", "lyra") && !Names("anything", ""));
     assert(Names("salut éloïse", "éloïse"));
+    // Accents and case aside (29/11: "Ardir tu es là ?" went to another bot of the group).
+    assert(Names("ardir tu es la ?", "Ardír") && Names("ARDIR tu es bien spé tank ?", "Ardir") && Names("salut eloise", "Éloïse"));
+    assert(!Names("ardirion ?", "Ardir") && FoldName("ÀÉÎÕÜÇ àéîõüç Z") == "aeiouc aeiouc z");
+    {
+        std::vector<Member> const party = {{1, "iresera", true}, {2, "ardír", true}, {3, "treca", true}};
+        assert(PartyTarget("ardir tu es bien spé tank pourtant ?", "fallback", party, 1, 0) == 2);  // named beats the floor
+        assert(PartyTarget("ardir tu es la ?", "fallback", party, 1, 0) == 2);
+    }
+
+    // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").
+    {
+        LineOrder o;
+        o.last = 5, o.lastMs = 1000, o.ask = 5;
+        assert(!Outdated(o, 5, 2000));                       // the model answers the last line
+        o.last = 6, o.lastMs = 3000;                         // the bank took a later line
+        assert(Outdated(o, 5, 3500) && !Outdated(o, 6, 3500));
+        assert(!Outdated(o, 5, 3000 + OUTDATED_WINDOW_MS));  // a minute later: no longer an answer race
+        assert(!Outdated(o, 0, 3500));                       // not numbered: said
+    }
 
     // The one bot that answers a party line.
     std::vector<Member> const group = {{1, "lyra", true}, {2, "borin", true}, {3, "kael", false}};

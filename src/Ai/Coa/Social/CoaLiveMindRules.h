@@ -53,11 +53,34 @@ inline bool TalkToOwnBot(std::string const& lowered, std::set<std::string> const
 
 inline bool Letter(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80; }
 
-// "lyra, ça va ?" names Lyra; "lyrandor" does not.
-inline bool Names(std::string const& lowered, std::string const& lowerName)
+// Latin letters with an accent (UTF-8, either case) as the plain lower-case letter, ASCII upper case too: "Ardír",
+// "ARDIR" and "ardir" are the same name for the player typing it (29/11: "Ardir tu es là ?" went to another bot).
+inline std::string FoldName(std::string const& text)
 {
-    if (lowerName.empty())
+    // The second byte after 0xC3, from 0x80 (À) to 0xBF (ÿ).
+    static char const fold[] = "aaaaaaaceeeeiiiidnooooo*ouuuuyts" "aaaaaaaceeeeiiiidnooooo/ouuuuyty";
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        unsigned char const c = (unsigned char)text[i];
+        if (c == 0xC3 && i + 1 < text.size() && (unsigned char)text[i + 1] >= 0x80 && (unsigned char)text[i + 1] <= 0xBF)
+        {
+            out += fold[(unsigned char)text[++i] - 0x80];
+            continue;
+        }
+        out += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : char(c);
+    }
+    return out;
+}
+
+// "lyra, ça va ?" names Lyra; "lyrandor" does not. Accents and case aside (FoldName).
+inline bool Names(std::string const& line, std::string const& name)
+{
+    if (name.empty())
         return false;
+    std::string const lowered = FoldName(line);
+    std::string const lowerName = FoldName(name);
     for (size_t at = lowered.find(lowerName); at != std::string::npos; at = lowered.find(lowerName, at + 1))
     {
         size_t const after = at + lowerName.size();
@@ -291,6 +314,24 @@ inline bool ActAsked(Act act, std::string const& normalized, bool asksGroup)
 
 // The playerbots command the action types, as the player would.
 inline char const* CommandOf(Act act) { return act == Act::Follow ? "follow" : act == Act::Wait ? "stay" : ""; }
+
+// The order of a player's lines to one bot (29/11: "hey" to the model, then "you want group?" to the bank; the
+// model's "hey there" came after the bank's answer). Every line gets a number; the model's answer carries the number
+// of the line it answers. A later line the model never saw (the bank took it) makes that answer outdated: dropped,
+// within a minute (a greeting long after a talk is no answer to it).
+constexpr uint64_t OUTDATED_WINDOW_MS = 60 * 1000;
+
+struct LineOrder
+{
+    uint64_t last = 0;    // the number of the player's last line to the bot
+    uint64_t lastMs = 0;  // when
+    uint64_t ask = 0;     // the number of the last line the model took
+};
+
+inline bool Outdated(LineOrder const& o, uint64_t answered, uint64_t nowMs)
+{
+    return answered && o.last > answered && nowMs - o.lastMs < OUTDATED_WINDOW_MS;
+}
 
 // The moments the code notes (CoaLive::NoteEvent).
 inline bool EventKey(std::string const& key)
