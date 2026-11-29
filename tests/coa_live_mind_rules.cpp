@@ -73,6 +73,32 @@ int main()
     assert(!ActAllowed(Act::None, true, true, true));
     assert(std::string(CommandOf(Act::Follow)) == "follow" && std::string(CommandOf(Act::Wait)) == "stay");
 
+    // Follow and wait only when the player's line asks it (29/11: "what's your class?" made the bot stay).
+    auto n = [](char const* s) {
+        std::string out = " ";
+        for (char const* c = s; *c; ++c)
+        {
+            unsigned char const u = (unsigned char)*c;
+            if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || u >= 0x80)
+                out += *c;
+            else if (out.back() != ' ')
+                out += ' ';
+        }
+        if (out.back() != ' ')
+            out += ' ';
+        return out;
+    };
+    assert(!ActAsked(Act::Wait, n("yaesha bot , what's your class?"), false) &&
+           !ActAsked(Act::Follow, n("yaesha bot , what's your class?"), false));
+    assert(ActAsked(Act::Wait, n("attends-moi 2 min"), false) && ActAsked(Act::Wait, n("wait here"), false) &&
+           ActAsked(Act::Wait, n("bouge pas"), false));
+    assert(ActAsked(Act::Follow, n("suis-moi"), false) && ActAsked(Act::Follow, n("follow me"), false) &&
+           ActAsked(Act::Follow, n("on y va ?"), false));
+    assert(!ActAsked(Act::Follow, n("je suis mage"), false) && !ActAsked(Act::Follow, n("tu viens d'où ?"), false) &&
+           !ActAsked(Act::Follow, n("where do you come from?"), false) && !ActAsked(Act::Wait, n(""), false));
+    assert(ActAsked(Act::Invite, n("anything"), true) && !ActAsked(Act::Invite, n("on groupe ?"), false) &&
+           !ActAsked(Act::None, n("wait"), true));
+
     assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));
     return 0;
 }

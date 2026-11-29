@@ -230,6 +230,49 @@ inline bool ActAllowed(Act act, bool actionsOn, bool freeToGroup, bool sameGroup
     }
 }
 
+// Follow and wait move a bot of the player's group: only when the player's line asks it, whatever the model says
+// ("Yaesha, what's your class?" got "wait", and the bot stayed: the Pilote's test, 29/11). normalized: the line as
+// CoaLiveRules::NormalizeWhisper makes it (lower case, words between spaces).
+inline bool HasAny(std::string const& normalized, std::vector<char const*> const& words)
+{
+    for (char const* w : words)
+        if (normalized.find(w) != std::string::npos)
+            return true;
+    return false;
+}
+
+inline bool AsksFollow(std::string const& normalized)
+{
+    static std::vector<char const*> const words = {
+        // Never " suis " ("je suis mage") nor " viens " / " come " alone ("tu viens d'où ?", "where do you come from").
+        " follow ", " suis moi ", " suis nous ", " suivez moi ", " viens avec ", " viens ici ", " viens là ",
+        " venez ", " come with ", " come here ", " come on ", " on y va ", " let s go ", " lets go ", " with me ",
+        " avec moi ", " on bouge "};
+    return HasAny(normalized, words);
+}
+
+inline bool AsksWait(std::string const& normalized)
+{
+    static std::vector<char const*> const words = {
+        " wait ", " stay ", " hold ", " stop ", " attends ", " attend ", " attendez ", " reste ", " restez ",
+        " bouge pas ", " bougez pas ", " ne bouge ", " pause ", " pas bouger ", " un instant ", " une seconde ",
+        " sec ", " brb "};
+    return HasAny(normalized, words);
+}
+
+// The player's last line to the bot asks what the model proposes. asksGroup: CoaLiveRules::AsksGroup of that line
+// (a request form, never the bank's broad "group" words), on top of FreeToGroup and CoaMind's "group" intent.
+inline bool ActAsked(Act act, std::string const& normalized, bool asksGroup)
+{
+    if (act == Act::Follow)
+        return AsksFollow(normalized);
+    if (act == Act::Wait)
+        return AsksWait(normalized);
+    if (act == Act::Invite)
+        return asksGroup;
+    return false;
+}
+
 // The playerbots command the action types, as the player would.
 inline char const* CommandOf(Act act) { return act == Act::Follow ? "follow" : act == Act::Wait ? "stay" : ""; }
 

@@ -470,6 +470,27 @@ void SendCod(Player* bot, Player* to, Item* item, uint32 price)
 
 std::unordered_map<std::string, WhisperHandler> whisperHandlers;  // other sessions' intents (under liveLock)
 MindHandler mindHandler;      // IA MIND+ (CoaMind.cpp, AiPlayerbot.CoaMind.Enable), under liveLock
+// The last line each real player handed to IA MIND+ (NormalizeWhisper), by player GUID, under liveLock: MindAct moves
+// a bot (follow, wait) only when that line asks it.
+std::unordered_map<uint64, std::string> mindLastLine;
+
+void NoteMindLine(Player* player, std::string const& msg)
+{
+    std::string lowered = msg;
+    std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    std::string normalized = NormalizeWhisper(lowered);
+    std::lock_guard<std::mutex> guard(liveLock);
+    if (mindLastLine.size() > CoaLiveMindRules::TABLE_MAX)
+        mindLastLine.clear();
+    mindLastLine[player->GetGUID().GetRawValue()] = std::move(normalized);
+}
+
+std::string MindLastLine(Player* player)
+{
+    std::lock_guard<std::mutex> guard(liveLock);
+    auto it = mindLastLine.find(player->GetGUID().GetRawValue());
+    return it == mindLastLine.end() ? std::string() : it->second;
+}
 MindEventSink mindEventSink;  // IA MIND+: the moments noted by the code, under liveLock
 std::atomic<std::thread::id> worldThread{};  // CoA Live's update thread, set at its first update
 CoaLiveMindRules::Floor mindFloor;  // IA MIND+: the bot that has the floor with each player, under liveLock
@@ -3277,6 +3298,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             std::lock_guard<std::mutex> guard(liveLock);
             mind = mindHandler;
         }
+        if (mind)
+            NoteMindLine(from, msg);
         if (mind && !CoaBotMute::IsMuted(to) && mind(from, to, msg, intent, MindChannel::Whisper))
             return true;
     }
@@ -3520,7 +3543,10 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
     bool const sameGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
     bool const free = FreeToGroup(bot->GetGroup(), player->GetGroup(), bot->GetMap()->Instanceable(), bot->IsInCombat(),
                                   bot->GetLevel(), player->GetLevel());
-    if (!ActAllowed(act, sPlayerbotAIConfig.coaMindActions, free, sameGroup))
+    // Never an action the player's own last line does not ask (29/11: "what's your class?" made a bot stay).
+    std::string const asked = MindLastLine(player);
+    if (!ActAllowed(act, sPlayerbotAIConfig.coaMindActions, free, sameGroup) ||
+        !ActAsked(act, asked, AsksGroup(asked)))
         return false;
     if (act == Act::Invite)
     {
@@ -3608,6 +3634,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
             paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds);
         }
         bot = ObjectAccessor::FindPlayer(ObjectGuid(target));
+        NoteMindLine(player, msg);
         // Too soon after the last answer: no answer, but the line enters the bot's talk ("note"), for the next answers
         // and the memory ("call me Alex" lost in a group, 29/11).
         if (!paced)
@@ -3626,6 +3653,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         return false;
     if (sayGroup)
         return OnWhisper(player, bot, msg);
+    NoteMindLine(player, msg);
     return mind(player, bot, msg, intent, MindChannel::Say);
 }
 
