@@ -123,6 +123,7 @@ struct Logged
 struct Stats
 {
     uint64 answers = 0, timeout = 0, http = 0, filter = 0, queue = 0, forgets = 0;
+    std::map<std::string, uint64> filters;  // the refusals by reason (Clean's, "length", "abrev"): counts, never texts
     std::deque<uint32> ms;
 };
 
@@ -728,7 +729,12 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     {
         r = Clean(Content(d.body));
         if (!r.ok)
+        {
             why = "filter";
+            // A JSON cut short: the answer ran out of NumPredict, not a broken model.
+            if (r.reason == "json" && d.body.find("\"done_reason\":\"length\"") != std::string::npos)
+                r.reason = "length";
+        }
     }
     if (why.empty())
     {
@@ -740,6 +746,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 if (!it->player)
                     prev = it->text;
         r.say = Rarer(r.say, prev);
+        if (r.say.empty())
+            why = "filter", r.reason = "abrev";  // nothing left but abbreviations (counted as a queue refusal before)
     }
     bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
     if (!said)
@@ -757,7 +765,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             else if (why == "http")
                 ++stats.http, lastError = d.error.empty() ? "http " + std::to_string(d.status) : d.error;
             else if (why == "filter")
-                ++stats.filter;
+                ++stats.filter, ++stats.filters[r.reason];
             else
                 ++stats.queue;
         }
@@ -963,6 +971,14 @@ bool MindWatched()
     return Watched(text, "mind", fileEpoch, Now());
 }
 
+std::string CountsJson(std::map<std::string, uint64> const& m)
+{
+    std::string s = "{";
+    for (auto const& [k, v] : m)
+        s += (s.size() > 1 ? "," : "") + Quote(k) + ":" + std::to_string(v);
+    return s + "}";
+}
+
 std::string StatusJson()
 {
     std::lock_guard<std::mutex> guard(stateLock);
@@ -975,7 +991,8 @@ std::string StatusJson()
                     ",\"queued\":" + std::to_string(asks.size()) + ",\"refused\":" + std::to_string(queue->Refused()) +
                     ",\"answers\":" + std::to_string(stats.answers) + ",\"fallback\":{\"timeout\":" +
                     std::to_string(stats.timeout) + ",\"http\":" + std::to_string(stats.http) +
-                    ",\"filter\":" + std::to_string(stats.filter) + ",\"queue\":" + std::to_string(stats.queue) +
+                    ",\"filter\":" + std::to_string(stats.filter) + ",\"filters\":" + CountsJson(stats.filters) +
+                    ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
                     ",\"memories\":" + std::to_string(memories.size()) + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";
