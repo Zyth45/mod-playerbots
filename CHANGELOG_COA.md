@@ -22,9 +22,12 @@
   you, and a bot of your group follows or waits. "Forget me" works with any random bot, of your group too. It remembers
   moments you lived together, with no model call: a dungeon done together, a resurrection, a duel, an order delivered.
   Addon messages (SquidBots Lite, DBM...) are never heard as your lines.
-  A bot answers in the language of your line, even on an English client. Ask a bot to group and it says why
-  when it cannot, or asks you to invite it when you are already in a group. A bot no longer cuts a talk short while
-  IA MIND+ answers you, nor when you ask for something.
+  The usual lines, without the model too, come in the language of your line, even on an English client. Ask a bot
+  to group and it says why when it cannot, or asks you to invite it when you are already in a group. A question
+  about a bot's guild ("your guild is cool?") is a talk, not a recruiting offer. A bot no longer cuts a talk short
+  while IA MIND+ answers you, nor when you ask for something, and never greets you aloud while you whisper to it.
+  An answer still being typed is dropped when you say more. French lines such as "je n'ai..." are no longer
+  refused by mistake.
   Settings `AiPlayerbot.CoaMind.Group`, `.Hold`, `.Actions` and `.Events`, all on when IA MIND+ is on, plus
   `.FloorSeconds`, `.HoldSeconds` and `.PartyPaceSeconds`.
 - **Killing a High-Risk bot pays a small reward**: a player who kills an enemy bot that is in High-Risk, in the open
