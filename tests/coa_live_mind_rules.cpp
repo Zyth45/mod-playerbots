@@ -168,6 +168,34 @@ int main()
     assert(ActAsked(Act::Invite, n("anything"), true) && !ActAsked(Act::Invite, n("on groupe ?"), false) &&
            !ActAsked(Act::None, n("wait"), true));
 
+    // A clear order to a bot of the group is the code's (29/11, EXE final 5: "Wadron Bot suis-moi" got "je suis déjà
+    // avec toi" and no Following, after "attends-moi ici").
+    assert(OrderOf(n("wadron bot suis-moi"), false) == Act::Follow && OrderOf(n("wadron bot attends-moi ici"), false) == Act::Wait);
+    assert(OrderOf(n("follow me"), false) == Act::Follow && OrderOf(n("stay here"), false) == Act::Wait &&
+           OrderOf(n("reste là"), false) == Act::Wait && OrderOf(n("bouge pas"), false) == Act::Wait);
+    assert(OrderOf(n("tu me suis ?"), true) == Act::None && OrderOf(n("wadron bot suis-moi"), true) == Act::None);
+    assert(OrderOf(n("je suis mage"), false) == Act::None && OrderOf(n("wadron tu va bien"), false) == Act::None &&
+           OrderOf(n("d'accord et vous voulez faire une donjon"), false) == Act::None &&
+           OrderOf(n("suis-moi puis attends ici"), false) == Act::None);
+
+    // The user's party of 29/11 (EXE final 5): Wadron Bot and Nobumos Bot dps, Relari Bot heal.
+    {
+        std::vector<Member> const p5 = {{10, "wadron bot", true, ROLE_NONE}, {11, "nobumos bot", true, ROLE_NONE},
+                                        {12, "relari bot", true, ROLE_HEAL}};
+        assert(PartyTarget("nobumos tu est quel race ?", "fallback", p5, 10, 0) == 11);
+        assert(PartyTarget("wadron tu as faim ?", "fallback", p5, 12, 0) == 10);
+        assert(PartyTarget("wardon tu va bien ?", "howru", p5, 12, 0) == 12);  // a typo names nobody: the floor
+        assert(PartyTarget("un", "fallback", p5, 10, 0) == 10 && PartyTarget("deux", "fallback", p5, 10, 0) == 10);
+        // A: "Wadron tu va bien ?" answered, then "Nobumos tu est quel race ?" names its bot: answered in the pace.
+        Pace a;
+        assert(a.Take(1, 1000, 10, 10, true) && a.Take(1, 4000, 10, 11, true));
+        assert(!a.Take(1, 5000, 10, 12, false));  // a line to the group drawn to another bot: the pace
+        // C: "un", "deux", "Wadron tu as faim ?" to the floor's bot: all passed, CoaMind answers the last one.
+        Pace c5;
+        assert(c5.Take(2, 1000, 10, 10, false) && c5.Take(2, 1800, 10, 10, false) && c5.Take(2, 2600, 10, 10, true));
+        assert(!c5.Take(2, 3000, 10, 11, false) && c5.Take(2, 12600, 10, 11, false));
+    }
+
     assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));
     return 0;
 }

@@ -111,6 +111,7 @@ using namespace CoaLive;
 namespace CoaLive
 {
 bool HearMindLine(Player* player, std::string const& msg, Group* group);
+bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool question);
 void GreetPassings();
 void GiveMindEvents();
 }  // namespace CoaLive
@@ -3309,6 +3310,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
                 std::string low;
                 std::string normalized;
                 std::string const intent = LineIntent(*current, msg, low, normalized);
+                // "suis-moi" whispered: the bot does it, whatever the model says next.
+                DoOrder(to, from, normalized, low.find('?') != std::string::npos);
                 if (CoaMind::MindIntent(intent))
                 {
                     NoteMindLine(from, msg);
@@ -3713,6 +3716,36 @@ bool DropMindLine(Player* bot, Player* to)
     return dropped;
 }
 
+// The orders the code did (DoOrder), by bot and player, under liveLock.
+struct OrderDone
+{
+    CoaLiveMindRules::Act act = CoaLiveMindRules::Act::None;
+    uint64 ms = 0;
+};
+std::unordered_map<uint64, OrderDone> ordersDone;
+
+// A clear order of the player to a bot of its group (CoaLiveMindRules::OrderOf): done now, as if typed, whatever the
+// model says next. False: no order, or not the player's group.
+bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool question)
+{
+    using namespace CoaLiveMindRules;
+    Act const act = OrderOf(normalized, question);
+    if (act == Act::None || !sPlayerbotAIConfig.coaMindActions || !bot->GetGroup() ||
+        bot->GetGroup() != player->GetGroup())
+        return false;
+    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+    if (!botAI)
+        return false;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        if (ordersDone.size() > TABLE_MAX)
+            ordersDone.clear();
+        ordersDone[OrderKey(bot, player)] = {act, uint64(GameTime::GetGameTimeMS().count())};
+    }
+    botAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
+    return true;
+}
+
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel /*ch*/)
 {
     using namespace CoaLiveMindRules;
@@ -3742,12 +3775,35 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
         liveQueue.push_back(std::move(p));
         return true;
     }
+    {
+        // The code already did this order (DoOrder): not twice.
+        std::lock_guard<std::mutex> guard(liveLock);
+        auto it = ordersDone.find(OrderKey(bot, player));
+        if (it != ordersDone.end() && it->second.act == act &&
+            uint64(GameTime::GetGameTimeMS().count()) - it->second.ms < ORDER_DONE_MS)
+            return true;
+    }
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
         return false;
     // As if the player typed it: the command checks the player's rights on this bot.
     botAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
     return true;
+}
+
+// The model did not take a party line or a /say it was asked (its model still loading, Ollama down, the end of a
+// long talk): the bank answers it there, as CoaMind wants (29/11: "tu connais un bon coin pour pêcher ?" in /say got
+// no answer, the same line again got one). The line's own language.
+bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string const& normalized, MindChannel ch)
+{
+    if (!bot || !to || intent == "note")
+        return false;
+    ReactOptions opt;
+    opt.force = true;
+    opt.sayParty = ch == MindChannel::Party;
+    opt.sayNear = ch == MindChannel::Say;
+    opt.locale = LocaleOfLine(normalized);
+    return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }
 
 // A party line or a /say of a real player (AiPlayerbot.CoaMind.Group): one bot answers it with the model, the one
@@ -3812,12 +3868,24 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role);
         if (!target)
             return false;
+        // The line names its bot or asks its role: it is answered within the pace.
+        bool named = false;
+        bool directed = false;
+        for (Member const& m : members)
+            if (m.guid == target)
+            {
+                named = Names(lowered, m.lowerName);
+                directed = named || (role != ROLE_NONE && m.role == role);
+            }
         bool paced;
         {
             std::lock_guard<std::mutex> guard(liveLock);
-            paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds);
+            paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds, target, directed);
         }
         bot = ObjectAccessor::FindPlayer(ObjectGuid(target));
+        // "Wadron Bot suis-moi": the bot named does it, whatever the model says next.
+        if (bot && named)
+            DoOrder(bot, player, normalized, lowered.find('?') != std::string::npos);
         NoteMindLine(player, msg);
         // Too soon after the last answer: no answer, but the line enters the bot's talk ("note"), for the next answers
         // and the memory ("call me Alex" lost in a group, 29/11).
@@ -3830,7 +3898,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         if (!bot)
             return false;
         NoteLineTo(bot, player);
-        return AskMind(mind, player, bot, msg, intent, MindChannel::Party);
+        return AskMind(mind, player, bot, msg, intent, MindChannel::Party) ||
+               BankTalk(bot, player, intent, normalized, MindChannel::Party);
     }
 
     // /say: the random bot the player targets, near enough to hear it.
@@ -3842,7 +3911,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         return OnWhisper(player, bot, msg);
     NoteMindLine(player, msg);
     NoteLineTo(bot, player);
-    return AskMind(mind, player, bot, msg, intent, MindChannel::Say);
+    return AskMind(mind, player, bot, msg, intent, MindChannel::Say) ||
+           BankTalk(bot, player, intent, normalized, MindChannel::Say);
 }
 
 // The moments noted since the last update, to CoaMind's sink (world thread, no CoA Live lock held).
