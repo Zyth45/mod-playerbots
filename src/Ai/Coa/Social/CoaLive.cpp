@@ -2008,6 +2008,17 @@ std::vector<Player*> BotsNear(Player* player, float range, bool notFighting)
     return bots;
 }
 
+// Another real player than `player` within `range` yards (a /say between players, not to the bots).
+bool RealPlayerNear(Player* player, float range)
+{
+    std::shared_lock<std::shared_mutex> playersLock(*HashMapHolder<Player>::GetLock());
+    for (auto const& [guid, other] : ObjectAccessor::GetPlayers())
+        if (other && other != player && other->IsInWorld() && other->GetMap() == player->GetMap() &&
+            IsRealPlayer(other) && other->IsWithinDist(player, range))
+            return true;
+    return false;
+}
+
 // `count` of `bots` (the first ones when `inOrder`, else drawn) say `situation` about `subject`, 3 to 6 s on, then 3 to
 // 10 s apart, with the options of `base`.
 uint32 BotsReply(std::vector<Player*> bots, char const* situation, Player* subject, std::string const& scope,
@@ -3907,10 +3918,53 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
     }
 
     // /say: the random bot the player targets, near enough to hear it.
+    auto hears = [player](Player* b) {
+        return b && IsRandom(b) && b->IsInWorld() && b->IsAlive() && !b->IsInCombat() &&
+               b->GetMapId() == player->GetMapId() && b->IsWithinDist(player, SAY_RANGE) && !CoaBotMute::IsMuted(b);
+    };
     bot = ObjectAccessor::FindPlayer(player->GetTarget());
-    if (!bot || !IsRandom(bot) || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() ||
-        bot->GetMapId() != player->GetMapId() || !bot->IsWithinDist(player, SAY_RANGE) || CoaBotMute::IsMuted(bot))
-        return false;
+    if (!hears(bot))
+    {
+        // No bot targeted (29/11: "c'est qui le plus beau ?" in /say got nothing twice): ONE random bot of the
+        // player's faction within SAY_RANGE, alive and out of combat, answers: the one the line names, else the one
+        // that holds the floor, else the nearest. With another real player within SAY_RANGE, only a named bot or the
+        // floor holder: two players talking get no bot at each line. And the party's pace.
+        bot = nullptr;
+        uint64 holder = 0;
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            holder = mindFloor.Holder(playerKey, nowMs);
+        }
+        std::vector<Player*> hearing;
+        for (Player* b : BotsNear(player, SAY_RANGE, true))
+            if (hears(b) && b->GetTeamId() == player->GetTeamId())
+                hearing.push_back(b);
+        Player* nearest = nullptr;
+        for (Player* b : hearing)
+        {
+            if (Names(lowered, b->GetName()))
+            {
+                bot = b;
+                break;
+            }
+            if (b->GetGUID().GetRawValue() == holder)
+                bot = b;
+            if (!nearest || player->GetExactDistSq(b) < player->GetExactDistSq(nearest))
+                nearest = b;
+        }
+        if (!bot && nearest && !RealPlayerNear(player, SAY_RANGE))
+            bot = nearest;
+        if (!bot)
+            return false;
+        bool paced;
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            paced = mindPace.Take(playerKey, nowMs, sPlayerbotAIConfig.coaMindPartyPaceSeconds,
+                                  bot->GetGUID().GetRawValue());
+        }
+        if (!paced)
+            return false;
+    }
     if (sayGroup)
         return OnWhisper(player, bot, msg);
     NoteMindLine(player, msg);

@@ -445,6 +445,8 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     s.race = RaceName(bot->getRace(), loc);
     s.cls = ClassName(bot->getClass(), loc);
     s.level = bot->GetLevel();
+    if (PlayerbotAI* ai = GET_PLAYERBOT_AI(bot))
+        s.ilvl = ai->GetEquipGearScore(bot);
     if (Guild* guild = bot->GetGuildId() ? sGuildMgr->GetGuildById(bot->GetGuildId()) : nullptr)
         s.guild = guild->GetName();
     s.zone = AreaName(bot->GetZoneId(), loc);
