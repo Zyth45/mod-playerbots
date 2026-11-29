@@ -235,6 +235,14 @@ int main()
                   togetherFr.find("En ce moment tu suis Tester.") != std::string::npos &&
                   togetherFr.find("Libre pour grouper") == std::string::npos,
               "together in the sheet", togetherEn + "\n" + togetherFr);
+        // The real item level, when known (29/11: "about 450" from a level 34 bot)
+        s.ilvl = 31;
+        std::string const gearEn = SheetText(s, false);
+        std::string const gearFr = SheetText(s, true);
+        Check(none.find("ilvl") == std::string::npos &&
+                  gearEn.find("Average item level of your gear (ilvl): 31; never give another number.") != std::string::npos &&
+                  gearFr.find("(ilvl) : 31 ; ne donne jamais un autre chiffre.") != std::string::npos,
+              "item level in the sheet", gearEn);
     }
 
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)

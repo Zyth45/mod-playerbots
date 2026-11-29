@@ -529,6 +529,9 @@ struct Sheet
     // In the player's group: "follow" (the bot follows) or "stay" (it waits where it is), from its strategies; empty:
     // unknown. 29/11: "suis-moi" after "attends-moi ici" got "je suis déjà avec toi".
     std::string move;
+    // The real average item level of the bot's gear (PlayerbotAI::GetEquipGearScore); 0: not said. 29/11: a level 34
+    // bot said "about 450", the sheet gave no number.
+    uint32_t ilvl = 0;
 };
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -566,6 +569,11 @@ inline std::string SheetText(Sheet const& b, bool fr)
             who.push_back(*x);
     L.push_back(std::string(fr ? "Ta fiche : " : "Your sheet: ") + b.name + ", " + Join(who, " ") + ", " +
                 (fr ? "niveau " : "level ") + std::to_string(b.level) + ".");
+    if (b.ilvl)
+        L.push_back(std::string(fr ? "Niveau d'objet moyen de ton \xc3\xa9quipement (ilvl) : "
+                                   : "Average item level of your gear (ilvl): ") +
+                    std::to_string(b.ilvl) +
+                    (fr ? " ; ne donne jamais un autre chiffre." : "; never give another number."));
     if (!b.guild.empty())
         L.push_back(std::string(fr ? "Guilde : " : "Guild: ") + b.guild + ".");
     L.push_back(std::string(fr ? "Tu es \xc3\xa0 : " : "You are in: ") + b.zone + (b.subzone.empty() ? "" : ", " + b.subzone) + ".");
