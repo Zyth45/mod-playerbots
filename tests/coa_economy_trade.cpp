@@ -19,7 +19,7 @@ int main()
     assert(!SellsAtVendor(false, true, true, 94));
     assert(SellsAtVendor(false, true, true, 95));
     assert(!SellsAtVendor(false, false, false, 100));
-    // 3.5: full bags never send a rare or epic piece of auction loot to the vendor while bots use the house.
+    // 3.4: full bags never send a rare or epic piece of auction loot to the vendor while bots use the house.
     assert(SellsAtVendor(false, true, true, 95, 2));   // a green: still
     assert(!SellsAtVendor(false, true, true, 99, 3));  // a rare: listed instead
     assert(!SellsAtVendor(false, true, true, 100, 4)); // an epic
@@ -31,8 +31,12 @@ int main()
     assert(!ProtectedBoe(true, true, 4));                   // worn once, bound: a vendor good
     assert(!ProtectedBoe(false, false, 4));                 // bound when picked up: disenchanted or sold
     assert(!ProtectedBoe(true, false, 6) && !ProtectedBoe(true, false, 7));  // collection, heirloom
-    assert(!SellsAtVendor(false, true, false, 100, 4, true));  // without BotAuctions, bags full: still kept
+    assert(!SellsAtVendor(false, true, true, 100, 4, true));   // bots use the house: never, bags full or not
     assert(!SellsAtVendor(true, false, true, 100, 4, true));   // whatever its usage
+    assert(SellsAtVendor(false, true, false, 70, 4, true));    // without BotAuctions the vendor is its only way out
+    // The listing turn: protected pieces first, 4 on top of the places; the rest within the places.
+    assert(TakesListingPlace(true, 0, 2, 2) && TakesListingPlace(true, 3, 2, 2) && !TakesListingPlace(true, 4, 0, 2));
+    assert(TakesListingPlace(false, 4, 1, 2) && !TakesListingPlace(false, 0, 2, 2));
     assert(SellsAtVendor(false, true, false, 100, 4, false));
 
     // What a bot may list: no ammunition (Doomshot, quivers), no vendor good, no later expansion item
