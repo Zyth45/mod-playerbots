@@ -125,6 +125,15 @@ int main()
               LineLanguage("Alex") == -1,
           "line language", "");
 
+    // A lone sign never goes to the model; the same answer twice is refused (29/11)
+    Check(!HasLetter("?") && !HasLetter(" . ") && HasLetter("ok?") && HasLetter("\xc3\xa7a") &&
+              Repeats("investigating echo ridge is kinda boring on my own, ya know?",
+                      {"lol", "investigating echo ridge is kinda boring on my own, ya know?"}) &&
+              Repeats("echo ridge is kinda boring on my own", {"investigating echo ridge is kinda boring on my own, ya know?"}) &&
+              !Repeats("sure, lead the way", {"investigating echo ridge is kinda boring on my own, ya know?"}) &&
+              Repeats("lol", {"lol"}) && !Repeats("ty", {"lol"}),
+          "lone sign, repeats", "");
+
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
     Check(KeepEmote("wave", 0, 3, true) && !KeepEmote("wave", 2, 3, true) && KeepEmote("laugh", 2, 3, true) &&
               !KeepEmote("laugh", 2, 2, true) && !KeepEmote("shrug", 0, 3, true) && !KeepEmote("smile", 0, 3, true) &&

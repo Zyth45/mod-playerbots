@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -901,6 +902,55 @@ inline int LineLanguage(std::string const& line)
     if (e > f)
         return 0;
     return -1;
+}
+
+// A line with no letter nor digit ("?", ".", "..."): never sent to the model (29/11: it answered a lone "?").
+inline bool HasLetter(std::string const& line)
+{
+    for (char ch : line)
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c >= 0x80)
+            return true;
+    }
+    return false;
+}
+
+inline std::set<std::string> WordSet(std::string const& s)
+{
+    std::set<std::string> out;
+    std::string w;
+    for (char ch : s + " ")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80)
+            w += ch;
+        else if (c >= 'A' && c <= 'Z')
+            w += char(c - 'A' + 'a');
+        else if (!w.empty())
+            out.insert(w), w.clear();
+    }
+    return out;
+}
+
+// The model says again what it already said in this talk (29/11: the same sentence twice in a row): six words in ten
+// shared with one of its last answers, or the same short line.
+inline bool Repeats(std::string const& say, std::vector<std::string> const& before)
+{
+    std::set<std::string> const a = WordSet(say);
+    for (std::string const& prev : before)
+    {
+        std::set<std::string> const b = WordSet(prev);
+        if (a.empty() || b.empty())
+            continue;
+        size_t common = 0;
+        for (std::string const& w : a)
+            common += b.count(w);
+        size_t const all = a.size() + b.size() - common;
+        if ((a.size() < 3 && a == b) || (a.size() >= 3 && common * 10 >= all * 6))
+            return true;
+    }
+    return false;
 }
 
 // The model's emote, now and then and tied to the sense (the user, 29/11: "de temps a autre une emote c'est sympa

@@ -103,6 +103,7 @@ struct Ask
     CoaLive::MindChannel ch = CoaLive::MindChannel::Whisper;  // the line's channel: the answer goes back on it
     bool free = false, sameGroup = false;  // the sheet at the time of the line, for AllowedAction
     std::string source;                    // a condense: what its facts may rest on (MemorySource)
+    uint32 heard = 0;                      // a chat: the talk's count of player lines when it was asked (a burst)
 };
 
 struct Talk
@@ -110,6 +111,8 @@ struct Talk
     std::vector<Turn> history;
     uint32 answers = 0;  // the model's answers in this conversation (AiPlayerbot.CoaMind.MaxTurns)
     uint32 sinceEmote = 3;  // the answers said since the last emote (KeepEmote: one in four at most)
+    uint32 heard = 0;       // the player's lines heard (NoteHeard): newer than a chat's own, its answer is stale
+    std::string lastIntent;  // the intent of the player's last line, asked again after a burst
     uint64 lastMs = 0;
     bool fr = false;
     std::string botName, playerName;
@@ -613,6 +616,7 @@ void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& l
     talk.history.push_back({true, line});
     if (talk.history.size() > HISTORY)
         talk.history.erase(talk.history.begin(), talk.history.end() - HISTORY);
+    ++talk.heard;
     talk.lastMs = NowMs();
     talk.fr = fr;
     talk.botName = to->GetName();
@@ -665,7 +669,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             NoteHeard(pair, from, to, line, fr);
         return false;
     }
-    if (c.model.empty() || !MindIntent(intent))
+    if (c.model.empty() || !MindIntent(intent) || !HasLetter(line))
         return false;
     {
         // Ollama down (the last check or call): the bank answers at once, no deadline to wait (matrix case b).
@@ -692,6 +696,20 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             return false;
         }
     }
+    {
+        // A burst: the model is still on an earlier line of this player. One answer, to the last line: this one joins
+        // the talk, and the answer in flight, now stale, is asked again with it (OnChat). No bank answer meanwhile.
+        std::lock_guard<std::mutex> guard(stateLock);
+        bool busy = false;
+        for (auto const& [token, a] : asks)
+            busy = busy || (a.kind == Kind::Chat && a.pair == pair);
+        if (busy)
+        {
+            NoteHeardLocked(pair, from, to, line, fr);
+            talks[pair].lastIntent = intent;
+            return true;
+        }
+    }
 
     Memory mem;
     std::vector<Turn> history;
@@ -710,10 +728,15 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     }
     Sheet const sheet = SheetOf(to, from, fr);
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
-    bool const queued = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch) != 0;
-    // Queued or not (full queue, a reply already in flight: the bank answers now), the line enters the talk.
-    NoteHeard(pair, from, to, line, fr);
-    return queued;
+    uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
+    // Queued or not (full queue: the bank answers now), the line enters the talk.
+    std::lock_guard<std::mutex> guard(stateLock);
+    NoteHeardLocked(pair, from, to, line, fr);
+    Talk& talk = talks[pair];
+    talk.lastIntent = intent;
+    if (auto a = asks.find(token); token && a != asks.end())
+        a->second.heard = talk.heard;
+    return token != 0;
 }
 
 // ---------------------------------------------------------------- the answers (world thread, each update)
@@ -774,11 +797,25 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 r.reason = "length";
         }
     }
+    std::string again, againIntent;
     if (why.empty())
     {
         std::lock_guard<std::mutex> guard(stateLock);
         std::string prev;
         auto t = talks.find(ask.pair);
+        // Stale: the player said more since this line was asked (a burst). Its last line is asked again, alone.
+        if (ask.kind == Kind::Chat && t != talks.end() && t->second.heard > ask.heard)
+            for (auto it = t->second.history.rbegin(); it != t->second.history.rend(); ++it)
+                if (it->player)
+                {
+                    again = it->text;
+                    againIntent = t->second.lastIntent;
+                    t->second.history.erase(std::next(it).base());
+                    --t->second.heard;
+                    break;
+                }
+        if (!again.empty())
+            why = "stale";
         if (t != talks.end())
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
@@ -789,8 +826,21 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                                             : KeepEmote(r.emote, 0, 3, inSight);
         if (!emote)
             r.emote.clear();
-        if (r.say.empty())
+        if (why.empty() && r.say.empty())
             why = "filter", r.reason = "abrev";  // nothing left but abbreviations (counted as a queue refusal before)
+        std::vector<std::string> said;
+        if (t != talks.end())
+            for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && said.size() < 3; ++it)
+                if (!it->player)
+                    said.push_back(it->text);
+        if (why.empty() && Repeats(r.say, said))
+            why = "filter", r.reason = "repete";
+    }
+    if (why == "stale")
+    {
+        if (!OnMindLine(player, bot, again, againIntent, ask.ch))
+            CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
+        return;
     }
     bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
     if (!said)
