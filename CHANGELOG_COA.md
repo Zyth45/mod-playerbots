@@ -54,6 +54,8 @@
   by a bag refresh: the house lists it first, where it sells for far more. Bound-when-picked-up pieces are unchanged (disenchanted by an
   enchanter, else sold). And a bot listing from afar no longer lets two cheap pieces at the front of its bags keep a
   better one out of the house.
+- **Enchanter fee default**: a server whose config lacked `AiPlayerbot.CoaEconomy.EnchantOrders.MinFeePerLevel`
+  still used 50 copper per level; the built-in default now matches the shipped config, 80.
 
 ## v2.9.4 (6 November 2026)
 
