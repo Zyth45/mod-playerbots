@@ -576,11 +576,18 @@ inline std::string SheetText(Sheet const& b, bool fr)
             L.push_back(std::string(fr ? "Dans ton groupe, tank : " : "In your group, tank: ") +
                         RoleNames(b.tanks, b.name, fr) + (fr ? " ; soigneur : " : "; healer: ") +
                         RoleNames(b.heals, b.name, fr) + ".");
-        L.push_back(fr ? "Ton r\xc3\xb4le est fixe : ne pr\xc3\xa9tends jamais en avoir un autre, ne promets jamais de "
-                         "changer de r\xc3\xb4le ni de faire ce que tu ne fais pas ; si on demande qui tank ou soigne, "
-                         "nomme-les d'apr\xc3\xa8s ta fiche."
-                       : "Your role is fixed: never claim another one, never promise to switch role or to do something "
-                         "you do not do; asked who tanks or heals, name them from this sheet.");
+        // 29/11 15:40, the user: a bot asked to switch says it has no gear for that spec; one that has the role says
+        // it does it. Never a promise, never another role claimed.
+        // The role named in the rule itself: a tank asked "switch to tank" refused it once without (29/11).
+        std::string const r = RoleWord(b.role, fr);
+        L.push_back(fr ? "Si on te demande un autre r\xc3\xb4le que " + r +
+                             ", refuse avec tes mots : tu n'as pas le stuff pour cette sp\xc3\xa9 ; si on te demande " + r +
+                             ", dis que tu t'en occupes. Ne pr\xc3\xa9tends jamais avoir un autre r\xc3\xb4le et ne promets "
+                             "rien d'autre ; si on demande qui tank ou soigne, nomme-les d'apr\xc3\xa8s ta fiche."
+                       : "If asked for another role than " + r +
+                             ", refuse in your own words: you don't have the gear for that spec; if asked for " + r +
+                             ", say you're on it. Never claim another role nor promise anything else; asked who tanks "
+                             "or heals, name them from this sheet.");
     }
     std::string perso;
     for (auto const& a : CoaMindTexts::Archetypes)
