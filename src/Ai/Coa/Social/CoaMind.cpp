@@ -211,6 +211,13 @@ void Apply(Conf const& c)
         std::lock_guard<std::mutex> guard(stateLock);
         restart = c.enable && (startedWorkers != c.workers || startedQueueMax != c.queueMax);
         stop = !c.enable && startedWorkers != 0;
+        // A restarted queue drops the load in flight (its answer never comes back), and another Ollama or model is
+        // cold: the next line sends a new load instead of waiting on the old one for ever.
+        if (restart || stop || conf.url != c.url || conf.model != c.model)
+        {
+            loadToken = 0;
+            lastUseMs = 0;
+        }
         conf = c;
         if (restart || stop)
         {
