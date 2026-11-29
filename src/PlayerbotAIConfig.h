@@ -774,6 +774,8 @@ public:
     bool coaLfgRolePriority = true;  // AiPlayerbot.CoaLfgRolePriority: a bot of the missing role queues first (3.2.1)
     uint32 coaLiveStrandedMinutes = 10;  // AiPlayerbot.CoaLive.StrandedMinutes: a stranded random bot freed (3.3.1)
     bool coaLiveLootNeedRecipe = true;  // AiPlayerbot.CoaLive.LootNeedRecipe: Need on a recipe it can learn (3.3.1)
+    uint32 coaLfgRoleFillWaitSeconds = 30;      // AiPlayerbot.CoaLfgRoleFill.WaitSeconds: queue wait before a bot is made
+    uint32 coaLfgRoleFillCooldownSeconds = 60;  // AiPlayerbot.CoaLfgRoleFill.CooldownSeconds: per party, between made bots
     // ---- end of CoA Live ----
 
     // ---- CoA World (LoadCoaWorldConfig, CoaWorldConfig.cpp) ----

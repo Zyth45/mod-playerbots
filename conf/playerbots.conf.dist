@@ -4494,6 +4494,10 @@ AiPlayerbot.CoaTrust.Ranks = 0,100,500,1500,4000,10000
 #        Description: Dungeon finder: while a queued party of real players misses a tank or a healer that no queued
 #                     bot covers, a free random bot of that role queues within seconds instead of at its random
 #                     roll (one chance in 20 a check), so the missing role comes first.
+#                     When the party has waited AiPlayerbot.CoaLfgRoleFill.WaitSeconds and no bot of the role is
+#                     near its level, one free online bot of a class that can play the role takes a specialization
+#                     of it, and is rebuilt at the party leader's level when it is more than 2 levels away (never in
+#                     self-found or fresh-start mode). Needs AiPlayerbot.CoaLfgMissingRoles.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLfgRolePriority = 1
 
@@ -4520,6 +4524,15 @@ AiPlayerbot.CoaLive.StrandedMinutes = 10
 #                     With AiPlayerbot.CoaCombat.LootNeedEpicOnly = 1, a recipe below epic stays a Greed.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.LootNeedRecipe = 1
+
+#    AiPlayerbot.CoaLfgRoleFill.WaitSeconds
+#    AiPlayerbot.CoaLfgRoleFill.CooldownSeconds
+#        Description: How long a party waits in the dungeon finder before a bot is made for its missing role, and the
+#                     least time between two bots made for one party. The queue is checked every 30 seconds, so a
+#                     bot comes at the first check after the wait. Taken on .reload config.
+#        Default:     30, 60
+AiPlayerbot.CoaLfgRoleFill.WaitSeconds = 30
+AiPlayerbot.CoaLfgRoleFill.CooldownSeconds = 60
 
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
