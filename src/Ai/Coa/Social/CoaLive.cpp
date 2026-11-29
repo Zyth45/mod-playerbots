@@ -2750,9 +2750,8 @@ public:
             std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return char(std::tolower(c)); });
             for (Player* bot : BotsNear(player, 20.0f, false))
             {
-                std::string name = bot->GetName();
-                std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-                if (lowered.find(name) != std::string::npos)
+                // Its first name is enough ("Ardir" for "Ardir Bot"), as a word (CoaLiveMindRules::Names).
+                if (CoaLiveMindRules::Names(lowered, bot->GetName()))
                 {
                     InsultedBy(bot, player);
                     break;

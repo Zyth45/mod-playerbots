@@ -74,13 +74,11 @@ inline std::string FoldName(std::string const& text)
     return out;
 }
 
-// "lyra, ça va ?" names Lyra; "lyrandor" does not. Accents and case aside (FoldName).
-inline bool Names(std::string const& line, std::string const& name)
+// The name as a word of the line ("lyra, ça va ?" names Lyra; "lyrandor" does not), FoldName on both.
+inline bool NamesWord(std::string const& lowered, std::string const& lowerName)
 {
-    if (name.empty())
+    if (lowerName.empty())
         return false;
-    std::string const lowered = FoldName(line);
-    std::string const lowerName = FoldName(name);
     for (size_t at = lowered.find(lowerName); at != std::string::npos; at = lowered.find(lowerName, at + 1))
     {
         size_t const after = at + lowerName.size();
@@ -88,6 +86,19 @@ inline bool Names(std::string const& line, std::string const& name)
             return true;
     }
     return false;
+}
+
+// A line naming a bot: its whole name, or its first name alone. A random bot's name is one first name, plus " Bot"
+// (CoaBotSurname 1) or a family name (2): the player writes "Ardir", the bot is "Ardir Bot" (29/11: "Ardir tu es
+// là ?" went to another bot of the group). Accents and case aside (FoldName).
+inline bool Names(std::string const& line, std::string const& name)
+{
+    std::string const lowered = FoldName(line);
+    std::string const whole = FoldName(name);
+    if (NamesWord(lowered, whole))
+        return true;
+    size_t const space = whole.find(' ');
+    return space != std::string::npos && space >= 2 && NamesWord(lowered, whole.substr(0, space));
 }
 
 // A line to the whole group: a question, or a hello, a how are you, a thanks, a goodbye.
