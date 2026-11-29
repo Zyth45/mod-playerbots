@@ -15,6 +15,7 @@ void AddSC_coa_economy_artisans(); // Craft/CoaArtisans.cpp
 void AddSC_coa_economy_craft_orders(); // Craft/CoaCraftOrders.cpp
 void AddSC_coa_economy_data(); // Data/CoaEconomyData.cpp
 void AddSC_coa_economy_sellable(); // Market/CoaSellable.cpp
+void AddSC_coa_economy_item_trail(); // Market/CoaItemTrail.cpp
 void AddSC_coa_economy_config(); // CoaEconomyConfig.cpp
 void AddSC_coa_economy_ah_migration(); // AuctionHouse/CoaAhMigration.cpp
 void AddSC_coa_economy_auction_clock(); // Market/CoaAuctionClock.cpp
@@ -24,12 +25,14 @@ void AddSC_coa_economy_rare_recipes(); // Craft/CoaRareRecipes.cpp
 void AddSC_coa_economy_events(); // Craft/CoaEconomyEvents.cpp
 void AddSC_coa_economy_bot_level_gold(); // Rpg/CoaBotLevelGold.cpp
 void AddSC_coa_economy_chatter(); // Rpg/CoaEconomyChatter.cpp
+void AddSC_coa_economy_highrisk_reward(); // Pvp/CoaHighRiskReward.cpp
 
 void AddCoaEconomyScripts()
 {
     AddSC_coa_economy_config();
     AddSC_coa_economy_ah_migration(); // before the AHBot: the old stock goes before the new one is posted
     AddSC_coa_economy_sellable();
+    AddSC_coa_economy_item_trail();
     AddSC_coa_economy_ahbot();
     AddSC_coa_economy_market();
     AddSC_coa_economy_launch();
@@ -44,4 +47,5 @@ void AddCoaEconomyScripts()
     AddSC_coa_economy_events();
     AddSC_coa_economy_bot_level_gold();
     AddSC_coa_economy_chatter();
+    AddSC_coa_economy_highrisk_reward();
 }

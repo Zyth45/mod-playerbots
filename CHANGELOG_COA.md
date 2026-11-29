@@ -55,6 +55,17 @@
 - **Stability**: four places no longer keep a lock while they message the player or call into the core (the "not a
   Warcraft Reborn realm" and "not a Wildcard realm" replies, the alt bags queue, the arena ready check). A lock held
   there could stall or crash a busy server.
+- **Bots keep their bind-on-equip rares and epics for the auction house**: a rare or epic piece bound when equipped,
+  not yet bound, is never sold to a vendor while bots use the auction house, whatever the bags, and never destroyed
+  by a bag refresh: the house lists it first, where it sells for far more. Bound-when-picked-up pieces are unchanged (disenchanted by an
+  enchanter, else sold). And a bot listing from afar no longer lets two cheap pieces at the front of its bags keep a
+  better one out of the house.
+- **Enchanter fee default**: a server whose config lacked `AiPlayerbot.CoaEconomy.EnchantOrders.MinFeePerLevel`
+  still used 50 copper per level; the built-in default now matches the shipped config, 80.
+- **The dashboard follows the bots' bind-on-equip epics**: each one a bot finds leaves a trail in `events.jsonl`
+  (looted, first worn, listed at the auction house, sold there for how much and to a player, a bot or the house,
+  expired, sold to a vendor, disenchanted, destroyed), so a vanished piece can be told. Settings
+  `AiPlayerbot.CoaEconomy.ItemTrail.Enable` (on by default) and `MinQuality` (4: epics; 3: rares too).
 
 ## v2.9.4 (6 November 2026)
 

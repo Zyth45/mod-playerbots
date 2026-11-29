@@ -1403,7 +1403,11 @@ namespace
     {
     public:
         CoaArtisansWorld() : WorldScript("CoaArtisansWorld", {WORLDHOOK_ON_AFTER_CONFIG_LOAD, WORLDHOOK_ON_UPDATE}) { }
-        void OnAfterConfigLoad(bool /*reload*/) override { CoaEconomy::Artisans::LoadSettings(); }
+        void OnAfterConfigLoad(bool /*reload*/) override
+        {
+            CoaEconomy::Artisans::LoadSettings();
+            CoaEconomy::Professions::LoadSettings();  // 3.4: KeepOnHigherCap
+        }
         // World thread, between two map updates (3.2 SelfStudy).
         void OnUpdate(uint32 diff) override { CoaEconomy::Artisans::ScanCapitalsTick(diff); }
     };

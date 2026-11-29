@@ -9,6 +9,7 @@
 #include "CoaArtisans.h"
 #include "CoaBotAuctions.h"
 #include "CoaEconomyRules.h"
+#include "CoaItemTrail.h"
 #include "CoaMaterials.h"
 #include "CoaMissionMgr.h"
 #include "Creature.h"
@@ -112,7 +113,10 @@ namespace
                 (Materials::KeepsInStock(bot, item, stock) || Artisans::KeepsForEnchanting(bot, item, enchanting)))
                 return;
             ItemUsage const usage = UsageOf(botAI, item);
-            if (CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, botAuctions, bagUsed))
+            if (CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, botAuctions, bagUsed,
+                                               proto->Quality,
+                                               CoaEconomyRules::ProtectedBoe(proto->Bonding == BIND_WHEN_EQUIPPED,
+                                                                             item->IsSoulBound(), proto->Quality)))
                 toSell.push_back(item);
         });
 
@@ -122,7 +126,9 @@ namespace
             packet << vendor->GetGUID() << item->GetGUID() << uint32(item->GetCount());
             WorldPackets::Item::SellItem sell(std::move(packet));
             sell.Read();
+            CoaEconomy::ItemTrail::VendorSale trail(bot, item);
             bot->GetSession()->HandleSellItemOpcode(sell);
+            trail.Done();
         }
         return uint32(toSell.size());
     }

@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaItemTrail.h"
 #include "CoaMaterials.h"
 
 #include "CoaProfessions.h"
@@ -234,6 +235,7 @@ namespace
                 continue;
             if (bot->GetFreeInventorySpace() + 1 < loot.items.size())
                 break;
+            CoaEconomy::ItemTrail::Note(bot, item, CoaItemTrailRules::Step::Disenchanted);
             bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
             StoreLoot(bot, loot);
             for (LootItem const& made : loot.items)

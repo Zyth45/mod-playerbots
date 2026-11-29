@@ -7,6 +7,7 @@
 #include "SellAction.h"
 #include "CoaAltBagsRules.h"
 #include "CoaEnchanter.h"
+#include "CoaItemTrail.h"
 #include "CoaMissionMgr.h"
 #include "ChatHelper.h"
 #include "Event.h"
@@ -236,7 +237,9 @@ void SellAction::Sell(Item* item)
 
         WorldPackets::Item::SellItem nicePacket(std::move(p));
         nicePacket.Read();
+        CoaEconomy::ItemTrail::VendorSale trail(bot, item);
         bot->GetSession()->HandleSellItemOpcode(nicePacket);
+        trail.Done();
 
         ++soldCount;
         if (bot->GetMoney() > botMoney)

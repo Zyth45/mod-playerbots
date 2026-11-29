@@ -27,6 +27,16 @@ inline bool Retired(uint32_t skill)
     return skill == Inscription || skill == Jewelcrafting;
 }
 
+// Where the rule holds: a realm whose level ceiling (MaxPlayerLevel) is 60 or less, read as CoaGearExpansionRules reads
+// it for the gear and the bags. A realm that goes past 60 has Outland and Northrend open: Jewelcrafting is taught there
+// and gems and glyphs are part of its game, so its bots may keep both professions and what they make: only with
+// keepOnHigherCap (AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 1). By default (0) the 3.3.1 rule holds on every
+// realm; a realm capped at 60 or less keeps it whatever the value.
+inline bool Applies(uint32_t realmMaxLevel, bool keepOnHigherCap)
+{
+    return !keepOnHigherCap || realmMaxLevel <= 60;
+}
+
 // The draw's pairs without a retired profession: a pair that names one goes whole, so its weight falls to the others.
 template <class Pair>
 void DropRetired(std::vector<Pair>& pairs)

@@ -81,7 +81,7 @@ int main()
         for (Vendor const& v : vendors)
         {
             assert(floor.count(v.item));
-            for (std::uint64_t value : {v.house / 2, v.house, v.house * 2, 10000000ull})
+            for (std::uint64_t value : {v.house / 2, v.house, v.house * 2, std::uint64_t(10000000)})
             {
                 std::uint64_t pay = MaterialBuyerPay(value, 90, 0, 90, 0);
                 bool const guard = VendorGuardApplies(v.unlimited, v.perDay, pay, v.buyPrice);

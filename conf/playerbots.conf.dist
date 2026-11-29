@@ -6445,6 +6445,38 @@ AiPlayerbot.CoaEconomy.AuctionClock.MaxPauseDays = 30
 #    Enable  1 = on (default), 0 = off. Read at start-up (restart to change it).
 AiPlayerbot.CoaEconomy.DataFile.Enable = 1
 
+# High-Risk reward (3.3.2): a player who kills an enemy bot that is in High-Risk, in the open world and honorably (the
+# bot not grey to the killer, level 15 or more), gets the gold of one creature of the bot's level and a grey junk item
+# of its level. Never the bot's own gear, nothing from its bags. The core's High-Risk chest stays for players only.
+# Not for a bot of the killer's own account, its group or one it commands. Capped per account and day, the counts kept
+# in the characters database (a relog or a restart does not start them again).
+#    Enable                1 = on (default), 0 = off. Read again on reload.
+#    Item                  1 = the grey item too (default), 0 = the gold only.
+#    KillsPerDay           Rewarded kills per account and day (default 10; 1 to 100).
+#    CopperPerLevelPerDay  The day's gold per account: at most this x the killed bot's level (default 100: 60 silver
+#                          at 60; 1 to 1000).
+#    RekillMinutes         The same bot pays the same account once in this time (default 30; 5 to 1440).
+#    A value out of its bounds is brought back within them (logged); Enable = 0 is the only way to turn it off.
+AiPlayerbot.CoaEconomy.HighRiskReward.Enable = 1
+AiPlayerbot.CoaEconomy.HighRiskReward.Item = 1
+AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay = 10
+AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay = 100
+AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes = 30
+
+# Professions on a realm capped above 60 (3.4): since 3.3.1 the bots have neither Inscription nor Jewelcrafting.
+#    KeepOnHigherCap  0 = no bot has them, on every realm (default). 1 = on a realm whose MaxPlayerLevel is above 60
+#                     (Outland and Northrend open), the bots keep both: the draw gives them, gems, glyphs and jewelry
+#                     are made, learned and listed. A realm capped at 60 or less never changes. Read again on reload.
+AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 0
+
+# Item trail (3.4): what becomes of a random bot's bind-on-equip epics, one events.jsonl line (kind "item") per step:
+# looted, first worn, listed at the house (buyout), sold there (price, buyer: player, bot or ahbot), expired, sold to a
+# vendor (price), disenchanted, destroyed. The dashboard shows it next to each find. Needs CoaWorld.Events.Enable.
+#    Enable      1 = on (default), 0 = off. Read again on reload.
+#    MinQuality  The lowest quality followed: 4 = epic (default), 3 = rares too, 5 = legendaries only (3-5).
+AiPlayerbot.CoaEconomy.ItemTrail.Enable = 1
+AiPlayerbot.CoaEconomy.ItemTrail.MinQuality = 4
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat

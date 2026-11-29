@@ -487,11 +487,20 @@ namespace
 
         if (crafted && underCap(crafted))
             loot.push_back(crafted);
-        ForEachBagItem(bot, [&](Item* item)
+        // 3.4: two passes, the protected bind-on-equip rares and epics first (they never go to a vendor: the house is
+        // their way out), then the rest within the turn's places.
+        uint32 protectedTaken = 0, othersTaken = uint32(loot.size());
+        auto consider = [&](Item* item, bool protectedPass)
         {
             if (item == crafted || item == held)
                 return;
-            if (loot.size() >= maxItems || item->IsSoulBound() || item->IsInTrade())
+            ItemTemplate const* itemProto = item->GetTemplate();
+            bool const isProtected = CoaEconomyRules::ProtectedBoe(itemProto->Bonding == BIND_WHEN_EQUIPPED,
+                                                                   item->IsSoulBound(), itemProto->Quality);
+            if (isProtected != protectedPass)
+                return;
+            if (!CoaEconomyRules::TakesListingPlace(isProtected, protectedTaken, othersTaken, maxItems) ||
+                item->IsSoulBound() || item->IsInTrade())
                 return;
             // Never its ammunition, the consumables it uses, a vendor good or an item CoA does not have.
             if (!Sellable::BotMayList(item->GetTemplate(), false))
@@ -504,15 +513,32 @@ namespace
                 return;
             // 3.1.4: beyond that stock, a material of its stock is surplus, sold whatever its use for a profession.
             bool const surplus = stock.count(item->GetEntry()) != 0;
-            if ((surplus || botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", item->GetEntry())->Get() ==
-                                ITEM_USAGE_AH) &&
-                underCap(item))
+            if (!surplus && botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", item->GetEntry())->Get() !=
+                                ITEM_USAGE_AH)
+                return;
+            // 3.4: from afar, what the vendor pays better is left before it takes one of the MaxItems places: two cheap
+            // pieces at the front of the bags no longer keep an epic behind them out of the house turn after turn.
+            if (remote)
+            {
+                uint64 const buyout = std::min<uint64>(MAX_MONEY_AMOUNT, CoaEconomyRules::BotListingPrice(
+                    ReferencePrice(item->GetTemplate()), traits.patience, item->GetCount()));
+                if (!CoaEconomyRules::RemoteSellBeatsVendor(buyout, remote->entry->cutPercent,
+                                                            uint64(item->GetTemplate()->SellPrice) * item->GetCount()))
+                {
+                    ++remoteCounters.vendorBetter;
+                    return;
+                }
+            }
+            if (underCap(item))
             {
                 loot.push_back(item);
+                ++(isProtected ? protectedTaken : othersTaken);
                 if (surplus)
                     surplusItems.insert(item);
             }
-        });
+        };
+        ForEachBagItem(bot, [&](Item* item) { consider(item, true); });
+        ForEachBagItem(bot, [&](Item* item) { consider(item, false); });
         if (crafted && !loot.empty() && loot.front() == crafted && !Sellable::BotMayList(crafted->GetTemplate(), true))
             loot.erase(loot.begin());
 

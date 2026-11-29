@@ -5,6 +5,7 @@
  */
 
 #include "CoaProfessions.h"
+#include "CoaEconomyConf.h"
 
 #include "CoaFormulas.h"
 #include "CoaProfessionRules.h"
@@ -20,7 +21,9 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Timer.h"
+#include "World.h"
 
+#include <atomic>
 #include <mutex>
 #include <unordered_set>
 #include <vector>
@@ -149,14 +152,29 @@ namespace
 
 namespace CoaEconomy::Professions
 {
+namespace
+{
+    std::atomic<bool> keepOnHigherCap{false};  // read on (re)load: Active() is asked for every item of a listing
+}
+
+void LoadSettings()
+{
+    keepOnHigherCap = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap", false);
+}
+
+bool Active()
+{
+    return CoaProfessionRules::Applies(sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL), keepOnHigherCap);
+}
+
 bool Retired(uint32 skillId)
 {
-    return CoaProfessionRules::Retired(skillId);
+    return Active() && CoaProfessionRules::Retired(skillId);
 }
 
 bool IsRetiredItem(ItemTemplate const* proto)
 {
-    if (!proto)
+    if (!proto || !Active())
         return false;
     std::call_once(itemsOnce, BuildItems);
     return retiredItems.count(proto->ItemId) != 0;
@@ -164,7 +182,7 @@ bool IsRetiredItem(ItemTemplate const* proto)
 
 bool RetireIfDue(Player* bot)
 {
-    if (!bot)
+    if (!bot || !Active())
         return false;
     uint32 const now = uint32(GameTime::GetGameTime().count());
     if (lastSummary + HOUR <= now)

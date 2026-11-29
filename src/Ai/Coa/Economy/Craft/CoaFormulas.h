@@ -9,6 +9,7 @@
 
 #include "CoaFormulaRules.h"
 #include "CoaProfessionRules.h"
+#include "CoaProfessions.h"
 #include "ItemTemplate.h"
 #include "Player.h"
 #include "SharedDefines.h"
@@ -69,7 +70,7 @@ inline bool Learnable(Player* bot, ItemTemplate const* proto)
     // 3.3.1: never a recipe of a profession the bots no longer have (Inscription, Jewelcrafting), even before the bot
     // changes it: no Design is learned, drawn, bought or rolled Need for.
     return CoaFormulaRules::Learnable(taught, bot->HasSpell(taught),
-                                      profession && !CoaProfessionRules::Retired(profession) && bot->HasSkill(profession),
+                                      profession && !Professions::Retired(profession) && bot->HasSkill(profession),
                                       bot->CanUseItem(proto) == EQUIP_ERR_OK, reputationOk);
 }
 }  // namespace CoaEconomy::Formulas

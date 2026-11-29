@@ -32,6 +32,7 @@
 #include "CoaReborn.h"
 #include "CoaRebornGuideRules.h"
 #include "CoaRefreshRules.h"
+#include "CoaItemTrail.h"
 #include "CoaEconomyConf.h"
 #include "CoaEconomyRules.h"
 #if __has_include("CoaMaterials.h")
@@ -2340,6 +2341,10 @@ public:
     bool Visit(Item* item) override
     {
         uint32 id = item->GetTemplate()->ItemId;
+        // CoA 3.4: a rare or epic piece bound when equipped, not bound yet, stays (worth gold at the house).
+        if (CoaEconomyRules::ProtectedBoe(item->GetTemplate()->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(),
+                                          item->GetTemplate()->Quality))
+            return true;
         if (stock && CoaEconomyRules::RefreshKeepsStock(true, stock->count(id) != 0, kept[id], item->GetCount(),
                                                         item->GetTemplate()->GetMaxStackSize(), stacks))
         {
@@ -2352,6 +2357,7 @@ public:
             return true;
         }
 
+        CoaEconomy::ItemTrail::Note(bot, item, CoaItemTrailRules::Step::Destroyed);
         bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
         return true;
     }
@@ -3641,8 +3647,10 @@ void PlayerbotFactory::InitTradeSkills()
     std::vector<WeightedProfessionPair> professionPairs = professionRollType == ProfessionRollType::Class
                                                               ? GetClassProfessionPairs(bot)
                                                               : GetRandomProfessionPairs();
-    // CoA 3.3.1: no pair with a profession the bots no longer have (Inscription, Jewelcrafting).
-    CoaProfessionRules::DropRetired(professionPairs);
+    // CoA 3.3.1: no pair with a profession the bots no longer have (Inscription, Jewelcrafting), where the rule holds
+    // (a realm capped at 60 or less).
+    if (CoaEconomy::Professions::Active())
+        CoaProfessionRules::DropRetired(professionPairs);
 
     std::vector<uint16> knownPrimarySkills;
     for (uint32 tradeSkill : tradeSkills)

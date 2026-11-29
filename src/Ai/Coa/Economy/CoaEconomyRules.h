@@ -235,10 +235,39 @@ inline float LaunchPriceFactor(float premium, float progress)
 // ---- Bots that trade (Rpg/CoaRpgTrade) ----
 
 // What goes to the vendor: vendor goods always; auction loot when bots do not use the auction house, or when the
-// bags are 95 % full.
-inline bool SellsAtVendor(bool vendorUsage, bool auctionUsage, bool botAuctionsOn, std::uint32_t bagUsedPercent)
+// bags are 95 % full. 3.4: never a rare or epic piece of auction loot while bots use the house: full bags do not send
+// a Bow of Searing Arrows to the vendor for 92 silver, the house lists it.
+// 3.4 (the user's rule): a rare or epic piece bound when equipped and not bound yet is worth gold at the house. While
+// bots use the house it never goes to a vendor, whatever the bags, and the house lists it first (ListsFirst); without
+// BotAuctions the vendor is its only way out, as before. A refresh of the bags never destroys it. Never the collection
+// or heirloom qualities (6, 7). A piece bound when picked up is not one (replaced by better: disenchanted by an
+// enchanter, else sold).
+inline bool ProtectedBoe(bool bindOnEquip, bool soulbound, std::uint32_t quality)
 {
-    return vendorUsage || (auctionUsage && (!botAuctionsOn || bagUsedPercent >= 95));
+    return bindOnEquip && !soulbound && quality >= 3 && quality <= 5;
+}
+
+// A bot's listing turn: its protected bind-on-equip pieces first, up to ProtectedListPerTurn of them on top of the
+// turn's places (MaxItems from afar, ListPerVisit at an auctioneer); then the rest, within those places.
+constexpr std::uint32_t ProtectedListPerTurn = 4;
+inline bool TakesListingPlace(bool protectedBoe, std::uint32_t protectedTaken, std::uint32_t othersTaken,
+                              std::uint32_t places)
+{
+    return protectedBoe ? protectedTaken < ProtectedListPerTurn : othersTaken < places;
+}
+
+inline bool SellsAtVendor(bool vendorUsage, bool auctionUsage, bool botAuctionsOn, std::uint32_t bagUsedPercent,
+                          std::uint32_t quality = 0, bool protectedBoe = false)
+{
+    if (protectedBoe && botAuctionsOn)
+        return false;
+    if (vendorUsage)
+        return true;
+    if (!auctionUsage)
+        return false;
+    if (!botAuctionsOn)
+        return true;
+    return bagUsedPercent >= 95 && quality < 3;  // 3 = rare
 }
 
 // Ammunition is of no use on CoA: projectiles (item class 6) and quivers or ammo pouches (item class 11) are never
