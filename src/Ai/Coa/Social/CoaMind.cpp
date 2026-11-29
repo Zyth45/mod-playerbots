@@ -637,7 +637,17 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (!c.enable)
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
-    bool const fr = French(from);
+    // The language of the line; not sure: the talk's, else the client's locale (LineLanguage).
+    bool fr = French(from);
+    if (int const said = LineLanguage(msg); said >= 0)
+        fr = said == 1;
+    else
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto t = talks.find(pair);
+        if (t != talks.end() && !t->second.history.empty())
+            fr = t->second.fr;
+    }
 
     // "forget me": the code decides, never the model, and it works with no model set.
     if (ForgetAsked(Lowered(msg)))

@@ -858,6 +858,51 @@ inline std::string Rarer(std::string const& say, std::string const& prev)
     return b == std::string::npos ? "" : out.substr(b, e - b + 1);
 }
 
+// The language of a player's line, without asking the model: 1 French, 0 English, -1 not sure ("ok", "lol", "?").
+// A French player on an English client is answered in French (29/11); not sure: the talk's language, else the
+// client's locale. French accents count double; a word both languages use ("a", "me", "no") counts for neither.
+inline int LineLanguage(std::string const& line)
+{
+    static char const* const fr[] = {"je", "j", "tu", "t", "il", "elle", "on", "nous", "vous", "moi", "toi", "est", "es",
+                                     "suis", "pas", "oui", "ouais", "non", "salut", "slt", "coucou", "bonjour", "bonsoir",
+                                     "merci", "quoi", "pourquoi", "comment", "pour", "avec", "dans", "sur", "le", "la",
+                                     "les", "un", "une", "des", "du", "et", "mais", "ou", "qui", "que", "qu", "c", "ce",
+                                     "ca", "bien", "mdr", "stp", "svp", "tkt", "jsp", "veux", "peux", "fais", "fait",
+                                     "niveau", "quel", "quelle", "mon", "ton", "ma", "ta", "mes", "tes", "vais", "va",
+                                     "aussi", "encore", "toujours", "beaucoup", "trop", "rien", "grouper", "groupe",
+                                     "appelle", "appel", "joue", "jusqu"};
+    static char const* const en[] = {"i", "you", "u", "the", "is", "are", "am", "what", "my", "your", "and", "to", "do",
+                                     "does", "how", "hi", "hey", "hello", "thanks", "thank", "thx", "yes", "yeah", "of",
+                                     "it", "this", "that", "with", "for", "want", "wanna", "can", "where", "who", "why",
+                                     "we", "us", "im", "dont", "not", "have", "be", "was", "call", "play", "group", "join",
+                                     "level", "too", "much", "nice", "cool", "good", "man", "bro", "buddy", "love", "name"};
+    int f = 0, e = 0;
+    for (unsigned char const* p = reinterpret_cast<unsigned char const*>(line.c_str()); *p; ++p)
+        if (*p == 0xC3 && p[1] && (p[1] == 0xA0 || p[1] == 0xA2 || p[1] == 0xA7 || (p[1] >= 0xA8 && p[1] <= 0xAB) ||
+                                   p[1] == 0xAE || p[1] == 0xAF || p[1] == 0xB4 || p[1] == 0xB9 || p[1] == 0xBB))
+            f += 2;  // à â ç è é ê ë î ï ô ù û
+    std::string w;
+    for (char ch : line + " ")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80)
+            w += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : ch;
+        else if (!w.empty())
+        {
+            for (char const* k : fr)
+                f += w == k;
+            for (char const* k : en)
+                e += w == k;
+            w.clear();
+        }
+    }
+    if (f > e)
+        return 1;
+    if (e > f)
+        return 0;
+    return -1;
+}
+
 // The model's emote, now and then and tied to the sense (the user, 29/11: "de temps a autre une emote c'est sympa
 // surtout quand lie au sens / un hello ok mais la ca spam"): one answer in four at most, never two in a row, a wave or
 // a hello only on the first answer, no shrug (its "Who knows?" says the opposite of the line), none out of sight.

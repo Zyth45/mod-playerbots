@@ -116,6 +116,15 @@ int main()
               "load = chat context", LoadBody("m", o));
     }
 
+    // The language of the line (29/11: a French player on an English client got English answers)
+    Check(LineLanguage("tu joue jusqu'à quelle heure ?") == 1 && LineLanguage("tu veux grouper avec nous ?") == 1 &&
+              LineLanguage("salut") == 1 && LineLanguage("appel moi Alex") == 1 && LineLanguage("ça va ?") == 1 &&
+              LineLanguage("where are you?") == 0 && LineLanguage("thank you buddy") == 0 &&
+              LineLanguage("you want group with me ?") == 0 && LineLanguage("Sorry not looking for guild atm :D") == 0 &&
+              LineLanguage("ok") == -1 && LineLanguage("lol") == -1 && LineLanguage("?") == -1 &&
+              LineLanguage("Alex") == -1,
+          "line language", "");
+
     // Emotes: one answer in four at most, a wave only first, no shrug, none out of sight (29/11)
     Check(KeepEmote("wave", 0, 3, true) && !KeepEmote("wave", 2, 3, true) && KeepEmote("laugh", 2, 3, true) &&
               !KeepEmote("laugh", 2, 2, true) && !KeepEmote("shrug", 0, 3, true) && !KeepEmote("smile", 0, 3, true) &&
