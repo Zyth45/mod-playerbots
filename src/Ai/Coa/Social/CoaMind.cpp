@@ -10,6 +10,7 @@
 
 #include "CoaMind.h"
 
+#include "AsyncCallbackProcessor.h"
 #include "CharacterCache.h"
 #include "Chat.h"
 #include "ChatCommand.h"
@@ -34,6 +35,7 @@
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
+#include "QueryCallback.h"
 #include "Playerbots.h"
 #include "QuestDef.h"
 #include "RandomPlayerbotMgr.h"
@@ -83,6 +85,7 @@ struct Conf
     uint32 memoryDays = 30;
     uint32 endMinutes = 10;
     bool logConversations = false;
+    bool legends = true;  // IA Legends (3.4.1): the heroes of the realm the bots know (playerbots_coa_mind_legends)
     Options opts;
 };
 
@@ -188,6 +191,7 @@ Conf ReadConf()
     c.memoryDays = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.MemoryDays", 30, false), 1, 90);
     c.endMinutes = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.EndMinutes", 10, false), 1, 60);
     c.logConversations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.LogConversations", false, false);
+    c.legends = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Legends", true, false);
     c.opts.temperature =
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
@@ -314,6 +318,104 @@ void LoadMemories()
         memories = std::move(loaded);
     }
     LOG_INFO("server.loading", ">> CoaMind: {} memories of the last {} days.", count, days);
+}
+
+// ---------------------------------------------------------------- IA Legends (playerbots_coa_mind_legends)
+
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4_1_legends.sql (a server that did not apply it gets the
+// table, empty). The dashboard's page writes it; an update writes shipped_* always, name/aliases/topo only while the
+// row is still 'shipped' (never over the players' edits or deletions).
+void EnsureLegendsTable()
+{
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_legends` ("
+        "`slug` VARCHAR(48) NOT NULL COMMENT 'stable id, ASCII lower case', "
+        "`name` VARCHAR(32) NOT NULL, "
+        "`aliases` VARCHAR(160) NOT NULL DEFAULT '' COMMENT 'joined by |', "
+        "`topo` VARCHAR(300) NOT NULL DEFAULT '', "
+        "`state` ENUM('shipped','edited','deleted') NOT NULL DEFAULT 'shipped', "
+        "`shipped_name` VARCHAR(32) NULL DEFAULT NULL, "
+        "`shipped_aliases` VARCHAR(160) NULL DEFAULT NULL, "
+        "`shipped_topo` VARCHAR(300) NULL DEFAULT NULL, "
+        "`updated_at` INT UNSIGNED NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`slug`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+QueryCallbackProcessor legendQueries;           // world thread only (Update)
+std::vector<CoaMindLegends::Legend> legends;    // under stateLock: the legends not deleted, cleaned
+std::string legendsStamp;                       // the table's last stamp read (count, last edit, checksum)
+uint64 legendsNextMs = 0;
+bool legendsTable = false;
+constexpr uint64 LEGENDS_EVERY_MS = 60000;
+constexpr uint32 LEGENDS_MAX = 200;
+
+void ReadLegends()
+{
+    legendQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT `slug`, `name`, `aliases`, `topo`, `state` FROM `playerbots_coa_mind_legends` "
+                        "WHERE `state` <> 'deleted' ORDER BY `slug` LIMIT " + std::to_string(LEGENDS_MAX))
+            .WithCallback([](QueryResult r)
+            {
+                std::vector<CoaMindLegends::Legend> loaded;
+                if (r)
+                    do
+                    {
+                        Field* f = r->Fetch();
+                        loaded.push_back(CoaMindLegends::Make(f[0].Get<std::string>(), f[1].Get<std::string>(),
+                                                              f[2].Get<std::string>(), f[3].Get<std::string>(),
+                                                              f[4].Get<std::string>()));
+                    } while (r->NextRow());
+                LOG_INFO("playerbots.coa", "CoaMind: {} legends", loaded.size());
+                std::lock_guard<std::mutex> guard(stateLock);
+                legends.swap(loaded);
+            }));
+}
+
+// Every minute with IA MIND+ and Legends on, a stamp of the table (one small query, off the world thread); the list
+// is read again only when it changed. Off: no query at all, and no legend told.
+void LegendsTick(Conf const& c, uint64 nowMs)
+{
+    legendQueries.ProcessReadyCallbacks();
+    if (!c.legends)
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        legends.clear();
+        legendsStamp.clear();
+        return;
+    }
+    if (nowMs < legendsNextMs)
+        return;
+    legendsNextMs = nowMs + LEGENDS_EVERY_MS;
+    if (!legendsTable)
+    {
+        legendsTable = true;
+        EnsureLegendsTable();
+    }
+    legendQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT CONCAT(COUNT(*), '/', COALESCE(MAX(`updated_at`), 0), '/', "
+                        "COALESCE(SUM(CRC32(CONCAT_WS('|', `slug`, `name`, `aliases`, `topo`, `state`))), 0)) "
+                        "FROM `playerbots_coa_mind_legends`")
+            .WithCallback([](QueryResult r)
+            {
+                std::string const stamp = r ? r->Fetch()[0].Get<std::string>() : std::string();
+                if (stamp == legendsStamp)
+                    return;
+                legendsStamp = stamp;
+                ReadLegends();
+            }));
+}
+
+// The legends the line names (2 at most), as the sheet tells them.
+std::vector<std::pair<std::string, std::string>> LegendsOf(std::string const& line)
+{
+    std::vector<std::pair<std::string, std::string>> out;
+    std::lock_guard<std::mutex> guard(stateLock);
+    for (CoaMindLegends::Legend const* l : CoaMindLegends::CitedIn(line, legends))
+        out.emplace_back(l->name, l->topo);
+    return out;
 }
 
 void SaveMemory(uint64 pair, Memory const& m)
@@ -787,7 +889,9 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         if (it != memories.end() && !Expired(it->second, Now(), c.memoryDays))
             mem = it->second;
     }
-    Sheet const sheet = SheetOf(to, from, fr);
+    Sheet sheet = SheetOf(to, from, fr);
+    if (c.legends)
+        sheet.legends = LegendsOf(line);
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
     // Queued or not (full queue: the bank answers now), the line enters the talk.
@@ -1243,6 +1347,7 @@ void Update()
         memoryLoaded = true;
         LoadMemories();
     }
+    LegendsTick(c, NowMs());
     for (Done& d : queue->Drain())
     {
         Ask ask;

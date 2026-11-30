@@ -14,6 +14,7 @@
 #ifndef PLAYERBOTS_COAMINDRULES_H
 #define PLAYERBOTS_COAMINDRULES_H
 
+#include "CoaMindLegends.h"
 #include "CoaMindTexts.h"
 
 #include <algorithm>
@@ -532,6 +533,9 @@ struct Sheet
     // The real average item level of the bot's gear (PlayerbotAI::GetEquipGearScore); 0: not said. 29/11: a level 34
     // bot said "about 450", the sheet gave no number.
     uint32_t ilvl = 0;
+    // IA Legends (3.4.1): the heroes the player's line names (CoaMindLegends::CitedIn), name and story, cleaned;
+    // empty for a line that names none: nothing added.
+    std::vector<std::pair<std::string, std::string>> legends;
 };
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -638,6 +642,8 @@ inline std::string SheetText(Sheet const& b, bool fr)
         L.push_back(std::string(fr ? "Style d'\xc3\xa9" "criture : " : "Writing style: ") + b.style + ".");
     if (!b.facts.empty())
         L.push_back(std::string(fr ? "Ce que tu sais du monde : " : "What you know about the world: ") + Join(b.facts, "; ") + ".");
+    if (!b.legends.empty())
+        L.push_back(CoaMindLegends::LegendsText(b.legends, fr));
     std::vector<std::string> rel;
     if (b.playerGroup)
         rel.push_back(fr ? "dans ton groupe" : "in your group");

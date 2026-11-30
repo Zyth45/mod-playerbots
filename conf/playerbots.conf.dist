@@ -6799,3 +6799,9 @@ AiPlayerbot.CoaMind.KeepAliveMinutes = 10
 # 1: the last 50 lines and answers are written in squidbot/mind.json for the dashboard. Players' words: off by default.
 # Default: 0
 AiPlayerbot.CoaMind.LogConversations = 0
+
+# IA Legends: the heroes of the realm the bots know (table playerbots_coa_mind_legends, the dashboard's
+# IA Legends page). A player who names one to a bot gets its praise; a line naming none adds nothing.
+# Read again every minute, without a restart. 0: no legend told and no query.
+# Default: 1
+AiPlayerbot.CoaMind.Legends = 1
