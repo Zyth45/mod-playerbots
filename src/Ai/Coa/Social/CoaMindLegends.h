@@ -4,9 +4,9 @@
  */
 
 // IA MIND+ Legends (3.4.1): the heroes of the realm the bots know. A player who names one to a bot (its name or an
-// alias, a whole word, case and accents aside) gets the bot's praise of that hero, from its short story; a line that
-// names none adds nothing to the model's context. The list lives in playerbots_coa_mind_legends: an update adds the
-// legends it ships, never over one the players edited or deleted (the dashboard's page). Pure: no game types.
+// alias, a whole word; a short one with its exact case) gets the bot's praise of that hero, from its short story; a
+// line that names none adds nothing to the model's context. The list lives in playerbots_coa_mind_legends: an update
+// adds the legends it ships, never over one the players edited or deleted (the dashboard's page). Pure: no game types.
 
 #ifndef _PLAYERBOT_COAMINDLEGENDS_H
 #define _PLAYERBOT_COAMINDLEGENDS_H
@@ -88,7 +88,7 @@ inline std::string Clean(std::string const& text, size_t max)
     return out;
 }
 
-// The aliases column: "Leg|The First|L1" -> each cleaned, empty ones dropped.
+// The aliases column: "Leg|The First|=L1" -> each cleaned, empty ones dropped ("=": exact case, NamedAs).
 inline std::vector<std::string> SplitAliases(std::string const& column)
 {
     std::vector<std::string> out;
@@ -120,16 +120,55 @@ inline Legend Make(std::string const& key, std::string const& name, std::string 
     return l;
 }
 
-// Whether the line names the legend: its name or an alias as a whole word, case and accents aside.
+constexpr size_t EXACT_MAX = 5;  // a name or alias this short counts only as written (a common word otherwise)
+
+inline size_t CodePoints(std::string const& s)
+{
+    size_t n = 0;
+    for (unsigned char c : s)
+        n += (c & 0xC0) != 0x80;
+    return n;
+}
+
+// `word` as a whole word of `line`, with its exact case ("Rot" names a legend, "let it rot" does not).
+inline bool ExactWord(std::string const& line, std::string const& word)
+{
+    auto letter = [](char c) { return CoaLiveMindRules::Letter((c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c); };
+    if (word.empty())
+        return false;
+    for (size_t at = line.find(word); at != std::string::npos; at = line.find(word, at + 1))
+    {
+        size_t const after = at + word.size();
+        if ((at == 0 || !letter(line[at - 1])) && (after >= line.size() || !letter(line[after])))
+            return true;
+    }
+    return false;
+}
+
+// One name or alias in the line: EXACT_MAX code points or fewer, or marked EXACT ("=Silent": a common word), with
+// its exact case; else as a whole word (or words: "The Chicken" needs both), case and accents aside.
+constexpr char EXACT = '=';
+inline bool NamedAs(std::string const& line, std::string const& folded, std::string const& written)
+{
+    bool const marked = !written.empty() && written[0] == EXACT;
+    std::string const word = marked ? written.substr(1) : written;
+    if (word.size() < 2)
+        return false;
+    if (marked || CodePoints(word) <= EXACT_MAX)
+        return ExactWord(line, word);
+    return CoaLiveMindRules::NamesWord(folded, CoaLiveMindRules::FoldName(word));
+}
+
+// Whether the line names the legend: its name or an alias (NamedAs).
 inline bool Cited(std::string const& line, Legend const& l)
 {
     if (l.state == State::Deleted || l.topo.empty())
         return false;
     std::string const folded = CoaLiveMindRules::FoldName(line);
-    if (l.name.size() >= 2 && CoaLiveMindRules::NamesWord(folded, CoaLiveMindRules::FoldName(l.name)))
+    if (NamedAs(line, folded, l.name))
         return true;
     for (std::string const& a : l.aliases)
-        if (CoaLiveMindRules::NamesWord(folded, CoaLiveMindRules::FoldName(a)))
+        if (NamedAs(line, folded, a))
             return true;
     return false;
 }
