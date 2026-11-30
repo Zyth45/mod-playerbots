@@ -649,9 +649,27 @@ bool WearsBuffFrom(Unit* unit, Unit* caster, SpellInfo const* buff, uint8 depth 
     return false;
 }
 
+// Whether a worn aura is at least as strong as this spell cast by the caster, effect by effect of the same aura
+// type, as the server weighs EXCLUSIVE_HIGHEST (Spell.cpp, the autocast check). Nothing to compare: as strong.
+bool WornAtLeastAsStrong(Aura const* worn, SpellInfo const* spell, Unit* caster)
+{
+    for (SpellEffectInfo const& effect : spell->Effects)
+    {
+        if (!effect.IsAura())
+            continue;
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (AuraEffect const* wornEffect = worn->GetEffect(i))
+                if (wornEffect->GetAuraType() == effect.ApplyAuraName &&
+                    !CoaBuffRivalRule::AtLeastAsStrong(wornEffect->GetAmount(), effect.CalcValue(caster)))
+                    return false;
+    }
+    return true;
+}
+
 // A buff the unit wears that the world database makes exclusive with this spell
-// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE and EXCLUSIVE_HIGHEST (Rites,
-// Honors, Bloodthorns: the newest replaces an equal one, see CoaBuffRivalRule), the caster's own for
+// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE, and for EXCLUSIVE_HIGHEST when
+// at least as strong (Rites, Honors, Bloodthorns: the newest replaces an equal one, see CoaBuffRivalRule), the
+// caster's own for
 // SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER (Stormbringer Aegis 111010 and Pressures 1170,
 // Barbarian shouts 1210, Starcaller Aspects 1127). Casting the spell would remove it. nullptr if none.
 Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spell)
@@ -666,8 +684,12 @@ Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spel
         switch (sSpellMgr->CheckSpellGroupStackRules(spell, worn))
         {
             case SPELL_GROUP_STACK_RULE_EXCLUSIVE:
-            case SPELL_GROUP_STACK_RULE_EXCLUSIVE_HIGHEST:
                 return aura;
+            case SPELL_GROUP_STACK_RULE_EXCLUSIVE_HIGHEST:
+                if (CoaBuffRivalRule::BlocksCast(CoaBuffRivalRule::STACK_EXCLUSIVE_HIGHEST,
+                                                 WornAtLeastAsStrong(aura, spell, caster)))
+                    return aura;
+                break;
             case SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER:
                 if (aura->GetCasterGUID() == caster->GetGUID())
                     return aura;

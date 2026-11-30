@@ -32,6 +32,20 @@ namespace CoaBuffRivalRule
         return rule == STACK_EXCLUSIVE || rule == STACK_EXCLUSIVE_HIGHEST;
     }
 
+    // Whether a buff of the group the target wears keeps the bot from casting its own: always for EXCLUSIVE, the
+    // newest would take it off; for EXCLUSIVE_HIGHEST only when the worn one is at least as strong, as the server
+    // keeps the strongest (group 1133: Battle Screech 355 against Song of Steel 95; Rite of Power ranks 20 to 77).
+    inline bool BlocksCast(uint8_t rule, bool wornAtLeastAsStrong)
+    {
+        return rule == STACK_EXCLUSIVE || (rule == STACK_EXCLUSIVE_HIGHEST && wornAtLeastAsStrong);
+    }
+
+    // The server's measure for EXCLUSIVE_HIGHEST: the amounts of the same aura type, signs aside.
+    inline bool AtLeastAsStrong(int32_t worn, int32_t mine)
+    {
+        return (worn < 0 ? -int64_t(worn) : int64_t(worn)) >= (mine < 0 ? -int64_t(mine) : int64_t(mine));
+    }
+
     // A member seen wearing the bot's buff no longer wears it. Raised from the dead or dispelled: put it back now.
     // Replaced by a rival buff of another caster: wait as for any buff cast, or the two casters take turns
     // ("one buff is overwriting another and they just go back and forth on it", raid report, 30/11).
