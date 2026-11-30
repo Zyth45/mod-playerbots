@@ -90,7 +90,7 @@ inline bool BotQuery(std::string const& lowered, std::set<std::string> const& co
         return true;
     static std::set<std::string> const args = {"?",       "all",   "tree",  "spec",  "list",    "options",
                                                "autopick", "clear", "learn", "watch", "unwatch", "stop",
-                                               "can",      "order", "gather", "risk", "on"};
+                                               "can",      "order", "gather", "risk", "on",      "id"};
     for (size_t i = 1; i < words.size(); ++i)
     {
         std::string const& w = words[i];
@@ -380,7 +380,7 @@ inline bool ActAllowed(Act act, bool actionsOn, bool freeToGroup, bool sameGroup
 }
 
 // Follow and wait move a bot of the player's group: only when the player's line asks it, whatever the model says
-// ("Yaesha, what's your class?" got "wait", and the bot stayed: the Pilote's test, 29/11). normalized: the line as
+// ("Yaesha, what's your class?" got "wait", and the bot stayed: a test, 29/11). normalized: the line as
 // CoaLiveRules::NormalizeWhisper makes it (lower case, words between spaces).
 inline bool HasAny(std::string const& normalized, std::vector<char const*> const& words)
 {

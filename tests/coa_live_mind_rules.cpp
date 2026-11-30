@@ -70,10 +70,11 @@ int main()
                                  "salut", "merci", "re", "o/", "ok !", "  go  ", "go?", "ready?", "?", "", "   "})
             assert(!BotQuery(said, table));
         // A sentence starting with a command word is talk for a bot not the player's: its command would be refused,
-        // and the line would get nothing (3.4.1, the Pilot: "how much is a mount here ?" unanswered).
+        // and the line would get nothing (3.4.1: "how much is a mount here ?" went unanswered).
         for (char const* said : {"who are you?", "who are you ?", "follow me to the inn?", "stay safe",
                                  "stats look good on you", "how much is a mount here ?", "help me with this quest",
-                                 "mount ? what mount do you ride", "co ? c'est quoi"})
+                                 "mount ? what mount do you ride", "co ? c'est quoi", "stay safe out there",
+                                 "talk to me", "home is far"})
             assert(!BotQuery(said, table));
         // The player's own bots: unchanged since 3.4, every line starting with a command word is a command (the
         // addon's clicks: "s linen cloth", "mission gather 30 mining risk").
