@@ -1512,8 +1512,10 @@ void PlayThread(std::vector<Player*> const& bots, uint8 channel, std::string con
     std::vector<std::pair<Player*, std::string>> said;
     for (ThreadStep const& step : thread->steps)
     {
-        Player* speaker = cast[std::min<size_t>(step.speaker, cast.size()) - 1];
-        Player* other = speaker == cast[0] ? cast[1] : cast[0];  // %player: the one answered
+        size_t const at = CastIndex(step.speaker, cast.size());
+        Player* speaker = cast[at];
+        int const answered = AnsweredIndex(at, cast.size());  // %player: the one answered; none with one speaker
+        Player* other = answered < 0 ? nullptr : cast[answered];
         std::string text;
         if (!Humanize(step.text, Values(speaker, other, nullptr, locale), current->SlangOf(locale),
                       sPlayerbotAIConfig.coaLiveAbbrevChance, sPlayerbotAIConfig.coaLiveTypoChance,
@@ -2562,7 +2564,7 @@ void Load()
                     t.cls = f[5].Get<uint8>();
                     t.levelBand = f[6].Get<uint8>();
                     t.zone = f[7].Get<uint32>();
-                    t.steps.push_back({std::max<uint8>(1, f[10].Get<uint8>()), f[12].Get<std::string>()});
+                    t.steps.push_back({ThreadSpeaker(f[10].Get<uint8>()), f[12].Get<std::string>()});
                     continue;
                 }
                 std::string const situation = NightSituation(channel, event);

@@ -745,6 +745,30 @@ struct Thread
     }
 };
 
+// The speaker of a step as the bank gives it: 1, 2 or 3 (0 or more read as the nearest).
+constexpr uint8_t THREAD_SPEAKERS_MAX = 3;
+inline uint8_t ThreadSpeaker(uint32_t raw)
+{
+    return uint8_t(std::min<uint32_t>(std::max<uint32_t>(raw, 1), THREAD_SPEAKERS_MAX));
+}
+
+// The bot of the cast that says a step (an index of the cast, never out of it; the cast is never empty).
+inline size_t CastIndex(uint8_t speaker, size_t cast)
+{
+    return std::min<size_t>(std::max<size_t>(speaker, 1), cast) - 1;
+}
+
+// The bot answered by the step's speaker (%player): the first bot, or the second when the first speaks; -1 when the
+// cast has a single bot (a conversation of one speaker: no %player, a step that names it drops the conversation).
+// 3.1.3 to 3.4: 11 one-speaker conversations of the night bank read the cast's second bot past its end, and the
+// world crashed in Values on its name.
+inline int AnsweredIndex(size_t speakerIndex, size_t cast)
+{
+    if (cast < 2)
+        return -1;
+    return speakerIndex == 0 ? 1 : 0;
+}
+
 struct Bank
 {
     // channel -> locale -> conversations (night bank)

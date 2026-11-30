@@ -357,6 +357,33 @@ int main()
         assert(DrawThread(night, CH_GENERAL, 0, 3, mageInElwynn, 3, rng) == &night.threads[CH_GENERAL][0][0]);
         assert(!DrawThread(night, CH_GENERAL, 0, 3, mageInElwynn, 2, rng));  // three speakers, two bots
         assert(!DrawThread(night, CH_WORLD, 0, 3, mageInElwynn, 3, rng));
+
+        // A conversation of one speaker (11 in the 3.0.17 night bank): drawn, but no bot is answered (%player), and
+        // no step reads the cast past its end (3.1.3 to 3.4: the world crashed in Values on cast[1]).
+        Thread alone;
+        alone.steps = {{1, "anyone knows a good spot for farming gold in %zone?"}, {1, "ty, ill check it out."}};
+        Bank solo;
+        solo.threads[CH_GENERAL][0].push_back(alone);
+        Thread const* drawn = DrawThread(solo, CH_GENERAL, 0, 3, mageInElwynn, 4, rng);
+        assert(drawn && drawn->Speakers() == 1);
+        for (ThreadStep const& step : drawn->steps)
+        {
+            size_t const at = CastIndex(step.speaker, 1);
+            assert(at == 0 && AnsweredIndex(at, 1) == -1);
+        }
+        // Every speaker of every cast stays inside it; the one answered is another bot of the cast.
+        for (size_t cast = 1; cast <= 3; ++cast)
+            for (uint32_t raw : {0u, 1u, 2u, 3u, 4u, 255u})
+            {
+                uint8_t const speaker = ThreadSpeaker(raw);
+                assert(speaker >= 1 && speaker <= THREAD_SPEAKERS_MAX);
+                size_t const at = CastIndex(uint8_t(raw), cast);
+                assert(at < cast);
+                int const answered = AnsweredIndex(at, cast);
+                assert(cast == 1 ? answered == -1 : (answered >= 0 && size_t(answered) < cast && size_t(answered) != at));
+            }
+        assert(ThreadSpeaker(0) == 1 && ThreadSpeaker(2) == 2 && ThreadSpeaker(9) == 3);
+        assert(CastIndex(0, 2) == 0 && CastIndex(3, 2) == 1 && CastIndex(2, 3) == 1);
     }
 
     // Trade pace: 30 to 90 s for one a minute, never under 5 s; a speaker not heard lately.
