@@ -866,6 +866,20 @@ inline int PlayerLanguage(std::vector<Turn> const& history, bool fallbackFr)
     return fr > en ? 1 : en > fr ? 0 : (fallbackFr ? 1 : 0);
 }
 
+// The language of the answer to a line: the line's own (LineLanguage: 1 French, 0 English, -1 not sure), else the
+// talk's with this bot (-1: none yet), else the last line the player wrote in a sure language to any bot (-1: none),
+// else the client's locale. 3.4.1: a short line to a new bot got English from a French player on an English client.
+inline bool AnswerFrench(int said, int talkFr, int playerFr, bool clientFr)
+{
+    if (said >= 0)
+        return said == 1;
+    if (talkFr >= 0)
+        return talkFr == 1;
+    if (playerFr >= 0)
+        return playerFr == 1;
+    return clientFr;
+}
+
 // A summary when the model gave none, an empty one, a refused one or one in the other language (3 of 18 empty, 29/11).
 inline char const* SummaryFallback(bool fr) { return fr ? "On a discut\xc3\xa9 un moment." : "We chatted for a while."; }
 

@@ -140,6 +140,7 @@ bool memoryReady = false;
 bool memoryLoaded = false;  // read at the first update with CoaMind on (no table check while off)
 std::unordered_map<uint64, Memory> memories;
 std::unordered_map<uint64, Talk> talks;
+std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
 std::unordered_map<uint64, int64> lastGreet;  // L4: the last known greeting of a pair (GreetPairSeconds)
 std::unordered_map<uint64, Ask> asks;  // by job token
 std::unordered_map<uint64, std::string> lines;  // the player's line of a chat job, for LogConversations
@@ -466,6 +467,11 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
         s.doing = fr ? "en train de p\xc3\xaa""cher" : "fishing";
     else if (CoaLive::IsGathering(bot))
         s.doing = fr ? "en train de r\xc3\xa9""colter" : "gathering herbs and ore";
+    // 3.4, Warsong: "heading to the next pull" in a battleground; the zone names it, the activity says what it is.
+    else if (map && map->IsBattlegroundOrArena())
+        s.doing = map->IsBattleArena() ? (fr ? "en ar\xc3\xa8ne, en plein match JcJ" : "in an arena match")
+                                       : (fr ? "sur un champ de bataille, en JcJ contre l'autre faction"
+                                             : "in a battleground, PvP against the other faction");
     else if (map && map->IsDungeon())
         s.doing = fr ? "dans un donjon" : "in a dungeon";
     else if (Group* group = bot->GetGroup())
@@ -685,16 +691,18 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (ch == CoaLive::MindChannel::Channel && !CoaMindChannel::QueueHasRoom(queue->Waiting()))
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
-    // The language of the line; not sure: the talk's, else the client's locale (LineLanguage).
-    bool fr = French(from);
-    if (int const said = LineLanguage(msg); said >= 0)
-        fr = said == 1;
-    else
+    // The language of the line; not sure: the talk's, else the player's last sure line, else the client's locale.
+    bool fr;
     {
+        int const said = LineLanguage(msg);
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pair);
-        if (t != talks.end() && !t->second.history.empty())
-            fr = t->second.fr;
+        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        uint32 const playerKey = from->GetGUID().GetCounter();
+        if (said >= 0)
+            playerLanguage[playerKey] = said;
+        auto p = playerLanguage.find(playerKey);
+        fr = AnswerFrench(said, talkFr, p != playerLanguage.end() ? p->second : -1, French(from));
     }
 
     // "forget me": the code decides, never the model, and it works with no model set.

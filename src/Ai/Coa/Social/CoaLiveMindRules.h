@@ -51,6 +51,56 @@ inline bool TalkToOwnBot(std::string const& lowered, std::set<std::string> const
     return !IsCommand(lowered, commands);
 }
 
+// A whisper in the form of a playerbots command, from anyone to any bot: never talk for IA MIND+ nor the bank. A word
+// of the module's own command table (ChatTriggerContext::supports) alone ("stats", "wcr", "c"), or followed by command
+// arguments only: "?", an item or spell link, a strategy (+x, -x, ~x), a number, a known word ("co ?", "quests all",
+// "talents spec list", "nc +loot", "e |Hitem...", "cast |Hspell... on Tester"); or a filter first ("@tank ...", "#2
+// ...", "+dps"). 3.4: SquidBots Lite whispers "co ?" to every member of unknown role, again every 30 s; in a Warsong
+// raid 9 random bots (not the player's own) took it for talk and whispered back, wave after wave (the model: "co?
+// sure, up for it"; Ollama off, the bank: "hm?", "sorry, was afk"). Its own whispers: "co ?", "stats", "wcr",
+// "talents spec list". A sentence is talk even when its first word is a command: "who are you?", "stay safe",
+// "follow me to the inn?" (a stranger's bot refuses the command: the line would get nothing). "go", "ready" alone too.
+inline bool BotQuery(std::string const& lowered, std::set<std::string> const& commands)
+{
+    size_t const start = lowered.find_first_not_of(' ');
+    if (start == std::string::npos)
+        return false;
+    char const first = lowered[start];
+    if (first == '@' || first == '#' || first == '+' || first == '-' || first == '~')
+        return true;
+    std::vector<std::string> words;
+    for (size_t i = start; i < lowered.size();)
+    {
+        size_t end = lowered.find(' ', i);
+        if (end == std::string::npos)
+            end = lowered.size();
+        if (end > i)
+            words.push_back(lowered.substr(i, end - i));
+        i = end + 1;
+    }
+    // "co?", "nc?": the "?" glued to the command word.
+    std::string head = words[0];
+    if (words.size() == 1 && head.size() > 1 && head.back() == '?')
+        head.pop_back();
+    if (words.size() == 1 && (head == "go" || head == "ready"))
+        return false;
+    if (!commands.count(head))
+        return false;
+    if (lowered.find("|h") != std::string::npos)  // a link after a command word: "e |Hitem...", "cast |Hspell..."
+        return true;
+    static std::set<std::string> const args = {"?",       "all",   "tree",  "spec",  "list",    "options",
+                                               "autopick", "clear", "learn", "watch", "unwatch", "stop",
+                                               "can",      "order", "gather", "risk", "on",      "id"};
+    for (size_t i = 1; i < words.size(); ++i)
+    {
+        std::string const& w = words[i];
+        bool const number = w.find_first_not_of("0123456789") == std::string::npos;
+        if (!args.count(w) && !number && w[0] != '+' && w[0] != '-' && w[0] != '~' && w[0] != ',')
+            return false;
+    }
+    return true;
+}
+
 inline bool Letter(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80; }
 
 // Latin letters with an accent (UTF-8, either case) as the plain lower-case letter, ASCII upper case too: "Ardír",
@@ -330,7 +380,7 @@ inline bool ActAllowed(Act act, bool actionsOn, bool freeToGroup, bool sameGroup
 }
 
 // Follow and wait move a bot of the player's group: only when the player's line asks it, whatever the model says
-// ("Yaesha, what's your class?" got "wait", and the bot stayed: the Pilote's test, 29/11). normalized: the line as
+// ("Yaesha, what's your class?" got "wait", and the bot stayed: a test, 29/11). normalized: the line as
 // CoaLiveRules::NormalizeWhisper makes it (lower case, words between spaces).
 inline bool HasAny(std::string const& normalized, std::vector<char const*> const& words)
 {

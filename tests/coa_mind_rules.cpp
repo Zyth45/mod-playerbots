@@ -106,6 +106,11 @@ int main()
     Check(PlayerLanguage({{true, "salut tu fais quoi"}, {false, "hey, I farm"}, {true, "ok"}}, false) == 1 &&
               PlayerLanguage({{true, "ok"}}, true) == 1 && PlayerLanguage({{true, "what do you do"}}, true) == 0,
           "memory player language", "");
+    // 3.4.1: a line with no sure language: the talk's, else the player's last sure line, else the client's.
+    Check(AnswerFrench(1, 0, 0, false) && !AnswerFrench(0, 1, 1, true) && AnswerFrench(-1, 1, 0, false) &&
+              !AnswerFrench(-1, 0, 1, true) && AnswerFrench(-1, -1, 1, false) && !AnswerFrench(-1, -1, 0, true) &&
+              AnswerFrench(-1, -1, -1, true) && !AnswerFrench(-1, -1, -1, false),
+          "answer language", "");
 
     // Request bodies are valid JSON, and the preamble (first message) never depends on the game
     Sheet b;

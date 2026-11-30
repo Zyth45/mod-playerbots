@@ -82,10 +82,13 @@ inline Topic Classify(std::string const& text)
     if (HasAny(w, {" guild ", " guilds ", " guilde ", " guildes ", " ginv ", " ginvite ", " lfguild "}))
         return Topic::None;
     if (HasAny(w, {" wts ", " wtb ", " wtt ", " lfg ", " lfm ", " lf ", " lf1m ", " lf2m ", " lf3m ", " lf4m ",
-                   " need tank ", " need heal ", " need healer ", " need dps ", " inv ", " invite ", " price ",
-                   " how much ", " buy ", " buying ", " sell ", " selling ", " carry ", " boost ", " combien ",
-                   " achete ", " vend ", " vends ", " cherche groupe ", " cherche tank ", " cherche heal "}))
+                   " need tank ", " need heal ", " need healer ", " need dps ", " inv ", " invite ",
+                   " how much for ", " combien pour ", " buy ", " buying ", " sell ", " selling ", " carry ",
+                   " boost ", " achete ", " vend ", " vends ", " cherche groupe ", " cherche tank ",
+                   " cherche heal "}))
         return Topic::None;
+    // A question about a price ("how much is a mount here?", "combien coute une monture ?") is a question: one bot
+    // answers it (3.4.1: no answer in Zone). An offer stays trade: a link (above), "how much for X", wts, wtb.
     if (HasAny(w, {" bot ", " bots ", " robot ", " robots ", " npc ", " npcs ", " pnj "}))
         return Topic::None;
     if (HasAny(w, {" gf ", " girlfriend ", " bf ", " boyfriend ", " erp ", " cute ", " single ", " date ", " dating ",

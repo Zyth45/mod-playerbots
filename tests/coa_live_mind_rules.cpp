@@ -3,6 +3,7 @@
 #include "CoaLiveMindRules.h"
 
 #include <cassert>
+#include <cctype>
 
 using namespace CoaLiveMindRules;
 
@@ -19,6 +20,67 @@ int main()
     assert(!TalkToOwnBot("#a stay", commands) && !TalkToOwnBot("+dps", commands) && !TalkToOwnBot("-loot", commands));
     assert(!TalkToOwnBot("u |cffffffff|hitem:2590|h[wool]|h|r", commands) && !TalkToOwnBot("  ", commands));
     assert(!TalkToOwnBot("follow\\\\stay", commands));
+
+    // 3.4, a Warsong raid of 9 random bots: SquidBots Lite whispers "co ?" to each member of unknown role, again every
+    // 30 s; no whisper of the addon is talk (every form it sends, SquidBotsLite a42b7aa), so no bot answers it with the
+    // model or the bank. The table: ChatTriggerContext::supports() of the module (its creators' keys).
+    {
+        std::set<std::string> const table = {
+            "open items", "unlock items", "unlock traded item", "quests", "stats", "mount", "leave", "rep",
+            "reputation", "pvp stats", "log", "los", "rpg status", "rpg do quest", "aura", "drop", "share", "q",
+            "ll", "ss", "loot all", "add all loot", "release", "teleport", "taxi", "repair", "emblems", "u", "use",
+            "c", "items", "inventory", "inv", "e", "equip", "ue", "s", "b", "r", "t", "nt", "talents", "wcr",
+            "mission", "alt", "tank", "loot pet", "wildcard", "spells", "co", "nc", "de", "trainer", "maintenance",
+            "remove glyph", "autogear", "autogear bis", "equip upgrade", "attack", "pull", "pull back", "pull rti",
+            "chat", "accept", "home", "reset botAI", "destroy", "emote", "buff", "help", "gb", "gbank", "bank",
+            "follow", "move from group", "stay", "flee", "grind", "tank attack", "talk", "enter vehicle",
+            "leave vehicle", "cast", "castnc", "invite", "lfg", "spell", "rti", "revive", "runaway", "warning",
+            "position", "summon", "who", "save mana", "max dps", "attackers", "target", "formation", "stance",
+            "cancel tree form", "cancel travel form", "cancel bear form", "cancel dire bear form", "cancel cat form",
+            "cancel moonkin form", "cancel aquatic form", "sendmail", "mail", "outfit", "go", "ready", "rebuff",
+            "debug", "cdebug", "cs", "wts", "hire", "craft", "flag", "range", "ra", "give leader", "cheat",
+            "ginvite", "guild promote", "guild demote", "guild remove", "guild leave", "rtsc", "drink", "dps",
+            "disperse", "calc", "qi", "wipe", "tame", "glyphs", "glyph equip", "pet", "pet attack", "roll",
+            "wait for attack time", "focus heal"};
+        std::vector<std::string> const addon = {
+            "co ?", "nc ?", "co?", "nc?", "talents?", "CO ?", "  co ?  ", "co +dps", "co -aoe", "nc +loot", "nc -loot", "talents ?",
+            "talents options", "talents tree", "talents autopick", "talents learn 1 2 3", "mount ?", "mount 12345",
+            "mount clear", "quests all", "stats", "c", "bank", "bank -|cff1eff00|hitem:2589|h[linen cloth]|h|r",
+            "bank |hitem:2589|h[linen cloth]|h", "e |hitem:2589|h[x]|h", "u |hitem:2589|h[x]|h", "ue |hitem:1|h[x]|h",
+            "t |hitem:2589|h[linen cloth]|h", "drop |hquest:12|h[x]|h", "destroy |hitem:1|h[x]|h",
+            "autogear", "follow", "stay", "summon", "cast |hspell:2061|h[flash heal]|h on tester",
+            "mission watch", "mission unwatch", "mission stop", "mission can", "mission order 2589 20",
+            "wcr", "talents spec list", "@tank co ?", "#2 follow", "+dps", "~aoe"};
+        int talk = 0;
+        for (int bot = 0; bot < 9; ++bot)        // the raid's 9 bots
+            for (int wave = 0; wave < 3; ++wave)  // join, "2 players have joined", "begins in 1 minute"
+                for (std::string p : addon)
+                {
+                    for (char& ch : p)
+                        ch = char(std::tolower((unsigned char)ch));
+                    talk += !BotQuery(p, table);
+                }
+        assert(talk == 0);
+        // What a player types to talk stays talk.
+        assert(!BotQuery("salut, tu viens ?", table) && !BotQuery("t'es où ?", table));
+        assert(!BotQuery("c'est quoi ta spé ?", table) && !BotQuery("on fait le drapeau ?", table));
+        assert(!BotQuery("how much for |cffffffff|hitem:2589|h[linen cloth]|h|r ?", table));
+        assert(!BotQuery("can you make [linen bag]?", table) && !BotQuery("forget me", table));
+        for (char const* said : {"ok", "ok?", "gg", "lol", "yo", "ty", "go", "ready", "here", "right here", "hi",
+                                 "salut", "merci", "re", "o/", "ok !", "  go  ", "go?", "ready?", "?", "", "   "})
+            assert(!BotQuery(said, table));
+        // A sentence starting with a command word is talk for a bot not the player's: its command would be refused,
+        // and the line would get nothing (3.4.1: "how much is a mount here ?" went unanswered).
+        for (char const* said : {"who are you?", "who are you ?", "follow me to the inn?", "stay safe",
+                                 "stats look good on you", "how much is a mount here ?", "help me with this quest",
+                                 "mount ? what mount do you ride", "co ? c'est quoi", "stay safe out there",
+                                 "talk to me", "home is far"})
+            assert(!BotQuery(said, table));
+        // The player's own bots: unchanged since 3.4, every line starting with a command word is a command (the
+        // addon's clicks: "s linen cloth", "mission gather 30 mining risk").
+        assert(IsCommand("s linen cloth", table) && IsCommand("mission gather 30 mining risk", table) &&
+               !TalkToOwnBot("who are you?", table));
+    }
 
     // Named, as a word.
     assert(Names("lyra, ça va ?", "lyra") && Names("hey lyra!", "lyra") && Names("lyra", "lyra"));

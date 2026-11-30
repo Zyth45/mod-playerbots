@@ -3313,6 +3313,16 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     if (!botAI)
         return false;
     Player* master = botAI->GetMaster();
+    static std::set<std::string> const commands = ChatTriggerContext().supports();
+    // A playerbots command (BotQuery: the command table; SquidBots Lite's "co ?" to every member of unknown role):
+    // never talk, from anyone to any bot (3.4: 9 random bots of a Warsong raid answered it). The commands take it when
+    // the player may command the bot; else nothing at all: no "I have a master already" whispered every 30 s.
+    {
+        std::string lowered = msg;
+        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        if (CoaLiveMindRules::BotQuery(lowered, commands))
+            return !botAI->GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, true, from);
+    }
     // "forget me" to a random bot, even one of the player's own group (its master then): IA MIND+ forgets and says so,
     // never a playerbots command (29/11: no answer from a bot of the group).
     if (Enabled() && IsRealPlayer(from) && IsRandom(to))
@@ -3332,7 +3342,6 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
         }
         // A talk line whispered to a random bot of the player's own group: IA MIND+ answers it by whisper. Anything
         // that could be a playerbots command (a command word, a filter, a link) stays with the commands.
-        static std::set<std::string> const commands = ChatTriggerContext().supports();
         if (master && master->GetGUID() == from->GetGUID() && !CoaBotMute::IsMuted(to) &&
             CoaLiveMindRules::TalkToOwnBot(lowered, commands))
         {
