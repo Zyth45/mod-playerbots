@@ -3312,12 +3312,17 @@ AiPlayerbot.CoaWorld.Density.NearRange = 800
 #                     band. Several characters of one bot account may be online at once. Never sent offline: a
 #                     bot grouped, in a battleground, an instance or a fight, near a player, on a real
 #                     player's friend list or in a guild with a real player, among the TopKeepPct highest bots
-#                     under 60, or logged in less than 30 minutes ago. No character is made or deleted.
-#                     One line a pass in the playerbots.coa log (bots online by band before and after).
-#        Default:     1 - on (no effect off a self-found realm)
-#                     0 - off
+#                     under 60, or logged in less than 30 minutes ago. No character is made or deleted, so a
+#                     band holds its floor only while the realm has offline characters of that band on the
+#                     rotation's accounts (the AddClass accounts are not counted). The bots of 1-9 leave their
+#                     band within minutes at high XP rates: the 1-9 floor drains that reserve and is no longer
+#                     held once it is empty; then nothing moves for that band.
+#                     One line a pass in the playerbots.coa log (bots online by band before the pass, and the
+#                     expected count once the logins of the next minutes are done).
+#        Default:     0 - off
+#                     1 - on (no effect off a self-found realm)
 
-AiPlayerbot.CoaWorld.Population.Enable = 1
+AiPlayerbot.CoaWorld.Population.Enable = 0
 
 #    AiPlayerbot.CoaWorld.Population.FloorPct
 #    AiPlayerbot.CoaWorld.Population.TopKeepPct

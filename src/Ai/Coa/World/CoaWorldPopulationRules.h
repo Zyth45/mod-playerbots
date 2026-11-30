@@ -56,6 +56,14 @@ constexpr std::uint32_t RejoinGuardSeconds = 30 * 60;
 constexpr std::uint32_t HibernateHours = 6;
 constexpr std::uint32_t KeepHibernatedDays = 7;
 
+// An offline character counts in its band's reserve only if AddRandomBots can log it in: an account of the RNDbot
+// type (the AddClass accounts are never logged in by the rotation), a race allowed for bots, and not a death knight
+// while their login is disabled.
+inline bool InReserve(bool loginAccount, bool raceAllowed, bool deathKnight, bool deathKnightLoginDisabled)
+{
+    return loginAccount && raceAllowed && !(deathKnight && deathKnightLoginDisabled);
+}
+
 // The bots each leveling band keeps online: pct of the bots the realm has online (MaxRandomBots).
 inline std::uint32_t Floor(std::uint32_t target, std::uint32_t pct) { return target * pct / 100; }
 

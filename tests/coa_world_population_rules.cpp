@@ -13,6 +13,12 @@ int main()
     assert(Floor(1000, 7) == 70 && Floor(1500, 7) == 105 && Floor(0, 7) == 0);
     assert(ClampFloorPct(40) == 15 && ClampCheckMinutes(0) == 1 && ClampSwapPerMinute(500) == 100);
 
+    // The reserve: only characters the rotation can log in.
+    assert(InReserve(true, true, false, true) && InReserve(true, true, true, false));
+    assert(!InReserve(false, true, false, false));  // an AddClass account
+    assert(!InReserve(true, false, false, false));  // a race not allowed for bots
+    assert(!InReserve(true, true, true, true));     // a death knight while their login is disabled
+
     // The 10 % highest under 60: 20 bots of levels 1..20 -> the 2 highest (19, 20); level 60 not counted.
     {
         std::vector<std::uint32_t> levels;

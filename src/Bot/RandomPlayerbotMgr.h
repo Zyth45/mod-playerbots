@@ -161,6 +161,8 @@ public:
     bool IsRandomBot(Player* bot);
     // CoA World (CoA Monde session), density: this bot's time in the world ends now.
     void CoaRetireBot(uint32 bot);
+    // CoA World, population: the accounts AddRandomBots logs in (RNDbot type, not AddClass).
+    std::vector<uint32> const& CoaLoginAccounts() const { return rndBotTypeAccounts; }
     bool IsRandomBot(ObjectGuid::LowType bot);
     bool IsAddclassBot(Player* bot);
     bool IsAddclassBot(ObjectGuid::LowType bot);

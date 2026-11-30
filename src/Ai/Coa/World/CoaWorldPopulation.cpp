@@ -27,6 +27,7 @@
  * World thread. Config: AiPlayerbot.CoaWorld.Population.*, no effect off a self-found realm.
  */
 
+#include "CoaBotRaces.h"
 #include "CoaWorldBots.h"
 #include "CoaWorldPopulationRules.h"
 
@@ -120,16 +121,21 @@ namespace
     Rules::Counts Reserve(time_t now)
     {
         Rules::Counts reserve{};
-        if (QueryResult result =
-                CharacterDatabase.Query("SELECT `guid`, `account`, `level` FROM `characters` WHERE `online` = 0"))
+        std::vector<uint32> const& accounts = sRandomPlayerbotMgr.CoaLoginAccounts();
+        std::unordered_set<uint32> const loginAccounts(accounts.begin(), accounts.end());
+        if (QueryResult result = CharacterDatabase.Query(
+                "SELECT `guid`, `account`, `level`, `race`, `class` FROM `characters` WHERE `online` = 0"))
         {
             std::lock_guard<std::mutex> guard(timesLock);
             do
             {
                 Field* fields = result->Fetch();
                 uint32 const guid = fields[0].Get<uint32>();
-                if (!sPlayerbotAIConfig.IsInRandomAccountList(fields[1].Get<uint32>()) || IsHeld(guid) ||
-                    RecentlySent(guid, now))
+                if (!Rules::InReserve(loginAccounts.contains(fields[1].Get<uint32>()),
+                                      CoaBotRaces::Allowed(fields[3].Get<uint8>()),
+                                      fields[4].Get<uint8>() == CLASS_DEATH_KNIGHT,
+                                      sPlayerbotAIConfig.disableDeathKnightLogin) ||
+                    IsHeld(guid) || RecentlySent(guid, now))
                     continue;
                 ++reserve[Rules::BandOf(fields[2].Get<uint8>())];
             } while (result->NextRow());
@@ -293,7 +299,7 @@ namespace
     void LoadSettings()
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
-        settings.on = sConfigMgr->GetOption<bool>(key("Enable"), true, false) && sPlayerbotAIConfig.coaSelfFound;
+        settings.on = sConfigMgr->GetOption<bool>(key("Enable"), false, false) && sPlayerbotAIConfig.coaSelfFound;
         settings.floorPct = Rules::ClampFloorPct(sConfigMgr->GetOption<uint32>(key("FloorPct"), Rules::FloorPct, false));
         settings.topKeepPct =
             Rules::ClampTopKeepPct(sConfigMgr->GetOption<uint32>(key("TopKeepPct"), Rules::TopKeepPct, false));
