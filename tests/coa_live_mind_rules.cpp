@@ -43,14 +43,14 @@ int main()
             "disperse", "calc", "qi", "wipe", "tame", "glyphs", "glyph equip", "pet", "pet attack", "roll",
             "wait for attack time", "focus heal"};
         std::vector<std::string> const addon = {
-            "co ?", "nc ?", "CO ?", "  co ?  ", "co +dps", "co -aoe", "nc +loot", "nc -loot", "talents ?",
+            "co ?", "nc ?", "co?", "nc?", "talents?", "CO ?", "  co ?  ", "co +dps", "co -aoe", "nc +loot", "nc -loot", "talents ?",
             "talents options", "talents tree", "talents autopick", "talents learn 1 2 3", "mount ?", "mount 12345",
             "mount clear", "quests all", "stats", "c", "bank", "bank -|cff1eff00|hitem:2589|h[linen cloth]|h|r",
             "bank |hitem:2589|h[linen cloth]|h", "e |hitem:2589|h[x]|h", "u |hitem:2589|h[x]|h", "ue |hitem:1|h[x]|h",
-            "t |hitem:2589|h[linen cloth]|h", "s linen cloth", "drop |hquest:12|h[x]|h", "destroy |hitem:1|h[x]|h",
+            "t |hitem:2589|h[linen cloth]|h", "drop |hquest:12|h[x]|h", "destroy |hitem:1|h[x]|h",
             "autogear", "follow", "stay", "summon", "cast |hspell:2061|h[flash heal]|h on tester",
             "mission watch", "mission unwatch", "mission stop", "mission can", "mission order 2589 20",
-            "mission gather 30 mining risk", "wcr", "talents spec list", "@tank co ?", "#2 follow", "+dps", "~aoe"};
+            "wcr", "talents spec list", "@tank co ?", "#2 follow", "+dps", "~aoe"};
         int talk = 0;
         for (int bot = 0; bot < 9; ++bot)        // the raid's 9 bots
             for (int wave = 0; wave < 3; ++wave)  // join, "2 players have joined", "begins in 1 minute"
@@ -67,10 +67,18 @@ int main()
         assert(!BotQuery("how much for |cffffffff|hitem:2589|h[linen cloth]|h|r ?", table));
         assert(!BotQuery("can you make [linen bag]?", table) && !BotQuery("forget me", table));
         for (char const* said : {"ok", "ok?", "gg", "lol", "yo", "ty", "go", "ready", "here", "right here", "hi",
-                                 "salut", "merci", "re", "o/", "ok !", "  go  ", "", "   "})
+                                 "salut", "merci", "re", "o/", "ok !", "  go  ", "go?", "ready?", "?", "", "   "})
             assert(!BotQuery(said, table));
-        // A line starting with a command word is a command, as for the player's own bots (IsCommand).
-        assert(BotQuery("who are you ?", table) && BotQuery("follow me", table));
+        // A sentence starting with a command word is talk for a bot not the player's: its command would be refused,
+        // and the line would get nothing (3.4.1, the Pilot: "how much is a mount here ?" unanswered).
+        for (char const* said : {"who are you?", "who are you ?", "follow me to the inn?", "stay safe",
+                                 "stats look good on you", "how much is a mount here ?", "help me with this quest",
+                                 "mount ? what mount do you ride", "co ? c'est quoi"})
+            assert(!BotQuery(said, table));
+        // The player's own bots: unchanged since 3.4, every line starting with a command word is a command (the
+        // addon's clicks: "s linen cloth", "mission gather 30 mining risk").
+        assert(IsCommand("s linen cloth", table) && IsCommand("mission gather 30 mining risk", table) &&
+               !TalkToOwnBot("who are you?", table));
     }
 
     // Named, as a word.
