@@ -51,6 +51,29 @@ inline bool TalkToOwnBot(std::string const& lowered, std::set<std::string> const
     return !IsCommand(lowered, commands);
 }
 
+// A whisper that is a playerbots command, from anyone to any bot: never talk for IA MIND+ nor the bank. Read from the
+// module's own command table (ChatTriggerContext::supports), as for the player's own bots (IsCommand): its first word
+// is a command ("co ?", "nc +dps", "talents learn ...", "mission gather 30", "e |Hitem..."), or a filter starts it
+// ("@tank ...", "#2 ...", "+dps", "-loot", "~x"). 3.4: SquidBots Lite whispers "co ?" to every member of unknown role,
+// again every 30 s; in a Warsong raid, 9 random bots (not the player's own) took it for talk and whispered "co? sure,
+// up for it" in English, wave after wave. The addon's own whispers: "co ?", "stats" (its alts, each minute), "wcr" and
+// "talents spec list" (once a session). An item link alone is no command: "how much for [Linen Cloth]" is talk.
+inline bool BotQuery(std::string const& lowered, std::set<std::string> const& commands)
+{
+    size_t const start = lowered.find_first_not_of(' ');
+    if (start == std::string::npos)
+        return false;
+    char const first = lowered[start];
+    if (first == '@' || first == '#' || first == '+' || first == '-' || first == '~')
+        return true;
+    // A chat word alone that is also a command with nothing to act on ("go", "ready"): what a player says.
+    size_t const last = lowered.find_last_not_of(' ');
+    std::string const line = lowered.substr(start, last + 1 - start);
+    if (line == "go" || line == "ready")
+        return false;
+    return IsCommand(lowered, commands);
+}
+
 inline bool Letter(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80; }
 
 // Latin letters with an accent (UTF-8, either case) as the plain lower-case letter, ASCII upper case too: "Ardír",
