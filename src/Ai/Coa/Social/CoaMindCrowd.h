@@ -1,0 +1,249 @@
+/*
+ * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
+ * and/or modify it under version 3 of the License, or (at your option), any later version.
+ */
+
+// IA MIND+ in raid and battleground chat (3.4.1, AiPlayerbot.CoaMind.RaidRepliesMax): the answer goes back in the
+// player's own chat (party, raid, battleground), to the whole raid or battleground group. A line to everyone in a
+// crowd of 10 or more gets up to 3 bots: one sure, a second at 60 %, a third (20 or more, after a second) at 35 %;
+// the next ones know the player's line and the answers already said. A line that names a bot or asks a role: that
+// bot alone. After a burst, the player's open lines for CALM_MS get one bot (the floor's). Never a bot to a bot.
+// Pure: no game types.
+
+#ifndef _PLAYERBOT_COAMINDCROWD_H
+#define _PLAYERBOT_COAMINDCROWD_H
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace CoaMindCrowd
+{
+enum class Chat : uint8_t
+{
+    Party,         // party chat: the bot's own subgroup, as before
+    Raid,          // /raid, /rl, /rw: CHAT_MSG_RAID to the whole raid
+    Battleground,  // /bg: CHAT_MSG_BATTLEGROUND to the whole battleground group
+};
+
+constexpr uint32_t CROWD_MIN = 10;     // members from which a line to everyone may get more than one bot
+constexpr uint32_t CROWD_BIG = 20;     // members from which a third bot may join
+constexpr uint32_t REPLIES_HARD_MAX = 3;
+constexpr uint32_t SECOND_PCT = 60;
+constexpr uint32_t THIRD_PCT = 35;
+constexpr uint64_t CALM_MS = 25000;     // after a burst: one bot per open line of the player
+constexpr uint64_t WAIT_FIRST_MS = 20000;  // the first answer never came (the model failed): no follower
+constexpr uint32_t FOLLOW_MIN_MS = 3000;
+constexpr uint32_t FOLLOW_MAX_MS = 8000;
+constexpr size_t ECHO_MAX = 400;       // the answers said, as the followers' context
+
+// The chat a player's group line was said in, from its message type (the core's ChatMsg values: RAID 3,
+// RAID_LEADER 39, RAID_WARNING 40, BATTLEGROUND 44, BATTLEGROUND_LEADER 45; anything else is party chat).
+inline Chat ChatOf(uint32_t type)
+{
+    switch (type)
+    {
+        case 3:
+        case 39:
+        case 40:
+            return Chat::Raid;
+        case 44:
+        case 45:
+            return Chat::Battleground;
+        default:
+            return Chat::Party;
+    }
+}
+
+// The number of bots that answer one line of the player. `realPlayer`: the line is a real player's (0 for a bot's:
+// a bot never answers a bot). `directed`: the line names a bot or asks a role. `calm`: a burst of this player within
+// CALM_MS. `max`: AiPlayerbot.CoaMind.RaidRepliesMax (1: one bot, as before). Rolls in 0..99.
+inline uint32_t Replies(bool realPlayer, Chat chat, uint32_t members, bool directed, bool calm, uint32_t max,
+                        uint32_t roll2, uint32_t roll3)
+{
+    if (!realPlayer)
+        return 0;
+    max = std::min(max, REPLIES_HARD_MAX);
+    if (chat == Chat::Party || directed || calm || max <= 1 || members < CROWD_MIN)
+        return 1;
+    if (roll2 % 100 >= SECOND_PCT)
+        return 1;
+    if (max >= 3 && members >= CROWD_BIG && roll3 % 100 < THIRD_PCT)
+        return 3;
+    return 2;
+}
+
+// The followers: `count` bots of `free` other than `first`, all different, drawn from `draw` (one value per pick).
+inline std::vector<uint64_t> Followers(std::vector<uint64_t> freeBots, uint64_t first, uint32_t count,
+                                       std::vector<uint32_t> const& draw)
+{
+    freeBots.erase(std::remove(freeBots.begin(), freeBots.end(), first), freeBots.end());
+    std::sort(freeBots.begin(), freeBots.end());
+    freeBots.erase(std::unique(freeBots.begin(), freeBots.end()), freeBots.end());
+    std::vector<uint64_t> out;
+    for (uint32_t i = 0; i < count && !freeBots.empty(); ++i)
+    {
+        size_t const at = (i < draw.size() ? draw[i] : 0) % freeBots.size();
+        out.push_back(freeBots[at]);
+        freeBots.erase(freeBots.begin() + at);
+    }
+    return out;
+}
+
+// The pause before the next follower, after the answer before it is said: 3 to 8 s. `roll` in 0..999.
+inline uint32_t FollowDelayMs(uint32_t roll)
+{
+    return FOLLOW_MIN_MS + (roll % 1000) * (FOLLOW_MAX_MS - FOLLOW_MIN_MS) / 999;
+}
+
+// One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
+// (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
+struct Burst
+{
+    uint64_t firstBot = 0;
+    std::vector<uint64_t> followers;  // in their order, the ones still to speak
+    std::string line;                 // the player's line
+    std::string intent;
+    uint8_t chat = 0;                 // Chat
+    std::string echo;                 // the answers said so far ("Name: text | Name: text")
+    uint64_t startMs = 0;
+    uint64_t nextMs = 0;              // 0: the first bot has not spoken yet
+    uint32_t said = 0;                // answers said (the first one included)
+};
+
+class Crowd
+{
+public:
+    // Calm: a burst of this player began within CALM_MS.
+    bool Calm(uint64_t player, uint64_t nowMs) const
+    {
+        auto it = calm_.find(player);
+        return it != calm_.end() && nowMs < it->second + CALM_MS;
+    }
+
+    void Start(uint64_t player, Burst burst, uint64_t nowMs)
+    {
+        if (bursts_.size() > 5000)
+            bursts_.clear();
+        if (calm_.size() > 5000)
+            calm_.clear();
+        if (lastAsked_.size() > 5000)
+            lastAsked_.clear();
+        burst.startMs = nowMs;
+        burst.nextMs = 0;
+        burst.said = 0;
+        bursts_[player] = std::move(burst);
+        calm_[player] = nowMs;
+        lastAsked_.erase(player);  // a bot asked in an older burst is not this one's
+    }
+
+    // A new line of the player: the burst of an older line stops (its followers would answer a line gone by).
+    void Stop(uint64_t player)
+    {
+        bursts_.erase(player);
+        lastAsked_.erase(player);
+    }
+
+    // A bot of the burst said its answer at `saidAtMs`: the next follower speaks FollowDelayMs after it. False: the bot
+    // is not in a burst for this player.
+    bool Said(uint64_t player, uint64_t bot, std::string const& name, std::string const& text, uint64_t saidAtMs,
+              uint32_t roll)
+    {
+        auto it = bursts_.find(player);
+        if (it == bursts_.end())
+            return false;
+        Burst& b = it->second;
+        bool const first = bot == b.firstBot && b.said == 0;
+        bool const follower = !first && bot == lastAsked_[player];
+        if (!first && !follower)
+            return false;
+        ++b.said;
+        if (!text.empty())
+        {
+            std::string const one = name + ": " + text;
+            b.echo = b.echo.empty() ? one : b.echo + " | " + one;
+            if (b.echo.size() > ECHO_MAX)
+                b.echo = b.echo.substr(b.echo.size() - ECHO_MAX);
+        }
+        b.nextMs = saidAtMs + FollowDelayMs(roll);
+        if (b.followers.empty() || b.said >= REPLIES_HARD_MAX)
+            bursts_.erase(it);
+        return true;
+    }
+
+    // The follower due now, taken from the burst (0: none). The burst ends with its last follower, its hard cap, or
+    // WAIT_FIRST_MS with no first answer.
+    uint64_t Due(uint64_t player, uint64_t nowMs, Burst* out)
+    {
+        auto it = bursts_.find(player);
+        if (it == bursts_.end())
+            return 0;
+        Burst& b = it->second;
+        if (!b.nextMs)
+        {
+            if (nowMs >= b.startMs + WAIT_FIRST_MS)
+                bursts_.erase(it);
+            return 0;
+        }
+        if (nowMs < b.nextMs)
+            return 0;
+        if (b.followers.empty() || b.said >= REPLIES_HARD_MAX)
+        {
+            bursts_.erase(it);
+            return 0;
+        }
+        uint64_t const bot = b.followers.front();
+        b.followers.erase(b.followers.begin());
+        b.nextMs = nowMs + WAIT_FIRST_MS;  // until it speaks (Said); never: the burst ends
+        lastAsked_[player] = bot;
+        if (out)
+            *out = b;
+        return bot;
+    }
+
+    // A follower that could not speak (gone, in combat, nothing to say): the next one in FollowDelayMs.
+    void Skip(uint64_t player, uint64_t nowMs, uint32_t roll)
+    {
+        auto it = bursts_.find(player);
+        if (it == bursts_.end())
+            return;
+        if (it->second.followers.empty())
+            bursts_.erase(it);
+        else
+            it->second.nextMs = nowMs + FollowDelayMs(roll);
+    }
+
+    // The answers said before this follower's turn (its context), empty when `bot` is not the follower asked now.
+    std::string EchoFor(uint64_t player, uint64_t bot) const
+    {
+        auto last = lastAsked_.find(player);
+        if (last == lastAsked_.end() || last->second != bot)
+            return "";
+        auto it = bursts_.find(player);
+        return it == bursts_.end() ? "" : it->second.echo;
+    }
+
+    bool IsFollower(uint64_t player, uint64_t bot) const
+    {
+        auto last = lastAsked_.find(player);
+        return last != lastAsked_.end() && last->second == bot && bursts_.count(player);
+    }
+
+    std::vector<uint64_t> Players() const
+    {
+        std::vector<uint64_t> out;
+        for (auto const& [player, b] : bursts_)
+            out.push_back(player);
+        return out;
+    }
+
+private:
+    std::unordered_map<uint64_t, Burst> bursts_;
+    std::unordered_map<uint64_t, uint64_t> calm_;       // the start of the player's last burst
+    std::unordered_map<uint64_t, uint64_t> lastAsked_;  // the follower asked last, by player
+};
+}  // namespace CoaMindCrowd
+
+#endif

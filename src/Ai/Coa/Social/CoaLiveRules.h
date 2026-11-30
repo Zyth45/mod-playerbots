@@ -35,6 +35,20 @@ enum Channel : uint8_t
     CH_PARTY = 10,
 };
 
+// The channel a line is said on: the situation's, unless the caller asks another (whisper first, then party, then
+// /say). 3.4.1: React set the situation's channel AFTER these options, so the bank's answer to a party or /say line
+// (a "wh_" situation) went out as a whisper since 13/11.
+inline uint8_t SaidOn(uint8_t situation, bool sayNear, bool sayParty, bool sayWhisper)
+{
+    if (sayWhisper)
+        return CH_WHISPER;
+    if (sayParty)
+        return CH_PARTY;
+    if (sayNear)
+        return CH_NEAR;
+    return situation;
+}
+
 // The soul of a bot (contract ACCROCHES-LLM-3.0); none: every weight is 10.
 enum Archetype : uint8_t
 {
