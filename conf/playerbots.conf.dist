@@ -3300,6 +3300,39 @@ AiPlayerbot.CoaWorld.Density.FarSharePct = 30
 AiPlayerbot.CoaWorld.Density.RetirePerMinute = 10
 AiPlayerbot.CoaWorld.Density.NearRange = 800
 
+#    AiPlayerbot.CoaWorld.Population.Enable
+#        Description: Self-found realms (AiPlayerbot.CoaSelfFound = 1) only: bots of every level stay online.
+#                     The bots level in one wave and the levels behind it would empty; a bot's level and gear
+#                     are never touched, only which characters are online changes, and the number of bots
+#                     online (MaxRandomBots) stays. Each leveling band (1-9, 10-19, ..., 50-59) keeps FloorPct
+#                     of MaxRandomBots online, taken from the realm's offline characters of that band; to make
+#                     room, a few bots of the fullest band go offline for a while (the level 60 bots only when
+#                     the leveling bands have none to spare). Once the floors hold, the bots offline for more
+#                     than 6 hours come back in turns, one a minute at most, each in place of a bot of its
+#                     band. Several characters of one bot account may be online at once. Never sent offline: a
+#                     bot grouped, in a battleground, an instance or a fight, near a player, on a real
+#                     player's friend list or in a guild with a real player, among the TopKeepPct highest bots
+#                     under 60, or logged in less than 30 minutes ago. No character is made or deleted.
+#                     One line a pass in the playerbots.coa log (bots online by band before and after).
+#        Default:     1 - on (no effect off a self-found realm)
+#                     0 - off
+
+AiPlayerbot.CoaWorld.Population.Enable = 1
+
+#    AiPlayerbot.CoaWorld.Population.FloorPct
+#    AiPlayerbot.CoaWorld.Population.TopKeepPct
+#    AiPlayerbot.CoaWorld.Population.SwapPerMinute
+#    AiPlayerbot.CoaWorld.Population.CheckMinutes
+#        Description: Percent of MaxRandomBots each leveling band keeps online (0 to 15; 0: nothing moves);
+#                     percent of the highest bots under 60 never sent offline (0 to 50); bots sent offline
+#                     at most per minute (0 to 100; 0: nothing moves); minutes between two passes (1 to 60).
+#        Default:     7, 10, 5, 5
+
+AiPlayerbot.CoaWorld.Population.FloorPct = 7
+AiPlayerbot.CoaWorld.Population.TopKeepPct = 10
+AiPlayerbot.CoaWorld.Population.SwapPerMinute = 5
+AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
+
 #    AiPlayerbot.CoaWorld.Events.Enable
 #        Description: events.jsonl for the SquidBots dashboard: one line per invasion, gold rush, server first,
 #                     guild ding or drop, and bot found stuck or sent home. Written by a thread of its own in

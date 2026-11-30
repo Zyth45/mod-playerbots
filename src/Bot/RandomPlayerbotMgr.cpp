@@ -862,6 +862,7 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
             uint8 rClass;
             uint8 rRace;
             uint32 accountId;
+            uint8 level = 0;  // CoA World: CoaWorldPopulationLoginOrder
         };
         std::vector<CharacterInfo> allCharacters;
 
@@ -873,7 +874,7 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
             std::unordered_set<uint32> selectedAccounts(accountsToUse.begin(), accountsToUse.end());
             // A plain query: the core has no prepared statement for this range (Seth's patch added one to it).
             QueryResult result = CharacterDatabase.Query(
-                "SELECT guid, class, race, account FROM characters WHERE account BETWEEN {} AND {}", *minimum, *maximum);
+                "SELECT guid, class, race, account, level FROM characters WHERE account BETWEEN {} AND {}", *minimum, *maximum);
             if (result)
             {
                 do
@@ -883,13 +884,34 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
                     if (!selectedAccounts.contains(accountId))
                         continue;
                     allCharacters.push_back({fields[0].Get<uint32>(), fields[1].Get<uint8>(),
-                        fields[2].Get<uint8>(), accountId});
+                        fields[2].Get<uint8>(), accountId, fields[4].Get<uint8>()});
                 } while (result->NextRow());
             }
         }
 
         // Shuffle for class balance
         std::shuffle(allCharacters.begin(), allCharacters.end(), rng);
+
+        // --- CoA World (CoA Monde session) ---
+        // Population: on a self-found realm, the leveling bands below their floor log in first.
+        {
+            std::vector<uint32> levels, guids;
+            for (CharacterInfo const& info : allCharacters)
+            {
+                levels.push_back(info.level);
+                guids.push_back(info.guid);
+            }
+            std::vector<std::size_t> const order = CoaWorldPopulationLoginOrder(levels, guids);
+            if (order.size() == allCharacters.size())
+            {
+                std::vector<CharacterInfo> ordered;
+                ordered.reserve(order.size());
+                for (std::size_t i : order)
+                    ordered.push_back(allCharacters[i]);
+                allCharacters.swap(ordered);
+            }
+        }
+        // --- end CoA World ---
 
         // Separate characters by faction for phased login
         std::vector<CharacterInfo> allianceChars;
