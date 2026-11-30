@@ -25,6 +25,16 @@ int main()
     // Groups, trade, bots, advances, commands, links: no answer.
     assert(Classify("LFM deadmines need tank?") == Topic::None);
     assert(Classify("how much for linen cloth?") == Topic::None);
+    assert(Classify("wts |Hitem:2589:0|h[Linen Cloth]|h 5g") == Topic::None);
+    assert(Classify("lfg brd") == Topic::None);
+    assert(Classify("how much for |Hitem:2589:0|h[Linen Cloth]|h?") == Topic::None);
+    assert(Classify("wtb mount, how much?") == Topic::None);
+
+    // A question about a price is a question (3.4.1: "how much is a mount here ?" got no answer in Zone).
+    assert(Classify("how much is a mount here ?") == Topic::Question);
+    assert(Classify("combien coûte une monture ?") == Topic::Question);
+    assert(Classify("what's the price of the riding skill?") == Topic::Question);
+    assert(Classify("how much gold do i need for my first mount") == Topic::Question);
     assert(Classify("are you all bots?") == Topic::None);
     assert(Classify("any cute girl wants to be my gf?") == Topic::None);
     assert(Classify(".playerbots coa tank?") == Topic::None);
