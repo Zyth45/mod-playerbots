@@ -5,6 +5,7 @@
  */
 
 #include "CoaAiObjectContext.h"
+#include "CoaBuffRivalRule.h"
 #include "CoaSocial.h"
 #include "CoaPlayerMainTank.h"
 #include "CoaTinkerModule.h"
@@ -499,8 +500,9 @@ bool StandsIn(Player* bot, SpellInfo const* stance)
     return false;
 }
 
-// Whether the unit wears this buff, its "Greater" form, or the plain form of a "Greater" one, from anyone.
-bool WearsBuffNamed(Unit* unit, SpellInfo const* buff)
+// Whether the unit wears this buff, its "Greater" form, or the plain form of a "Greater" one, from anyone but
+// ignoredCaster.
+bool WearsBuffNamed(Unit* unit, SpellInfo const* buff, Unit* ignoredCaster = nullptr)
 {
     if (!buff->SpellName[0] || !*buff->SpellName[0])
         return false;
@@ -511,7 +513,7 @@ bool WearsBuffNamed(Unit* unit, SpellInfo const* buff)
     for (auto const& [id, application] : unit->GetAppliedAuras())
     {
         SpellInfo const* worn = application->GetBase()->GetSpellInfo();
-        if (!worn->SpellName[0])
+        if (!worn->SpellName[0] || (ignoredCaster && application->GetBase()->GetCasterGUID() == ignoredCaster->GetGUID()))
             continue;
         std::string wornName(worn->SpellName[0]);
         if (wornName.rfind(greater, 0) == 0)
@@ -648,7 +650,8 @@ bool WearsBuffFrom(Unit* unit, Unit* caster, SpellInfo const* buff, uint8 depth 
 }
 
 // A buff the unit wears that the world database makes exclusive with this spell
-// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE, the caster's own for
+// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE and EXCLUSIVE_HIGHEST (Rites,
+// Honors, Bloodthorns: the newest replaces an equal one, see CoaBuffRivalRule), the caster's own for
 // SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER (Stormbringer Aegis 111010 and Pressures 1170,
 // Barbarian shouts 1210, Starcaller Aspects 1127). Casting the spell would remove it. nullptr if none.
 Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spell)
@@ -663,6 +666,7 @@ Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spel
         switch (sSpellMgr->CheckSpellGroupStackRules(spell, worn))
         {
             case SPELL_GROUP_STACK_RULE_EXCLUSIVE:
+            case SPELL_GROUP_STACK_RULE_EXCLUSIVE_HIGHEST:
                 return aura;
             case SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER:
                 if (aura->GetCasterGUID() == caster->GetGUID())
@@ -673,6 +677,32 @@ Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spel
         }
     }
     return nullptr;
+}
+
+// Whether the unit wears, from another caster than this one, a buff that may have taken this one's place: the
+// same buff by name ("Greater" or not), one of its category, one of its class family sharing a family flag, or a
+// member of a spell group that displaces across casters. Broad on purpose: it only makes a bot wait before
+// putting its buff back, as after any cast, instead of at once (CoaBuffRivalRule::PutBackNow).
+bool WornRivalOfOtherCaster(Unit* unit, Unit* caster, SpellInfo const* spell)
+{
+    if (WearsBuffNamed(unit, spell, caster))
+        return true;
+    uint32 const first = spell->GetFirstRankSpell()->Id;
+    uint32 const category = spell->GetCategory();
+    flag96 const flags = spell->SpellFamilyName > SPELLFAMILY_PET ? BuffFamilyFlags(spell) : flag96();
+    for (auto const& [id, application] : unit->GetAppliedAuras())
+    {
+        Aura const* aura = application->GetBase();
+        SpellInfo const* worn = aura->GetSpellInfo();
+        if (aura->GetCasterGUID() == caster->GetGUID() || worn->IsPassive() || !application->IsPositive() ||
+            worn->GetFirstRankSpell()->Id == first)
+            continue;
+        if ((category && worn->GetCategory() == category) ||
+            (flags && worn->SpellFamilyName == spell->SpellFamilyName && (BuffFamilyFlags(worn) & flags)) ||
+            CoaBuffRivalRule::DisplacesOtherCasters(uint8(sSpellMgr->CheckSpellGroupStackRules(spell, worn))))
+            return true;
+    }
+    return false;
 }
 
 // First rank of the member of this spell's exclusive family the bot's rotation keeps: the one named by
@@ -750,7 +780,8 @@ uint32 RotationKeptMember(PlayerbotAI* botAI, SpellInfo const* spell)
         if (namedFirst != first)
         {
             SpellGroupStackRule const rule = sSpellMgr->CheckSpellGroupStackRules(spell, named);
-            if (rule != SPELL_GROUP_STACK_RULE_EXCLUSIVE && rule != SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER)
+            if (!CoaBuffRivalRule::DisplacesOtherCasters(uint8(rule)) &&
+                rule != SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER)
                 continue;
         }
         if (!CoaHealerAvoidsForm(botAI->GetBot(), named))
@@ -4001,7 +4032,8 @@ public:
 
         // A member seen wearing what the bot put on, who no longer wears it (raised from the dead,
         // dispelled), gets it again now: the wait is for an aura not seen yet, under another id
-        // (AiPlayerbot.CoaExclusiveFamilies).
+        // (AiPlayerbot.CoaExclusiveFamilies). Not when another caster's rival buff took its place: the two
+        // bots took turns on every member of a raid (CoaBuffRivalRule::PutBackNow).
         std::vector<Player*> const group = NearbyGroup(bot);
         if (sPlayerbotAIConfig.coaExclusiveFamilies)
             for (auto& [key, cast] : recent)
@@ -4009,10 +4041,11 @@ public:
                     if (member->GetGUID() == key.first)
                         if (SpellInfo const* info = sSpellMgr->GetSpellInfo(key.second))
                         {
-                            if (WearsBuffFrom(member, bot, info))
-                                cast.seen = true;
-                            else if (cast.seen)
+                            bool const worn = WearsBuffFrom(member, bot, info);
+                            if (CoaBuffRivalRule::PutBackNow(cast.seen, worn,
+                                                             !worn && cast.seen && WornRivalOfOtherCaster(member, bot, info)))
                                 cast.until = 0;
+                            cast.seen = cast.seen || worn;
                         }
 
         // One Module per Tinker (CoaTinkerModule.h): the bot keeps one kind for the group, the group-wide form when it
@@ -5718,6 +5751,12 @@ bool CoaRotationMayCast(PlayerbotAI* botAI, Player* bot, SpellInfo const* info)
         return false;
     if (!sPlayerbotAIConfig.coaExclusiveFamilies)
         return true;
+
+    // A rotation line looks at the bot's own buff by its exact name ("buff missing::Greater X"), and the spell it
+    // casts often covers the whole group or raid: the bot already wearing that buff, its "Greater" or plain form,
+    // from another caster, casts nothing over it (raid report, 30/11: two casters going back and forth).
+    if (info->IsPositive() && WearsBuffNamed(bot, info, bot))
+        return false;
 
     // The member the rotation keeps replaces a sibling the bot wears from itself (one "coa buff" put on, or
     // one cast while the kept one was on cooldown), never one of another caster: two Reapers keeping two
