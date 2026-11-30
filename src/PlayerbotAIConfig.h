@@ -782,6 +782,7 @@ public:
     bool coaMindEvents = true;          // AiPlayerbot.CoaMind.Events: moments lived together, noted by the code
     uint32 coaMindFloorSeconds = 60;    // AiPlayerbot.CoaMind.FloorSeconds: the bot that answered keeps the floor
     uint32 coaMindHoldSeconds = 60;     // AiPlayerbot.CoaMind.HoldSeconds: after the last line
+    uint32 coaMindRaidRepliesMax = 3;    // AiPlayerbot.CoaMind.RaidRepliesMax: bots answering one raid/bg line
     uint32 coaMindPartyPaceSeconds = 3;   // AiPlayerbot.CoaMind.PartyPaceSeconds: one model answer per player
     bool coaMindChannels = true;            // AiPlayerbot.CoaMind.Channels: one bot answers in Zone, General, LFG
     uint32 coaMindChannelPerMinute = 6;     // AiPlayerbot.CoaMind.ChannelPerMinute: channel answers to Ollama

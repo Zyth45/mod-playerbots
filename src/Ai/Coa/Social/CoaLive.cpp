@@ -25,6 +25,7 @@
 #include "CoaLiveRules.h"
 #include "CoaLiveMind.h"
 #include "CoaLiveMindRules.h"
+#include "CoaMindCrowd.h"
 #include "CoaMindChannelRules.h"
 #include "CoaMindRules.h"
 #include "ChatTriggerContext.h"
@@ -106,12 +107,18 @@
 #include <unordered_set>
 #include <vector>
 
+// CoaMindCrowd::ChatOf reads the core's chat types by value.
+static_assert(CHAT_MSG_RAID == 3 && CHAT_MSG_RAID_LEADER == 39 && CHAT_MSG_RAID_WARNING == 40 &&
+                  CHAT_MSG_BATTLEGROUND == 44 && CHAT_MSG_BATTLEGROUND_LEADER == 45,
+              "CoaMindCrowd::ChatOf: the chat types changed");
+
 using namespace CoaLive;
 
 // IA MIND+ (L2/L4): defined in namespace CoaLive below, called from the scripts of the anonymous namespace.
 namespace CoaLive
 {
-bool HearMindLine(Player* player, std::string const& msg, Group* group);
+bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 chatType);
+void CrowdTick();
 bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool question);
 CoaMindChannel::Outcome ChannelMind(Player* player, std::string const& channelName, std::string const& msg,
                                     bool question, std::vector<Player*> const& hearers);
@@ -176,6 +183,7 @@ struct Pending
     bool asked = false;      // an answer the player asked for (ReactOptions::asked)
     bool mind = false;       // an IA MIND+ answer: said on its channel even with the chat off
     uint64 answers = 0;      // IA MIND+: the number of the player's line it answers (CoaLiveMindRules::LineOrder)
+    uint8 groupChat = 0;     // CH_PARTY: CoaMindCrowd::Chat, the player's chat (raid, battleground: the whole group)
 };
 
 // A Trade announce that a real player may answer (spec: never an announce that leads nowhere).
@@ -308,6 +316,7 @@ struct ReactOptions
     bool sayNear = false;                          // said aloud (/say), whatever the line's channel
     bool sayParty = false;                         // said in party chat, whatever the line's channel
     bool sayWhisper = false;                       // whispered to the subject, whatever the line's channel
+    uint8 groupChat = 0;                           // with sayParty: CoaMindCrowd::Chat (raid, battleground)
     uint32 emote = 0;                              // a text emote played with the line (said aloud only)
     bool asked = false;  // an answer a real player asked for (a craft quote): whispered even with the chat off
     int16 locale = -1;   // the language of the player's line (LineLocaleOf); -1: the bot's (BotLocale)
@@ -417,12 +426,10 @@ bool React(Player* bot, std::string const& situation, Player* subject, std::stri
     p.dueMs = opt.now ? 0 : nowMs + TypingMs(*rule, text.size(), text.empty() ? 0 : MsPerChar(bot), rng);
     if (opt.dueAtMs)
         p.dueMs = opt.dueAtMs;
-    if (opt.sayNear)
-        p.channel = CH_NEAR;
-    if (opt.sayParty)
-        p.channel = CH_PARTY;
-    if (opt.sayWhisper)
-        p.channel = CH_WHISPER;
+    // The situation's channel and emote, unless the options change them (SaidOn: the bank's answers to a party line
+    // went out as whispers since 13/11).
+    p.channel = SaidOn(channel, opt.sayNear, opt.sayParty, opt.sayWhisper);
+    p.emote = pick.line->emote;
     if (opt.emote)
         p.emote = opt.emote;
     p.asked = opt.asked;
@@ -433,8 +440,8 @@ bool React(Player* bot, std::string const& situation, Player* subject, std::stri
     }
     p.bot = bot->GetGUID();
     p.subject = subject ? subject->GetGUID() : ObjectGuid::Empty;
-    p.channel = channel;
-    p.emote = pick.line->emote;
+    if (p.channel == CH_PARTY)
+        p.groupChat = opt.groupChat;
     p.text = text;
     p.invite = invite;
     p.codItem = opt.codItem;
@@ -563,6 +570,8 @@ std::string MindLastLine(Player* player)
 }
 MindEventSink mindEventSink;  // IA MIND+: the moments noted by the code, under liveLock
 std::atomic<std::thread::id> worldThread{};  // CoA Live's update thread, set at its first update
+CoaMindCrowd::Crowd mindCrowd;  // IA MIND+: the bots that answer a raid or battleground line together, under liveLock
+std::unordered_map<uint64, uint8> mindGroupChatOf;  // IA MIND+: the chat of the party line a bot answers (OrderKey), under liveLock
 CoaLiveMindRules::Floor mindFloor;  // IA MIND+: the bot that has the floor with each player, under liveLock
 CoaLiveMindRules::Pace mindPace;    // IA MIND+: one model answer per player's party lines, under liveLock
 MindGreeter mindGreeter;  // IA MIND+ L4, under liveLock
@@ -731,9 +740,17 @@ void Play(Due isDue)
                 case CH_PARTY:
                     if (Group* group = bot->GetGroup())
                     {
+                        // The player's chat: raid or battleground to the whole group, else the bot's subgroup.
+                        auto const chat = CoaMindCrowd::Chat(p.groupChat);
+                        bool const raid = chat == CoaMindCrowd::Chat::Raid && group->isRaidGroup();
+                        bool const bg = chat == CoaMindCrowd::Chat::Battleground && group->isBGGroup();
                         WorldPacket data;
-                        ChatHandler::BuildChatPacket(data, CHAT_MSG_PARTY, LANG_UNIVERSAL, bot, nullptr, p.text);
-                        group->BroadcastPacket(&data, false, group->GetMemberGroup(bot->GetGUID()));
+                        ChatHandler::BuildChatPacket(data, raid ? CHAT_MSG_RAID : bg ? CHAT_MSG_BATTLEGROUND : CHAT_MSG_PARTY,
+                                                     LANG_UNIVERSAL, bot, nullptr, p.text);
+                        if (raid || bg)
+                            group->BroadcastPacket(&data, false);
+                        else
+                            group->BroadcastPacket(&data, false, group->GetMemberGroup(bot->GetGUID()));
                     }
                     break;
                 case CH_WHISPER:
@@ -2778,7 +2795,7 @@ public:
         // "heal please", "cc please", "taunt please" in /say, by a real player of a group (CoaQuickAsk).
         if (player && type == CHAT_MSG_SAY && player->GetGroup() && IsRealPlayer(player))
             CoaQuickAsk::HearChat(player, msg, CoaQuickAsk::Origin::Say, nullptr);
-        bool const mind = player && type == CHAT_MSG_SAY && CoaLive::HearMindLine(player, msg, nullptr);
+        bool const mind = player && type == CHAT_MSG_SAY && CoaLive::HearMindLine(player, msg, nullptr, type);
         if (!mind && GreetRepliesOn() && player && type == CHAT_MSG_SAY &&
             IsRealPlayer(player))
             HearGreeting(player, msg, GREET_SAY, std::string());
@@ -2838,7 +2855,7 @@ public:
             return true;  // an addon's message (DBM, SquidBotsLite...): never a line a player said
         if (LootNeedAskOn() && player && group && IsRealPlayer(player))
             HearLootAnswer(player, msg, nullptr);
-        bool const mind = player && group && CoaLive::HearMindLine(player, msg, group);
+        bool const mind = player && group && CoaLive::HearMindLine(player, msg, group, type);
         if (!mind && GreetRepliesOn() && player && group && IsRealPlayer(player))
             HearGreeting(player, msg, GREET_PARTY, std::string());
         // "heal please", "cc please", "taunt please" (CoaQuickAsk).
@@ -2993,6 +3010,7 @@ public:
             worldThread.store(std::this_thread::get_id(), std::memory_order_relaxed);
         CoaWorldFile::Tick(GameTime::GetGameTimeMS().count());  // world.json, only while the dashboard watches
         CoaLive::GiveMindEvents();
+        CoaLive::CrowdTick();
         CoaLive::GreetPassings();
         CountOnlineRandomBots(GameTime::GetGameTimeMS().count());
         PurgePvpStats(GameTime::GetGameTimeMS().count());
@@ -3757,9 +3775,21 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
         p.channel = ch == MindChannel::Party ? CH_PARTY : ch == MindChannel::Say ? CH_NEAR : CH_WHISPER;
         p.emote = 0;
         p.text = text;
+        bool follower = false;
+        if (ch == MindChannel::Party)
+        {
+            auto const chat = mindGroupChatOf.find(OrderKey(bot, to));
+            p.groupChat = chat == mindGroupChatOf.end() ? 0 : chat->second;
+            // A raid or battleground burst (CoaMindCrowd): the next bot speaks after this answer; the floor stays
+            // with the first one.
+            follower = mindCrowd.IsFollower(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue());
+            mindCrowd.Said(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), bot->GetName(), text, p.dueMs,
+                           uint32(rng.between(0, 999)));
+        }
         liveQueue.push_back(std::move(p));
-        mindFloor.Give(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), nowMs,
-                       sPlayerbotAIConfig.coaMindFloorSeconds);
+        if (!follower)
+            mindFloor.Give(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), nowMs,
+                           sPlayerbotAIConfig.coaMindFloorSeconds);
     }
     if (ch != MindChannel::Party)
         CoaLiveMind::StartHold(bot, to);  // after liveLock: it asks the random bot manager
@@ -3889,7 +3919,8 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
 // The model did not take a party line or a /say it was asked (its model still loading, Ollama down, the end of a
 // long talk): the bank answers it there, as CoaMind wants (29/11: "tu connais un bon coin pour pêcher ?" in /say got
 // no answer, the same line again got one). The line's own language.
-bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string const& normalized, MindChannel ch)
+bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string const& normalized, MindChannel ch,
+              uint8 groupChat = 0)
 {
     if (!bot || !to || intent == "note")
         return false;
@@ -3897,14 +3928,36 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
     opt.force = true;
     opt.sayParty = ch == MindChannel::Party;
     opt.sayNear = ch == MindChannel::Say;
+    opt.groupChat = groupChat;
     opt.locale = LocaleOfLine(normalized);
-    return React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt);
+    ReactOptions::Said said;
+    opt.said = &said;
+    if (!React(bot, "wh_" + intent, to, "w" + std::to_string(bot->GetGUID().GetCounter()), opt))
+        return false;
+    if (ch == MindChannel::Party)
+    {
+        // A raid or battleground burst: the next bot speaks after this line (the bank's text is not kept: the next
+        // one is told only the model's answers).
+        std::lock_guard<std::mutex> guard(liveLock);
+        mindCrowd.Said(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), bot->GetName(), std::string(),
+                       said.dueMs, uint32(rng.between(0, 999)));
+    }
+    return true;
+}
+
+// Free to talk in the player's group chat: in the world, out of combat, not muted, alive (in a battleground a dead
+// bot waiting for its rez talks too: the natural moment).
+bool FreeInGroupChat(Player* member)
+{
+    if (!member || !IsRandom(member) || !member->IsInWorld() || member->IsInCombat() || CoaBotMute::IsMuted(member))
+        return false;
+    return member->IsAlive() || member->InBattleground();
 }
 
 // A party line or a /say of a real player (AiPlayerbot.CoaMind.Group): one bot answers it with the model, the one
 // named, targeted or holding the floor, or for a line to the whole group one bot of it, at the party's pace. False:
 // the bank's ways stay as they are.
-bool HearMindLine(Player* player, std::string const& msg, Group* group)
+bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 chatType)
 {
     using namespace CoaLiveMindRules;
     if (!OnWorldThread() || !Enabled() || !sPlayerbotAIConfig.coaMindGroup || !player || !IsRealPlayer(player) ||
@@ -3946,17 +3999,20 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
                 continue;
             std::string name = member->GetName();
             std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            members.push_back({member->GetGUID().GetRawValue(), name,
-                               IsRandom(member) && member->IsInWorld() && member->IsAlive() && !member->IsInCombat() &&
-                                   !CoaBotMute::IsMuted(member),
+            members.push_back({member->GetGUID().GetRawValue(), name, FreeInGroupChat(member),
                                PlayerbotAI::IsTank(member) ? ROLE_TANK
                                : PlayerbotAI::IsHeal(member) ? ROLE_HEAL
                                                              : ROLE_NONE});
         }
         uint64 holder = 0;
+        auto const chat = CoaMindCrowd::ChatOf(chatType);
+        bool calm = false;
         {
             std::lock_guard<std::mutex> guard(liveLock);
             holder = mindFloor.Holder(playerKey, nowMs);
+            // A new line of the player: the followers of the line before say nothing more.
+            mindCrowd.Stop(playerKey);
+            calm = mindCrowd.Calm(playerKey, nowMs);
         }
         // "quelqu'un joue tank ?": the bot with the role answers (the user's rule, 29/11).
         uint8 const role = AsksRole(normalized, lowered.find('?') != std::string::npos);
@@ -3997,6 +4053,33 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
         }
         if (!bot)
             return false;
+        {
+            // The player's chat, and (a line to everyone in a raid or battleground of 10 or more) the bots that
+            // answer after this one (CoaMindCrowd, AiPlayerbot.CoaMind.RaidRepliesMax).
+            std::lock_guard<std::mutex> guard(liveLock);
+            if (mindGroupChatOf.size() > TABLE_MAX)
+                mindGroupChatOf.clear();
+            mindGroupChatOf[OrderKey(bot, player)] = uint8(chat);
+            uint32 const replies = CoaMindCrowd::Replies(true, chat, group->GetMembersCount(), directed, calm,
+                                                         sPlayerbotAIConfig.coaMindRaidRepliesMax,
+                                                         uint32(rng.between(0, 99)), uint32(rng.between(0, 99)));
+            if (replies > 1)
+            {
+                std::vector<uint64_t> freeBots;
+                for (Member const& m : members)
+                    if (m.eligible)
+                        freeBots.push_back(m.guid);
+                CoaMindCrowd::Burst burst;
+                burst.firstBot = target;
+                burst.followers = CoaMindCrowd::Followers(
+                    freeBots, target, replies - 1, {uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000))});
+                burst.line = msg;
+                burst.intent = intent;
+                burst.chat = uint8(chat);
+                if (!burst.followers.empty())
+                    mindCrowd.Start(playerKey, std::move(burst), nowMs);
+            }
+        }
         NoteLineTo(bot, player);
         if (AskMind(mind, player, bot, msg, intent, MindChannel::Party))
         {
@@ -4006,7 +4089,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
                     orderedAI->HushNextAck();
             return true;
         }
-        return BankTalk(bot, player, intent, normalized, MindChannel::Party);
+        return BankTalk(bot, player, intent, normalized, MindChannel::Party, uint8(chat));
     }
 
     // /say: the random bot the player targets, near enough to hear it.
@@ -4068,6 +4151,71 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group)
     NoteLineTo(bot, player);
     return AskMind(mind, player, bot, msg, intent, MindChannel::Say) ||
            BankTalk(bot, player, intent, normalized, MindChannel::Say);
+}
+
+// World thread, each update: the next bot of a raid or battleground burst (CoaMindCrowd) answers the player's line,
+// with the model when its queue is free (CoaMind), else the bank's short line. A bot no longer free: the next one.
+void CrowdTick()
+{
+    if (!OnWorldThread() || !Enabled())
+        return;
+    uint64 const nowMs = GameTime::GetGameTimeMS().count();
+    MindHandler mind;
+    std::shared_ptr<Bank const> current;
+    std::vector<std::pair<uint64, CoaMindCrowd::Burst>> due;
+    std::vector<uint64> bots;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        mind = mindHandler;
+        current = bank;
+        for (uint64 const player : mindCrowd.Players())
+        {
+            CoaMindCrowd::Burst b;
+            if (uint64 const bot = mindCrowd.Due(player, nowMs, &b))
+            {
+                due.emplace_back(player, std::move(b));
+                bots.push_back(bot);
+            }
+        }
+    }
+    for (size_t i = 0; i < due.size(); ++i)
+    {
+        uint64 const playerKey = due[i].first;
+        CoaMindCrowd::Burst const& b = due[i].second;
+        Player* player = ObjectAccessor::FindPlayer(ObjectGuid(playerKey));
+        Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(bots[i]));
+        bool spoke = false;
+        if (mind && current && player && bot && player->GetGroup() && bot->GetGroup() == player->GetGroup() &&
+            FreeInGroupChat(bot))
+        {
+            {
+                std::lock_guard<std::mutex> guard(liveLock);
+                mindGroupChatOf[OrderKey(bot, player)] = b.chat;
+            }
+            std::string lowered;
+            std::string normalized;
+            LineIntent(*current, b.line, lowered, normalized);
+            NoteLineTo(bot, player);
+            spoke = AskMind(mind, player, bot, b.line, b.intent, MindChannel::Party) ||
+                    BankTalk(bot, player, b.intent, normalized, MindChannel::Party, b.chat);
+        }
+        if (!spoke)
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            mindCrowd.Skip(playerKey, nowMs, uint32(rng.between(0, 999)));
+        }
+    }
+}
+
+std::string CrowdEcho(Player* bot, Player* player)
+{
+    if (!bot || !player)
+        return "";
+    std::lock_guard<std::mutex> guard(liveLock);
+    if (!mindCrowd.IsFollower(player->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue()))
+        return "";
+    std::string const echo = mindCrowd.EchoFor(player->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue());
+    return echo.empty() ? std::string("-") : echo;
 }
 
 // A real player's line in a public channel (AiPlayerbot.CoaMind.Channels; AnswerChannelQuestions, world thread):

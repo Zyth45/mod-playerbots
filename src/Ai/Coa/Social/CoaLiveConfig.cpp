@@ -141,6 +141,8 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaMindEvents = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Events", true, false);
     coaMindFloorSeconds = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.FloorSeconds", 60, false), 10, 600);
     coaMindHoldSeconds = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.HoldSeconds", 60, false), 0, 300);
+    coaMindRaidRepliesMax =
+        std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.RaidRepliesMax", 3, false), 1, 3);
     coaMindPartyPaceSeconds =
         std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.PartyPaceSeconds", 3, false), 0, 120);
     coaMindChannels = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Channels", true, false);

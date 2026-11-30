@@ -4562,6 +4562,15 @@ AiPlayerbot.CoaMind.FloorSeconds = 60
 #        Default:     3 (0 to 120; 0: no limit)
 AiPlayerbot.CoaMind.PartyPaceSeconds = 3
 
+#    AiPlayerbot.CoaMind.RaidRepliesMax
+#        Description: A line to everyone in raid or battleground chat (no bot named, no role asked), in a group of
+#                     10 or more: up to this many bots answer it, a few seconds apart, in the same chat. One
+#                     surely, a second at 60 %, a third (20 or more) at 35 %; the next ones know the answers
+#                     already said. For 25 s after, your open lines get one bot (the one you talk to). A bot never
+#                     answers a bot. In party chat, and for a line that names a bot: one bot, as before.
+#        Default:     3 (1 to 3; 1: one bot, as before)
+AiPlayerbot.CoaMind.RaidRepliesMax = 3
+
 #    AiPlayerbot.CoaMind.Channels
 #        Description: A real player's line in Zone, the realm channel, Newcomers or LookingForGroup that names a bot
 #                     of their faction, or asks a question, gets ONE bot's answer from the model. Trade and group

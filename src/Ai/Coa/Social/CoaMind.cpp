@@ -792,6 +792,11 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     // when jobs already wait.
     if (ch == CoaLive::MindChannel::Channel && !CoaMindChannel::QueueHasRoom(queue->Waiting()))
         return false;
+    // The next bot of a raid or battleground burst (CoaLive::CrowdEcho): the model only with no job waiting, else the
+    // bank's short line at once (never a wait behind the queue).
+    std::string const crowdEcho = ch == CoaLive::MindChannel::Party ? CoaLive::CrowdEcho(to, from) : std::string();
+    if (!crowdEcho.empty() && queue->Waiting() > 0)
+        return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
     // The language of the line; not sure: the talk's, else the player's last sure line, else the client's locale.
     bool fr;
@@ -892,6 +897,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     Sheet sheet = SheetOf(to, from, fr);
     if (c.legends)
         sheet.legends = LegendsOf(line);
+    sheet.crowdEcho = crowdEcho;
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
     // Queued or not (full queue: the bank answers now), the line enters the talk.

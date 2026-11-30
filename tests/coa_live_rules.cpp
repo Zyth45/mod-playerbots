@@ -398,5 +398,12 @@ int main()
         assert(std::string(GroupAnswer(false, false, false, 0, true, false, false)) == "wh_group_no");
     }
 
+    // The channel a line is said on: the caller's option over the situation's (the bank's "wh_" answer to a party
+    // line went out as a whisper since 13/11).
+    assert(SaidOn(CH_WHISPER, false, true, false) == CH_PARTY);
+    assert(SaidOn(CH_WHISPER, true, false, false) == CH_NEAR);
+    assert(SaidOn(CH_PARTY, false, false, true) == CH_WHISPER);
+    assert(SaidOn(CH_TRADE, false, false, false) == CH_TRADE);
+    assert(SaidOn(CH_NEAR, true, true, false) == CH_PARTY);
     return 0;
 }

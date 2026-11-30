@@ -137,6 +137,9 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
 // World thread: the MindSay lines of `bot` to `to` still being typed are dropped (the player said more meanwhile:
 // never an answer after the player moved on). True when a text was dropped.
 bool DropMindLine(Player* bot, Player* to);
+// A raid or battleground burst (CoaMindCrowd): the answers the other bots already gave to the line `bot` answers
+// now ("Name: text | ..."; "-": none kept, the bank's), empty when `bot` is not a burst's next bot for `player`.
+std::string CrowdEcho(Player* bot, Player* player);
 // The model's proposed action ("invite", "follow", "wait"; anything else does nothing), checked here before it is
 // done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);
