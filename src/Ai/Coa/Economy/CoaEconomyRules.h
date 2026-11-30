@@ -1115,6 +1115,42 @@ inline bool RareRecipeReachable(std::uint32_t skillValue, std::uint32_t required
     return skillValue && skillValue >= requiredRank && botLevel >= productLevel;
 }
 
+// 3.4.1: a player's gift through the trade window. A random bot lets a player who is neither its master nor in its
+// group open the window only with bot trading on, out of combat, outside instances (battleground, arena, dungeon,
+// raid), and at most once per GiftGapSeconds for that player (GiftPace).
+constexpr std::uint32_t GiftGapSeconds = 10;
+inline bool GiftWindowOpens(bool randomBot, bool tradingOn, bool inCombat, bool inInstance)
+{
+    return randomBot && tradingOn && !inCombat && !inInstance;
+}
+
+// It accepts that trade only when it gives nothing (no item in any slot, not a copper) and gets something: the player
+// gives, gets nothing back, so a gift can neither empty a bot nor touch the player's self-found.
+inline bool GiftTradeAccepted(std::uint32_t botItems, std::uint64_t botCopper, std::uint32_t giftItems,
+                              std::uint64_t giftCopper)
+{
+    return !botItems && !botCopper && (giftItems || giftCopper);
+}
+
+// The pace by player: Take is true (and stamps now) when the player's last gift window is GiftGapSeconds old or more.
+class GiftPace
+{
+public:
+    bool Take(std::uint64_t player, std::uint32_t now, std::uint32_t gapSeconds = GiftGapSeconds)
+    {
+        auto const found = last.find(player);
+        if (found != last.end() && !PaceAllows(found->second, now, gapSeconds))
+            return false;
+        if (last.size() >= 4096)
+            last.clear();
+        last[player] = now ? now : 1;
+        return true;
+    }
+
+private:
+    std::map<std::uint64_t, std::uint32_t> last;
+};
+
 } // namespace CoaEconomyRules
 
 #endif
