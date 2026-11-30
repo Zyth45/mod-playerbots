@@ -6,6 +6,8 @@
 
 #include "TradeStatusAction.h"
 #include "CoaEconomyChatter.h"
+#include "CoaEconomyRules.h"
+#include "CoaTradeGift.h"
 #include "CraftValue.h"
 #include "Event.h"
 #include "GuildTaskMgr.h"
@@ -38,6 +40,14 @@ bool TradeStatusAction::Execute(Event event)
     if (trader != master && traderIsGameClientPlayer &&
         (!bot->GetGroup() || !bot->GetGroup()->IsMember(trader->GetGUID())))
     {
+        // CoA Economy 3.4.1: a random bot takes such a player's gift, giving nothing back.
+        WorldPacket packet(event.getPacket());
+        packet.rpos(0);
+        uint32 giftStatus = 0;
+        packet >> giftStatus;
+        if (CoaEconomy::Gift::Allows(bot, trader, giftStatus))
+            return GiftTrade(trader, giftStatus);
+
         // CoA Economy: a random bot answers with a polite whisper of the living chat (trade_window), paced per player.
         if (!CoaEconomy::Chatter::OnTradeRefused(bot, trader))
             bot->Whisper(PlayerbotTextMgr::instance().GetBotTextOrDefault(
@@ -135,6 +145,54 @@ bool TradeStatusAction::Execute(Event event)
         return true;
     }
     return false;
+}
+
+// CoA Economy 3.4.1: the gift's trade. The window opens; the bot accepts only after the player did, and only when its
+// own side is empty and the player's is not; then it thanks the player (equip upgrades runs on the same status).
+bool TradeStatusAction::GiftTrade(Player* trader, uint32 status)
+{
+    if (status == TRADE_STATUS_BEGIN_TRADE)
+    {
+        if (!bot->HasInArc(CAST_ANGLE_IN_FRONT, trader, sPlayerbotAIConfig.sightDistance))
+            bot->SetFacingToObject(trader);
+        WorldPacket p;
+        bot->GetSession()->HandleBeginTradeOpcode(p);
+        return true;
+    }
+
+    TradeData* mine = bot->GetTradeData();
+    TradeData* his = trader->GetTradeData();
+    if (!mine || !his)
+        return false;
+    if (status != TRADE_STATUS_TRADE_ACCEPT && !(status == TRADE_STATUS_BACK_TO_TRADE && his->IsAccepted()))
+        return false;
+
+    uint32 botItems = 0, giftItems = 0;
+    for (uint32 slot = 0; slot < TRADE_SLOT_COUNT; ++slot)  // the bot's not-traded slot too
+    {
+        if (mine->GetItem(TradeSlots(slot)))
+            ++botItems;
+        if (slot < TRADE_SLOT_TRADED_COUNT && his->GetItem(TradeSlots(slot)))
+            ++giftItems;
+    }
+    if (!CoaEconomyRules::GiftTradeAccepted(botItems, mine->GetMoney(), giftItems, his->GetMoney()))
+    {
+        CancelTrade();
+        return false;
+    }
+
+    WorldPacket p;
+    uint32 accept = 0;
+    p << accept;
+    bot->GetSession()->HandleAcceptTradeOpcode(p);
+    if (bot->GetTradeData())  // not done: the core told the player why (bags full, too much gold)
+        return false;
+
+    bot->Whisper(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+                     "trade_thank_you_player", "Thank you %player",
+                     {{"%player", chat->FormatWorldobject(trader)}}),
+                 LANG_UNIVERSAL, trader);
+    return true;
 }
 
 void TradeStatusAction::BeginTrade()

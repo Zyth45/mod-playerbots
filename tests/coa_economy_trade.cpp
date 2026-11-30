@@ -13,6 +13,30 @@ int main()
     assert(!WantsVendor(true, 90, 70, false));
     assert(!WantsVendor(false, 100, 70, true));
 
+    // 3.4.1, a player's gift: the window opens for a random bot with trading on, out of combat and instances.
+    assert(GiftWindowOpens(true, true, false, false));
+    assert(!GiftWindowOpens(false, true, false, false));  // not a random bot (an alt, an addclass bot)
+    assert(!GiftWindowOpens(true, false, false, false));  // EnableRandomBotTrading = 0
+    assert(!GiftWindowOpens(true, true, true, false));    // in combat
+    assert(!GiftWindowOpens(true, true, false, true));    // battleground, arena, dungeon, raid
+    // Accepted only when the bot gives nothing and gets something.
+    assert(GiftTradeAccepted(0, 0, 1, 0) && GiftTradeAccepted(0, 0, 0, 5) && GiftTradeAccepted(0, 0, 6, 100000));
+    assert(!GiftTradeAccepted(1, 0, 1, 0));   // an item on the bot's side
+    assert(!GiftTradeAccepted(0, 1, 6, 0));   // a copper on the bot's side
+    assert(!GiftTradeAccepted(0, 0, 0, 0));   // nothing given
+    // One window per player every 10 seconds, whatever the bot.
+    {
+        GiftPace pace;
+        assert(pace.Take(7, 1000) && !pace.Take(7, 1005) && !pace.Take(7, 1009) && pace.Take(7, 1010));
+        assert(pace.Take(8, 1010));            // another player: its own pace
+        assert(GiftPace().Take(7, 0));        // a clock at 0 still stamps (0 is "never")
+        GiftPace zero;
+        assert(zero.Take(9, 0) && !zero.Take(9, 5));
+        GiftPace many;                         // the table never grows past 4096 players
+        for (std::uint64_t i = 0; i < 5000; ++i)
+            assert(many.Take(i, 50));
+    }
+
     // 3.4 final 8, the house's buy: a worn bound LQE rare or epic gives way to a lower quality only at 15 % or more.
     assert(WornBoeGuarded(true, true, 4, 2) && WornBoeGuarded(true, true, 3, 2) && WornBoeGuarded(true, true, 4, 3));
     assert(!WornBoeGuarded(true, true, 4, 4) && !WornBoeGuarded(true, true, 3, 4));  // same or better quality: as before
