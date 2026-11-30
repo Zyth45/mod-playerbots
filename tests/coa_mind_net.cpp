@@ -33,7 +33,7 @@ int main(int argc, char** argv)
 {
     std::string const base = "http://127.0.0.1:" + std::string(argc > 1 ? argv[1] : "18434");
 
-    Check(ParseUrl("http://192.168.1.199:11434").ok && ParseUrl("http://192.168.1.199:11434").port == "11434", "url");
+    Check(ParseUrl("http://127.0.0.1:11434").ok && ParseUrl("http://127.0.0.1:11434").port == "11434", "url");
     Check(!ParseUrl("https://x").ok && !ParseUrl("http://u:p@x").ok && !ParseUrl("http://x:ab").ok, "bad urls");
 
     HttpResult t = Request(base + "/api/tags", "", 3000);
