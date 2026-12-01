@@ -15,9 +15,11 @@
   raid while it already wears that buff, Greater or plain, from another caster. A stronger buff still replaces a
   weaker one.
 - **Raid and battleground chat**: a /raid or /bg line gets its answer in that chat, to the whole group, with or
-  without IA MIND+. In a group of 10 or more, a line to everyone gets up to three bots, 3 to 8 seconds apart; a line
-  that names a bot or asks for a role is answered by that bot alone; a bot never answers a bot. Party chat keeps one
-  bot (`AiPlayerbot.CoaMind.RaidRepliesMax = 3`, from 1 to 3).
+  without IA MIND+. In a group of 10 or more, a line to everyone gets up to three bots, a few seconds apart. Without
+  IA MIND+, the simple lines (a greeting, "how are you", a thanks, a goodbye, a laugh, a compliment) get several bots
+  and an open question gets one bot; with IA MIND+ on, the bots after the first answer from the model, knowing what
+  was already said. A line that names a bot or asks for a role is answered by that bot alone; a bot never answers a
+  bot. Party chat keeps one bot (`AiPlayerbot.CoaMind.RaidRepliesMax = 3`, from 1 to 3).
 - **IA Legends** (only with IA MIND+ on): name a hero of the SquidBots community to a bot, by name or alias, and it
   speaks of them from their short story; at most two legends per line, a short name (5 letters or fewer) counts only
   as written. 23 legends come with the update (`zz_coa_mind_3_4_1_legends.sql`); the dashboard 3.4.1 edits the list,
@@ -26,7 +28,8 @@
   command, never talk; to a bot you may not command it is dropped without an answer. A sentence that only starts with
   a command word ("stay safe") said to a bot that is not yours is talk.
 - **A bot's full name is not a question**: on a realm where the bots carry the family name "Bot", "hi Rowan Bot, how
-  are you?" was taken for "are you a bot?". A bot's name is no longer taken for that question.
+  are you?" was taken for "are you a bot?" and got those answers. A bot's name is no longer taken for that question,
+  and "are you a bot?" still gets its answer.
 - **Language, battlegrounds and prices**: a line with no clear language is answered in the language of the
   conversation, else of your last clear line, else of your client; a bot in a battleground or an arena knows it is
   there; "how much is a mount here?" in a public channel is a question, not a trade offer.
