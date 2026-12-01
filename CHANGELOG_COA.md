@@ -31,6 +31,18 @@
   it says it never heard of them instead of making up a story.
 - **IA MIND+ frees the GPU on time**: the model leaves the graphics card `KeepAliveMinutes` after your last line,
   no longer about 20 minutes after.
+- **Alt personalities** (IA MIND+ on): each of your alts gets a mood out of eight (grumpy, kind, joker, shy, proud,
+  curious, stoic, cheerful) when it joins your group. Change it and add a few words in the dashboard 3.4.1, Minds
+  page; the alt plays it within a minute, no restart. Orders stay orders (`AiPlayerbot.CoaMind.AltPersonality = 1`).
+- **Guild chat** (IA MIND+ on): a line in /g gets an answer from a bot of your guild, sometimes a second one; a bot
+  you name answers alone. If you are the guild master or an officer, a bot sometimes calls you by your rank
+  (`AiPlayerbot.CoaMind.Guild = 1`).
+- **Bot roles in battlegrounds**: in a battleground or an arena, the SquidBots Manager addon shows each bot's role
+  (tank, heal, dps) without whispering: the bots give it in the addon's own hidden message.
+- **Raid chat polish**: a fallback line now goes to the raid chat (it could go to the bot's own subgroup, unseen); in
+  a raid of 10 or more the first bot to answer a line to everyone is drawn at random; two bots of one burst no longer
+  say almost the same sentence; a raid line that starts with a report word but reads as a sentence ("dps meter?") is
+  no longer a command for the random bots.
 - **Trade with a random bot**: a random bot now answers your trade request. The window opens at once, and the bot
   accepts a gift when it gives nothing back. It thanks you by whisper.
 - **Commands are never talk**: a playerbots command whispered to any bot, the addon's own checks included, is a
@@ -51,7 +63,8 @@
 - **Latest CoA core**: 52 merged pull requests of the public CoA core since 3.4, up to 30 November (Heroic dungeon
   difficulty settings, an optional economy log, Templar output in battlegrounds, classes, dungeons); 56 SQL files of
   the core, 11 new core settings, no default changes.
-- **9 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `.RaidRepliesMin`, `.IncludeAlts`, `AiPlayerbot.CoaMind.Legends`,
+- **11 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `.RaidRepliesMin`, `.IncludeAlts`, `.Legends`, `.Guild`,
+  `.AltPersonality`,
   `AiPlayerbot.CoaWorld.Population.Enable` (0), `.FloorPct`, `.TopKeepPct`, `.SwapPerMinute`, `.CheckMinutes`.
 
 ## v3.4 (29 November 2026)
