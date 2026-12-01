@@ -20,7 +20,7 @@
   speaks of them from their short story; at most two legends per line, a short name (5 letters or fewer) counts only
   as written. 23 legends come with the update (`zz_coa_mind_3_4_1_legends.sql`); the dashboard 3.4.1 edits the list,
   and an update never writes over a legend you edited or deleted (`AiPlayerbot.CoaMind.Legends = 1`).
-- **IA MIND+ in raids and groups**: a line to everyone in a raid or battleground of 10 or more gets two bots surely, a
+- **IA MIND+ in raids and groups**: a line to everyone in a raid or battleground of 10 or more usually gets two bots, a
   third at 35 % from 20 members (`AiPlayerbot.CoaMind.RaidRepliesMin = 2`, 1 to `RaidRepliesMax`); after a burst,
   your next lines get one bot for 15 s (was 25 s). A /p line in a raid gets a bot of your own subgroup, so you see its
   answer. A line to a role ("the healers", "les tanks", "dps, on me") gets every free bot of that role, up to
@@ -28,7 +28,7 @@
 - **IA MIND+ for your own alts**: the bots of your account you play with talk with IA MIND+ too, in a whisper or a
   party line; a command stays a command (`AiPlayerbot.CoaMind.IncludeAlts = 1`; 0: only the random bots talk).
 - **IA MIND+ answers**: a bot never copies another bot's answer word for word; asked about someone it does not know,
-  it says it never heard of them instead of making up a story; French answers lose a "tranquille" tic.
+  it says it never heard of them instead of making up a story.
 - **IA MIND+ frees the GPU on time**: the model leaves the graphics card `KeepAliveMinutes` after your last line,
   no longer about 20 minutes after.
 - **Commands are never talk**: a playerbots command whispered to any bot, the addon's own checks included, is a
