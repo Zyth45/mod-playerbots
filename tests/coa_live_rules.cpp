@@ -138,6 +138,21 @@ int main()
     assert(Classify(NormalizeWhisper("hi can u inv"), ib.IntentsOf(0)) == "group");
     assert(Classify(NormalizeWhisper("this is nice"), ib.IntentsOf(0)) == "fallback");  // "this" is not "hi"
     assert(Classify(NormalizeWhisper("botany"), ib.IntentsOf(0)) == "fallback");
+    // A bot's " Bot" surname is not the question (3.4.1): only after a bot's first name, the real question stays.
+    {
+        auto const isBot = [](std::string const& w) { return w == "rowan"; };
+        auto const intent = [&](char const* line) {
+            return LineIntentOf(DropBotSurnames(NormalizeWhisper(line), isBot), ib.IntentsOf(0), ib.IntentsOf(2));
+        };
+        assert(DropBotSurnames(" hi rowan bot how are you ", isBot) == " hi rowan how are you ");
+        assert(intent("hi rowan bot, how are you?") == "hello");
+        assert(intent("are you a bot?") == "bot");
+        assert(intent("rowan bot are you a bot?") == "bot");
+        assert(intent("lol bot") == "bot");  // "lol" is no bot's name
+        assert(intent("bot?") == "bot");
+        assert(DropBotSurnames(" rowan bot rowan bot ", isBot) == " rowan rowan ");
+        assert(DropBotSurnames(" rowan bots ", isBot) == " rowan bots ");
+    }
     assert(Classify(NormalizeWhisper("t'es un bot ?"), ib.IntentsOf(2)) == "bot");
     assert(Classify(NormalizeWhisper("hello"), ib.IntentsOf(3)) == "hello");  // no locale 3: English
 
