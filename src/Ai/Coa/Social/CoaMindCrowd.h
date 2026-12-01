@@ -96,14 +96,6 @@ inline uint32_t GuildReplies(bool directed, uint32_t freeBots, uint32_t roll2)
     return !directed && freeBots >= 2 && roll2 % 100 < GUILD_SECOND_PCT ? 2 : 1;
 }
 
-// The number of bots that answer a guild line (3.5): one; for a line to everyone with 2 free bots of the guild or
-// more, a second at GUILD_SECOND_PCT. A line that names its bot: that bot alone. `roll2` in 0..99.
-constexpr uint32_t GUILD_SECOND_PCT = 50;
-inline uint32_t GuildReplies(bool directed, uint32_t freeBots, uint32_t roll2)
-{
-    return !directed && freeBots >= 2 && roll2 % 100 < GUILD_SECOND_PCT ? 2 : 1;
-}
-
 // The followers: `count` bots of `free` other than `first`, all different, drawn from `draw` (one value per pick).
 inline std::vector<uint64_t> Followers(std::vector<uint64_t> freeBots, uint64_t first, uint32_t count,
                                        std::vector<uint32_t> const& draw)
