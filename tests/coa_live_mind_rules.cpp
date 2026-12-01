@@ -414,6 +414,7 @@ int main()
         assert(!ReportTalk("dps", cmds) && !ReportTalk("dps ?", cmds) && !ReportTalk("stats", cmds) &&
                !ReportTalk("co ?", cmds) && !ReportTalk("talents spec list", cmds));
         // An action ("follow me", "attack my target") is not a report: the commands, as before.
+        assert(ReportTalk("stats du boss ?", cmds) && ReportTalk("who is Kael", cmds));  // the Pilote's review
         assert(!ReportTalk("follow me", cmds) && !ReportTalk("attack my target", cmds) && !ReportTalk("on y va", cmds));
     }
 
