@@ -4557,6 +4557,14 @@ AiPlayerbot.CoaMind.Group = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Guild = 1
 
+#    AiPlayerbot.CoaMind.AltPersonality
+#        Description: Your own alts (with AiPlayerbot.CoaMind.IncludeAlts = 1) get an RP side (3.5): a mood drawn the
+#                     first time one talks to you (grumpy, kind, joker...), and your own words for it, up to 200
+#                     characters, written on the dashboard. Read again within a minute, or at once with
+#                     ".coamind reload". 0: the table is neither made nor read.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.AltPersonality = 1
+
 #    AiPlayerbot.CoaMind.IncludeAlts
 #        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+
 #                     too: a whisper or a party line to them that is no command gets the model's answer. A command

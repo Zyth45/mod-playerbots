@@ -14,6 +14,7 @@
 #ifndef PLAYERBOTS_COAMINDRULES_H
 #define PLAYERBOTS_COAMINDRULES_H
 
+#include "CoaMindAltRp.h"
 #include "CoaMindLegends.h"
 #include "CoaMindTexts.h"
 
@@ -547,6 +548,9 @@ struct Sheet
     // rankRoll: one answer in three may call them by the rank ("chef", "boss", "lord"...), never every line.
     int playerRank = -1;
     uint32_t rankRoll = 0;
+    // The player's own alt (3.5, AiPlayerbot.CoaMind.AltPersonality): its mood and its player's words
+    // (playerbots_coa_mind_alt_rp, CoaMindAltRp); empty: the archetype alone.
+    std::string altMood, altText;
 };
 
 // The player's rank, as the sheet tells it (3.5, the user: "si je suis chef certains utilisent des fois chef, Hey
@@ -690,6 +694,8 @@ inline std::string SheetText(Sheet const& b, bool fr)
     if (!b.voice.empty())
         perso += "; " + b.voice;
     L.push_back(std::string(fr ? "Personnalit\xc3\xa9 : " : "Personality: ") + perso + ".");
+    if (std::string const rp = CoaMindAltRp::SheetLine(b.altMood, b.altText, fr); !rp.empty())
+        L.push_back(rp);
     if (!b.style.empty())
         L.push_back(std::string(fr ? "Style d'\xc3\xa9" "criture : " : "Writing style: ") + b.style + ".");
     if (!b.facts.empty())

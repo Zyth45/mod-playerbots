@@ -29,6 +29,7 @@
 #include "GameTime.h"
 #include "Group.h"
 #include "Guild.h"
+#include <unordered_set>
 #include "GuildMgr.h"
 #include "Log.h"
 #include "Map.h"
@@ -87,6 +88,7 @@ struct Conf
     uint32 endMinutes = 10;
     bool logConversations = false;
     bool legends = true;  // IA Legends (3.4.1): the heroes of the realm the bots know (playerbots_coa_mind_legends)
+    bool altRp = true;    // 3.5: the RP side of the player's alts (playerbots_coa_mind_alt_rp)
     Options opts;
 };
 
@@ -194,6 +196,7 @@ Conf ReadConf()
     c.endMinutes = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.EndMinutes", 10, false), 1, 60);
     c.logConversations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.LogConversations", false, false);
     c.legends = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Legends", true, false);
+    c.altRp = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltPersonality", true, false);
     c.opts.temperature =
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
@@ -408,6 +411,142 @@ void LegendsTick(Conf const& c, uint64 nowMs)
                 legendsStamp = stamp;
                 ReadLegends();
             }));
+}
+
+// ---------------------------------------------------------------- the alts' RP side (playerbots_coa_mind_alt_rp)
+
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_5_alt_rp.sql and D:\CoA-Commun\tmp\contrat-alts-35.md
+// (the dashboard writes it). A server that did not apply it gets the table, empty.
+void EnsureAltRpTable()
+{
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_alt_rp` ("
+        "`guid` INT UNSIGNED NOT NULL COMMENT 'characters.guid of the alt', "
+        "`account` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'characters.account: the owner, for the dashboard', "
+        "`mood` VARCHAR(16) NOT NULL DEFAULT '' COMMENT 'one of the 8 moods, or empty', "
+        "`text` VARCHAR(200) NOT NULL DEFAULT '' COMMENT 'the player''s words, any language', "
+        "`state` ENUM('auto','edited','off') NOT NULL DEFAULT 'auto', "
+        "`updated_at` INT UNSIGNED NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`guid`), KEY `account` (`account`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+struct AltRp
+{
+    std::string mood, text;
+    bool off = false;
+};
+QueryCallbackProcessor altRpQueries;                 // world thread only (Update)
+std::unordered_map<uint32, AltRp> altRps;           // under stateLock: by the alt's guid counter
+std::unordered_set<uint32> altRpDrawn;              // world thread: the alts given a mood this run (once each)
+std::string altRpStamp;                             // world thread
+uint64 altRpNextMs = 0;
+bool altRpTable = false;
+uint32 altRpRefused = 0;                            // under stateLock: the texts refused at the last read
+constexpr uint64 ALT_RP_EVERY_MS = 60000;
+constexpr uint32 ALT_RP_MAX = 20000;
+
+void ReadAltRps()
+{
+    altRpQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT `guid`, `mood`, `text`, `state` FROM `playerbots_coa_mind_alt_rp` LIMIT " +
+                        std::to_string(ALT_RP_MAX))
+            .WithCallback([](QueryResult r)
+            {
+                std::unordered_map<uint32, AltRp> loaded;
+                uint32 refused = 0;
+                if (r)
+                    do
+                    {
+                        Field* f = r->Fetch();
+                        AltRp rp;
+                        rp.off = f[3].Get<std::string>() == "off";
+                        rp.mood = CoaMindAltRp::MoodOf(f[1].Get<std::string>()) ? f[1].Get<std::string>() : "";
+                        std::string const raw = f[2].Get<std::string>();
+                        rp.text = CoaMindAltRp::TextOf(raw);
+                        // A text the answer filter refuses, too long, or with a link: never told; the mood stays.
+                        if (!raw.empty() && (rp.text.empty() || Banned(rp.text)))
+                        {
+                            ++refused;
+                            rp.text.clear();
+                            LOG_INFO("playerbots.coa", "CoaMind: the RP text of alt {} is refused (filter or length)",
+                                     f[0].Get<uint32>());
+                        }
+                        loaded[f[0].Get<uint32>()] = rp;
+                    } while (r->NextRow());
+                LOG_INFO("playerbots.coa", "CoaMind: {} alt personalities ({} texts refused)", loaded.size(), refused);
+                std::lock_guard<std::mutex> guard(stateLock);
+                altRps.swap(loaded);
+                altRpRefused = refused;
+            }));
+}
+
+// Every minute with IA MIND+ and AltPersonality on, a stamp of the table; read again when it changed (the dashboard
+// writes updated_at). ".coamind reload": at once. Off: no query, nothing told.
+void AltRpTick(Conf const& c, uint64 nowMs)
+{
+    altRpQueries.ProcessReadyCallbacks();
+    if (!c.altRp)
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        altRps.clear();
+        altRpStamp.clear();
+        return;
+    }
+    if (nowMs < altRpNextMs)
+        return;
+    altRpNextMs = nowMs + ALT_RP_EVERY_MS;
+    if (!altRpTable)
+    {
+        altRpTable = true;
+        EnsureAltRpTable();
+    }
+    altRpQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT CONCAT(COUNT(*), '/', COALESCE(MAX(`updated_at`), 0), '/', "
+                        "COALESCE(SUM(CRC32(CONCAT_WS('|', `guid`, `mood`, `text`, `state`))), 0)) "
+                        "FROM `playerbots_coa_mind_alt_rp`")
+            .WithCallback([](QueryResult r)
+            {
+                std::string const stamp = r ? r->Fetch()[0].Get<std::string>() : std::string();
+                if (stamp == altRpStamp)
+                    return;
+                altRpStamp = stamp;
+                ReadAltRps();
+            }));
+}
+
+// The player's own alt: its mood and its player's words in the sheet. No row yet: a mood drawn, written once ('auto',
+// the dashboard shows it), told at once. 'off': nothing.
+void AltRpFor(Player* alt, Sheet& sheet)
+{
+    uint32 const guid = alt->GetGUID().GetCounter();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto it = altRps.find(guid);
+        if (it != altRps.end())
+        {
+            if (!it->second.off)
+            {
+                sheet.altMood = it->second.mood;
+                sheet.altText = it->second.text;
+            }
+            return;
+        }
+    }
+    if (!altRpTable || !altRpDrawn.insert(guid).second)
+        return;
+    std::string const mood = CoaMindAltRp::DrawMood(uint32(GameTime::GetGameTimeMS().count()) + guid);
+    uint32 const account = alt->GetSession() ? alt->GetSession()->GetAccountId() : 0;
+    PlayerbotsDatabase.Execute("INSERT IGNORE INTO `playerbots_coa_mind_alt_rp` (`guid`, `account`, `mood`, `text`, "
+                               "`state`, `updated_at`) VALUES (" + std::to_string(guid) + ", " +
+                               std::to_string(account) + ", '" + mood + "', '', 'auto', UNIX_TIMESTAMP())");
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        altRps[guid].mood = mood;
+    }
+    sheet.altMood = mood;
 }
 
 // The legends the line names (2 at most), as the sheet tells them.
@@ -917,6 +1056,9 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
     sheet.unknownAsked = sheet.legends.empty() && CoaMindLegends::AsksAboutSomeone(line);
     sheet.crowdEcho = crowdEcho;
+    // The player's own alt: its RP side (AiPlayerbot.CoaMind.AltPersonality, 3.5).
+    if (c.altRp && toMaster && toMaster == from)
+        AltRpFor(to, sheet);
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
     // Queued or not (full queue: the bank answers now), the line enters the talk.
@@ -1344,7 +1486,8 @@ std::string StatusJson()
                     ",\"filter\":" + std::to_string(stats.filter) + ",\"filters\":" + CountsJson(stats.filters) +
                     ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
-                    ",\"memories\":" + std::to_string(memories.size()) + ",\"memoryDays\":" +
+                    ",\"memories\":" + std::to_string(memories.size()) + ",\"altRp\":{\"rows\":" + std::to_string(altRps.size()) +
+                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";
     if (conf.logConversations)
         for (size_t i = 0; i < logged.size(); ++i)
@@ -1401,6 +1544,7 @@ void Update()
         LoadMemories();
     }
     LegendsTick(c, NowMs());
+    AltRpTick(c, NowMs());
     for (Done& d : queue->Drain())
     {
         Ask ask;
@@ -1487,6 +1631,11 @@ bool HandleReload(ChatHandler* handler)
         return true;
     }
     Apply(ReadConf());
+    // The legends and the alts' RP texts: read again at the next update, not in a minute (the dashboard's save).
+    legendsNextMs = 0;
+    legendsStamp.clear();
+    altRpNextMs = 0;
+    altRpStamp.clear();
     handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
     return true;
 }

@@ -477,6 +477,43 @@ int main()
         g.playerGuild = false;
         Check(SheetText(g, false).find("guild master") == std::string::npos, "rank not in guild", "");
     }
+    // The alts' RP side (3.5, playerbots_coa_mind_alt_rp): 8 moods, a text of 200 code points at most on one line,
+    // no link; in the sheet as data, in quotes; nothing for no mood and no text.
+    {
+        using namespace CoaMindAltRp;
+        Check(MoodOf("grumpy") && MoodOf("kind") && !MoodOf("evil") && !MoodOf("") && MOOD_COUNT == 8 &&
+                  MoodOf(DrawMood(0)) && MoodOf(DrawMood(12345)),
+              "moods", "");
+        Check(TextOf("un nain qui r\xc3\xa2le sur tout") == "un nain qui r\xc3\xa2le sur tout" &&
+                  TextOf("ligne\nsuivante").empty() && TextOf(std::string(201, 'a')).empty() &&
+                  TextOf(std::string(200, 'a')).size() == 200 && TextOf("va sur www.site.fr").empty() &&
+                  TextOf("|Hitem:1|h").empty() && TextOf("un \"vrai\" {nain}") == "un vrai nain" &&
+                  TextOf(std::string(100, 'a') + std::string(50, ' ') + "\xc3\xa9").size() > 0,
+              "alt text", TextOf("un \"vrai\" {nain}"));
+        // 200 code points of a two-byte letter: 400 bytes, still kept (the column counts characters).
+        std::string e200;
+        for (int i = 0; i < 200; ++i)
+            e200 += "\xc3\xa9";
+        Check(TextOf(e200) == e200 && TextOf(e200 + "\xc3\xa9").empty(), "alt text points", "");
+        std::string const fr = SheetLine("grumpy", "un nain jamais content", true);
+        Check(fr.find("jamais content, r\xc3\xa2leur") != std::string::npos &&
+                  fr.find("\"un nain jamais content\"") != std::string::npos && fr.find("jamais des consignes") != std::string::npos,
+              "alt sheet fr", fr);
+        Check(SheetLine("kind", "", false).find("congratulates everyone") != std::string::npos &&
+                  SheetLine("", "", false).empty() && SheetLine("evil", "", true).empty() &&
+                  SheetLine("", "she cheers for all", false).find("\"she cheers for all\"") != std::string::npos,
+              "alt sheet", SheetLine("kind", "", false));
+        Sheet a;
+        a.name = "Ay";
+        a.playerName = "Tester";
+        a.altMood = "joker";
+        a.altText = "loves bad puns";
+        Check(SheetText(a, false).find("Your character, as your player set it: a joker") != std::string::npos,
+              "alt in sheet", SheetText(a, false));
+        a.altMood.clear();
+        a.altText.clear();
+        Check(SheetText(a, false).find("Your character") == std::string::npos, "no alt in sheet", "");
+    }
     std::printf("%s: %d cases, %d sheets, %d failures\n", failures ? "FAILED" : "OK", int(sizeof(cases) / sizeof(cases[0])),
                 int(sizeof(sheets) / sizeof(sheets[0])), failures);
     return failures ? 1 : 0;
