@@ -451,6 +451,7 @@ std::unordered_set<uint32> altRpDrawn;              // world thread: the alts gi
 std::string altRpStamp;                             // world thread
 uint64 altRpNextMs = 0;
 bool altRpTable = false;
+uint32 chatterAsked = 0, chatterSkipped = 0;        // under stateLock: mind.json's "altChatter" (AltChatter, 3.4.1)
 uint32 altRpRefused = 0;                            // under stateLock: the texts refused at the last read
 constexpr uint64 ALT_RP_EVERY_MS = 60000;
 constexpr uint32 ALT_RP_MAX = 20000;
@@ -1086,7 +1087,8 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     sheet.unknownAsked = sheet.legends.empty() && CoaMindLegends::AsksAboutSomeone(line);
     sheet.crowdEcho = crowdEcho;
     // The player's own alt: its RP side (AiPlayerbot.CoaMind.AltPersonality, 3.5).
-    if (c.altRp && toMaster && toMaster == from)
+    // Never a random bot the player invited (the test of 01/12: "Linbec Bot gets its profile").
+    if (c.altRp && toMaster && toMaster == from && !sRandomPlayerbotMgr.IsRandomBot(to))
         AltRpFor(to, sheet);
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
@@ -1516,7 +1518,8 @@ std::string StatusJson()
                     ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
                     ",\"memories\":" + std::to_string(memories.size()) + ",\"altRp\":{\"rows\":" + std::to_string(altRps.size()) +
-                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"memoryDays\":" +
+                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"altChatter\":{\"asked\":" +
+                    std::to_string(chatterAsked) + ",\"skipped\":" + std::to_string(chatterSkipped) + "}" + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";
     if (conf.logConversations)
         for (size_t i = 0; i < logged.size(); ++i)
@@ -1630,7 +1633,6 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         }
         if (nowMs < cg.nextMs)
             continue;
-        cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
         uint64 since = ~uint64(0);
         {
             std::lock_guard<std::mutex> guard(stateLock);
@@ -1640,6 +1642,11 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         }
         if (!CoaMindAltChatter::MaySpeak(false, combat, since, MindReady(), uint32(queue->Waiting())))
         {
+            cg.nextMs = nowMs + CoaMindAltChatter::RETRY_MS;
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                ++chatterSkipped;
+            }
             LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s party (fight, player talking, or model busy)",
                       player->GetName());
             continue;
@@ -1647,11 +1654,16 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         std::vector<uint32> ids;
         for (Player* a : alts)
             ids.push_back(a->GetGUID().GetCounter());
+        cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
         uint32 const pick = CoaMindAltChatter::PickAlt(ids, cg.lastAlt, urand(0, 0x7FFFFFFF));
         for (Player* a : alts)
             if (a->GetGUID().GetCounter() == pick)
             {
                 cg.lastAlt = pick;
+                {
+                    std::lock_guard<std::mutex> guard(stateLock);
+                    ++chatterAsked;
+                }
                 AltChatterSay(c, a, player);
                 break;
             }
@@ -1867,7 +1879,8 @@ class CoaMindPlayerScript : public PlayerScript
 {
 public:
     CoaMindPlayerScript()
-        : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT})
+        : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT,
+                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT})
     {
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& /*msg*/) override
@@ -1876,6 +1889,11 @@ public:
         return true;
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& /*msg*/, Group* /*group*/) override
+    {
+        Spoke(player, lang);
+        return true;
+    }
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& /*msg*/, Guild* /*guild*/) override
     {
         Spoke(player, lang);
         return true;
