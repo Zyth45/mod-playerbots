@@ -29,18 +29,38 @@ inline bool CoaIdentifyIsWho(std::string const& msg)
     return true;
 }
 
-// The answer, without the prefix: "IAM\trandom\t-" for a random bot, "IAM\talt\t<master>" for a player's bot ("-"
-// when it has none). A tab or a line break in the master's name could not happen; it would break the fields.
-inline std::string CoaIdentifyAnswer(bool randomBot, std::string const& master)
+// 3.4.1: the bot's role, the answer's fourth field: "tank", "heal", or "dps" for every other bot.
+inline char const* CoaIdentifyRole(bool tank, bool heal)
 {
-    if (randomBot)
-        return "IAM\trandom\t-";
-    std::string name = master.empty() ? "-" : master;
-    for (char& c : name)
-        if (c == '\t' || c == '\n' || c == '\r')
-            c = ' ';
-    return "IAM\talt\t" + name;
+    return tank ? "tank" : heal ? "heal" : "dps";
 }
+
+// The answer, without the prefix: "IAM\trandom\t-" for a random bot, "IAM\talt\t<master>" for a player's bot ("-"
+// when it has none), then "\t<role>" when a role is given (3.4.1: the addon shows the bots' roles in a battleground,
+// where it whispers no "co ?"; an addon that reads three fields only reads their start, the fourth is left over).
+// A tab or a line break in the master's name could not happen; it would break the fields.
+inline std::string CoaIdentifyAnswer(bool randomBot, std::string const& master, std::string const& role = "")
+{
+    std::string out;
+    if (randomBot)
+        out = "IAM\trandom\t-";
+    else
+    {
+        std::string name = master.empty() ? "-" : master;
+        for (char& c : name)
+            if (c == '\t' || c == '\n' || c == '\r')
+                c = ' ';
+        out = "IAM\talt\t" + name;
+    }
+    if (!role.empty())
+        out += "\t" + role;
+    return out;
+}
+
+// The group channels a "WHO?" is heard on: the party, the raid, and (3.4.1) a battleground's or an arena's raid,
+// where the addon asks on BATTLEGROUND. The answer is still an addon whisper: the addon reads no other channel.
+enum class CoaIdentifyChannel { None, Party, Raid, Battleground };
+inline bool CoaIdentifyHeard(CoaIdentifyChannel channel) { return channel != CoaIdentifyChannel::None; }
 
 // AiPlayerbot.CoaBotIdentify, or a surname that no longer says "Bot" (CoaBotSurname other than 1): without the
 // answer, the addon would lose the bots of its group.
