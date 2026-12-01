@@ -17,7 +17,7 @@ inline constexpr char const* Greet_fr = "{player} passe juste \xc3\xa0 c\xc3\xb4
 
 struct Archetype { char code; char const* en; char const* fr; };
 inline constexpr Archetype Archetypes[] = {
-    {'l', "laid-back, a bit lazy, jokes a lot", "dÃ©tendu, un peu flemmard, blague souvent"},
+    {'l', "laid-back, a bit lazy, jokes a lot", "détendu, un peu flemmard, blague souvent"},
     {'q', "focused on quests and progress, helpful", "concentr\xc3\xa9 sur les qu\xc3\xaates et la progression, serviable"},
     {'w', "curious explorer, friendly, likes the scenery", "explorateur curieux, sympa, aime les paysages"},
     {'t', "trader at heart, talks gold and prices", "commer\xc3\xa7""ant dans l'\xc3\xa2me, parle d'or et de prix"},
