@@ -180,6 +180,20 @@ int main()
         assert(!c.Copies(7, 3, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
         assert(!Crowd().Copies(7, 3, "x", 0));  // no burst: never a copy
     }
+    // Near the same in a burst (3.5): 60 % of the words, 3 words or more; a follower's near copy is refused.
+    assert(Near("le paysage est beau aujourd'hui", "le paysage est sympa aujourd'hui"));
+    assert(!Near("on part quand ?", "moi je suis pret") && !Near("lol oui", "lol oui ok"));
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2};
+        c.Start(7, b, 0);
+        c.Said(7, 1, "One", "le paysage est beau aujourd'hui", 1000, 0);
+        assert(c.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2);
+        assert(c.Copies(7, 2, "Le paysage est sympa aujourd'hui !", 9500));
+        assert(!c.Copies(7, 2, "ouais, il fait bon dehors", 9500));
+    }
     // A follower refused: silent for a question, the bank for a hello; the first bot never (it falls on the bank),
     // so one bot always answers.
     {

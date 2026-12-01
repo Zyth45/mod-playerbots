@@ -154,6 +154,35 @@ inline bool Copy(std::string const& say, std::string const& before)
            (" " + longer + " ").find(" " + shorter + " ") != std::string::npos;
 }
 
+// Near the same in a burst (3.5, the probe of 01/12: "le paysage est beau aujourd'hui" then "le paysage est sympa
+// aujourd'hui"): 3 words or more each, and 60 % of their words in common (as CoaMind::Repeats for one bot's answers).
+inline bool Near(std::string const& say, std::string const& before)
+{
+    auto set = [](std::string const& text) {
+        std::vector<std::string> out;
+        std::string const w = Words(text);
+        size_t at = 0;
+        while (at < w.size())
+        {
+            size_t const end = w.find(' ', at);
+            std::string const one = w.substr(at, end == std::string::npos ? std::string::npos : end - at);
+            if (std::find(out.begin(), out.end(), one) == out.end())
+                out.push_back(one);
+            at = end == std::string::npos ? w.size() : end + 1;
+        }
+        return out;
+    };
+    std::vector<std::string> const a = set(say);
+    std::vector<std::string> const b = set(before);
+    if (a.size() < 3 || b.size() < 3)
+        return false;
+    size_t common = 0;
+    for (std::string const& w : a)
+        common += std::count(b.begin(), b.end(), w);
+    size_t const all = a.size() + b.size() - common;
+    return common * 10 >= all * 6;
+}
+
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
 // (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
 struct Burst
@@ -164,6 +193,7 @@ struct Burst
     std::string intent;
     uint8_t chat = 0;                 // Chat
     std::string echo;                 // the answers said so far ("Name: text | Name: text")
+    std::vector<std::string> texts;   // the same, the texts alone (Near)
     uint64_t startMs = 0;
     uint64_t nextMs = 0;              // 0: the first bot has not spoken yet
     uint32_t said = 0;                // answers said (the first one included)
@@ -220,6 +250,7 @@ public:
         {
             std::string const one = name + ": " + text;
             b.echo = b.echo.empty() ? one : b.echo + " | " + one;
+            b.texts.push_back(text);
             if (b.echo.size() > ECHO_MAX)
                 b.echo = b.echo.substr(b.echo.size() - ECHO_MAX);
         }
@@ -304,6 +335,11 @@ public:
     {
         if (!IsFollower(player, bot))
             return false;
+        // Near the same as an answer of this burst (3.5).
+        if (auto b = bursts_.find(player); b != bursts_.end())
+            for (std::string const& t : b->second.texts)
+                if (Near(say, t))
+                    return true;
         auto it = heard_.find(player);
         if (it == heard_.end())
             return false;
