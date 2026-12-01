@@ -407,6 +407,14 @@ int main()
           "rarer", Rarer("jsp trop, on verra", "jsp je sais"));
 
     // The game side's pure parts
+    // 3.4.2: the French prompt gave "tranquille" as its example of a vague answer (and the laid-back soul was
+    // "tranquille"): 3 answers in 5 said it (the user's raid test, 01/12). No sheet word the model would parrot.
+    {
+        std::string fr = CoaMindTexts::Preamble_fr;
+        for (auto const& a : CoaMindTexts::Archetypes)
+            fr += a.fr;
+        Check(fr.find("tranquille") == std::string::npos, "no tranquille", "");
+    }
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&
               !ForgetAsked("dont forget meat") && !ForgetAsked("i forget"), "forget", "");
