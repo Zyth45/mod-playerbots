@@ -121,7 +121,8 @@ enum class MindChannel : uint8
     Whisper,  // a whisper to the bot
     Party,    // a party or raid line: the one bot that has the floor answers
     Say,      // a /say line of a player who targets the bot
-    Channel   // a line in a public channel (AiPlayerbot.CoaMind.Channels): the answer goes back in that channel
+    Channel,  // a line in a public channel (AiPlayerbot.CoaMind.Channels): the answer goes back in that channel
+    Guild     // a guild line (AiPlayerbot.CoaMind.Guild, 3.5): one or two bots of the guild answer in guild chat
 };
 // CoaMind's answer to a conversation line (CoaMind::MindIntent) of a real player `from` to the random bot `to`. CoA
 // Live has already chosen the bot (one per line), the floor and the party pace. True takes the line: CoaMind answers
@@ -145,6 +146,9 @@ bool CrowdCopies(Player* bot, Player* player, std::string const& say);
 // `bot`, a burst's follower, had its answer refused: true when it says nothing (the line is not one everyone can
 // echo); the burst goes on with its next bot. False: the bank answers, as for any bot.
 bool CrowdQuiet(Player* bot, Player* player);
+// `bot` is the burst's follower asked now for `player`'s line (false: the player said more, a new burst began, or
+// the follower's turn passed): a follower's answer that comes after is never said (3.5).
+bool CrowdFollower(Player* bot, Player* player);
 // The model's proposed action ("invite", "follow", "wait"; anything else does nothing), checked here before it is
 // done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);

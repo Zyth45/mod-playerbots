@@ -27,6 +27,7 @@ enum class Chat : uint8_t
     Party,         // party chat: the bot's own subgroup, as before
     Raid,          // /raid, /rl, /rw: CHAT_MSG_RAID to the whole raid
     Battleground,  // /bg: CHAT_MSG_BATTLEGROUND to the whole battleground group
+    Guild,         // /g: the guild chat (3.5, AiPlayerbot.CoaMind.Guild)
 };
 
 constexpr uint32_t CROWD_MIN = 10;     // members from which a line to everyone may get more than one bot
@@ -85,6 +86,14 @@ inline uint32_t Replies(bool realPlayer, Chat chat, uint32_t members, bool direc
     if (second && max >= 3 && members >= CROWD_BIG && roll3 % 100 < THIRD_PCT)
         n = 3;
     return std::max(n, sure);
+}
+
+// The number of bots that answer a guild line (3.5): one; for a line to everyone with 2 free bots of the guild or
+// more, a second at GUILD_SECOND_PCT. A line that names its bot: that bot alone. `roll2` in 0..99.
+constexpr uint32_t GUILD_SECOND_PCT = 50;
+inline uint32_t GuildReplies(bool directed, uint32_t freeBots, uint32_t roll2)
+{
+    return !directed && freeBots >= 2 && roll2 % 100 < GUILD_SECOND_PCT ? 2 : 1;
 }
 
 // The followers: `count` bots of `free` other than `first`, all different, drawn from `draw` (one value per pick).
@@ -154,6 +163,50 @@ inline bool Copy(std::string const& say, std::string const& before)
            (" " + longer + " ").find(" " + shorter + " ") != std::string::npos;
 }
 
+// Near the same in a burst (3.5, the probe of 01/12: "le paysage est beau aujourd'hui" then "le paysage est sympa
+// aujourd'hui"): 3 words or more each, and 60 % of their words in common (as CoaMind::Repeats for one bot's answers).
+inline bool Near(std::string const& say, std::string const& before)
+{
+    auto set = [](std::string const& text) {
+        std::vector<std::string> out;
+        std::string const w = Words(text);
+        size_t at = 0;
+        while (at < w.size())
+        {
+            size_t const end = w.find(' ', at);
+            std::string const one = w.substr(at, end == std::string::npos ? std::string::npos : end - at);
+            if (std::find(out.begin(), out.end(), one) == out.end())
+                out.push_back(one);
+            at = end == std::string::npos ? w.size() : end + 1;
+        }
+        return out;
+    };
+    std::vector<std::string> const a = set(say);
+    std::vector<std::string> const b = set(before);
+    if (a.size() < 3 || b.size() < 3)
+        return false;
+    size_t common = 0;
+    for (std::string const& w : a)
+        common += std::count(b.begin(), b.end(), w);
+    size_t const all = a.size() + b.size() - common;
+    return common * 10 >= all * 6;
+}
+
+// A follower's answer that talks to a bot of the burst ("salut Feri", 3.5, the probe of 01/12) instead of the
+// player: a name that spoke before it (its first word, 3 letters or more) as a word of the answer.
+inline bool TalksToBot(std::string const& say, std::vector<std::string> const& names)
+{
+    std::string const words = " " + Words(say) + " ";
+    for (std::string const& n : names)
+    {
+        std::string first = Words(n);
+        first = first.substr(0, first.find(' '));
+        if (first.size() >= 3 && words.find(" " + first + " ") != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
 // (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
 struct Burst
@@ -164,6 +217,8 @@ struct Burst
     std::string intent;
     uint8_t chat = 0;                 // Chat
     std::string echo;                 // the answers said so far ("Name: text | Name: text")
+    std::vector<std::string> texts;   // the same, the texts alone (Near)
+    std::vector<std::string> names;   // the bots that spoke (TalksToBot)
     uint64_t startMs = 0;
     uint64_t nextMs = 0;              // 0: the first bot has not spoken yet
     uint32_t said = 0;                // answers said (the first one included)
@@ -220,6 +275,8 @@ public:
         {
             std::string const one = name + ": " + text;
             b.echo = b.echo.empty() ? one : b.echo + " | " + one;
+            b.texts.push_back(text);
+            b.names.push_back(name);
             if (b.echo.size() > ECHO_MAX)
                 b.echo = b.echo.substr(b.echo.size() - ECHO_MAX);
         }
@@ -298,9 +355,21 @@ public:
             ring.pop_front();
     }
 
-    // `say` copies an answer another bot gave the player within HEARD_MS (Copy).
+    // `say` of a burst's follower copies an answer another bot gave the player within HEARD_MS (Copy). The first bot
+    // is never refused for a copy (3.5: its refusal left a burst with no answer at all).
     bool Copies(uint64_t player, uint64_t bot, std::string const& say, uint64_t nowMs) const
     {
+        if (!IsFollower(player, bot))
+            return false;
+        // Near the same as an answer of this burst, or to a bot of it rather than the player (3.5).
+        if (auto b = bursts_.find(player); b != bursts_.end())
+        {
+            for (std::string const& t : b->second.texts)
+                if (Near(say, t))
+                    return true;
+            if (TalksToBot(say, b->second.names))
+                return true;
+        }
         auto it = heard_.find(player);
         if (it == heard_.end())
             return false;

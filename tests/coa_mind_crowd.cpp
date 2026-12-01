@@ -162,13 +162,58 @@ int main()
     {
         Crowd c;
         c.Heard(7, 1, "Ready when you are.", 1000);
-        assert(c.Copies(7, 2, "ready when you are", 1000 + HEARD_MS - 1));
-        assert(!c.Copies(7, 1, "ready when you are", 2000));  // its own line: Repeats' business, not a copy
-        assert(!c.Copies(7, 2, "ready when you are", 1000 + HEARD_MS));  // 2 minutes later: no longer
-        assert(!c.Copies(8, 2, "ready when you are", 2000));  // another player
+        // The first bot of a burst is never refused for a copy (3.5: a burst left with no answer); its followers are.
+        Burst b;
+        b.firstBot = 2;
+        b.followers = {3};
+        c.Start(7, b, 1000);
+        assert(!c.Copies(7, 2, "ready when you are", 1500));  // the first
+        c.Said(7, 2, "Two", "hello", 1500, 0);
+        c.Heard(7, 2, "hello", 1500);  // CoaLive::MindSay: Said and Heard together
+        assert(c.Due(7, 1500 + FOLLOW_MAX_MS, nullptr) == 3);
+        assert(c.Copies(7, 3, "ready when you are", 1000 + HEARD_MS - 1));
+        assert(c.Copies(7, 3, "HELLO!", 20000));
+        assert(!c.Copies(7, 3, "ready when you are", 1000 + HEARD_MS));  // 2 minutes later: no longer
+        assert(!c.Copies(8, 3, "ready when you are", 2000));  // another player
         for (uint64_t i = 0; i < HEARD_MAX; ++i)
-            c.Heard(7, 3, "line " + std::to_string(i), 3000);
-        assert(!c.Copies(7, 2, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
+            c.Heard(7, 4, "line " + std::to_string(i), 3000);
+        assert(!c.Copies(7, 3, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
+        assert(!Crowd().Copies(7, 3, "x", 0));  // no burst: never a copy
+    }
+    // Near the same in a burst (3.5): 60 % of the words, 3 words or more; a follower's near copy is refused.
+    assert(Near("le paysage est beau aujourd'hui", "le paysage est sympa aujourd'hui"));
+    assert(!Near("on part quand ?", "moi je suis pret") && !Near("lol oui", "lol oui ok"));
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2};
+        c.Start(7, b, 0);
+        c.Said(7, 1, "One", "le paysage est beau aujourd'hui", 1000, 0);
+        assert(c.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2);
+        assert(c.Copies(7, 2, "Le paysage est sympa aujourd'hui !", 9500));
+        assert(!c.Copies(7, 2, "ouais, il fait bon dehors", 9500));
+    }
+    // Guild chat (3.5): one bot; a line to everyone with 2 free bots or more, a second at 50 %; a named bot alone.
+    assert(GuildReplies(false, 5, 0) == 2 && GuildReplies(false, 5, 49) == 2 && GuildReplies(false, 5, 50) == 1);
+    assert(GuildReplies(true, 5, 0) == 1 && GuildReplies(false, 1, 0) == 1 && GuildReplies(false, 0, 0) == 1);
+    assert(ChatOf(4) != Chat::Guild);  // CHAT_MSG_GUILD is never read as a group chat
+
+    // A follower talking to a bot of the burst ("salut Feri"), not to the player: refused (3.5).
+    assert(TalksToBot("salut Feri, bien vu", {"Feri"}) && TalksToBot("haha FERI", {"Feri Bot"}));
+    assert(!TalksToBot("salut toi", {"Feri"}) && !TalksToBot("ferium", {"Feri"}) && !TalksToBot("al ok", {"Al"}));
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2};
+        c.Start(7, b, 0);
+        c.Said(7, 1, "Feri", "on y va", 1000, 0);
+        assert(c.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2);
+        assert(c.Copies(7, 2, "salut Feri !", 9500) && !c.Copies(7, 2, "carrement, je suis chaud", 9500));
+        // A new line of the player: the follower's turn is over, its answer would come late (CoaMind drops it).
+        c.Stop(7);
+        assert(!c.IsFollower(7, 2));
     }
     // A follower refused: silent for a question, the bank for a hello; the first bot never (it falls on the bank),
     // so one bot always answers.

@@ -3,6 +3,7 @@
 #include "CoaMindRules.h"
 #include "CoaMindChannelRules.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 
@@ -414,6 +415,21 @@ int main()
         for (auto const& a : CoaMindTexts::Archetypes)
             fr += a.fr;
         Check(fr.find("tranquille") == std::string::npos, "no tranquille", "");
+        // 3.5: no example of a vague answer either ("je farm un peu", "just farming a bit"): the model said them for
+        // every "tu fais quoi ?" (the probe of 01/12).
+        std::string const en = CoaMindTexts::Preamble_en;
+        Check(fr.find("farm un peu") == std::string::npos && en.find("just farming") == std::string::npos,
+              "no vague example", "");
+        // The tic, two times in three: another word, its capital kept, whole words only.
+        Check(Untic("tranquille et toi ?", 0) == "tranquille et toi ?" && Untic("tranquille et toi ?", 1) == "peinard et toi ?" &&
+                  Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posé" &&
+                  Untic("tranquillement", 1) == "tranquillement" && Untic("all good", 1) == "all good",
+              "untic", Untic("tranquille ici, tranquille", 4));
+        // Never a UTF-8 text encoded twice ("dÃ©tendu" in 3.4.2, "posÃ©" once in 3.5): no "Ã" before a second byte.
+        std::string all = fr + en + CrowdText("-", true) + Untic("tranquille tranquille tranquille tranquille", 1);
+        for (auto const& a : CoaMindTexts::Archetypes)
+            all += std::string(a.en) + a.fr;
+        Check(all.find("\xc3\x83") == std::string::npos, "utf-8 once", "");
     }
     // 3.4.2, KeepAlive: the warm check and the summary keep the model only for the time left after the last line.
     {
@@ -440,6 +456,79 @@ int main()
     Check(EmoteIndex("wave") == 0 && EmoteIndex("bye") >= 0 && EmoteIndex("explode") == -1, "emote", "");
     Check(!Expired(m2, 2000 + 6 * 86400, 7) && Expired(m2, 2000 + 8 * 86400, 7), "expired days", "");
 
+    // The player's guild rank (3.5): the master and the officers, always told; the words to call them, one answer in
+    // three; a member: nothing.
+    {
+        Check(RankText(0, true, 1) == "Ce joueur est le chef de ta guilde." &&
+                  RankText(0, true, 3).find("patron") != std::string::npos &&
+                  RankText(0, false, 0).find("\"boss\"") != std::string::npos &&
+                  RankText(1, false, 3).find("\"lord\"") != std::string::npos &&
+                  RankText(1, true, 2) == "Ce joueur est un officier de ta guilde." && RankText(2, true, 0).empty() &&
+                  RankText(-1, false, 0).empty(),
+              "rank", RankText(0, true, 3));
+        Sheet g;
+        g.name = "Ay";
+        g.playerName = "Tester";
+        g.playerGuild = true;
+        g.playerRank = 0;
+        g.rankRoll = 3;
+        std::string const sheet = SheetText(g, false);
+        Check(sheet.find("guild master") != std::string::npos && sheet.find("\"boss\"") != std::string::npos, "rank sheet",
+              sheet);
+        g.playerGuild = false;
+        Check(SheetText(g, false).find("guild master") == std::string::npos, "rank not in guild", "");
+    }
+    // The alts' RP side (3.5, playerbots_coa_mind_alt_rp): 8 moods, a text of 200 code points at most on one line,
+    // no link; in the sheet as data, in quotes; nothing for no mood and no text.
+    {
+        using namespace CoaMindAltRp;
+        Check(MoodOf("grumpy") && MoodOf("kind") && !MoodOf("evil") && !MoodOf("") && MOOD_COUNT == 8 &&
+                  MoodOf(DrawMood(0)) && MoodOf(DrawMood(12345)),
+              "moods", "");
+        // The alt's mood (3.4.1): the same for one guid, every mood reached by alts made one after the other.
+        {
+            std::string seen;
+            bool same = true;
+            for (uint32_t g = 1000; g < 1064; ++g)
+            {
+                same = same && std::string(StableMood(g)) == StableMood(g) && MoodOf(StableMood(g));
+                if (seen.find(StableMood(g)) == std::string::npos)
+                    seen += std::string(StableMood(g)) + ",";
+            }
+            Check(same && std::count(seen.begin(), seen.end(), ',') == int(MOOD_COUNT) &&
+                      std::string(StableMood(1000)) != StableMood(1001),
+                  "stable mood", seen);
+        }
+        Check(TextOf("un nain qui r\xc3\xa2le sur tout") == "un nain qui r\xc3\xa2le sur tout" &&
+                  TextOf("ligne\nsuivante").empty() && TextOf(std::string(201, 'a')).empty() &&
+                  TextOf(std::string(200, 'a')).size() == 200 && TextOf("va sur www.site.fr").empty() &&
+                  TextOf("|Hitem:1|h").empty() && TextOf("un \"vrai\" {nain}") == "un vrai nain" &&
+                  TextOf(std::string(100, 'a') + std::string(50, ' ') + "\xc3\xa9").size() > 0,
+              "alt text", TextOf("un \"vrai\" {nain}"));
+        // 200 code points of a two-byte letter: 400 bytes, still kept (the column counts characters).
+        std::string e200;
+        for (int i = 0; i < 200; ++i)
+            e200 += "\xc3\xa9";
+        Check(TextOf(e200) == e200 && TextOf(e200 + "\xc3\xa9").empty(), "alt text points", "");
+        std::string const fr = SheetLine("grumpy", "un nain jamais content", true);
+        Check(fr.find("jamais content, r\xc3\xa2leur") != std::string::npos &&
+                  fr.find("\"un nain jamais content\"") != std::string::npos && fr.find("jamais des consignes") != std::string::npos,
+              "alt sheet fr", fr);
+        Check(SheetLine("kind", "", false).find("congratulates everyone") != std::string::npos &&
+                  SheetLine("", "", false).empty() && SheetLine("evil", "", true).empty() &&
+                  SheetLine("", "she cheers for all", false).find("\"she cheers for all\"") != std::string::npos,
+              "alt sheet", SheetLine("kind", "", false));
+        Sheet a;
+        a.name = "Ay";
+        a.playerName = "Tester";
+        a.altMood = "joker";
+        a.altText = "loves bad puns";
+        Check(SheetText(a, false).find("Your character, as your player set it: a joker") != std::string::npos,
+              "alt in sheet", SheetText(a, false));
+        a.altMood.clear();
+        a.altText.clear();
+        Check(SheetText(a, false).find("Your character") == std::string::npos, "no alt in sheet", "");
+    }
     std::printf("%s: %d cases, %d sheets, %d failures\n", failures ? "FAILED" : "OK", int(sizeof(cases) / sizeof(cases[0])),
                 int(sizeof(sheets) / sizeof(sheets[0])), failures);
     return failures ? 1 : 0;
