@@ -1568,22 +1568,36 @@ std::unordered_map<uint32, ChatterGroup> chatterGroups;  // world thread, by the
 uint64 chatterScanMs = 0;
 constexpr uint64 CHATTER_SCAN_MS = 5000;
 
-void Spoke(Player* player, uint32 lang)
+// A real player's say, party, raid or guild line: AltChatter keeps quiet a minute, and its language (a sure one) is
+// the player's last (the test of 01/12: an English line from an alt to a French player on an English client).
+void Spoke(Player* player, uint32 lang, std::string const& msg)
 {
     if (!player || lang == LANG_ADDON || !IsRealPlayer(player))
         return;
+    int const said = LineLanguage(msg);
     std::lock_guard<std::mutex> guard(stateLock);
     spokeMs[player->GetGUID().GetCounter()] = NowMs();
+    if (said >= 0)
+        playerLanguage[player->GetGUID().GetCounter()] = said;
 }
 
 // The alt's line: its sheet (RP side, zone, level, what the group does), the model, then party chat through OnChat
-// and MindSay (the same filters as an answer). A refused or failed line: nothing.
+// and MindSay (the same filters as an answer). A refused or failed line: nothing. Its language: the talk with this
+// alt, else the player's last sure line, else the client's locale (AnswerFrench, as an answer).
 void AltChatterSay(Conf const& c, Player* alt, Player* player)
 {
-    bool const fr = French(player);
+    uint64 const pairKey = PairOf(alt->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    bool fr;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto t = talks.find(pairKey);
+        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        auto p = playerLanguage.find(player->GetGUID().GetCounter());
+        fr = AnswerFrench(-1, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
+    }
     Sheet sheet = SheetOf(alt, player, fr);
     AltRpFor(alt, sheet);
-    uint64 const pair = PairOf(alt->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    uint64 const pair = pairKey;
     std::string body = ChatterBody(c.model, sheet, fr, c.opts);
     if (Push(Kind::Chatter, pair, alt, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Party))
         LOG_DEBUG("playerbots.coa", "CoaMind: {} speaks to {}'s party (AltChatter)", alt->GetName(), player->GetName());
@@ -1596,6 +1610,12 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
     {
         chatterGroups.clear();
         return;
+    }
+    static uint32 drawnMin = 0, drawnMax = 0;
+    if (c.altChatterMin != drawnMin || c.altChatterMax != drawnMax)
+    {
+        drawnMin = c.altChatterMin, drawnMax = c.altChatterMax;
+        chatterGroups.clear();  // ".reload config" with new minutes: the waits drawn with the old ones go
     }
     if (nowMs < chatterScanMs)
         return;
@@ -1883,19 +1903,19 @@ public:
                                                PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT})
     {
     }
-    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& /*msg*/) override
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg) override
     {
-        Spoke(player, lang);
+        Spoke(player, lang, msg);
         return true;
     }
-    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& /*msg*/, Group* /*group*/) override
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Group* /*group*/) override
     {
-        Spoke(player, lang);
+        Spoke(player, lang, msg);
         return true;
     }
-    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& /*msg*/, Guild* /*guild*/) override
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Guild* /*guild*/) override
     {
-        Spoke(player, lang);
+        Spoke(player, lang, msg);
         return true;
     }
 };
