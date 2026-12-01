@@ -21,8 +21,9 @@ int main()
     assert(CoaIdentifyAnswer(false, "", "dps") == "IAM\talt\t-\tdps");
     assert(CoaIdentifyAnswer(true, "", "").rfind("IAM\trandom\t-", 0) == 0);
     assert(CoaIdentifyAnswer(false, "Arthas", "dps").rfind("IAM\talt\tArthas\t", 0) == 0);
-    assert(std::string(CoaIdentifyRole(true, false)) == "tank" && std::string(CoaIdentifyRole(false, true)) == "heal");
-    assert(std::string(CoaIdentifyRole(false, false)) == "dps" && std::string(CoaIdentifyRole(true, true)) == "tank");
+    assert(std::string(CoaIdentifyRole(true, false, false)) == "tank" && std::string(CoaIdentifyRole(false, true, true)) == "heal");
+    assert(std::string(CoaIdentifyRole(false, false, true)) == "dps" && std::string(CoaIdentifyRole(true, true, true)) == "tank");
+    assert(std::string(CoaIdentifyRole(false, false, false)) == "-");  // unsure: the addon keeps its "?"
     assert(CoaIdentifyHeard(CoaIdentifyChannel::Battleground) && CoaIdentifyHeard(CoaIdentifyChannel::Party));
     assert(CoaIdentifyHeard(CoaIdentifyChannel::Raid) && !CoaIdentifyHeard(CoaIdentifyChannel::None));
     assert(CoaIdentifyAnswer(false, "") == "IAM\talt\t-");

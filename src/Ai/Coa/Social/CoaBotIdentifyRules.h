@@ -29,10 +29,11 @@ inline bool CoaIdentifyIsWho(std::string const& msg)
     return true;
 }
 
-// 3.4.1: the bot's role, the answer's fourth field: "tank", "heal", or "dps" for every other bot.
-inline char const* CoaIdentifyRole(bool tank, bool heal)
+// 3.4.1: the bot's role, the answer's fourth field: "tank", "heal", "dps", or "-" when it plays none of them (the
+// addon keeps a role once known: a wrong "dps" would stay, "-" leaves its own inspection to find it).
+inline char const* CoaIdentifyRole(bool tank, bool heal, bool dps)
 {
-    return tank ? "tank" : heal ? "heal" : "dps";
+    return tank ? "tank" : heal ? "heal" : dps ? "dps" : "-";
 }
 
 // The answer, without the prefix: "IAM\trandom\t-" for a random bot, "IAM\talt\t<master>" for a player's bot ("-"

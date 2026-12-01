@@ -68,8 +68,9 @@ void OnGroupAddonMessage(Player* asker, uint32 type, std::string const& msg, Gro
 
         bool const randomBot = sRandomPlayerbotMgr.IsRandomBot(member);
         Player* const master = botAI->GetMaster();
-        // 3.4.1: the role the bot plays (its tank or heal strategy), the fourth field.
-        std::string const role = CoaIdentifyRole(PlayerbotAI::IsTank(member), PlayerbotAI::IsHeal(member));
+        // 3.4.1: the role the bot plays (its tank, heal or damage strategy; "-" when none), the fourth field.
+        std::string const role = CoaIdentifyRole(PlayerbotAI::IsTank(member), PlayerbotAI::IsHeal(member),
+                                                 botAI->ContainsStrategy(STRATEGY_TYPE_DPS));
         CoaAltAddon::Send(member, asker,
                           CoaIdentifyAnswer(randomBot, master && master != member ? master->GetName() : "", role));
     }
