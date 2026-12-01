@@ -31,6 +31,8 @@
   it says it never heard of them instead of making up a story.
 - **IA MIND+ frees the GPU on time**: the model leaves the graphics card `KeepAliveMinutes` after your last line,
   no longer about 20 minutes after.
+- **Trade with a random bot**: a random bot now answers your trade request. The window opens at once, and the bot
+  accepts a gift when it gives nothing back. It thanks you by whisper.
 - **Commands are never talk**: a playerbots command whispered to any bot, the addon's own checks included, is a
   command, never talk; to a bot you may not command it is dropped without an answer. A sentence that only starts with
   a command word ("stay safe") said to a bot that is not yours is talk.
