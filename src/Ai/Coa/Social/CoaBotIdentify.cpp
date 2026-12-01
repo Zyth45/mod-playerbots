@@ -33,9 +33,16 @@ void OnGroupAddonMessage(Player* asker, uint32 type, std::string const& msg, Gro
         !CoaIdentifyEnabled(sPlayerbotAIConfig.coaBotIdentify, sPlayerbotAIConfig.coaBotSurname))
         return;
 
-    bool const party = type == CHAT_MSG_PARTY || type == CHAT_MSG_PARTY_LEADER;
-    if (!party && type != CHAT_MSG_RAID && type != CHAT_MSG_RAID_LEADER)
+    CoaIdentifyChannel channel = CoaIdentifyChannel::None;
+    if (type == CHAT_MSG_PARTY || type == CHAT_MSG_PARTY_LEADER)
+        channel = CoaIdentifyChannel::Party;
+    else if (type == CHAT_MSG_RAID || type == CHAT_MSG_RAID_LEADER)
+        channel = CoaIdentifyChannel::Raid;
+    else if (type == CHAT_MSG_BATTLEGROUND || type == CHAT_MSG_BATTLEGROUND_LEADER)
+        channel = CoaIdentifyChannel::Battleground;  // 3.4.1: the battleground's raid, its group here
+    if (!CoaIdentifyHeard(channel))
         return;
+    bool const party = channel == CoaIdentifyChannel::Party;
 
     uint64 const now = GameTime::GetGameTimeMS().count();
     for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
@@ -61,7 +68,11 @@ void OnGroupAddonMessage(Player* asker, uint32 type, std::string const& msg, Gro
 
         bool const randomBot = sRandomPlayerbotMgr.IsRandomBot(member);
         Player* const master = botAI->GetMaster();
-        CoaAltAddon::Send(member, asker, CoaIdentifyAnswer(randomBot, master && master != member ? master->GetName() : ""));
+        // 3.4.1: the role the bot plays (its tank, heal or damage strategy; "-" when none), the fourth field.
+        std::string const role = CoaIdentifyRole(PlayerbotAI::IsTank(member), PlayerbotAI::IsHeal(member),
+                                                 botAI->ContainsStrategy(STRATEGY_TYPE_DPS));
+        CoaAltAddon::Send(member, asker,
+                          CoaIdentifyAnswer(randomBot, master && master != member ? master->GetName() : "", role));
     }
 }
 }  // namespace CoaBotIdentify
