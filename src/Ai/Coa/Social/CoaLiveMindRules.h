@@ -297,9 +297,10 @@ inline std::vector<uint64_t> RoleAnswerers(std::vector<Member> const& members, u
 
 // The one bot of the party that answers: the one named, else (a line asking a role) the first able one holding it,
 // else the one with the floor, else (a line to the group) one drawn by `draw`. 0: none, the bank's party ways stay
-// as they are.
+// as they are. `crowd`: a raid or battleground line in a group of CoaMindCrowd::CROWD_MIN or more (3.5, the probe of
+// 01/12: the same bot first 9 times in 9): a line to the group draws its first bot, the floor's holder or not.
 inline uint64_t PartyTarget(std::string const& lowered, std::string const& intent, std::vector<Member> const& members,
-                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE)
+                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE, bool crowd = false)
 {
     for (Member const& m : members)
         if (Names(lowered, m.lowerName))
@@ -308,10 +309,12 @@ inline uint64_t PartyTarget(std::string const& lowered, std::string const& inten
         for (Member const& m : members)
             if (m.eligible && m.role == askedRole)
                 return m.guid;
-    for (Member const& m : members)
-        if (m.eligible && m.guid == floorHolder)
-            return m.guid;
-    if (!ToGroup(lowered, intent))
+    bool const toGroup = ToGroup(lowered, intent);
+    if (!crowd || !toGroup)
+        for (Member const& m : members)
+            if (m.eligible && m.guid == floorHolder)
+                return m.guid;
+    if (!toGroup)
         return 0;
     std::vector<uint64_t> eligible;
     for (Member const& m : members)

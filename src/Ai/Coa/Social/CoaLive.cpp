@@ -4060,7 +4060,9 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
                 {uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000))});
         uint64 const target = !roleBots.empty()
                                   ? roleBots.front()
-                                  : PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role);
+                                  : PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role,
+                                                chat != CoaMindCrowd::Chat::Party &&
+                                                    group->GetMembersCount() >= CoaMindCrowd::CROWD_MIN);
         if (!target)
             return false;
         // The line names its bot or asks its role: it is answered within the pace.

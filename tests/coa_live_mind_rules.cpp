@@ -167,6 +167,22 @@ int main()
         assert(PartyTarget("who tanks?", "fallback", party, 3, 0, role("who tanks?")) == 3);
         party.push_back({4, "lyra bot", true, ROLE_HEAL});
         assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
+        // A raid line to everyone (crowd, 3.5): the first bot is drawn, never the floor's holder each time; a line not
+        // to the group keeps the holder; a name or a role first, as before.
+        {
+            std::vector<Member> r = {{1, "aa bot", true, ROLE_NONE}, {2, "bb bot", true, ROLE_NONE},
+                                     {3, "cc bot", true, ROLE_TANK}};
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, false) == 1);  // the floor
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 2);   // drawn
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 3);
+            assert(PartyTarget("on y va", "fallback", r, 1, 1, ROLE_NONE, true) == 1);  // not to the group
+            assert(PartyTarget("bb ça va ?", "howru", r, 1, 0, ROLE_NONE, true) == 2);
+            // "qui tank ?" (the probe of 01/12, no answer in 20 s): the chain picks the tank, the floor elsewhere.
+            // So the silence was after the pick: its refused answer's bank line went to the tank's own subgroup
+            // (AnswerFromBank without the player's chat, fixed in 66e4b6cc).
+            assert(role("qui tank ?") == ROLE_TANK && AddressedRole("qui tank ?") == ROLE_NONE);
+            assert(PartyTarget("qui tank ?", "fallback", r, 1, 0, role("qui tank ?"), true) == 3);
+        }
 
         // A line to a role's bots (3.4.2, the user's raid of 01/12: "les tanks ça va ?"): all of them answer.
         auto to = [&](char const* line) { return AddressedRole(line); };
