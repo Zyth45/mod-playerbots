@@ -27,6 +27,7 @@
 #include "CoaAltAddon.h"
 #include "CoaBotIdentify.h"
 #include "CoaLive.h"
+#include "ChatTriggerContext.h"
 #include "CoaLiveMindRules.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
@@ -430,8 +431,16 @@ public:
             names.push_back(member->GetName());
         }
         std::vector<bool> const takers = CoaLiveMindRules::NativeTakers(msg, names);
+        // A report command in a sentence ("dps meter ?" in a raid): never a command for a random bot, which would
+        // whisper its report back, one whisper per bot (CoaLiveMindRules::ReportTalk, 3.5). The player's own bots:
+        // as before.
+        static std::set<std::string> const commands = ChatTriggerContext().supports();
+        std::string lowered = msg;
+        std::transform(lowered.begin(), lowered.end(), lowered.begin(),
+                       [](unsigned char c) { return char(std::tolower(c)); });
+        bool const talk = !GET_PLAYERBOT_AI(player) && CoaLiveMindRules::ReportTalk(lowered, commands);
         for (size_t i = 0; i < bots.size(); ++i)
-            if (takers[i])
+            if (takers[i] && !(talk && sRandomPlayerbotMgr.IsRandomBot(bots[i]->GetBot())))
                 bots[i]->HandleCommand(type, msg, player);
 
         return true;

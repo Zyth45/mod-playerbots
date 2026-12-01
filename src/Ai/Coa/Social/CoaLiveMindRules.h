@@ -106,6 +106,25 @@ inline bool BotQuery(std::string const& lowered, std::set<std::string> const& co
     return true;
 }
 
+// A group line (party, raid, battleground) whose first word is one of playerbots' report commands, the ones each bot
+// answers with a whisper ("dps", "stats", "los", "who"...), but in a sentence, not in a command's form (BotQuery):
+// "dps meter ?", "stats are low", "who is in ?". 3.5, the probe of 01/12: "dps meter ?" in a raid of 27 got 26 whispers
+// "Estimated Group DPS: ...". Talk: a random bot does not take it as a command (the player's own bots still do), and
+// IA MIND+ may answer it. "dps", "dps ?", "stats" alone, or with command arguments: the command, as before.
+inline bool ReportTalk(std::string const& lowered, std::set<std::string> const& commands)
+{
+    static std::set<std::string> const reports = {"dps",   "stats",     "los",    "rep",   "reputation", "quests",
+                                                  "talents", "spells",  "attackers", "position", "range", "who",
+                                                  "co",    "nc",        "aura",   "items", "inventory",  "inv",
+                                                  "help",  "log",       "emblems", "glyphs", "mana",     "status"};
+    size_t const start = lowered.find_first_not_of(' ');
+    if (start == std::string::npos)
+        return false;
+    size_t const end = lowered.find_first_of(" ,?!", start);
+    std::string const head = lowered.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    return reports.count(head) && !BotQuery(lowered, commands);
+}
+
 inline bool Letter(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80; }
 
 // Latin letters with an accent (UTF-8, either case) as the plain lower-case letter, ASCII upper case too: "Ardír",

@@ -4013,7 +4013,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
     {
         // A playerbots command ("follow", "stay"...) is the group's to do, not to talk about.
         static std::set<std::string> const commands = ChatTriggerContext().supports();
-        if (IsCommand(lowered, commands))
+        // A report command in a sentence ("dps meter ?") is talk (ReportTalk, 3.5): the random bots no longer take it.
+        if (IsCommand(lowered, commands) && !ReportTalk(lowered, commands))
             return false;
         auto const chat = CoaMindCrowd::ChatOf(chatType);
         uint8 const playerSub = group->GetMemberGroup(player->GetGUID());

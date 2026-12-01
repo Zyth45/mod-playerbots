@@ -406,6 +406,17 @@ int main()
         assert(!stale.Take(1000 + CoaAckHush::WINDOW_MS));  // never used in time: no lasting silence
     }
 
+    // A report command in a sentence in group chat: talk, not a command for the random bots (3.5, "dps meter ?").
+    {
+        std::set<std::string> const cmds = {"dps", "stats", "los", "who", "follow", "attack", "co", "talents", "spec"};
+        assert(ReportTalk("dps meter ?", cmds) && ReportTalk("dps check", cmds) && ReportTalk("dps trop bas", cmds));
+        assert(ReportTalk("stats are low lol", cmds) && ReportTalk("who is in ?", cmds) && ReportTalk("dps, on y va ?", cmds));
+        assert(!ReportTalk("dps", cmds) && !ReportTalk("dps ?", cmds) && !ReportTalk("stats", cmds) &&
+               !ReportTalk("co ?", cmds) && !ReportTalk("talents spec list", cmds));
+        // An action ("follow me", "attack my target") is not a report: the commands, as before.
+        assert(!ReportTalk("follow me", cmds) && !ReportTalk("attack my target", cmds) && !ReportTalk("on y va", cmds));
+    }
+
     assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));
     return 0;
 }
