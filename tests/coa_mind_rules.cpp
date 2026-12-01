@@ -414,6 +414,16 @@ int main()
         for (auto const& a : CoaMindTexts::Archetypes)
             fr += a.fr;
         Check(fr.find("tranquille") == std::string::npos, "no tranquille", "");
+        // 3.5: no example of a vague answer either ("je farm un peu", "just farming a bit"): the model said them for
+        // every "tu fais quoi ?" (the probe of 01/12).
+        std::string const en = CoaMindTexts::Preamble_en;
+        Check(fr.find("farm un peu") == std::string::npos && en.find("just farming") == std::string::npos,
+              "no vague example", "");
+        // The tic, two times in three: another word, its capital kept, whole words only.
+        Check(Untic("tranquille et toi ?", 0) == "tranquille et toi ?" && Untic("tranquille et toi ?", 1) == "peinard et toi ?" &&
+                  Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posÃ©" &&
+                  Untic("tranquillement", 1) == "tranquillement" && Untic("all good", 1) == "all good",
+              "untic", Untic("tranquille ici, tranquille", 4));
     }
     // 3.4.2, KeepAlive: the warm check and the summary keep the model only for the time left after the last line.
     {

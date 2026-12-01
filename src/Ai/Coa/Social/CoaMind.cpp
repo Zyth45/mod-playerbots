@@ -1002,7 +1002,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
-        r.say = Rarer(r.say, prev);
+        r.say = Untic(Rarer(r.say, prev), uint32(NowMs() / 7 + r.say.size()));
         bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
         bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers + (t->second.history.size() > 1 ? 1 : 0),
                                                         t->second.sinceEmote, inSight)

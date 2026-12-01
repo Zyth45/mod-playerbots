@@ -18,6 +18,7 @@
 #include "CoaMindTexts.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -1131,6 +1132,42 @@ inline std::string Rarer(std::string const& say, std::string const& prev)
     size_t const b = out.find_first_not_of(" ,;:");
     size_t const e = out.find_last_not_of(" ,;:");
     return b == std::string::npos ? "" : out.substr(b, e - b + 1);
+}
+
+// The French tic (3.5, the probe of 01/12: "tranquille" in 7 answers of 19, the model's own word once the prompt no
+// longer gave it): two times in three, a whole "tranquille" becomes "peinard", "cool", "posé" or "pépère" (by
+// `roll`), its first capital kept. Any other text: as it is.
+inline std::string Untic(std::string const& say, uint32_t roll)
+{
+    if (roll % 3 == 0)
+        return say;
+    static char const* const instead[] = {"peinard", "cool", "posÃ©", "pÃ©pÃ¨re"};
+    std::string const tic = "tranquille";
+    auto letter = [](char c) {
+        unsigned char const u = (unsigned char)c;
+        return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || u >= 0x80;
+    };
+    std::string out;
+    size_t i = 0;
+    uint32_t n = roll / 3;
+    while (i < say.size())
+    {
+        bool match = i + tic.size() <= say.size() && (i == 0 || !letter(say[i - 1])) &&
+                     (i + tic.size() == say.size() || !letter(say[i + tic.size()]));
+        for (size_t k = 0; match && k < tic.size(); ++k)
+            match = char(std::tolower((unsigned char)say[i + k])) == tic[k];
+        if (!match)
+        {
+            out += say[i++];
+            continue;
+        }
+        std::string w = instead[n++ % 4];
+        if (say[i] >= 'A' && say[i] <= 'Z')
+            w[0] = char(w[0] - 'a' + 'A');
+        out += w;
+        i += tic.size();
+    }
+    return out;
 }
 
 // A newer line of the player while the bot's answer was still being typed (CoaLive::DropMindLine dropped it): that
