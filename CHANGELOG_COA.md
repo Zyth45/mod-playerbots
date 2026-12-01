@@ -1,5 +1,47 @@
 # CoA Bots — changelog
 
+## v3.4.1 (1 December 2026)
+
+- **A world server crash is fixed**: a bot conversation in a chat channel with a single speaker read past its list of
+  speakers and could crash the world server (seen on 3.1.3, 3.3 and 3.3.1).
+- **Bots answer in the chat you used**: the usual lines a bot says in answer to a party or /say line come in that chat
+  again, no longer as a whisper.
+- **Random bots accept a gift through the trade window**: a random bot takes a gift from a player who is neither its
+  master nor in its group when it gives nothing back; it thanks you and wears it if it is an upgrade. Not in combat,
+  battlegrounds, arenas or dungeons, one gift window per player every 10 seconds; it follows
+  `AiPlayerbot.EnableRandomBotTrading` (refused at 0).
+- **Buffs in raids**: two casters of the same buff family no longer put their buff back over each other's again and
+  again: a bot waits for its buff's timer when another caster's rival buff took its place, and casts nothing over the
+  raid while it already wears that buff, Greater or plain, from another caster. A stronger buff still replaces a
+  weaker one.
+- **Raid and battleground chat**: a /raid or /bg line gets its answer in that chat, to the whole group, with or
+  without IA MIND+. In a group of 10 or more, a line to everyone gets up to three bots, 3 to 8 seconds apart; a line
+  that names a bot or asks for a role is answered by that bot alone; a bot never answers a bot. Party chat keeps one
+  bot (`AiPlayerbot.CoaMind.RaidRepliesMax = 3`, from 1 to 3).
+- **IA Legends** (only with IA MIND+ on): name a hero of the SquidBots community to a bot, by name or alias, and it
+  speaks of them from their short story; at most two legends per line, a short name (5 letters or fewer) counts only
+  as written. 23 legends come with the update (`zz_coa_mind_3_4_1_legends.sql`); the dashboard 3.4.1 edits the list,
+  and an update never writes over a legend you edited or deleted (`AiPlayerbot.CoaMind.Legends = 1`).
+- **Commands are never talk**: a playerbots command whispered to any bot, the addon's own checks included, is a
+  command, never talk; to a bot you may not command it is dropped without an answer. A sentence that only starts with
+  a command word ("stay safe") said to a bot that is not yours is talk.
+- **A bot's full name is not a question**: on a realm where the bots carry the family name "Bot", "hi Rowan Bot, how
+  are you?" was taken for "are you a bot?". A bot's name is no longer taken for that question.
+- **Language, battlegrounds and prices**: a line with no clear language is answered in the language of the
+  conversation, else of your last clear line, else of your client; a bot in a battleground or an arena knows it is
+  there; "how much is a mount here?" in a public channel is a question, not a trade offer.
+- **World population on self-found realms** (experimental, **off by default**): with
+  `AiPlayerbot.CoaWorld.Population.Enable = 1`, each leveling band (1-9 up to 50-59) keeps 7 % of the bots online by
+  logging in the realm's offline characters of the missing bands in place of a few bots of the fullest band. Levels
+  and gear are never touched; no bot in a group, near you, on your friend list, in your guild, a dungeon, a fight or a
+  battleground is sent offline, nor the highest 10 % still leveling. Only characters that can log in count in the
+  reserve. Settings `.FloorPct = 7`, `.TopKeepPct = 10`, `.SwapPerMinute = 5`, `.CheckMinutes = 5`.
+- **Latest CoA core**: 52 merged pull requests of the public CoA core since 3.4, up to 30 November (Heroic dungeon
+  difficulty settings, an optional economy log, Templar output in battlegrounds, classes, dungeons); 56 SQL files of
+  the core, 11 new core settings, no default changes.
+- **7 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `AiPlayerbot.CoaMind.Legends`,
+  `AiPlayerbot.CoaWorld.Population.Enable` (0), `.FloorPct`, `.TopKeepPct`, `.SwapPerMinute`, `.CheckMinutes`.
+
 ## v3.4 (29 November 2026)
 
 - **IA MIND+: whisper conversations with your own Ollama, and bots that greet you first**: IA MIND+ is off by default.
