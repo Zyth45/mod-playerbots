@@ -605,6 +605,12 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     s.playerLevel = player->GetLevel();
     s.playerGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
     s.playerGuild = bot->GetGuildId() && bot->GetGuildId() == player->GetGuildId();
+    // The player's guild rank (0 the master, 1 an officer): now and then a "chef", a "boss" (3.5).
+    s.playerRank = s.playerGuild ? int(player->GetRank()) : -1;
+    s.rankRoll = uint32(GameTime::GetGameTimeMS().count() / 1000);
+    // The player's guild rank (0 the master, 1 an officer): now and then a "chef", a "boss" (3.5).
+    s.playerRank = s.playerGuild ? int(player->GetRank()) : -1;
+    s.rankRoll = uint32(GameTime::GetGameTimeMS().count() / 1000);
     // The real role (a bot: its strategies, what it does in a fight; a player: the spec), and who tanks and heals in
     // the bot's group: the model never claims another role nor promises to switch (29/11).
     auto roleOf = [](Player* p) {
@@ -803,7 +809,9 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         return false;
     // The next bot of a raid or battleground burst (CoaLive::CrowdEcho): the model only with no job waiting, else the
     // bank's short line at once (never a wait behind the queue).
-    std::string const crowdEcho = ch == CoaLive::MindChannel::Party ? CoaLive::CrowdEcho(to, from) : std::string();
+    std::string const crowdEcho = ch == CoaLive::MindChannel::Party || ch == CoaLive::MindChannel::Guild
+                                      ? CoaLive::CrowdEcho(to, from)
+                                      : std::string();
     if (!crowdEcho.empty() && queue->Waiting() > 0)
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
@@ -1023,7 +1031,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     }
     // Another bot already said it to the player, word for word (3.4.2, a raid burst): refused (outside stateLock:
     // CrowdCopies takes CoaLive's lock).
-    if (why.empty() && ask.ch == CoaLive::MindChannel::Party && CoaLive::CrowdCopies(bot, player, r.say))
+    if (why.empty() && (ask.ch == CoaLive::MindChannel::Party || ask.ch == CoaLive::MindChannel::Guild) &&
+        CoaLive::CrowdCopies(bot, player, r.say))
         why = "filter", r.reason = "copie";
     // A channel answer that comes too late is not said: the bank's channel line instead (never a late answer).
     if (why.empty() && ask.ch == CoaLive::MindChannel::Channel &&
@@ -1081,7 +1090,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         }
         // A burst's follower refused: silence, unless the line is one everyone can echo (CoaMindCrowd::Crowd::Quiet);
         // the bot that answered first already did, so the player is never left without an answer.
-        if (ask.ch == CoaLive::MindChannel::Party && CoaLive::CrowdQuiet(bot, player))
+        if ((ask.ch == CoaLive::MindChannel::Party || ask.ch == CoaLive::MindChannel::Guild) &&
+            CoaLive::CrowdQuiet(bot, player))
             return;
         CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;

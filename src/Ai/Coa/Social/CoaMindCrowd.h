@@ -27,6 +27,7 @@ enum class Chat : uint8_t
     Party,         // party chat: the bot's own subgroup, as before
     Raid,          // /raid, /rl, /rw: CHAT_MSG_RAID to the whole raid
     Battleground,  // /bg: CHAT_MSG_BATTLEGROUND to the whole battleground group
+    Guild,         // /g: the guild chat (3.5, AiPlayerbot.CoaMind.Guild)
 };
 
 constexpr uint32_t CROWD_MIN = 10;     // members from which a line to everyone may get more than one bot
@@ -85,6 +86,22 @@ inline uint32_t Replies(bool realPlayer, Chat chat, uint32_t members, bool direc
     if (second && max >= 3 && members >= CROWD_BIG && roll3 % 100 < THIRD_PCT)
         n = 3;
     return std::max(n, sure);
+}
+
+// The number of bots that answer a guild line (3.5): one; for a line to everyone with 2 free bots of the guild or
+// more, a second at GUILD_SECOND_PCT. A line that names its bot: that bot alone. `roll2` in 0..99.
+constexpr uint32_t GUILD_SECOND_PCT = 50;
+inline uint32_t GuildReplies(bool directed, uint32_t freeBots, uint32_t roll2)
+{
+    return !directed && freeBots >= 2 && roll2 % 100 < GUILD_SECOND_PCT ? 2 : 1;
+}
+
+// The number of bots that answer a guild line (3.5): one; for a line to everyone with 2 free bots of the guild or
+// more, a second at GUILD_SECOND_PCT. A line that names its bot: that bot alone. `roll2` in 0..99.
+constexpr uint32_t GUILD_SECOND_PCT = 50;
+inline uint32_t GuildReplies(bool directed, uint32_t freeBots, uint32_t roll2)
+{
+    return !directed && freeBots >= 2 && roll2 % 100 < GUILD_SECOND_PCT ? 2 : 1;
 }
 
 // The followers: `count` bots of `free` other than `first`, all different, drawn from `draw` (one value per pick).

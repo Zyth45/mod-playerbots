@@ -543,7 +543,31 @@ struct Sheet
     // A line asking who someone is, with no legend cited (CoaMindLegends::AsksAboutSomeone, 3.4.2): the rule "never
     // heard of them", never a made-up person.
     bool unknownAsked = false;
+    // The player's rank in the bot's guild (3.5): 0 the guild master, 1 an officer, more a member; -1 not in it.
+    // rankRoll: one answer in three may call them by the rank ("chef", "boss", "lord"...), never every line.
+    int playerRank = -1;
+    uint32_t rankRoll = 0;
 };
+
+// The player's rank, as the sheet tells it (3.5, the user: "si je suis chef certains utilisent des fois chef, Hey
+// chef ! Salut patron ! Hey lead ! Hi lord, etc. pour officier"). The rank always; the words to call them by, one
+// answer in three (`roll`), in the player's language. A member or no guild: nothing.
+inline std::string RankText(int rank, bool fr, uint32_t roll)
+{
+    if (rank != 0 && rank != 1)
+        return "";
+    bool const now = roll % 3 == 0;
+    if (rank == 0)
+        return fr ? std::string("Ce joueur est le chef de ta guilde.") +
+                        (now ? " Cette fois, tu peux l'appeler \xc2\xab chef \xc2\xbb, \xc2\xab patron \xc2\xbb ou "
+                               "\xc2\xab boss \xc2\xbb." : "")
+                  : std::string("This player is your guild master.") +
+                        (now ? " This time you may call them \"boss\", \"chief\" or \"lead\"." : "");
+    return fr ? std::string("Ce joueur est un officier de ta guilde.") +
+                    (now ? " Cette fois, tu peux l'appeler \xc2\xab chef \xc2\xbb ou \xc2\xab capitaine \xc2\xbb." : "")
+              : std::string("This player is an officer of your guild.") +
+                    (now ? " This time you may call them \"lord\", \"captain\" or \"sir\"." : "");
+}
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
 {
@@ -684,6 +708,9 @@ inline std::string SheetText(Sheet const& b, bool fr)
     L.push_back(std::string(fr ? "Tu parles avec " : "You are talking with ") + b.playerName + ", " + b.playerRace + " " +
                 b.playerClass + " " + (fr ? "niveau " : "level ") + std::to_string(b.playerLevel) +
                 (rel.empty() ? "" : ", " + Join(rel, ", ")) + ".");
+    if (b.playerGuild)
+        if (std::string const rank = RankText(b.playerRank, fr, b.rankRoll); !rank.empty())
+            L.push_back(rank);
     return Join(L, "\n");
 }
 

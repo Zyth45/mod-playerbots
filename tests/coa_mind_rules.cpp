@@ -455,6 +455,28 @@ int main()
     Check(EmoteIndex("wave") == 0 && EmoteIndex("bye") >= 0 && EmoteIndex("explode") == -1, "emote", "");
     Check(!Expired(m2, 2000 + 6 * 86400, 7) && Expired(m2, 2000 + 8 * 86400, 7), "expired days", "");
 
+    // The player's guild rank (3.5): the master and the officers, always told; the words to call them, one answer in
+    // three; a member: nothing.
+    {
+        Check(RankText(0, true, 1) == "Ce joueur est le chef de ta guilde." &&
+                  RankText(0, true, 3).find("patron") != std::string::npos &&
+                  RankText(0, false, 0).find("\"boss\"") != std::string::npos &&
+                  RankText(1, false, 3).find("\"lord\"") != std::string::npos &&
+                  RankText(1, true, 2) == "Ce joueur est un officier de ta guilde." && RankText(2, true, 0).empty() &&
+                  RankText(-1, false, 0).empty(),
+              "rank", RankText(0, true, 3));
+        Sheet g;
+        g.name = "Ay";
+        g.playerName = "Tester";
+        g.playerGuild = true;
+        g.playerRank = 0;
+        g.rankRoll = 3;
+        std::string const sheet = SheetText(g, false);
+        Check(sheet.find("guild master") != std::string::npos && sheet.find("\"boss\"") != std::string::npos, "rank sheet",
+              sheet);
+        g.playerGuild = false;
+        Check(SheetText(g, false).find("guild master") == std::string::npos, "rank not in guild", "");
+    }
     std::printf("%s: %d cases, %d sheets, %d failures\n", failures ? "FAILED" : "OK", int(sizeof(cases) / sizeof(cases[0])),
                 int(sizeof(sheets) / sizeof(sheets[0])), failures);
     return failures ? 1 : 0;

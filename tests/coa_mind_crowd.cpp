@@ -194,6 +194,11 @@ int main()
         assert(c.Copies(7, 2, "Le paysage est sympa aujourd'hui !", 9500));
         assert(!c.Copies(7, 2, "ouais, il fait bon dehors", 9500));
     }
+    // Guild chat (3.5): one bot; a line to everyone with 2 free bots or more, a second at 50 %; a named bot alone.
+    assert(GuildReplies(false, 5, 0) == 2 && GuildReplies(false, 5, 49) == 2 && GuildReplies(false, 5, 50) == 1);
+    assert(GuildReplies(true, 5, 0) == 1 && GuildReplies(false, 1, 0) == 1 && GuildReplies(false, 0, 0) == 1);
+    assert(ChatOf(4) != Chat::Guild);  // CHAT_MSG_GUILD is never read as a group chat
+
     // A follower talking to a bot of the burst ("salut Feri"), not to the player: refused (3.5).
     assert(TalksToBot("salut Feri, bien vu", {"Feri"}) && TalksToBot("haha FERI", {"Feri Bot"}));
     assert(!TalksToBot("salut toi", {"Feri"}) && !TalksToBot("ferium", {"Feri"}) && !TalksToBot("al ok", {"Al"}));
