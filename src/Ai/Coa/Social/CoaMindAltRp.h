@@ -6,8 +6,8 @@
 // IA MIND+, the RP side of the player's alts (3.5, AiPlayerbot.CoaMind.AltPersonality; the user, 01/12: "pour les
 // alts ... customiser un espèce de côté RP de chaque alt ... un nain jamais content, il fait des petits commentaires
 // un peu taquins ... une femme très gentille, elle félicite tout le monde ... depuis le dashboard"). One row per alt
-// in playerbots_coa_mind_alt_rp (D:\CoA-Commun\tmp\contrat-alts-35.md): a mood of MOODS, drawn the first time the alt
-// talks to its player, and a short text the player writes on the dashboard. The text is data for the model, never
+// in playerbots_coa_mind_alt_rp (D:\CoA-Commun\tmp\contrat-alts-35.md): a mood of MOODS, drawn when the alt joins its
+// player's group (or first talks to them), always the same for one alt, and a short text the player writes on the dashboard. The text is data for the model, never
 // instructions. Pure: no game types.
 
 #ifndef _PLAYERBOT_COAMINDALTRP_H
@@ -53,6 +53,13 @@ inline Mood const* MoodOf(std::string const& key)
 inline char const* DrawMood(uint32_t roll)
 {
     return MOODS[roll % MOOD_COUNT].key;
+}
+
+// The alt's own mood (3.4.1): always the same for one character (its guid, mixed so that alts made one after the
+// other do not get the moods in order).
+inline char const* StableMood(uint32_t guid)
+{
+    return DrawMood((guid * 2654435761u) >> 13);
 }
 
 // The player's text, as the server keeps it: one line, at most TEXT_MAX code points, no link nor address, no

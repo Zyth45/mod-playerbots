@@ -28,6 +28,7 @@
 #include "DatabaseEnv.h"
 #include "GameTime.h"
 #include "Group.h"
+#include "GroupScript.h"
 #include "Guild.h"
 #include <unordered_set>
 #include "GuildMgr.h"
@@ -517,36 +518,59 @@ void AltRpTick(Conf const& c, uint64 nowMs)
             }));
 }
 
-// The player's own alt: its mood and its player's words in the sheet. No row yet: a mood drawn, written once ('auto',
-// the dashboard shows it), told at once. 'off': nothing.
-void AltRpFor(Player* alt, Sheet& sheet)
+// The alt's profile: its row, made once ('auto', the dashboard shows it) with its stable mood when none is known yet.
+// Returns the alt's RP side as told (nothing for 'off'). World thread.
+AltRp AltRpOf(Player* alt)
 {
     uint32 const guid = alt->GetGUID().GetCounter();
     {
         std::lock_guard<std::mutex> guard(stateLock);
         auto it = altRps.find(guid);
         if (it != altRps.end())
-        {
-            if (!it->second.off)
-            {
-                sheet.altMood = it->second.mood;
-                sheet.altText = it->second.text;
-            }
-            return;
-        }
+            return it->second.off ? AltRp{} : it->second;
     }
-    if (!altRpTable || !altRpDrawn.insert(guid).second)
-        return;
-    std::string const mood = CoaMindAltRp::DrawMood(uint32(GameTime::GetGameTimeMS().count()) + guid);
+    if (!altRpTable)
+    {
+        altRpTable = true;
+        EnsureAltRpTable();
+    }
+    AltRp rp;
+    rp.mood = CoaMindAltRp::StableMood(guid);
+    if (!altRpDrawn.insert(guid).second)
+        return rp;
     uint32 const account = alt->GetSession() ? alt->GetSession()->GetAccountId() : 0;
     PlayerbotsDatabase.Execute("INSERT IGNORE INTO `playerbots_coa_mind_alt_rp` (`guid`, `account`, `mood`, `text`, "
                                "`state`, `updated_at`) VALUES (" + std::to_string(guid) + ", " +
-                               std::to_string(account) + ", '" + mood + "', '', 'auto', UNIX_TIMESTAMP())");
+                               std::to_string(account) + ", '" + rp.mood + "', '', 'auto', UNIX_TIMESTAMP())");
+    LOG_INFO("playerbots.coa", "CoaMind: alt {} gets its profile ({})", alt->GetName(), rp.mood);
+    return rp;
+}
+
+// The player's own alt: its mood and its player's words in the sheet. 'off': nothing.
+void AltRpFor(Player* alt, Sheet& sheet)
+{
+    AltRp const rp = AltRpOf(alt);
+    sheet.altMood = rp.mood;
+    sheet.altText = rp.text;
+}
+
+// An alt joins its player's group (the user, 01/12: "quand un alt est invite par un joueur ca cree son profil"): its
+// row is made at once, the dashboard shows it. IA MIND+, AltPersonality and IncludeAlts on; a random bot: nothing.
+void AltJoined(Group* group, ObjectGuid guid)
+{
+    if (!group || !guid.IsPlayer() || !sPlayerbotAIConfig.coaMindIncludeAlts)
+        return;
     {
         std::lock_guard<std::mutex> guard(stateLock);
-        altRps[guid].mood = mood;
+        if (!conf.enable || !conf.altRp)
+            return;
     }
-    sheet.altMood = mood;
+    Player* const alt = ObjectAccessor::FindPlayer(guid);
+    PlayerbotAI* const ai = alt ? GET_PLAYERBOT_AI(alt) : nullptr;
+    Player* const master = ai ? ai->GetMaster() : nullptr;
+    if (!master || master == alt || sRandomPlayerbotMgr.IsRandomBot(alt) || !group->IsMember(master->GetGUID()))
+        return;
+    AltRpOf(alt);
 }
 
 // The legends the line names (2 at most), as the sheet tells them.
@@ -1719,10 +1743,17 @@ public:
             poster.join();
     }
 };
+class CoaMindGroupScript : public GroupScript
+{
+public:
+    CoaMindGroupScript() : GroupScript("CoaMindGroupScript", {GROUPHOOK_ON_ADD_MEMBER}) {}
+    void OnAddMember(Group* group, ObjectGuid guid) override { AltJoined(group, guid); }
+};
 }  // namespace
 
 void AddSC_coa_mind()
 {
     new CoaMindCommandScript();
     new CoaMindWorldScript();
+    new CoaMindGroupScript();
 }

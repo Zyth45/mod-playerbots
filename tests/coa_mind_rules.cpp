@@ -3,6 +3,7 @@
 #include "CoaMindRules.h"
 #include "CoaMindChannelRules.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 
@@ -484,6 +485,20 @@ int main()
         Check(MoodOf("grumpy") && MoodOf("kind") && !MoodOf("evil") && !MoodOf("") && MOOD_COUNT == 8 &&
                   MoodOf(DrawMood(0)) && MoodOf(DrawMood(12345)),
               "moods", "");
+        // The alt's mood (3.4.1): the same for one guid, every mood reached by alts made one after the other.
+        {
+            std::string seen;
+            bool same = true;
+            for (uint32_t g = 1000; g < 1064; ++g)
+            {
+                same = same && std::string(StableMood(g)) == StableMood(g) && MoodOf(StableMood(g));
+                if (seen.find(StableMood(g)) == std::string::npos)
+                    seen += std::string(StableMood(g)) + ",";
+            }
+            Check(same && std::count(seen.begin(), seen.end(), ',') == int(MOOD_COUNT) &&
+                      std::string(StableMood(1000)) != StableMood(1001),
+                  "stable mood", seen);
+        }
         Check(TextOf("un nain qui r\xc3\xa2le sur tout") == "un nain qui r\xc3\xa2le sur tout" &&
                   TextOf("ligne\nsuivante").empty() && TextOf(std::string(201, 'a')).empty() &&
                   TextOf(std::string(200, 'a')).size() == 200 && TextOf("va sur www.site.fr").empty() &&
