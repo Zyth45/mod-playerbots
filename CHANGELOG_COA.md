@@ -20,6 +20,17 @@
   speaks of them from their short story; at most two legends per line, a short name (5 letters or fewer) counts only
   as written. 23 legends come with the update (`zz_coa_mind_3_4_1_legends.sql`); the dashboard 3.4.1 edits the list,
   and an update never writes over a legend you edited or deleted (`AiPlayerbot.CoaMind.Legends = 1`).
+- **IA MIND+ in raids and groups**: a line to everyone in a raid or battleground of 10 or more gets two bots surely, a
+  third at 35 % from 20 members (`AiPlayerbot.CoaMind.RaidRepliesMin = 2`, 1 to `RaidRepliesMax`); after a burst,
+  your next lines get one bot for 15 s (was 25 s). A /p line in a raid gets a bot of your own subgroup, so you see its
+  answer. A line to a role ("the healers", "les tanks", "dps, on me") gets every free bot of that role, up to
+  `RaidRepliesMax`; a role's word that only opens a line ("dps meter?", "tank le boss") is not a call.
+- **IA MIND+ for your own alts**: the bots of your account you play with talk with IA MIND+ too, in a whisper or a
+  party line; a command stays a command (`AiPlayerbot.CoaMind.IncludeAlts = 1`; 0: only the random bots talk).
+- **IA MIND+ answers**: a bot never copies another bot's answer word for word; asked about someone it does not know,
+  it says it never heard of them instead of making up a story; French answers lose a "tranquille" tic.
+- **IA MIND+ frees the GPU on time**: the model leaves the graphics card `KeepAliveMinutes` after your last line,
+  no longer about 20 minutes after.
 - **Commands are never talk**: a playerbots command whispered to any bot, the addon's own checks included, is a
   command, never talk; to a bot you may not command it is dropped without an answer. A sentence that only starts with
   a command word ("stay safe") said to a bot that is not yours is talk.
@@ -38,7 +49,7 @@
 - **Latest CoA core**: 52 merged pull requests of the public CoA core since 3.4, up to 30 November (Heroic dungeon
   difficulty settings, an optional economy log, Templar output in battlegrounds, classes, dungeons); 56 SQL files of
   the core, 11 new core settings, no default changes.
-- **7 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `AiPlayerbot.CoaMind.Legends`,
+- **9 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `.RaidRepliesMin`, `.IncludeAlts`, `AiPlayerbot.CoaMind.Legends`,
   `AiPlayerbot.CoaWorld.Population.Enable` (0), `.FloorPct`, `.TopKeepPct`, `.SwapPerMinute`, `.CheckMinutes`.
 
 ## v3.4 (29 November 2026)
