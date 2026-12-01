@@ -496,6 +496,9 @@ int main()
             Check(DelayMs(5, 10, 0) == 300000 && DelayMs(5, 10, 300000) == 600000 && DelayMs(5, 10, 300001) == 300000 &&
                       DelayMs(7, 7, 12345) == 420000,
                   "chatter delay", "");
+            Check(RETRY_MS < uint64_t(MIN_MINUTES_LO) * 60000 && RETRY_MS >= 10000, "chatter retry", "");
+            // Its language: the player's last sure line (French) wins over an English client (test of 01/12).
+            Check(AnswerFrench(-1, -1, 1, false) && !AnswerFrench(-1, -1, 0, true) && AnswerFrench(-1, -1, -1, true), "chatter language", "");
             Check(MaySpeak(false, false, 60000, true, 0) && !MaySpeak(true, false, 60000, true, 0) &&
                       !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
                       !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),

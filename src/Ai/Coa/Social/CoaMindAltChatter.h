@@ -21,6 +21,8 @@ namespace CoaMindAltChatter
 {
 constexpr uint32_t MIN_MINUTES_LO = 1, MIN_MINUTES_HI = 60, MAX_MINUTES_HI = 120;
 constexpr uint64_t QUIET_MS = 60000;  // the player spoke less than this ago: no line
+constexpr uint64_t RETRY_MS = 30000;  // a due turn skipped (a fight, the player talking, the model busy): tried again
+                                      // this much later, not a whole new wait (the test of 01/12: no line in 7 min)
 
 // The conf's minutes, kept sane: Min in [1, 60], Max in [Min, 120].
 inline void Bounds(uint32_t& minMinutes, uint32_t& maxMinutes)
