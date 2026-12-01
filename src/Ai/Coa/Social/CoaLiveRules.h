@@ -416,6 +416,26 @@ inline std::string Classify(std::string const& normalized, std::vector<Intent> c
     return "fallback";
 }
 
+// A bot's " Bot" surname is not the question "are you a bot?" (3.4.1: "hi Rowan Bot, how are you?" got the bank's
+// "bot" lines). In a normalized line, " <word> bot " where isBotFirst(word) (a bot of that first name and that
+// surname is online) becomes " <word> ": "Rowan Bot are you a bot?" still asks. isBotFirst gets the lower case word.
+inline std::string DropBotSurnames(std::string const& normalized, std::function<bool(std::string const&)> const& isBotFirst)
+{
+    std::string out = normalized;
+    for (size_t at = out.find(" bot "); at != std::string::npos; at = out.find(" bot ", at + 1))
+    {
+        if (at == 0)
+            continue;  // "bot" first: no word before it
+        size_t const start = out.rfind(' ', at - 1);
+        if (start == std::string::npos)
+            continue;
+        std::string const word = out.substr(start + 1, at - start - 1);
+        if (!word.empty() && isBotFirst(word))
+            out.erase(at, 4);  // " bot": the space after it stays
+    }
+    return out;
+}
+
 // A line that asks to group, in either language and whatever the bot's locale ("tu veux grouper avec nous ?",
 // "on groupe ?", "invite-moi", "wanna group up"): the bank's keywords are whole words ("groupe" is not "grouper"), and
 // those of one locale only. The user's test of 29/11: the model promised a group the bot never sent.

@@ -3318,7 +3318,18 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
         wstrToLower(wide);
         WStrToUtf8(wide, lowered);
     }
-    normalized = NormalizeWhisper(lowered);
+    // A bot named in the line ("hi Rowan Bot"): its surname is not the "are you a bot?" question (DropBotSurnames).
+    normalized = DropBotSurnames(NormalizeWhisper(lowered), [](std::string const& word) {
+        std::wstring first;
+        if (!Utf8toWStr(word, first) || first.empty())
+            return false;
+        first[0] = wcharToUpper(first[0]);
+        std::string name;
+        if (!WStrToUtf8(first, name))
+            return false;
+        Player* const bot = ObjectAccessor::FindPlayerByName(name + " Bot", true);
+        return bot && GET_PLAYERBOT_AI(bot);
+    });
     uint8 const own = LocaleOfLine(normalized);
     if (lineLocale)
         *lineLocale = own;
