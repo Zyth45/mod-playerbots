@@ -4276,6 +4276,14 @@ bool CrowdCopies(Player* bot, Player* player, std::string const& say)
     return mindCrowd.Copies(player->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), say, nowMs);
 }
 
+bool CrowdFollower(Player* bot, Player* player)
+{
+    if (!bot || !player)
+        return false;
+    std::lock_guard<std::mutex> guard(liveLock);
+    return mindCrowd.IsFollower(player->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue());
+}
+
 bool CrowdQuiet(Player* bot, Player* player)
 {
     if (!bot || !player)

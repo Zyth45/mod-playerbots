@@ -183,6 +183,21 @@ inline bool Near(std::string const& say, std::string const& before)
     return common * 10 >= all * 6;
 }
 
+// A follower's answer that talks to a bot of the burst ("salut Feri", 3.5, the probe of 01/12) instead of the
+// player: a name that spoke before it (its first word, 3 letters or more) as a word of the answer.
+inline bool TalksToBot(std::string const& say, std::vector<std::string> const& names)
+{
+    std::string const words = " " + Words(say) + " ";
+    for (std::string const& n : names)
+    {
+        std::string first = Words(n);
+        first = first.substr(0, first.find(' '));
+        if (first.size() >= 3 && words.find(" " + first + " ") != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
 // (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
 struct Burst
@@ -194,6 +209,7 @@ struct Burst
     uint8_t chat = 0;                 // Chat
     std::string echo;                 // the answers said so far ("Name: text | Name: text")
     std::vector<std::string> texts;   // the same, the texts alone (Near)
+    std::vector<std::string> names;   // the bots that spoke (TalksToBot)
     uint64_t startMs = 0;
     uint64_t nextMs = 0;              // 0: the first bot has not spoken yet
     uint32_t said = 0;                // answers said (the first one included)
@@ -251,6 +267,7 @@ public:
             std::string const one = name + ": " + text;
             b.echo = b.echo.empty() ? one : b.echo + " | " + one;
             b.texts.push_back(text);
+            b.names.push_back(name);
             if (b.echo.size() > ECHO_MAX)
                 b.echo = b.echo.substr(b.echo.size() - ECHO_MAX);
         }
@@ -335,11 +352,15 @@ public:
     {
         if (!IsFollower(player, bot))
             return false;
-        // Near the same as an answer of this burst (3.5).
+        // Near the same as an answer of this burst, or to a bot of it rather than the player (3.5).
         if (auto b = bursts_.find(player); b != bursts_.end())
+        {
             for (std::string const& t : b->second.texts)
                 if (Near(say, t))
                     return true;
+            if (TalksToBot(say, b->second.names))
+                return true;
+        }
         auto it = heard_.find(player);
         if (it == heard_.end())
             return false;

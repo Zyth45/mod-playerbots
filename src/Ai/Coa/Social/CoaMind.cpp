@@ -111,6 +111,7 @@ struct Ask
     uint32 heard = 0;                      // a chat: the talk's count of player lines when it was asked (a burst)
     uint64 atMs = 0;                       // game time of the ask: a channel answer later than FRESH_MS is not said
     int lang = -1;                         // a condense: the player's language (PlayerLanguage), the summary's
+    bool follower = false;                 // a chat: a raid burst's follower (its sheet had the answers said)
 };
 
 struct Talk
@@ -668,6 +669,7 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         ask.atMs = GameTime::GetGameTimeMS().count();
         ask.free = sheet && sheet->free;
         ask.sameGroup = sheet && sheet->playerGroup;
+        ask.follower = sheet && !sheet->crowdEcho.empty();
         if (conf.logConversations && !line.empty())
             lines[job.token] = line;
     }
@@ -1031,6 +1033,14 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     {
         if (!OnMindLine(player, bot, again, againIntent, ask.ch))
             CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
+        return;
+    }
+    // A burst's follower whose turn is over (the player said more, a new burst, 20 s gone): never said late, nor the
+    // bank instead (3.5, the probe of 01/12: a second answer long after, "salut Feri").
+    if (ask.follower && !CoaLive::CrowdFollower(bot, player))
+    {
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: a follower's answer too late, not said", bot->GetName(),
+                  player->GetName());
         return;
     }
     bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);

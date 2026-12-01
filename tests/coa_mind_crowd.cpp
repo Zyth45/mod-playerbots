@@ -194,6 +194,22 @@ int main()
         assert(c.Copies(7, 2, "Le paysage est sympa aujourd'hui !", 9500));
         assert(!c.Copies(7, 2, "ouais, il fait bon dehors", 9500));
     }
+    // A follower talking to a bot of the burst ("salut Feri"), not to the player: refused (3.5).
+    assert(TalksToBot("salut Feri, bien vu", {"Feri"}) && TalksToBot("haha FERI", {"Feri Bot"}));
+    assert(!TalksToBot("salut toi", {"Feri"}) && !TalksToBot("ferium", {"Feri"}) && !TalksToBot("al ok", {"Al"}));
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2};
+        c.Start(7, b, 0);
+        c.Said(7, 1, "Feri", "on y va", 1000, 0);
+        assert(c.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2);
+        assert(c.Copies(7, 2, "salut Feri !", 9500) && !c.Copies(7, 2, "carrement, je suis chaud", 9500));
+        // A new line of the player: the follower's turn is over, its answer would come late (CoaMind drops it).
+        c.Stop(7);
+        assert(!c.IsFollower(7, 2));
+    }
     // A follower refused: silent for a question, the bank for a hello; the first bot never (it falls on the bank),
     // so one bot always answers.
     {
