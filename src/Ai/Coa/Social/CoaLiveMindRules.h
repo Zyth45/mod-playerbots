@@ -22,6 +22,10 @@ constexpr float HOLD_RANGE = 30.0f;  // the player walked away: the bot goes on 
 constexpr float SAY_RANGE = 20.0f;   // a /say reaches the bot the player targets within this
 constexpr size_t TABLE_MAX = 20000;
 
+// A bot IA MIND+ talks for: a random bot; with AiPlayerbot.CoaMind.IncludeAlts (3.5, issue #72) also a bot this
+// real player is the master of and that is not random (the player's own alt). Off: the random bots only, as before.
+inline bool MindBot(bool randomBot, bool includeAlts, bool playersOwn) { return randomBot || (includeAlts && playersOwn); }
+
 // The line's first word is a playerbots command ("follow", "stay", "attack"...): the bots of the group do it, the
 // model does not answer it.
 inline bool IsCommand(std::string const& lowered, std::set<std::string> const& commands)

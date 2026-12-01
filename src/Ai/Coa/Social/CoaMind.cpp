@@ -17,6 +17,7 @@
 #include "CoaClassNames.h"
 #include "CoaDbCheck.h"
 #include "CoaLive.h"
+#include "CoaLiveMindRules.h"
 #include "CoaMindChannelRules.h"
 #include "CoaMindHttp.h"
 #include "CoaMindQueue.h"
@@ -779,7 +780,13 @@ void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, b
 
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
 {
-    if (!from || !to || !to->IsInWorld() || !sRandomPlayerbotMgr.IsRandomBot(to))
+    if (!from || !to || !to->IsInWorld())
+        return false;
+    // A random bot, or the player's own alt (AiPlayerbot.CoaMind.IncludeAlts, CoaLiveMindRules::MindBot).
+    PlayerbotAI* const toAI = GET_PLAYERBOT_AI(to);
+    Player* const toMaster = toAI ? toAI->GetMaster() : nullptr;
+    if (!CoaLiveMindRules::MindBot(sRandomPlayerbotMgr.IsRandomBot(to), sPlayerbotAIConfig.coaMindIncludeAlts,
+                                   toMaster && toMaster == from))
         return false;
     Conf c;
     {

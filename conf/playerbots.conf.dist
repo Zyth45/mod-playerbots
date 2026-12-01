@@ -4549,6 +4549,13 @@ AiPlayerbot.CoaLive.InviteFinderLevel = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Group = 1
 
+#    AiPlayerbot.CoaMind.IncludeAlts
+#        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+
+#                     too: a whisper or a party line to them that is no command gets the model's answer. A command
+#                     ("follow", "stay", "attack", "q 123", "@tank ...", a link...) stays a command, as before.
+#        Default:     1 (enabled; 0: only the random bots talk, as before)
+AiPlayerbot.CoaMind.IncludeAlts = 1
+
 #    AiPlayerbot.CoaMind.FloorSeconds
 #        Description: The bot that answered you keeps the floor this long after its last line: no other bot answers
 #                     you with the model meanwhile.

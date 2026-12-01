@@ -3355,7 +3355,10 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     }
     // "forget me" to a random bot, even one of the player's own group (its master then): IA MIND+ forgets and says so,
     // never a playerbots command (29/11: no answer from a bot of the group).
-    if (Enabled() && IsRealPlayer(from) && IsRandom(to))
+    // A random bot, or the player's own alt (AiPlayerbot.CoaMind.IncludeAlts, CoaLiveMindRules::MindBot).
+    if (Enabled() && IsRealPlayer(from) &&
+        CoaLiveMindRules::MindBot(IsRandom(to), sPlayerbotAIConfig.coaMindIncludeAlts,
+                                  master && master->GetGUID() == from->GetGUID()))
     {
         NoteLineTo(to, from);  // its number: a model answer to an older line is dropped (LineOrder)
         std::string lowered = msg;
@@ -3959,9 +3962,17 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
 
 // Free to talk in the player's group chat: in the world, out of combat, not muted, alive (in a battleground a dead
 // bot waiting for its rez talks too: the natural moment).
-bool FreeInGroupChat(Player* member)
+bool FreeInGroupChat(Player* member, Player* player)
 {
-    if (!member || !IsRandom(member) || !member->IsInWorld() || member->IsInCombat() || CoaBotMute::IsMuted(member))
+    if (!member)
+        return false;
+    // A random bot, or the player's own alt (AiPlayerbot.CoaMind.IncludeAlts).
+    PlayerbotAI* const memberAI = GET_PLAYERBOT_AI(member);
+    Player* const master = memberAI ? memberAI->GetMaster() : nullptr;
+    if (!CoaLiveMindRules::MindBot(IsRandom(member), sPlayerbotAIConfig.coaMindIncludeAlts,
+                                   player && master == player))
+        return false;
+    if (!member->IsInWorld() || member->IsInCombat() || CoaBotMute::IsMuted(member))
         return false;
     return member->IsAlive() || member->InBattleground();
 }
@@ -4011,7 +4022,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
                 continue;
             std::string name = member->GetName();
             std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            members.push_back({member->GetGUID().GetRawValue(), name, FreeInGroupChat(member),
+            members.push_back({member->GetGUID().GetRawValue(), name, FreeInGroupChat(member, player),
                                PlayerbotAI::IsTank(member) ? ROLE_TANK
                                : PlayerbotAI::IsHeal(member) ? ROLE_HEAL
                                                              : ROLE_NONE});
@@ -4198,7 +4209,7 @@ void CrowdTick()
         Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(bots[i]));
         bool spoke = false;
         if (mind && current && player && bot && player->GetGroup() && bot->GetGroup() == player->GetGroup() &&
-            FreeInGroupChat(bot))
+            FreeInGroupChat(bot, player))
         {
             {
                 std::lock_guard<std::mutex> guard(liveLock);

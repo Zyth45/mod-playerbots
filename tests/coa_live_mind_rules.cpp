@@ -61,6 +61,37 @@ int main()
                     talk += !BotQuery(p, table);
                 }
         assert(talk == 0);
+        // 3.5, issue #72 (AiPlayerbot.CoaMind.IncludeAlts): a whisper to the player's own alt reaches the model only
+        // when it is no command (OnWhisper: BotQuery, then MindBot, then TalkToOwnBot), never a command of the table.
+        {
+            auto const toModel = [&](std::string const& line, bool randomBot, bool alts, bool own) {
+                return !BotQuery(line, table) && MindBot(randomBot, alts, own) && own && TalkToOwnBot(line, table);
+            };
+            for (std::string const& command : table)
+            {
+                assert(!toModel(command, false, true, true));
+                if (command.find(' ') == std::string::npos)  // "co ?", "stats ?": a one-word command and its "?"
+                    assert(!toModel(command + " ?", false, true, true));
+            }
+            for (char const* command : {"follow me", "stay here", "attack", "q 123", "@tank attack", "#2 follow",
+                                        "+dps", "-loot", "cast |hspell:2061|h[flash heal]|h on tester",
+                                        "u |cffffffff|hitem:2590|h[wool]|h|r", "co ?", "summon", "follow\\stay"})
+                assert(!toModel(command, false, true, true));
+            for (char const* line : {"how are you doing?", "salut, ça va ?", "what is your class ?", "tu fais quoi ?"})
+            {
+                assert(toModel(line, false, true, true));    // the alt, the option on: the model
+                assert(!toModel(line, false, false, true));  // the option off: the commands, as before 3.5
+                assert(!toModel(line, false, true, false));  // a bot of another player: never
+                assert(toModel(line, true, false, true));    // a random bot of the group: as before, either way
+            }
+            // The option off changes nothing for anyone: only the random bots, as before.
+            for (bool own : {false, true})
+            {
+                assert(MindBot(true, false, own) && MindBot(true, true, own));
+                assert(!MindBot(false, false, own));
+            }
+            assert(MindBot(false, true, true) && !MindBot(false, true, false));
+        }
         // What a player types to talk stays talk.
         assert(!BotQuery("salut, tu viens ?", table) && !BotQuery("t'es où ?", table));
         assert(!BotQuery("c'est quoi ta spé ?", table) && !BotQuery("on fait le drapeau ?", table));
