@@ -4032,7 +4032,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
             members.push_back({member->GetGUID().GetRawValue(), name, FreeInGroupChat(member, player),
                                PlayerbotAI::IsTank(member) ? ROLE_TANK
                                : PlayerbotAI::IsHeal(member) ? ROLE_HEAL
-                                                             : ROLE_NONE});
+                                                             : ROLE_DPS});
         }
         uint64 holder = 0;
         bool calm = false;
@@ -4045,7 +4045,21 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         }
         // "quelqu'un joue tank ?": the bot with the role answers (the user's rule, 29/11).
         uint8 const role = AsksRole(normalized, lowered.find('?') != std::string::npos);
-        uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role);
+        // "les tanks ça va ?": every free bot of the role answers, one after the other (3.4.2, the user's raid of
+        // 01/12); a line that names a bot: that bot alone.
+        bool anyNamed = false;
+        for (Member const& m : members)
+            anyNamed = anyNamed || Names(lowered, m.lowerName);
+        uint8 const addressed = anyNamed ? uint8(ROLE_NONE) : AddressedRole(normalized);
+        std::vector<uint64_t> roleBots;
+        if (addressed != ROLE_NONE)
+            roleBots = RoleAnswerers(
+                members, addressed,
+                std::min<uint32>(sPlayerbotAIConfig.coaMindRaidRepliesMax, CoaMindCrowd::REPLIES_HARD_MAX),
+                {uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000))});
+        uint64 const target = !roleBots.empty()
+                                  ? roleBots.front()
+                                  : PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role);
         if (!target)
             return false;
         // The line names its bot or asks its role: it is answered within the pace.
@@ -4055,7 +4069,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
             if (m.guid == target)
             {
                 named = Names(lowered, m.lowerName);
-                directed = named || (role != ROLE_NONE && m.role == role);
+                directed = named || (role != ROLE_NONE && m.role == role) || !roleBots.empty();
             }
         bool paced;
         {
@@ -4093,7 +4107,18 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
                                                          sPlayerbotAIConfig.coaMindRaidRepliesMax,
                                                          uint32(rng.between(0, 99)), uint32(rng.between(0, 99)),
                                                          sPlayerbotAIConfig.coaMindRaidRepliesMin);
-            if (replies > 1)
+            if (roleBots.size() > 1)
+            {
+                // A line to a role: the role's other free bots follow, in their drawn order.
+                CoaMindCrowd::Burst burst;
+                burst.firstBot = target;
+                burst.followers.assign(roleBots.begin() + 1, roleBots.end());
+                burst.line = msg;
+                burst.intent = intent;
+                burst.chat = uint8(chat);
+                mindCrowd.Start(playerKey, std::move(burst), nowMs);
+            }
+            else if (replies > 1)
             {
                 std::vector<uint64_t> freeBots;
                 for (Member const& m : members)

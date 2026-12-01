@@ -167,6 +167,33 @@ int main()
         assert(PartyTarget("who tanks?", "fallback", party, 3, 0, role("who tanks?")) == 3);
         party.push_back({4, "lyra bot", true, ROLE_HEAL});
         assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
+
+        // A line to a role's bots (3.4.2, the user's raid of 01/12: "les tanks ça va ?"): all of them answer.
+        auto to = [&](char const* line) { return AddressedRole(nw(line)); };
+        assert(to("les tanks ça va ?") == ROLE_TANK && to("the tanks, all good?") == ROLE_TANK &&
+               to("tanks ready?") == ROLE_TANK && to("ok tanks on y va") == ROLE_TANK && to("les tank go") == ROLE_TANK);
+        assert(to("les heals ça va ?") == ROLE_HEAL && to("les healers vous gérez") == ROLE_HEAL &&
+               to("les soigneurs merci") == ROLE_HEAL && to("hey healers") == ROLE_HEAL &&
+               to("thanks the heals") == ROLE_HEAL && to("heals mana ?") == ROLE_HEAL);
+        assert(to("les dps vous êtes où ?") == ROLE_DPS && to("dps on me") == ROLE_DPS && to("all dps stop") == ROLE_DPS);
+        // A question for one ("who tanks?", "qui heal ?"), a role in passing, a plain line: not to a role's bots.
+        assert(to("who tanks?") == ROLE_NONE && to("qui heal ?") == ROLE_NONE && to("passe en tank stp") == ROLE_NONE &&
+               to("on y va") == ROLE_NONE && to("mon dps est nul") == ROLE_NONE && to("on a un soigneur ?") == ROLE_NONE);
+        std::vector<Member> raid = {{10, "a bot", true, ROLE_TANK}, {11, "b bot", true, ROLE_TANK},
+                                    {12, "c bot", false, ROLE_TANK}, {13, "d bot", true, ROLE_HEAL},
+                                    {14, "e bot", true, ROLE_HEAL}, {15, "f bot", true, ROLE_HEAL},
+                                    {16, "g bot", true, ROLE_HEAL}, {17, "h bot", true, ROLE_DPS}};
+        // Every free tank (the busy one: never), all different, in the drawn order.
+        auto tanks = RoleAnswerers(raid, ROLE_TANK, 3, {1, 0, 0});
+        assert(tanks.size() == 2 && tanks[0] == 11 && tanks[1] == 10);
+        // Four healers, RaidRepliesMax 3: three; max 1: one; max 0 read as 1.
+        auto heals = RoleAnswerers(raid, ROLE_HEAL, 3, {0, 0, 0});
+        assert(heals.size() == 3 && heals[0] != heals[1] && heals[1] != heals[2] && heals[0] != heals[2]);
+        assert(RoleAnswerers(raid, ROLE_HEAL, 1, {}).size() == 1 && RoleAnswerers(raid, ROLE_HEAL, 0, {}).size() == 1);
+        assert(RoleAnswerers(raid, ROLE_DPS, 3, {}) == std::vector<uint64_t>{17});
+        assert(RoleAnswerers(raid, ROLE_NONE, 3, {}).empty());
+        raid[0].eligible = raid[1].eligible = false;
+        assert(RoleAnswerers(raid, ROLE_TANK, 3, {}).empty());  // no free tank: the usual way (PartyTarget)
     }
 
     // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").
