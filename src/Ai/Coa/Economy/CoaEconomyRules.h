@@ -1132,6 +1132,23 @@ inline bool GiftTradeAccepted(std::uint32_t botItems, std::uint64_t botCopper, s
     return !botItems && !botCopper && (giftItems || giftCopper);
 }
 
+// 3.4.2: a trade window's status reaches the bot at its next update, outside the engine's queue (in the queue the
+// "accept trade" action lost its turn to higher actions and expired: a random bot never opened a stranger's window,
+// the player stayed "already trading"). At most TradeStatusQueue statuses wait at once.
+constexpr std::uint32_t TradeStatusQueue = 16;
+inline bool TradeStatusQueued(std::uint32_t waiting)
+{
+    return waiting < TradeStatusQueue;
+}
+
+// The trace of one status (events.jsonl, kind "trade"): its number (1 begin, 4 accept, 3 cancelled...) and whether
+// "accept trade" did something with it.
+//   status=1 action=ok
+inline std::string TradeTraceText(std::uint32_t status, bool done)
+{
+    return "status=" + std::to_string(status) + (done ? " action=ok" : " action=no");
+}
+
 // The pace by player: Take is true (and stamps now) when the player's last gift window is GiftGapSeconds old or more.
 class GiftPace
 {

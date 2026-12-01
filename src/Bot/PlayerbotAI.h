@@ -704,6 +704,10 @@ protected:
     // Chat reaches a bot from the thread of whoever spoke, often another map's; the bot hears it in its own update.
     std::mutex heardChatLock;
     std::vector<WorldPacket> heardChat;
+    // CoA Economy 3.4.2: the trade window's statuses, run at the bot's next update outside the engine's queue.
+    std::mutex coaTradeLock;
+    std::vector<WorldPacket> coaTradeStatus;
+    void CoaRunTradeStatus();
     PacketHandlingHelper botOutgoingPacketHandlers;
     PacketHandlingHelper masterIncomingPacketHandlers;
     PacketHandlingHelper masterOutgoingPacketHandlers;
