@@ -3331,7 +3331,8 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
     uint8 const own = LocaleOfLine(normalized);
     if (lineLocale)
         *lineLocale = own;
-    return LineIntentOf(normalized, current.IntentsOf(own), current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR));
+    return LineIntentOf(normalized, current.IntentsOf(own), current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR),
+                        msg.find('?') != std::string::npos);
 }
 
 bool OnWhisper(Player* from, Player* to, std::string const& msg)
@@ -4207,8 +4208,10 @@ void CrowdTick()
             std::string normalized;
             LineIntent(*current, b.line, lowered, normalized);
             NoteLineTo(bot, player);
+            // Without the model, the bank follows only a hello, a how are you, a thanks... (CoaMindCrowd::BankFollows).
             spoke = AskMind(mind, player, bot, b.line, b.intent, MindChannel::Party) ||
-                    BankTalk(bot, player, b.intent, normalized, MindChannel::Party, b.chat);
+                    (CoaMindCrowd::BankFollows(b.intent) &&
+                     BankTalk(bot, player, b.intent, normalized, MindChannel::Party, b.chat));
         }
         if (!spoke)
         {

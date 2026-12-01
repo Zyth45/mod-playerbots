@@ -98,6 +98,15 @@ inline uint32_t FollowDelayMs(uint32_t roll)
     return FOLLOW_MIN_MS + (roll % 1000) * (FOLLOW_MAX_MS - FOLLOW_MIN_MS) / 999;
 }
 
+// A follower without the model (off, cold or busy): the bank's short line only for a line everyone can echo, a hello,
+// a how are you, a thanks, a bye, a laugh, a compliment. Else it says nothing and the burst ends with the first bot
+// (3.4.1: a question got "nice", then "same here", "glad to hear" from the next bots).
+inline bool BankFollows(std::string const& intent)
+{
+    return intent == "hello" || intent == "howru" || intent == "thanks" || intent == "bye" || intent == "laugh" ||
+           intent == "compliment";
+}
+
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
 // (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
 struct Burst

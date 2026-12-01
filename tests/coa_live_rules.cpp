@@ -153,6 +153,23 @@ int main()
         assert(DropBotSurnames(" rowan bot rowan bot ", isBot) == " rowan rowan ");
         assert(DropBotSurnames(" rowan bots ", isBot) == " rowan bots ");
     }
+    // A question is never "fine" (3.4.1: "a good spot ... ?" got "nice"); the player's "good" / "yes, all good" is.
+    {
+        Bank fb;
+        fb.AddIntent(0, 30, "where", "where,how do i get,how to get,how do i find,how to find");
+        fb.AddIntent(0, 62, "howru", "how are you,you good,u good");
+        fb.AddIntent(0, 70, "hello", "hi,hey,hello,yo,sup");
+        fb.AddIntent(0, 75, "fine", "fine,good,great,all good,yes,ok,nice");
+        auto const intent = [&](char const* line, bool q) {
+            return LineIntentOf(NormalizeWhisper(line), fb.IntentsOf(0), fb.IntentsOf(2), q);
+        };
+        assert(intent("anyone know a good spot to level around here?", true) == "fallback");
+        assert(intent("anyone know a good spot to level around here", false) == "fine");  // no '?': as before
+        assert(intent("good", false) == "fine" && intent("yes, all good", false) == "fine");
+        assert(intent("you good?", true) == "howru");  // only "fine" changes
+        assert(intent("hey, all good?", true) == "hello");
+        assert(LineIntentOf(NormalizeWhisper("good"), fb.IntentsOf(0), fb.IntentsOf(2)) == "fine");  // default: no '?'
+    }
     assert(Classify(NormalizeWhisper("t'es un bot ?"), ib.IntentsOf(2)) == "bot");
     assert(Classify(NormalizeWhisper("hello"), ib.IntentsOf(3)) == "hello");  // no locale 3: English
 
