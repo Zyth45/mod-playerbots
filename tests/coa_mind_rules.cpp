@@ -421,9 +421,14 @@ int main()
               "no vague example", "");
         // The tic, two times in three: another word, its capital kept, whole words only.
         Check(Untic("tranquille et toi ?", 0) == "tranquille et toi ?" && Untic("tranquille et toi ?", 1) == "peinard et toi ?" &&
-                  Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posÃ©" &&
+                  Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posé" &&
                   Untic("tranquillement", 1) == "tranquillement" && Untic("all good", 1) == "all good",
               "untic", Untic("tranquille ici, tranquille", 4));
+        // Never a UTF-8 text encoded twice ("dÃ©tendu" in 3.4.2, "posÃ©" once in 3.5): no "Ã" before a second byte.
+        std::string all = fr + en + CrowdText("-", true) + Untic("tranquille tranquille tranquille tranquille", 1);
+        for (auto const& a : CoaMindTexts::Archetypes)
+            all += std::string(a.en) + a.fr;
+        Check(all.find("\xc3\x83") == std::string::npos, "utf-8 once", "");
     }
     // 3.4.2, KeepAlive: the warm check and the summary keep the model only for the time left after the last line.
     {

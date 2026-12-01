@@ -1142,7 +1142,7 @@ inline std::string Untic(std::string const& say, uint32_t roll)
 {
     if (roll % 3 == 0)
         return say;
-    static char const* const instead[] = {"peinard", "cool", "posÃ©", "pÃ©pÃ¨re"};
+    static char const* const instead[] = {"peinard", "cool", "posé", "pépère"};
     std::string const tic = "tranquille";
     auto letter = [](char c) {
         unsigned char const u = (unsigned char)c;
