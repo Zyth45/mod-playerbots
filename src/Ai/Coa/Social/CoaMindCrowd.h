@@ -298,9 +298,12 @@ public:
             ring.pop_front();
     }
 
-    // `say` copies an answer another bot gave the player within HEARD_MS (Copy).
+    // `say` of a burst's follower copies an answer another bot gave the player within HEARD_MS (Copy). The first bot
+    // is never refused for a copy (3.5: its refusal left a burst with no answer at all).
     bool Copies(uint64_t player, uint64_t bot, std::string const& say, uint64_t nowMs) const
     {
+        if (!IsFollower(player, bot))
+            return false;
         auto it = heard_.find(player);
         if (it == heard_.end())
             return false;

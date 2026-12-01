@@ -4411,12 +4411,19 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
 {
     if (!OnWorldThread() || !Enabled() || !bot || !to)
         return false;
+    ReactOptions opt;
     {
         std::lock_guard<std::mutex> guard(liveLock);
         if (!MindAnswersLocked(bot->GetGUID(), to->GetGUID(), 0))
             return true;  // the player said more meanwhile, the bank took it: no answer to the old line
+        // A raid or battleground line: the bank's answer goes back in the player's chat, as the model's would (3.5:
+        // it went to the bot's own subgroup, unseen by a player of another one: a burst with no answer at all).
+        if (ch == MindChannel::Party)
+        {
+            auto const chat = mindGroupChatOf.find(OrderKey(bot, to));
+            opt.groupChat = chat == mindGroupChatOf.end() ? 0 : chat->second;
+        }
     }
-    ReactOptions opt;
     opt.force = true;
     opt.sayParty = ch == MindChannel::Party;
     opt.sayNear = ch == MindChannel::Say;

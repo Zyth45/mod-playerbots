@@ -162,13 +162,23 @@ int main()
     {
         Crowd c;
         c.Heard(7, 1, "Ready when you are.", 1000);
-        assert(c.Copies(7, 2, "ready when you are", 1000 + HEARD_MS - 1));
-        assert(!c.Copies(7, 1, "ready when you are", 2000));  // its own line: Repeats' business, not a copy
-        assert(!c.Copies(7, 2, "ready when you are", 1000 + HEARD_MS));  // 2 minutes later: no longer
-        assert(!c.Copies(8, 2, "ready when you are", 2000));  // another player
+        // The first bot of a burst is never refused for a copy (3.5: a burst left with no answer); its followers are.
+        Burst b;
+        b.firstBot = 2;
+        b.followers = {3};
+        c.Start(7, b, 1000);
+        assert(!c.Copies(7, 2, "ready when you are", 1500));  // the first
+        c.Said(7, 2, "Two", "hello", 1500, 0);
+        c.Heard(7, 2, "hello", 1500);  // CoaLive::MindSay: Said and Heard together
+        assert(c.Due(7, 1500 + FOLLOW_MAX_MS, nullptr) == 3);
+        assert(c.Copies(7, 3, "ready when you are", 1000 + HEARD_MS - 1));
+        assert(c.Copies(7, 3, "HELLO!", 20000));
+        assert(!c.Copies(7, 3, "ready when you are", 1000 + HEARD_MS));  // 2 minutes later: no longer
+        assert(!c.Copies(8, 3, "ready when you are", 2000));  // another player
         for (uint64_t i = 0; i < HEARD_MAX; ++i)
-            c.Heard(7, 3, "line " + std::to_string(i), 3000);
-        assert(!c.Copies(7, 2, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
+            c.Heard(7, 4, "line " + std::to_string(i), 3000);
+        assert(!c.Copies(7, 3, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
+        assert(!Crowd().Copies(7, 3, "x", 0));  // no burst: never a copy
     }
     // A follower refused: silent for a question, the bank for a hello; the first bot never (it falls on the bank),
     // so one bot always answers.
