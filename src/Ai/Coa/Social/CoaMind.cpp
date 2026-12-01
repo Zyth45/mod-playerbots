@@ -904,6 +904,8 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     Sheet sheet = SheetOf(to, from, fr);
     if (c.legends)
         sheet.legends = LegendsOf(line);
+    // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
+    sheet.unknownAsked = sheet.legends.empty() && CoaMindLegends::AsksAboutSomeone(line);
     sheet.crowdEcho = crowdEcho;
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);

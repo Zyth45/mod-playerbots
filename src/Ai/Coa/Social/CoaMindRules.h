@@ -539,6 +539,9 @@ struct Sheet
     // A raid or battleground line other bots already answered (CoaMindCrowd): their answers ("Name: text | ...",
     // "-": not kept); empty: the bot answers first, or alone.
     std::string crowdEcho;
+    // A line asking who someone is, with no legend cited (CoaMindLegends::AsksAboutSomeone, 3.4.2): the rule "never
+    // heard of them", never a made-up person.
+    bool unknownAsked = false;
 };
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -667,6 +670,8 @@ inline std::string SheetText(Sheet const& b, bool fr)
         L.push_back(std::string(fr ? "Ce que tu sais du monde : " : "What you know about the world: ") + Join(b.facts, "; ") + ".");
     if (!b.legends.empty())
         L.push_back(CoaMindLegends::LegendsText(b.legends, fr));
+    else if (b.unknownAsked)
+        L.push_back(CoaMindLegends::UnknownText(fr));
     if (!b.crowdEcho.empty())
         L.push_back(CrowdText(b.crowdEcho, fr));
     std::vector<std::string> rel;
