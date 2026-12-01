@@ -13,6 +13,11 @@ int main()
     assert(ChatOf(44) == Chat::Battleground && ChatOf(45) == Chat::Battleground);
     assert(ChatOf(2) == Chat::Party && ChatOf(51) == Chat::Party && ChatOf(0) == Chat::Party);
 
+    // A party line in a raid: the player's subgroup only (3.4.2); raid and battleground lines, and a plain party: all.
+    assert(HearsLine(Chat::Party, true, 1, 1) && !HearsLine(Chat::Party, true, 1, 2));
+    assert(HearsLine(Chat::Party, false, 0, 3) && HearsLine(Chat::Raid, true, 1, 2) &&
+           HearsLine(Chat::Battleground, true, 0, 4));
+
     // How many bots, by the crowd's size: under 10, one; 10 to 19, a second at 60 %; 20 and more, a third at 35 %.
     uint32_t const M = 3;
     assert(Replies(true, Chat::Raid, 9, false, false, M, 0, 0) == 1);

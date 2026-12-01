@@ -57,6 +57,13 @@ inline Chat ChatOf(uint32_t type)
     }
 }
 
+// A bot that hears the player's line: in a raid, a party line (/p) reaches the player's own subgroup only, so only
+// its bots answer it (their answer goes to their subgroup). Raid and battleground lines: everyone.
+inline bool HearsLine(Chat chat, bool raidGroup, uint8_t playerSub, uint8_t memberSub)
+{
+    return chat != Chat::Party || !raidGroup || playerSub == memberSub;
+}
+
 // The number of bots that answer one line of the player. `realPlayer`: the line is a real player's (0 for a bot's:
 // a bot never answers a bot). `directed`: the line names a bot or asks a role. `calm`: a burst of this player within
 // CALM_MS. `max`: AiPlayerbot.CoaMind.RaidRepliesMax (1: one bot, as before). Rolls in 0..99.

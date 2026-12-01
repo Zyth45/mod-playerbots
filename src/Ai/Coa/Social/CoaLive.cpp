@@ -4014,11 +4014,18 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         static std::set<std::string> const commands = ChatTriggerContext().supports();
         if (IsCommand(lowered, commands))
             return false;
+        auto const chat = CoaMindCrowd::ChatOf(chatType);
+        uint8 const playerSub = group->GetMemberGroup(player->GetGUID());
         std::vector<Member> members;
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
             if (!member || member == player || !GET_PLAYERBOT_AI(member))
+                continue;
+            // A party line in a raid reaches the player's subgroup only: a bot of another one answers where the
+            // player never sees it (3.4.2, the user's raid of 10: "Sannise nods at you", no text, three times).
+            if (!CoaMindCrowd::HearsLine(chat, group->isRaidGroup(), playerSub,
+                                         group->GetMemberGroup(member->GetGUID())))
                 continue;
             std::string name = member->GetName();
             std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
@@ -4028,7 +4035,6 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
                                                              : ROLE_NONE});
         }
         uint64 holder = 0;
-        auto const chat = CoaMindCrowd::ChatOf(chatType);
         bool calm = false;
         {
             std::lock_guard<std::mutex> guard(liveLock);
