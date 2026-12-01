@@ -415,7 +415,7 @@ void LegendsTick(Conf const& c, uint64 nowMs)
 
 // ---------------------------------------------------------------- the alts' RP side (playerbots_coa_mind_alt_rp)
 
-// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_5_alt_rp.sql and D:\CoA-Commun\tmp\contrat-alts-35.md
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4_1_alt_rp.sql and D:\CoA-Commun\tmp\contrat-alts-35.md
 // (the dashboard writes it). A server that did not apply it gets the table, empty.
 void EnsureAltRpTable()
 {
@@ -744,9 +744,6 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     s.playerLevel = player->GetLevel();
     s.playerGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
     s.playerGuild = bot->GetGuildId() && bot->GetGuildId() == player->GetGuildId();
-    // The player's guild rank (0 the master, 1 an officer): now and then a "chef", a "boss" (3.5).
-    s.playerRank = s.playerGuild ? int(player->GetRank()) : -1;
-    s.rankRoll = uint32(GameTime::GetGameTimeMS().count() / 1000);
     // The player's guild rank (0 the master, 1 an officer): now and then a "chef", a "boss" (3.5).
     s.playerRank = s.playerGuild ? int(player->GetRank()) : -1;
     s.rankRoll = uint32(GameTime::GetGameTimeMS().count() / 1000);
