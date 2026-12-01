@@ -169,7 +169,7 @@ int main()
         assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
 
         // A line to a role's bots (3.4.2, the user's raid of 01/12: "les tanks ça va ?"): all of them answer.
-        auto to = [&](char const* line) { return AddressedRole(nw(line)); };
+        auto to = [&](char const* line) { return AddressedRole(line); };
         assert(to("les tanks ça va ?") == ROLE_TANK && to("the tanks, all good?") == ROLE_TANK &&
                to("tanks ready?") == ROLE_TANK && to("ok tanks on y va") == ROLE_TANK && to("les tank go") == ROLE_TANK);
         assert(to("les heals ça va ?") == ROLE_HEAL && to("les healers vous gérez") == ROLE_HEAL &&
@@ -179,6 +179,13 @@ int main()
         // A question for one ("who tanks?", "qui heal ?"), a role in passing, a plain line: not to a role's bots.
         assert(to("who tanks?") == ROLE_NONE && to("qui heal ?") == ROLE_NONE && to("passe en tank stp") == ROLE_NONE &&
                to("on y va") == ROLE_NONE && to("mon dps est nul") == ROLE_NONE && to("on a un soigneur ?") == ROLE_NONE);
+        // Opening the line, the role's word alone is not to them (the Pilote's review, 01/12): a comma, a lone "?"/"!",
+        // or a word to them must follow.
+        assert(to("dps meter ?") == ROLE_NONE && to("dps check") == ROLE_NONE && to("dps trop bas") == ROLE_NONE);
+        assert(to("heal me") == ROLE_NONE && to("heals trop bas") == ROLE_NONE && to("tank le boss") == ROLE_NONE);
+        assert(to("Tanks trop loin") == ROLE_NONE && to("healers needed in trade") == ROLE_NONE);
+        assert(to("DPS, focus the add") == ROLE_DPS && to("dps ?") == ROLE_DPS && to("Tanks!") == ROLE_TANK &&
+               to("heals, mana ?") == ROLE_HEAL && to("Soigneurs prêts ?") == ROLE_HEAL && to("dps ça va ?") == ROLE_DPS);
         std::vector<Member> raid = {{10, "a bot", true, ROLE_TANK}, {11, "b bot", true, ROLE_TANK},
                                     {12, "c bot", false, ROLE_TANK}, {13, "d bot", true, ROLE_HEAL},
                                     {14, "e bot", true, ROLE_HEAL}, {15, "f bot", true, ROLE_HEAL},

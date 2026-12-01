@@ -4051,7 +4051,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         bool anyNamed = false;
         for (Member const& m : members)
             anyNamed = anyNamed || Names(lowered, m.lowerName);
-        uint8 const addressed = anyNamed ? uint8(ROLE_NONE) : AddressedRole(normalized);
+        uint8 const addressed = anyNamed ? uint8(ROLE_NONE) : AddressedRole(msg);
         std::vector<uint64_t> roleBots;
         if (addressed != ROLE_NONE)
             roleBots = RoleAnswerers(
