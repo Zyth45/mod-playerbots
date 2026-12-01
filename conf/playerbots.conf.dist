@@ -4596,12 +4596,28 @@ AiPlayerbot.CoaMind.Group = 1
 AiPlayerbot.CoaMind.Guild = 1
 
 #    AiPlayerbot.CoaMind.AltPersonality
-#        Description: Your own alts (with AiPlayerbot.CoaMind.IncludeAlts = 1) get an RP side (3.5): a mood drawn the
-#                     first time one talks to you (grumpy, kind, joker...), and your own words for it, up to 200
+#        Description: Your own alts (with AiPlayerbot.CoaMind.IncludeAlts = 1) get an RP side (3.5): a mood drawn
+#                     when one joins your group, always the same (grumpy, kind, joker...), and your own words, up to 200
 #                     characters, written on the dashboard. Read again within a minute, or at once with
 #                     ".coamind reload". 0: the table is neither made nor read.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.AltPersonality = 1
+
+#    AiPlayerbot.CoaMind.AltChatter
+#        Description: In a party (not a raid) with your own alts, now and then ONE alt says a short line of its own in
+#                     party chat, in its character (AltPersonality), in your language: the zone, its level, what the
+#                     group does. Never in a fight, never within a minute of your own line, never twice in a row the
+#                     same alt; with the model cold or busy, the turn is skipped (no bank line). Needs
+#                     AiPlayerbot.CoaMind.IncludeAlts = 1 and AltPersonality = 1.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.AltChatter = 1
+
+#    AiPlayerbot.CoaMind.AltChatterMinMinutes
+#    AiPlayerbot.CoaMind.AltChatterMaxMinutes
+#        Description: The wait between two of these lines in one party, drawn each time between Min and Max minutes.
+#        Default:     5 and 10 (Min 1 to 60, Max Min to 120)
+AiPlayerbot.CoaMind.AltChatterMinMinutes = 5
+AiPlayerbot.CoaMind.AltChatterMaxMinutes = 10
 
 #    AiPlayerbot.CoaMind.IncludeAlts
 #        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+

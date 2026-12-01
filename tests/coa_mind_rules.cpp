@@ -485,6 +485,33 @@ int main()
         Check(MoodOf("grumpy") && MoodOf("kind") && !MoodOf("evil") && !MoodOf("") && MOOD_COUNT == 8 &&
                   MoodOf(DrawMood(0)) && MoodOf(DrawMood(12345)),
               "moods", "");
+        // AltChatter (3.4.1): the wait, the guards, the alt drawn, the ask.
+        {
+            using namespace CoaMindAltChatter;
+            uint32_t mn = 0, mx = 500;
+            Bounds(mn, mx);
+            uint32_t mn2 = 30, mx2 = 10;
+            Bounds(mn2, mx2);
+            Check(mn == 1 && mx == 120 && mn2 == 30 && mx2 == 30, "chatter bounds", "");
+            Check(DelayMs(5, 10, 0) == 300000 && DelayMs(5, 10, 300000) == 600000 && DelayMs(5, 10, 300001) == 300000 &&
+                      DelayMs(7, 7, 12345) == 420000,
+                  "chatter delay", "");
+            Check(MaySpeak(false, false, 60000, true, 0) && !MaySpeak(true, false, 60000, true, 0) &&
+                      !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
+                      !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),
+                  "chatter guards", "");
+            bool never = true;
+            for (uint32_t r = 0; r < 20; ++r)
+                never = never && PickAlt({7, 8, 9}, 8, r) != 8 && PickAlt({7, 8, 9}, 8, r) != 0;
+            Check(never && PickAlt({7}, 7, 3) == 7 && PickAlt({}, 0, 1) == 0, "chatter pick", "");
+            Sheet a;
+            a.name = "Ay";
+            a.playerName = "Tester";
+            a.altMood = "grumpy";
+            std::string const body = ChatterBody("m", a, true);
+            Check(body.find("spontan") != std::string::npos && body.find("jamais content") != std::string::npos,
+                  "chatter body", body.substr(0, 200));
+        }
         // The alt's mood (3.4.1): the same for one guid, every mood reached by alts made one after the other.
         {
             std::string seen;

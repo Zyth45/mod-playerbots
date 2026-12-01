@@ -14,6 +14,7 @@
 #ifndef PLAYERBOTS_COAMINDRULES_H
 #define PLAYERBOTS_COAMINDRULES_H
 
+#include "CoaMindAltChatter.h"
 #include "CoaMindAltRp.h"
 #include "CoaMindLegends.h"
 #include "CoaMindTexts.h"
@@ -1355,6 +1356,16 @@ inline std::string GreetBody(std::string const& model, Sheet const& b, Memory co
     std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
     msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
     msgs += "," + Msg("user", greet) + "]";
+    return Body(model, msgs, ReplySchema(), o);
+}
+
+// AltChatter (3.4.1): the alt speaks first, a short line of its own to its party (its sheet tells its RP side, the
+// zone, its level and what the group does).
+inline std::string ChatterBody(std::string const& model, Sheet const& b, bool fr, Options const& o = Options())
+{
+    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
+    msgs += "," + Msg("system", SheetText(b, fr));
+    msgs += "," + Msg("user", fr ? CoaMindAltChatter::Ask_fr : CoaMindAltChatter::Ask_en) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
 
