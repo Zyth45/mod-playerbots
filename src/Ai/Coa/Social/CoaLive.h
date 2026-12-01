@@ -140,6 +140,11 @@ bool DropMindLine(Player* bot, Player* to);
 // A raid or battleground burst (CoaMindCrowd): the answers the other bots already gave to the line `bot` answers
 // now ("Name: text | ..."; "-": none kept, the bank's), empty when `bot` is not a burst's next bot for `player`.
 std::string CrowdEcho(Player* bot, Player* player);
+// `say` copies word for word an answer another bot gave `player` within 2 minutes (CoaMindCrowd::Copy, 3.4.2).
+bool CrowdCopies(Player* bot, Player* player, std::string const& say);
+// `bot`, a burst's follower, had its answer refused: true when it says nothing (the line is not one everyone can
+// echo); the burst goes on with its next bot. False: the bank answers, as for any bot.
+bool CrowdQuiet(Player* bot, Player* player);
 // The model's proposed action ("invite", "follow", "wait"; anything else does nothing), checked here before it is
 // done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);

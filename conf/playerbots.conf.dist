@@ -4587,6 +4587,13 @@ AiPlayerbot.CoaLive.InviteFinderLevel = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Group = 1
 
+#    AiPlayerbot.CoaMind.IncludeAlts
+#        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+
+#                     too: a whisper or a party line to them that is no command gets the model's answer. A command
+#                     ("follow", "stay", "attack", "q 123", "@tank ...", a link...) stays a command, as before.
+#        Default:     1 (enabled; 0: only the random bots talk, as before)
+AiPlayerbot.CoaMind.IncludeAlts = 1
+
 #    AiPlayerbot.CoaMind.FloorSeconds
 #        Description: The bot that answered you keeps the floor this long after its last line: no other bot answers
 #                     you with the model meanwhile.
@@ -4602,13 +4609,20 @@ AiPlayerbot.CoaMind.PartyPaceSeconds = 3
 
 #    AiPlayerbot.CoaMind.RaidRepliesMax
 #        Description: A line to everyone in raid or battleground chat (no bot named, no role asked), in a group of
-#                     10 or more: up to this many bots answer it, a few seconds apart, in the same chat. One
-#                     surely, a second at 60 %, a third (20 or more) at 35 %. With IA MIND+, the next ones know
-#                     the answers already said; with the bank alone, they follow only a hello, a how are you, a
-#                     thanks, a bye, a laugh or a compliment (else one bot answers). For 25 s after, your open lines get one bot (the one you talk to). A bot never
+#                     10 or more (you included): up to this many bots answer it, a few seconds apart, in the same
+#                     chat. RaidRepliesMin of them surely, then a second at 60 % and a third (20 or more) at 35 %.
+#                     With IA MIND+, the next ones know the answers already said; with the bank alone, they follow
+#                     only a hello, a how are you, a thanks, a bye, a laugh or a compliment (else one bot answers).
+#                     For 15 s after your line, your next open lines get one bot (the one you talk to). A bot never
 #                     answers a bot. In party chat, and for a line that names a bot: one bot, as before.
 #        Default:     3 (1 to 3; 1: one bot, as before)
 AiPlayerbot.CoaMind.RaidRepliesMax = 3
+
+#    AiPlayerbot.CoaMind.RaidRepliesMin
+#        Description: Of the bots above, this many answer a line to everyone surely (raid or battleground of 10
+#                     or more); never more than RaidRepliesMax.
+#        Default:     2 (1 to RaidRepliesMax; 1: one bot surely, as in 3.4.1)
+AiPlayerbot.CoaMind.RaidRepliesMin = 2
 
 #    AiPlayerbot.CoaMind.Channels
 #        Description: A real player's line in Zone, the realm channel, Newcomers or LookingForGroup that names a bot

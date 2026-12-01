@@ -7,6 +7,7 @@
 #ifndef _PLAYERBOT_COALIVEMINDRULES_H
 #define _PLAYERBOT_COALIVEMINDRULES_H
 
+#include <algorithm>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -21,6 +22,10 @@ namespace CoaLiveMindRules
 constexpr float HOLD_RANGE = 30.0f;  // the player walked away: the bot goes on with its day
 constexpr float SAY_RANGE = 20.0f;   // a /say reaches the bot the player targets within this
 constexpr size_t TABLE_MAX = 20000;
+
+// A bot IA MIND+ talks for: a random bot; with AiPlayerbot.CoaMind.IncludeAlts (3.5, issue #72) also a bot this
+// real player is the master of and that is not random (the player's own alt). Off: the random bots only, as before.
+inline bool MindBot(bool randomBot, bool includeAlts, bool playersOwn) { return randomBot || (includeAlts && playersOwn); }
 
 // The line's first word is a playerbots command ("follow", "stay", "attack"...): the bots of the group do it, the
 // model does not answer it.
@@ -162,7 +167,8 @@ enum : uint8_t
 {
     ROLE_NONE = 0,
     ROLE_TANK = 1,
-    ROLE_HEAL = 2
+    ROLE_HEAL = 2,
+    ROLE_DPS = 3
 };
 
 struct Member
@@ -170,7 +176,7 @@ struct Member
     uint64_t guid = 0;
     std::string lowerName;
     bool eligible = false;  // a random bot in the world, near enough to hear, not muted
-    uint8_t role = ROLE_NONE;  // PlayerbotAI::IsTank / IsHeal
+    uint8_t role = ROLE_NONE;  // PlayerbotAI::IsTank / IsHeal, else ROLE_DPS (3.4.2)
 };
 
 // A party line that asks who holds a role ("quelqu'un joue tank ?", "one of you is tank?", "qui heal ?", "on a un
@@ -197,6 +203,96 @@ inline uint8_t AsksRole(std::string const& normalized, bool question)
         if (normalized.find(w) != std::string::npos)
             return ROLE_HEAL;
     return ROLE_NONE;
+}
+
+// A line to the bots of a role ("les tanks ça va ?", "the healers, all good?", "dps, on me", "hey heals"), the user's
+// raid of 01/12: every free bot of the role answers (RoleAnswerers). The noun after "les", "the" (the singular too:
+// "les tank"), or the plural after "all", "hey", "yo", "ok". Opening the line, the plural only when a comma, a lone
+// "?" or "!", or a word to them follows ("tanks ready?", "heals, mana ?", "dps on me"): "dps meter ?", "dps check",
+// "heals trop bas", "tank le boss" are not to them (the Pilote's review, 01/12). "who tanks?", "qui heal ?" are not
+// either: AsksRole's one bot. line: the player's line as typed.
+inline uint8_t AddressedRole(std::string const& line)
+{
+    struct Noun
+    {
+        char const* word;
+        uint8_t role;
+        bool plural;
+    };
+    static Noun const nouns[] = {{"tanks", ROLE_TANK, true},      {"tank", ROLE_TANK, false},
+                                 {"heals", ROLE_HEAL, true},      {"heal", ROLE_HEAL, false},
+                                 {"healers", ROLE_HEAL, true},    {"healer", ROLE_HEAL, false},
+                                 {"healeurs", ROLE_HEAL, true},   {"healeur", ROLE_HEAL, false},
+                                 {"soigneurs", ROLE_HEAL, true},  {"soigneuses", ROLE_HEAL, true},
+                                 {"soigneur", ROLE_HEAL, false},  {"dps", ROLE_DPS, true},
+                                 {"dpss", ROLE_DPS, true},        {"deeps", ROLE_DPS, true}};
+    static char const* const articles[] = {" les ", " the "};
+    static char const* const calls[] = {" all ", " hey ", " yo ", " ok "};
+    // Words to them after the noun opening the line.
+    static char const* const toThem[] = {" ca va ", " ready ", " rdy ", " ok ", " prets ", " pret ", " prete ",
+                                         " pretes ", " go ", " on ", " vous ", " you ", " mana ", " still ", " all ",
+                                         " status ", " stop ", " attention ", " listen ", " ecoutez ", " how ",
+                                         " comment ", " c est ", " are ", " u ", " tout ", " good ", " bien "};
+    std::string const folded = FoldName(line);
+    auto words = [](std::string const& text) {
+        std::string out = " ";
+        for (char c : text)
+            if (Letter(c))
+                out += c;
+            else if (out.back() != ' ')
+                out += ' ';
+        if (out.back() != ' ')
+            out += ' ';
+        return out;
+    };
+    std::string const normalized = words(folded);
+    size_t const start = folded.find_first_not_of(" 	");
+    for (Noun const& n : nouns)
+    {
+        std::string const word = std::string(n.word) + " ";
+        for (char const* a : articles)
+            if (normalized.find(a + word) != std::string::npos)
+                return n.role;
+        if (!n.plural)
+            continue;
+        for (char const* c : calls)
+            if (normalized.find(c + word) != std::string::npos)
+                return n.role;
+        if (start == std::string::npos || folded.compare(start, std::string(n.word).size(), n.word) != 0)
+            continue;
+        std::string const rest = folded.substr(start + std::string(n.word).size());
+        if (!rest.empty() && Letter(rest[0]))
+            continue;  // "tankss", "healerz": another word
+        size_t const next = rest.find_first_not_of(" 	");
+        if (next == std::string::npos || rest[next] == ',')
+            return n.role;
+        if (rest.find_first_not_of(" 	?!.") == std::string::npos)
+            return n.role;  // "dps ?", "tanks!"
+        std::string const after = words(rest);
+        for (char const* t : toThem)
+            if (after.rfind(t, 0) == 0)
+                return n.role;
+    }
+    return ROLE_NONE;
+}
+
+// The bots that answer a line to a role: every free one holding it, at most `max` (RaidRepliesMax, within the
+// crowd's hard cap), in an order drawn by `draw` (one value per pick). The first answers, the others follow.
+inline std::vector<uint64_t> RoleAnswerers(std::vector<Member> const& members, uint8_t role, uint32_t max,
+                                           std::vector<uint32_t> const& draw)
+{
+    std::vector<uint64_t> pool;
+    for (Member const& m : members)
+        if (m.eligible && m.role == role && role != ROLE_NONE)
+            pool.push_back(m.guid);
+    std::vector<uint64_t> out;
+    for (uint32_t i = 0; i < std::max<uint32_t>(max, 1) && !pool.empty(); ++i)
+    {
+        size_t const at = (i < draw.size() ? draw[i] : 0) % pool.size();
+        out.push_back(pool[at]);
+        pool.erase(pool.begin() + at);
+    }
+    return out;
 }
 
 // The one bot of the party that answers: the one named, else (a line asking a role) the first able one holding it,

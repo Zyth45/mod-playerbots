@@ -407,6 +407,28 @@ int main()
           "rarer", Rarer("jsp trop, on verra", "jsp je sais"));
 
     // The game side's pure parts
+    // 3.4.2: the French prompt gave "tranquille" as its example of a vague answer (and the laid-back soul was
+    // "tranquille"): 3 answers in 5 said it (the user's raid test, 01/12). No sheet word the model would parrot.
+    {
+        std::string fr = CoaMindTexts::Preamble_fr;
+        for (auto const& a : CoaMindTexts::Archetypes)
+            fr += a.fr;
+        Check(fr.find("tranquille") == std::string::npos, "no tranquille", "");
+    }
+    // 3.4.2, KeepAlive: the warm check and the summary keep the model only for the time left after the last line.
+    {
+        Check(KeepAliveLeftS(0, 5000, 10) == 0 && KeepAliveLeftS(1000, 1000, 10) == 600 &&
+                  KeepAliveLeftS(1000, 1000 + 570000, 10) == 30 && KeepAliveLeftS(1000, 1000 + 600000, 10) == 0 &&
+                  KeepAliveLeftS(1000, 1000 + 1500000, 10) == 0, "keep alive left", "");
+        Options o;
+        o.keepAliveMin = 10;
+        Check(LoadBody("m", o).find("\"keep_alive\":\"10m\"") != std::string::npos, "keep alive chat", LoadBody("m", o));
+        o.keepAliveLeftS = 30;
+        Check(LoadBody("m", o).find("\"keep_alive\":\"30s\"") != std::string::npos, "keep alive left load", LoadBody("m", o));
+        Check(Body("m", "[]", "{}", o).find("\"keep_alive\":\"30s\"") != std::string::npos, "keep alive left body", "");
+        o.keepAliveLeftS = 0;
+        Check(Body("m", "[]", "{}", o).find("\"keep_alive\":\"0s\"") != std::string::npos, "keep alive none", "");
+    }
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&
               !ForgetAsked("dont forget meat") && !ForgetAsked("i forget"), "forget", "");

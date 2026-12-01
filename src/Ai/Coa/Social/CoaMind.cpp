@@ -17,6 +17,7 @@
 #include "CoaClassNames.h"
 #include "CoaDbCheck.h"
 #include "CoaLive.h"
+#include "CoaLiveMindRules.h"
 #include "CoaMindChannelRules.h"
 #include "CoaMindHttp.h"
 #include "CoaMindQueue.h"
@@ -779,7 +780,13 @@ void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, b
 
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
 {
-    if (!from || !to || !to->IsInWorld() || !sRandomPlayerbotMgr.IsRandomBot(to))
+    if (!from || !to || !to->IsInWorld())
+        return false;
+    // A random bot, or the player's own alt (AiPlayerbot.CoaMind.IncludeAlts, CoaLiveMindRules::MindBot).
+    PlayerbotAI* const toAI = GET_PLAYERBOT_AI(to);
+    Player* const toMaster = toAI ? toAI->GetMaster() : nullptr;
+    if (!CoaLiveMindRules::MindBot(sRandomPlayerbotMgr.IsRandomBot(to), sPlayerbotAIConfig.coaMindIncludeAlts,
+                                   toMaster && toMaster == from))
         return false;
     Conf c;
     {
@@ -897,6 +904,8 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     Sheet sheet = SheetOf(to, from, fr);
     if (c.legends)
         sheet.legends = LegendsOf(line);
+    // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
+    sheet.unknownAsked = sheet.legends.empty() && CoaMindLegends::AsksAboutSomeone(line);
     sheet.crowdEcho = crowdEcho;
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
@@ -1010,6 +1019,10 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (why.empty() && Repeats(r.say, said))
             why = "filter", r.reason = "repete";
     }
+    // Another bot already said it to the player, word for word (3.4.2, a raid burst): refused (outside stateLock:
+    // CrowdCopies takes CoaLive's lock).
+    if (why.empty() && ask.ch == CoaLive::MindChannel::Party && CoaLive::CrowdCopies(bot, player, r.say))
+        why = "filter", r.reason = "copie";
     // A channel answer that comes too late is not said: the bank's channel line instead (never a late answer).
     if (why.empty() && ask.ch == CoaLive::MindChannel::Channel &&
         !CoaMindChannel::Fresh(ask.atMs, GameTime::GetGameTimeMS().count()))
@@ -1056,6 +1069,10 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
             return;
         }
+        // A burst's follower refused: silence, unless the line is one everyone can echo (CoaMindCrowd::Crowd::Quiet);
+        // the bot that answered first already did, so the player is never left without an answer.
+        if (ask.ch == CoaLive::MindChannel::Party && CoaLive::CrowdQuiet(bot, player))
+            return;
         CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;
     }
@@ -1147,9 +1164,11 @@ void OnTags(Done const& d, Conf const& c)
     {
         SetReachable(true, "");
         bool warm, start = false;
+        Options keep = c.opts;
         {
             std::lock_guard<std::mutex> guard(stateLock);
             warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+            keep.keepAliveLeftS = KeepAliveLeftS(lastUseMs, NowMs(), c.opts.keepAliveMin);
             if (!c.model.empty() && !warm && PreloadAtStart(startLoad, lastUseMs, loadToken))
             {
                 loadToken = ~uint64(0);  // taken, as WarmOrLoad; the bank answers until it ends
@@ -1159,11 +1178,12 @@ void OnTags(Done const& d, Conf const& c)
             startLoad = false;
         }
         // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it). Once
-        // after a start or a reload, the model listed: loaded now, not at the first player's line.
+        // after a start or a reload, the model listed: loaded now, not at the first player's line. While warm, the
+        // check keeps the model only for the time left (Ollama restarted meanwhile: loaded again), never longer.
         if (start)
             SendLoad(c);
         else if (!c.model.empty() && warm)
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, keep));
     }
 }
 
@@ -1202,11 +1222,18 @@ void EndTalks(uint64 nowMs, Conf const& c)
             it = talks.erase(it);
         }
     }
+    // A summary keeps the model only for the time left after the last player line (0: Ollama unloads it right after),
+    // and is no use of its own: lastUseMs stays (3.4.2, the GPU freed 10 min after the last line, not 20).
+    Options keep = c.opts;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        keep.keepAliveLeftS = KeepAliveLeftS(lastUseMs, nowMs, c.opts.keepAliveMin);
+    }
     for (Ended& e : ended)
     {
         int const lang = PlayerLanguage(e.talk.history, e.talk.fr);  // the summary in the player's language
         std::string body =
-            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, c.opts);
+            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, keep);
         uint64 const token =
             c.model.empty() ? 0 : Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body));
         if (token)

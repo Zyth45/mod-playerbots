@@ -777,11 +777,13 @@ public:
     bool coaLiveInviteFinderLevel = true;  // AiPlayerbot.CoaLive.InviteFinderLevel: an invited bot fits the Dungeon Finder (3.3.2)
     // CoA Mind, the game side (IA MIND+ L2, 3.4, CoA SquidBot): under AiPlayerbot.CoaMind.Enable (0 by default)
     bool coaMindGroup = true;           // AiPlayerbot.CoaMind.Group: party lines and a targeted /say, not only whispers
+    bool coaMindIncludeAlts = true;     // AiPlayerbot.CoaMind.IncludeAlts: the player's own alts talk too (3.5)
     bool coaMindHold = true;            // AiPlayerbot.CoaMind.Hold: the bot stands and faces its player while they talk
     bool coaMindActions = true;         // AiPlayerbot.CoaMind.Actions: invite, follow, wait, checked by the code
     bool coaMindEvents = true;          // AiPlayerbot.CoaMind.Events: moments lived together, noted by the code
     uint32 coaMindFloorSeconds = 60;    // AiPlayerbot.CoaMind.FloorSeconds: the bot that answered keeps the floor
     uint32 coaMindHoldSeconds = 60;     // AiPlayerbot.CoaMind.HoldSeconds: after the last line
+    uint32 coaMindRaidRepliesMin = 2;    // AiPlayerbot.CoaMind.RaidRepliesMin: bots surely answering it (3.4.2)
     uint32 coaMindRaidRepliesMax = 3;    // AiPlayerbot.CoaMind.RaidRepliesMax: bots answering one raid/bg line
     uint32 coaMindPartyPaceSeconds = 3;   // AiPlayerbot.CoaMind.PartyPaceSeconds: one model answer per player
     bool coaMindChannels = true;            // AiPlayerbot.CoaMind.Channels: one bot answers in Zone, General, LFG

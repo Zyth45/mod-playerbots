@@ -61,6 +61,37 @@ int main()
                     talk += !BotQuery(p, table);
                 }
         assert(talk == 0);
+        // 3.5, issue #72 (AiPlayerbot.CoaMind.IncludeAlts): a whisper to the player's own alt reaches the model only
+        // when it is no command (OnWhisper: BotQuery, then MindBot, then TalkToOwnBot), never a command of the table.
+        {
+            auto const toModel = [&](std::string const& line, bool randomBot, bool alts, bool own) {
+                return !BotQuery(line, table) && MindBot(randomBot, alts, own) && own && TalkToOwnBot(line, table);
+            };
+            for (std::string const& command : table)
+            {
+                assert(!toModel(command, false, true, true));
+                if (command.find(' ') == std::string::npos)  // "co ?", "stats ?": a one-word command and its "?"
+                    assert(!toModel(command + " ?", false, true, true));
+            }
+            for (char const* command : {"follow me", "stay here", "attack", "q 123", "@tank attack", "#2 follow",
+                                        "+dps", "-loot", "cast |hspell:2061|h[flash heal]|h on tester",
+                                        "u |cffffffff|hitem:2590|h[wool]|h|r", "co ?", "summon", "follow\\stay"})
+                assert(!toModel(command, false, true, true));
+            for (char const* line : {"how are you doing?", "salut, ça va ?", "what is your class ?", "tu fais quoi ?"})
+            {
+                assert(toModel(line, false, true, true));    // the alt, the option on: the model
+                assert(!toModel(line, false, false, true));  // the option off: the commands, as before 3.5
+                assert(!toModel(line, false, true, false));  // a bot of another player: never
+                assert(toModel(line, true, false, true));    // a random bot of the group: as before, either way
+            }
+            // The option off changes nothing for anyone: only the random bots, as before.
+            for (bool own : {false, true})
+            {
+                assert(MindBot(true, false, own) && MindBot(true, true, own));
+                assert(!MindBot(false, false, own));
+            }
+            assert(MindBot(false, true, true) && !MindBot(false, true, false));
+        }
         // What a player types to talk stays talk.
         assert(!BotQuery("salut, tu viens ?", table) && !BotQuery("t'es où ?", table));
         assert(!BotQuery("c'est quoi ta spé ?", table) && !BotQuery("on fait le drapeau ?", table));
@@ -136,6 +167,40 @@ int main()
         assert(PartyTarget("who tanks?", "fallback", party, 3, 0, role("who tanks?")) == 3);
         party.push_back({4, "lyra bot", true, ROLE_HEAL});
         assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
+
+        // A line to a role's bots (3.4.2, the user's raid of 01/12: "les tanks ça va ?"): all of them answer.
+        auto to = [&](char const* line) { return AddressedRole(line); };
+        assert(to("les tanks ça va ?") == ROLE_TANK && to("the tanks, all good?") == ROLE_TANK &&
+               to("tanks ready?") == ROLE_TANK && to("ok tanks on y va") == ROLE_TANK && to("les tank go") == ROLE_TANK);
+        assert(to("les heals ça va ?") == ROLE_HEAL && to("les healers vous gérez") == ROLE_HEAL &&
+               to("les soigneurs merci") == ROLE_HEAL && to("hey healers") == ROLE_HEAL &&
+               to("thanks the heals") == ROLE_HEAL && to("heals mana ?") == ROLE_HEAL);
+        assert(to("les dps vous êtes où ?") == ROLE_DPS && to("dps on me") == ROLE_DPS && to("all dps stop") == ROLE_DPS);
+        // A question for one ("who tanks?", "qui heal ?"), a role in passing, a plain line: not to a role's bots.
+        assert(to("who tanks?") == ROLE_NONE && to("qui heal ?") == ROLE_NONE && to("passe en tank stp") == ROLE_NONE &&
+               to("on y va") == ROLE_NONE && to("mon dps est nul") == ROLE_NONE && to("on a un soigneur ?") == ROLE_NONE);
+        // Opening the line, the role's word alone is not to them (the Pilote's review, 01/12): a comma, a lone "?"/"!",
+        // or a word to them must follow.
+        assert(to("dps meter ?") == ROLE_NONE && to("dps check") == ROLE_NONE && to("dps trop bas") == ROLE_NONE);
+        assert(to("heal me") == ROLE_NONE && to("heals trop bas") == ROLE_NONE && to("tank le boss") == ROLE_NONE);
+        assert(to("Tanks trop loin") == ROLE_NONE && to("healers needed in trade") == ROLE_NONE);
+        assert(to("DPS, focus the add") == ROLE_DPS && to("dps ?") == ROLE_DPS && to("Tanks!") == ROLE_TANK &&
+               to("heals, mana ?") == ROLE_HEAL && to("Soigneurs prêts ?") == ROLE_HEAL && to("dps ça va ?") == ROLE_DPS);
+        std::vector<Member> raid = {{10, "a bot", true, ROLE_TANK}, {11, "b bot", true, ROLE_TANK},
+                                    {12, "c bot", false, ROLE_TANK}, {13, "d bot", true, ROLE_HEAL},
+                                    {14, "e bot", true, ROLE_HEAL}, {15, "f bot", true, ROLE_HEAL},
+                                    {16, "g bot", true, ROLE_HEAL}, {17, "h bot", true, ROLE_DPS}};
+        // Every free tank (the busy one: never), all different, in the drawn order.
+        auto tanks = RoleAnswerers(raid, ROLE_TANK, 3, {1, 0, 0});
+        assert(tanks.size() == 2 && tanks[0] == 11 && tanks[1] == 10);
+        // Four healers, RaidRepliesMax 3: three; max 1: one; max 0 read as 1.
+        auto heals = RoleAnswerers(raid, ROLE_HEAL, 3, {0, 0, 0});
+        assert(heals.size() == 3 && heals[0] != heals[1] && heals[1] != heals[2] && heals[0] != heals[2]);
+        assert(RoleAnswerers(raid, ROLE_HEAL, 1, {}).size() == 1 && RoleAnswerers(raid, ROLE_HEAL, 0, {}).size() == 1);
+        assert(RoleAnswerers(raid, ROLE_DPS, 3, {}) == std::vector<uint64_t>{17});
+        assert(RoleAnswerers(raid, ROLE_NONE, 3, {}).empty());
+        raid[0].eligible = raid[1].eligible = false;
+        assert(RoleAnswerers(raid, ROLE_TANK, 3, {}).empty());  // no free tank: the usual way (PartyTarget)
     }
 
     // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").

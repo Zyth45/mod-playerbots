@@ -13,6 +13,11 @@ int main()
     assert(ChatOf(44) == Chat::Battleground && ChatOf(45) == Chat::Battleground);
     assert(ChatOf(2) == Chat::Party && ChatOf(51) == Chat::Party && ChatOf(0) == Chat::Party);
 
+    // A party line in a raid: the player's subgroup only (3.4.2); raid and battleground lines, and a plain party: all.
+    assert(HearsLine(Chat::Party, true, 1, 1) && !HearsLine(Chat::Party, true, 1, 2));
+    assert(HearsLine(Chat::Party, false, 0, 3) && HearsLine(Chat::Raid, true, 1, 2) &&
+           HearsLine(Chat::Battleground, true, 0, 4));
+
     // How many bots, by the crowd's size: under 10, one; 10 to 19, a second at 60 %; 20 and more, a third at 35 %.
     uint32_t const M = 3;
     assert(Replies(true, Chat::Raid, 9, false, false, M, 0, 0) == 1);
@@ -32,6 +37,20 @@ int main()
     // The hard cap: 3 whatever the key; 2 caps at 2.
     assert(Replies(true, Chat::Raid, 40, false, false, 9, 0, 0) == 3);
     assert(Replies(true, Chat::Raid, 40, false, false, 2, 0, 0) == 2);
+    // RaidRepliesMin (3.4.2): 2 surely from 10, a third still at 35 % from 20; bounded by max; party, a named bot,
+    // the calm: one, as before.
+    assert(Replies(true, Chat::Raid, 10, false, false, M, 99, 0, 2) == 2);
+    assert(Replies(true, Chat::Raid, 10, false, false, M, 0, 0, 2) == 2);  // no third under 20
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 0, 2) == 3);
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 99, 2) == 2);
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 99, 3) == 3);
+    assert(Replies(true, Chat::Raid, 25, false, false, 2, 0, 0, 3) == 2);  // never more than max
+    assert(Replies(true, Chat::Raid, 9, false, false, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Party, 25, false, false, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Raid, 25, true, false, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Raid, 25, false, true, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 99, 0) == 1);  // 0 read as 1
+    assert(CALM_MS == 15000);
     // A bot's line: no bot answers it.
     assert(Replies(false, Chat::Raid, 40, false, false, M, 0, 0) == 0);
     assert(Replies(false, Chat::Party, 5, true, false, M, 0, 0) == 0);
@@ -133,6 +152,46 @@ int main()
         assert(c.Due(7, 11000 + FOLLOW_MIN_MS, nullptr) == 3);
         c.Skip(7, 14000, 0);
         assert(c.Players().empty());
+    }
+
+    // A copy, word for word (3.4.2): case and punctuation aside; a long line held whole in another; never a near one.
+    assert(Copy("All good here!", "all good here") && Copy("Ready when you are.", "ready, when you are"));
+    assert(Copy("ready when you are", "Yep, ready when you are, boss") && !Copy("ready now", "yep ready now boss"));
+    assert(!Copy("all good here", "all good there") && !Copy("", "x") && !Copy("...", "!!!"));
+    assert(Words("  Ça VA, toi ?  ") == "Ça va toi");
+    {
+        Crowd c;
+        c.Heard(7, 1, "Ready when you are.", 1000);
+        assert(c.Copies(7, 2, "ready when you are", 1000 + HEARD_MS - 1));
+        assert(!c.Copies(7, 1, "ready when you are", 2000));  // its own line: Repeats' business, not a copy
+        assert(!c.Copies(7, 2, "ready when you are", 1000 + HEARD_MS));  // 2 minutes later: no longer
+        assert(!c.Copies(8, 2, "ready when you are", 2000));  // another player
+        for (uint64_t i = 0; i < HEARD_MAX; ++i)
+            c.Heard(7, 3, "line " + std::to_string(i), 3000);
+        assert(!c.Copies(7, 2, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
+    }
+    // A follower refused: silent for a question, the bank for a hello; the first bot never (it falls on the bank),
+    // so one bot always answers.
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2, 3};
+        b.intent = "fallback";
+        c.Start(7, b, 0);
+        assert(!c.Quiet(7, 1));  // the first, before and after it spoke
+        assert(c.Said(7, 1, "One", "all good", 1000, 0));
+        assert(!c.Quiet(7, 1));
+        assert(c.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2);
+        assert(c.Quiet(7, 2) && !c.Quiet(7, 3));  // 3 is not asked yet
+        c.Skip(7, 10000, 0);  // CoaLive::CrowdQuiet: the next one
+        assert(c.Due(7, 10000 + FOLLOW_MIN_MS, nullptr) == 3 && c.Quiet(7, 3));
+        Crowd h;
+        b.intent = "hello";
+        h.Start(7, b, 0);
+        h.Said(7, 1, "One", "hey", 1000, 0);
+        assert(h.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2 && !h.Quiet(7, 2));  // the bank's short hello
+        assert(!Crowd().Quiet(7, 2));  // no burst: the bank, as before
     }
 
     // The next bot's sheet: the answers said, in quotes, as data; one short line of its own.

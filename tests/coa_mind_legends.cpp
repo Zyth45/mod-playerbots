@@ -112,6 +112,16 @@ int main()
     assert(UpdateWrites(false, State::Shipped));
     assert(UpdateWrites(true, State::Shipped));
     assert(!UpdateWrites(true, State::Edited) && !UpdateWrites(true, State::Deleted));
+    // 3.4.2: a line asking who someone is gets the "never heard of them" rule when no legend is cited.
+    for (char const* q : {"Who is Zarvok Thunderquill?", "have you heard of Brimwen Ashgrove?", "do you know Kael",
+                          "tell me about the Black Knight", "Qui est Zarvok ?", "tu connais Brimwen ?",
+                          "t'as entendu parler de Kael ?", "parle-moi de lui", "WHO IS KAEL"})
+        assert(AsksAboutSomeone(q));
+    for (char const* q : {"how are you?", "what are you doing", "salut ça va ?", "know what i mean",
+                          "whose sword is that?"})
+        assert(!AsksAboutSomeone(q));
+    assert(UnknownText(false).find("never heard") != std::string::npos);
+    assert(UnknownText(true).find("jamais entendu parler") != std::string::npos);
     assert(StateOf("edited") == State::Edited && StateOf("deleted") == State::Deleted &&
            StateOf("shipped") == State::Shipped && StateOf("anything") == State::Shipped);
     return 0;
