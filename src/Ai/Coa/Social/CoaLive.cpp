@@ -3800,6 +3800,7 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
             follower = mindCrowd.IsFollower(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue());
             mindCrowd.Said(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), bot->GetName(), text, p.dueMs,
                            uint32(rng.between(0, 999)));
+            mindCrowd.Heard(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), text, nowMs);
         }
         liveQueue.push_back(std::move(p));
         if (!follower)
@@ -4262,6 +4263,28 @@ void CrowdTick()
             mindCrowd.Skip(playerKey, nowMs, uint32(rng.between(0, 999)));
         }
     }
+}
+
+bool CrowdCopies(Player* bot, Player* player, std::string const& say)
+{
+    if (!bot || !player)
+        return false;
+    uint64 const nowMs = GameTime::GetGameTimeMS().count();
+    std::lock_guard<std::mutex> guard(liveLock);
+    return mindCrowd.Copies(player->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), say, nowMs);
+}
+
+bool CrowdQuiet(Player* bot, Player* player)
+{
+    if (!bot || !player)
+        return false;
+    uint64 const nowMs = GameTime::GetGameTimeMS().count();
+    std::lock_guard<std::mutex> guard(liveLock);
+    uint64 const playerKey = player->GetGUID().GetRawValue();
+    if (!mindCrowd.Quiet(playerKey, bot->GetGUID().GetRawValue()))
+        return false;
+    mindCrowd.Skip(playerKey, nowMs, uint32(rng.between(0, 999)));
+    return true;
 }
 
 std::string CrowdEcho(Player* bot, Player* player)

@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -38,6 +39,8 @@ constexpr uint64_t WAIT_FIRST_MS = 20000;  // the first answer never came (the m
 constexpr uint32_t FOLLOW_MIN_MS = 3000;
 constexpr uint32_t FOLLOW_MAX_MS = 8000;
 constexpr size_t ECHO_MAX = 400;       // the answers said, as the followers' context
+constexpr size_t HEARD_MAX = 8;        // the bots' last answers to a player, to refuse a copy (3.4.2)
+constexpr uint64_t HEARD_MS = 120000;
 
 // The chat a player's group line was said in, from its message type (the core's ChatMsg values: RAID 3,
 // RAID_LEADER 39, RAID_WARNING 40, BATTLEGROUND 44, BATTLEGROUND_LEADER 45; anything else is party chat).
@@ -114,6 +117,41 @@ inline bool BankFollows(std::string const& intent)
 {
     return intent == "hello" || intent == "howru" || intent == "thanks" || intent == "bye" || intent == "laugh" ||
            intent == "compliment";
+}
+
+// A text's words, folded: ASCII lower case, letters and digits (any byte from 0x80 kept), one space between.
+inline std::string Words(std::string const& text)
+{
+    std::string out;
+    for (char ch : text)
+    {
+        unsigned char const u = (unsigned char)ch;
+        char const c = (u >= 'A' && u <= 'Z') ? char(u - 'A' + 'a') : ch;
+        bool const letter = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || u >= 0x80;
+        if (letter)
+            out += c;
+        else if (!out.empty() && out.back() != ' ')
+            out += ' ';
+    }
+    if (!out.empty() && out.back() == ' ')
+        out.pop_back();
+    return out;
+}
+
+// One bot's answer copies another's word for word (3.4.2, the user's raid of 01/12: two bots said the same line):
+// the same words in the same order, case and punctuation aside; or, for 4 words or more, one held whole in the other.
+inline bool Copy(std::string const& say, std::string const& before)
+{
+    std::string const a = Words(say);
+    std::string const b = Words(before);
+    if (a.empty() || b.empty())
+        return false;
+    if (a == b)
+        return true;
+    std::string const& shorter = a.size() < b.size() ? a : b;
+    std::string const& longer = a.size() < b.size() ? b : a;
+    return std::count(shorter.begin(), shorter.end(), ' ') >= 3 &&
+           (" " + longer + " ").find(" " + shorter + " ") != std::string::npos;
 }
 
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
@@ -249,6 +287,40 @@ public:
         return last != lastAsked_.end() && last->second == bot && bursts_.count(player);
     }
 
+    // A bot's answer to the player, said: kept HEARD_MS, the last HEARD_MAX, to refuse another bot's copy of it.
+    void Heard(uint64_t player, uint64_t bot, std::string const& text, uint64_t nowMs)
+    {
+        if (heard_.size() > 5000)
+            heard_.clear();
+        auto& ring = heard_[player];
+        ring.push_back({bot, nowMs, text});
+        while (ring.size() > HEARD_MAX)
+            ring.pop_front();
+    }
+
+    // `say` copies an answer another bot gave the player within HEARD_MS (Copy).
+    bool Copies(uint64_t player, uint64_t bot, std::string const& say, uint64_t nowMs) const
+    {
+        auto it = heard_.find(player);
+        if (it == heard_.end())
+            return false;
+        for (Heard_ const& h : it->second)
+            if (h.bot != bot && nowMs < h.atMs + HEARD_MS && Copy(say, h.text))
+                return true;
+        return false;
+    }
+
+    // A follower whose answer was refused (a copy, a filter, the model failed) says nothing, unless the line is one
+    // everyone can echo (BankFollows: the bank's short line). Only a follower: another bot of the burst has already
+    // answered, so the player is never left without an answer (the first bot falls back on the bank, as before).
+    bool Quiet(uint64_t player, uint64_t bot) const
+    {
+        auto it = bursts_.find(player);
+        if (it == bursts_.end() || it->second.said == 0 || !IsFollower(player, bot))
+            return false;
+        return !BankFollows(it->second.intent);
+    }
+
     std::vector<uint64_t> Players() const
     {
         std::vector<uint64_t> out;
@@ -261,6 +333,13 @@ private:
     std::unordered_map<uint64_t, Burst> bursts_;
     std::unordered_map<uint64_t, uint64_t> calm_;       // the start of the player's last burst
     std::unordered_map<uint64_t, uint64_t> lastAsked_;  // the follower asked last, by player
+    struct Heard_
+    {
+        uint64_t bot = 0;
+        uint64_t atMs = 0;
+        std::string text;
+    };
+    std::unordered_map<uint64_t, std::deque<Heard_>> heard_;  // the bots' last answers, by player
 };
 }  // namespace CoaMindCrowd
 

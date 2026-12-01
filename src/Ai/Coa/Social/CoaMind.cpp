@@ -1019,6 +1019,10 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (why.empty() && Repeats(r.say, said))
             why = "filter", r.reason = "repete";
     }
+    // Another bot already said it to the player, word for word (3.4.2, a raid burst): refused (outside stateLock:
+    // CrowdCopies takes CoaLive's lock).
+    if (why.empty() && ask.ch == CoaLive::MindChannel::Party && CoaLive::CrowdCopies(bot, player, r.say))
+        why = "filter", r.reason = "copie";
     // A channel answer that comes too late is not said: the bank's channel line instead (never a late answer).
     if (why.empty() && ask.ch == CoaLive::MindChannel::Channel &&
         !CoaMindChannel::Fresh(ask.atMs, GameTime::GetGameTimeMS().count()))
@@ -1065,6 +1069,10 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
             return;
         }
+        // A burst's follower refused: silence, unless the line is one everyone can echo (CoaMindCrowd::Crowd::Quiet);
+        // the bot that answered first already did, so the player is never left without an answer.
+        if (ask.ch == CoaLive::MindChannel::Party && CoaLive::CrowdQuiet(bot, player))
+            return;
         CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;
     }
