@@ -545,14 +545,18 @@ inline std::string ClassifyAsked(std::string const& normalized, std::vector<Inte
 // The intent of a line: the line's language first, the other language when it finds nothing, and a request to group
 // whatever the keywords said after the bot and guild intents. "group" and "guild" only on a request form, in both
 // languages (29/11: "your guild is cool?" was taken for a recruiting offer).
+// A question is never "fine", the player's own answer ("good", "yes, all good"): 3.4.1, "anyone know a good spot to
+// level around here?" got "nice" / "awesome" from three bots (question: the line holds a '?').
 inline std::string LineIntentOf(std::string const& normalized, std::vector<Intent> const& own,
-                                std::vector<Intent> const& other)
+                                std::vector<Intent> const& other, bool question = false)
 {
     bool const asks = AsksGroup(normalized);
     bool const guild = AsksGuild(normalized);
     std::string intent = ClassifyAsked(normalized, own, asks, guild);
     if (intent == "fallback")
         intent = ClassifyAsked(normalized, other, asks, guild);
+    if (question && intent == "fine")
+        intent = "fallback";
     if (intent != "bot" && intent != "guild" && asks)
         return "group";
     return intent;

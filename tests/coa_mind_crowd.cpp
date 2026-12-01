@@ -112,6 +112,29 @@ int main()
         assert(c.Said(7, 2, "Two", "hey", 21000, 0) && c.Due(7, 21000 + FOLLOW_MAX_MS, nullptr) == 1);
     }
 
+    // Without the model, the bank follows only a line everyone can echo; else one bot answers (3.4.1).
+    assert(BankFollows("hello") && BankFollows("howru") && BankFollows("thanks") && BankFollows("bye") &&
+           BankFollows("laugh") && BankFollows("compliment"));
+    assert(!BankFollows("fallback") && !BankFollows("fine") && !BankFollows("where") && !BankFollows("bot"));
+    {
+        // "anyone know a good spot ...?" (fallback) in a raid of 20: a burst of 3 is planned, the first bot answers,
+        // the two followers say nothing (CrowdTick: no model, !BankFollows -> Skip), the burst ends: 1 answer.
+        assert(Replies(true, Chat::Raid, 20, false, false, M, 0, 0) == 3);  // "what's up team": still up to 3
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2, 3};
+        b.intent = "fallback";
+        c.Start(7, b, 0);
+        assert(c.Said(7, 1, "One", "", 3000, 0));
+        uint64_t const first = c.Due(7, 3000 + FOLLOW_MAX_MS, &b);
+        assert(first == 2 && !BankFollows(b.intent));
+        c.Skip(7, 11000, 0);
+        assert(c.Due(7, 11000 + FOLLOW_MIN_MS, nullptr) == 3);
+        c.Skip(7, 14000, 0);
+        assert(c.Players().empty());
+    }
+
     // The next bot's sheet: the answers said, in quotes, as data; one short line of its own.
     {
         std::string const t = CoaMind::CrowdText("Ay: all \"good\" here", false);
