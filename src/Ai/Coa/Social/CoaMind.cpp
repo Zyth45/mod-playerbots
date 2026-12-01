@@ -1154,9 +1154,11 @@ void OnTags(Done const& d, Conf const& c)
     {
         SetReachable(true, "");
         bool warm, start = false;
+        Options keep = c.opts;
         {
             std::lock_guard<std::mutex> guard(stateLock);
             warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+            keep.keepAliveLeftS = KeepAliveLeftS(lastUseMs, NowMs(), c.opts.keepAliveMin);
             if (!c.model.empty() && !warm && PreloadAtStart(startLoad, lastUseMs, loadToken))
             {
                 loadToken = ~uint64(0);  // taken, as WarmOrLoad; the bank answers until it ends
@@ -1166,11 +1168,12 @@ void OnTags(Done const& d, Conf const& c)
             startLoad = false;
         }
         // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it). Once
-        // after a start or a reload, the model listed: loaded now, not at the first player's line.
+        // after a start or a reload, the model listed: loaded now, not at the first player's line. While warm, the
+        // check keeps the model only for the time left (Ollama restarted meanwhile: loaded again), never longer.
         if (start)
             SendLoad(c);
         else if (!c.model.empty() && warm)
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, keep));
     }
 }
 
@@ -1209,11 +1212,18 @@ void EndTalks(uint64 nowMs, Conf const& c)
             it = talks.erase(it);
         }
     }
+    // A summary keeps the model only for the time left after the last player line (0: Ollama unloads it right after),
+    // and is no use of its own: lastUseMs stays (3.4.2, the GPU freed 10 min after the last line, not 20).
+    Options keep = c.opts;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        keep.keepAliveLeftS = KeepAliveLeftS(lastUseMs, nowMs, c.opts.keepAliveMin);
+    }
     for (Ended& e : ended)
     {
         int const lang = PlayerLanguage(e.talk.history, e.talk.fr);  // the summary in the player's language
         std::string body =
-            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, c.opts);
+            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, keep);
         uint64 const token =
             c.model.empty() ? 0 : Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body));
         if (token)

@@ -984,6 +984,9 @@ struct Options
     uint32_t numPredict = 80;
     uint32_t numCtx = 4096;
     uint32_t keepAliveMin = 10;  // Ollama unloads the model this long after the last call (the game shares the GPU)
+    // >= 0: keep_alive in seconds instead, the time left of keepAliveMin after the last player line (a summary,
+    // the warm check: never a minute more, 3.4.2); -1: keepAliveMin whole (a chat, a cold load).
+    int32_t keepAliveLeftS = -1;
 };
 
 inline std::string ReplySchema()
@@ -1004,13 +1007,27 @@ inline std::string MemorySchema()
            "{\"type\":\"string\"}}},\"required\":[\"summary\",\"facts\"]}";
 }
 
+// Ollama's keep_alive of a call: the whole KeepAliveMinutes, or the seconds left (Options::keepAliveLeftS).
+inline std::string KeepAliveText(Options const& o)
+{
+    return o.keepAliveLeftS >= 0 ? std::to_string(o.keepAliveLeftS) + "s" : std::to_string(o.keepAliveMin) + "m";
+}
+
+// The seconds left of keepAliveMin after the last player line (0: past, or never used). 3.4.2: the warm check and
+// the summary gave the whole keep_alive again, and the GPU was freed ~20 min after the last line, not 10.
+inline int32_t KeepAliveLeftS(uint64_t lastUseMs, uint64_t nowMs, uint32_t keepAliveMin)
+{
+    uint64_t const end = lastUseMs + uint64_t(keepAliveMin) * 60000;
+    return !lastUseMs || nowMs >= end ? 0 : int32_t((end - nowMs) / 1000);
+}
+
 inline std::string Body(std::string const& model, std::string const& messages, std::string const& schema, Options const& o)
 {
     char opts[160];
     std::snprintf(opts, sizeof(opts), "{\"temperature\":%.2f,\"top_p\":0.9,\"num_predict\":%u,\"num_ctx\":%u,\"repeat_penalty\":1.1}",
                   o.temperature, o.numPredict, o.numCtx);
     return "{\"model\":" + Quote(model) + ",\"messages\":" + messages + ",\"stream\":false,\"format\":" + schema +
-           ",\"think\":false,\"keep_alive\":\"" + std::to_string(o.keepAliveMin) + "m\",\"options\":" + opts + "}";
+           ",\"think\":false,\"keep_alive\":\"" + KeepAliveText(o) + "\",\"options\":" + opts + "}";
 }
 
 inline std::string Msg(char const* role, std::string const& content)
@@ -1423,8 +1440,8 @@ inline std::string AllowedAction(std::string const& action, bool free, bool same
 // the reload outran TimeoutMs, the chat hung up, Ollama dropped the load, and so on for ever).
 inline std::string LoadBody(std::string const& model, Options const& o = {})
 {
-    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + std::to_string(o.keepAliveMin) +
-           "m\",\"options\":{\"num_ctx\":" + std::to_string(o.numCtx) + "}}";
+    return "{\"model\":" + Quote(model) + ",\"keep_alive\":\"" + KeepAliveText(o) +
+           "\",\"options\":{\"num_ctx\":" + std::to_string(o.numCtx) + "}}";
 }
 
 // The model is still in the player's video memory: a call less than keep_alive ago (30 s of margin).
