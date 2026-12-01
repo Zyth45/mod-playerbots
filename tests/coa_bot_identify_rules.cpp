@@ -24,6 +24,12 @@ int main()
     assert(std::string(CoaIdentifyRole(true, false, false)) == "tank" && std::string(CoaIdentifyRole(false, true, true)) == "heal");
     assert(std::string(CoaIdentifyRole(false, false, true)) == "dps" && std::string(CoaIdentifyRole(true, true, true)) == "tank");
     assert(std::string(CoaIdentifyRole(false, false, false)) == "-");  // unsure: the addon keeps its "?"
+    // An addon that reads three fields: the answer with a role starts with the three-field answer, then a tab.
+    for (std::string const role : {"tank", "heal", "dps", "-"})
+    {
+        assert(CoaIdentifyAnswer(true, "", role) == CoaIdentifyAnswer(true, "") + "	" + role);
+        assert(CoaIdentifyAnswer(false, "Arthas", role) == CoaIdentifyAnswer(false, "Arthas") + "	" + role);
+    }
     assert(CoaIdentifyHeard(CoaIdentifyChannel::Battleground) && CoaIdentifyHeard(CoaIdentifyChannel::Party));
     assert(CoaIdentifyHeard(CoaIdentifyChannel::Raid) && !CoaIdentifyHeard(CoaIdentifyChannel::None));
     assert(CoaIdentifyAnswer(false, "") == "IAM\talt\t-");
