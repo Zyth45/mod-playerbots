@@ -4091,7 +4091,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
             mindGroupChatOf[OrderKey(bot, player)] = uint8(chat);
             uint32 const replies = CoaMindCrowd::Replies(true, chat, group->GetMembersCount(), directed, calm,
                                                          sPlayerbotAIConfig.coaMindRaidRepliesMax,
-                                                         uint32(rng.between(0, 99)), uint32(rng.between(0, 99)));
+                                                         uint32(rng.between(0, 99)), uint32(rng.between(0, 99)),
+                                                         sPlayerbotAIConfig.coaMindRaidRepliesMin);
             if (replies > 1)
             {
                 std::vector<uint64_t> freeBots;

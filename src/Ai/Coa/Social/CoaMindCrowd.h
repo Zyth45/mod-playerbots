@@ -33,7 +33,7 @@ constexpr uint32_t CROWD_BIG = 20;     // members from which a third bot may joi
 constexpr uint32_t REPLIES_HARD_MAX = 3;
 constexpr uint32_t SECOND_PCT = 60;
 constexpr uint32_t THIRD_PCT = 35;
-constexpr uint64_t CALM_MS = 25000;     // after a burst: one bot per open line of the player
+constexpr uint64_t CALM_MS = 15000;     // after a burst: one bot per open line of the player (25 s before 3.4.2)
 constexpr uint64_t WAIT_FIRST_MS = 20000;  // the first answer never came (the model failed): no follower
 constexpr uint32_t FOLLOW_MIN_MS = 3000;
 constexpr uint32_t FOLLOW_MAX_MS = 8000;
@@ -66,20 +66,22 @@ inline bool HearsLine(Chat chat, bool raidGroup, uint8_t playerSub, uint8_t memb
 
 // The number of bots that answer one line of the player. `realPlayer`: the line is a real player's (0 for a bot's:
 // a bot never answers a bot). `directed`: the line names a bot or asks a role. `calm`: a burst of this player within
-// CALM_MS. `max`: AiPlayerbot.CoaMind.RaidRepliesMax (1: one bot, as before). Rolls in 0..99.
+// CALM_MS. `max`: AiPlayerbot.CoaMind.RaidRepliesMax (1: one bot, as before); `min`: .RaidRepliesMin. Rolls in 0..99.
 inline uint32_t Replies(bool realPlayer, Chat chat, uint32_t members, bool directed, bool calm, uint32_t max,
-                        uint32_t roll2, uint32_t roll3)
+                        uint32_t roll2, uint32_t roll3, uint32_t min = 1)
 {
     if (!realPlayer)
         return 0;
     max = std::min(max, REPLIES_HARD_MAX);
     if (chat == Chat::Party || directed || calm || max <= 1 || members < CROWD_MIN)
         return 1;
-    if (roll2 % 100 >= SECOND_PCT)
-        return 1;
-    if (max >= 3 && members >= CROWD_BIG && roll3 % 100 < THIRD_PCT)
-        return 3;
-    return 2;
+    // AiPlayerbot.CoaMind.RaidRepliesMin (3.4.2, 2 by default): this many bots surely, within max.
+    uint32_t const sure = std::clamp<uint32_t>(min, 1, max);
+    bool const second = sure >= 2 || roll2 % 100 < SECOND_PCT;
+    uint32_t n = second ? 2 : 1;
+    if (second && max >= 3 && members >= CROWD_BIG && roll3 % 100 < THIRD_PCT)
+        n = 3;
+    return std::max(n, sure);
 }
 
 // The followers: `count` bots of `free` other than `first`, all different, drawn from `draw` (one value per pick).

@@ -37,6 +37,20 @@ int main()
     // The hard cap: 3 whatever the key; 2 caps at 2.
     assert(Replies(true, Chat::Raid, 40, false, false, 9, 0, 0) == 3);
     assert(Replies(true, Chat::Raid, 40, false, false, 2, 0, 0) == 2);
+    // RaidRepliesMin (3.4.2): 2 surely from 10, a third still at 35 % from 20; bounded by max; party, a named bot,
+    // the calm: one, as before.
+    assert(Replies(true, Chat::Raid, 10, false, false, M, 99, 0, 2) == 2);
+    assert(Replies(true, Chat::Raid, 10, false, false, M, 0, 0, 2) == 2);  // no third under 20
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 0, 2) == 3);
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 99, 2) == 2);
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 99, 3) == 3);
+    assert(Replies(true, Chat::Raid, 25, false, false, 2, 0, 0, 3) == 2);  // never more than max
+    assert(Replies(true, Chat::Raid, 9, false, false, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Party, 25, false, false, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Raid, 25, true, false, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Raid, 25, false, true, M, 0, 0, 2) == 1);
+    assert(Replies(true, Chat::Raid, 25, false, false, M, 99, 99, 0) == 1);  // 0 read as 1
+    assert(CALM_MS == 15000);
     // A bot's line: no bot answers it.
     assert(Replies(false, Chat::Raid, 40, false, false, M, 0, 0) == 0);
     assert(Replies(false, Chat::Party, 5, true, false, M, 0, 0) == 0);
