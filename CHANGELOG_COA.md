@@ -6,10 +6,6 @@
   speakers and could crash the world server (seen on 3.1.3, 3.3 and 3.3.1).
 - **Bots answer in the chat you used**: the usual lines a bot says in answer to a party or /say line come in that chat
   again, no longer as a whisper.
-- **Random bots accept a gift through the trade window**: a random bot takes a gift from a player who is neither its
-  master nor in its group when it gives nothing back; it thanks you and wears it if it is an upgrade. Not in combat,
-  battlegrounds, arenas or dungeons, one gift window per player every 10 seconds; it follows
-  `AiPlayerbot.EnableRandomBotTrading` (refused at 0).
 - **Buffs in raids**: two casters of the same buff family no longer put their buff back over each other's again and
   again: a bot waits for its buff's timer when another caster's rival buff took its place, and casts nothing over the
   raid while it already wears that buff, Greater or plain, from another caster. A stronger buff still replaces a
