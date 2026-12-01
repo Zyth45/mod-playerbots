@@ -34,6 +34,9 @@
 - **Alt personalities** (IA MIND+ on): each of your alts gets a mood out of eight (grumpy, kind, joker, shy, proud,
   curious, stoic, cheerful) when it joins your group. Change it and add a few words in the dashboard 3.4.1, Minds
   page; the alt plays it within a minute, no restart. Orders stay orders (`AiPlayerbot.CoaMind.AltPersonality = 1`).
+- **Alts speak up** (IA MIND+ on): in a party, one of your alts says a short line of its own every 5 to 10 minutes, in
+  its personality. Never in combat, never right after you spoke, and never in a raid (`AiPlayerbot.CoaMind.AltChatter
+  = 1`, `AltChatterMinMinutes = 5`, `AltChatterMaxMinutes = 10`).
 - **Guild chat** (IA MIND+ on): a line in /g gets an answer from a bot of your guild, sometimes a second one; a bot
   you name answers alone. If you are the guild master or an officer, a bot sometimes calls you by your rank
   (`AiPlayerbot.CoaMind.Guild = 1`).
@@ -63,8 +66,8 @@
 - **Latest CoA core**: 52 merged pull requests of the public CoA core since 3.4, up to 30 November (Heroic dungeon
   difficulty settings, an optional economy log, Templar output in battlegrounds, classes, dungeons); 56 SQL files of
   the core, 11 new core settings, no default changes.
-- **11 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `.RaidRepliesMin`, `.IncludeAlts`, `.Legends`, `.Guild`,
-  `.AltPersonality`,
+- **14 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `.RaidRepliesMin`, `.IncludeAlts`, `.Legends`, `.Guild`,
+  `.AltPersonality`, `.AltChatter`, `.AltChatterMinMinutes`, `.AltChatterMaxMinutes`,
   `AiPlayerbot.CoaWorld.Population.Enable` (0), `.FloorPct`, `.TopKeepPct`, `.SwapPerMinute`, `.CheckMinutes`.
 
 ## v3.4 (29 November 2026)
