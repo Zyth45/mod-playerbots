@@ -24,6 +24,9 @@ int main()
     assert(!GiftTradeAccepted(1, 0, 1, 0));   // an item on the bot's side
     assert(!GiftTradeAccepted(0, 1, 6, 0));   // a copper on the bot's side
     assert(!GiftTradeAccepted(0, 0, 0, 0));   // nothing given
+    // 3.4.2: the trade statuses wait outside the engine's queue, 16 at most; the trace line.
+    assert(TradeStatusQueued(0) && TradeStatusQueued(15) && !TradeStatusQueued(16) && !TradeStatusQueued(99));
+    assert(TradeTraceText(1, true) == "status=1 action=ok" && TradeTraceText(4, false) == "status=4 action=no");
     // One window per player every 10 seconds, whatever the bot.
     {
         GiftPace pace;

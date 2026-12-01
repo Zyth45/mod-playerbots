@@ -17,6 +17,8 @@
 #include "CoaHearthWithMaster.h"
 #include "CoaBotMute.h"
 #include "CoaAltGive.h"
+#include "CoaEconomyRules.h"
+#include "CoaWorldBots.h"
 #include "CoaClassicBags.h"
 #include "CoaQuestNotice.h"
 #include "CoaFishingGear.h"
@@ -829,6 +831,8 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
     CoaAltBags::Drain(this);
     // Items given by another alt of the master, stored here (AiPlayerbot.CoaGiveToAlt.Enable).
     CoaAltGive::Tick(this);
+    // CoA Economy 3.4.2: a trade window's status, before anything can put the update off (IA MIND+'s hold).
+    CoaRunTradeStatus();
 
     // logout if logout timer is ready or if instant logout is possible
     if (bot->GetSession()->isLogingOut())
@@ -894,6 +898,32 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
 // because TellMaster drops a line said less than 2 s before, so the master's list commands start from a clean slate;
 // and a command waited for the next AI update, up to 18 s while the bot eats or drinks (as an invitation did), so the
 // master's commands wake it, at most once a second.
+// CoA Economy 3.4.2: the trade window's statuses of the bot, in order, as the "trade status" trigger ran them (accept
+// trade, then equip upgrades), but at once: the trigger's action waited in the engine's queue and could expire there.
+void PlayerbotAI::CoaRunTradeStatus()
+{
+    std::vector<WorldPacket> statuses;
+    {
+        std::lock_guard<std::mutex> lock(coaTradeLock);
+        if (coaTradeStatus.empty())
+            return;
+        statuses.swap(coaTradeStatus);
+    }
+    for (WorldPacket const& received : statuses)
+    {
+        WorldPacket packet(received);
+        packet.rpos(0);
+        uint32 status = 0;
+        if (packet.size() >= 4)
+            packet >> status;
+        packet.rpos(0);
+        Event event("trade status", packet);
+        bool const done = DoSpecificAction("accept trade", event, true);
+        DoSpecificAction("equip upgrades packet action", event, true);
+        CoaWorld::LogEvent("trade", bot->GetName(), CoaEconomyRules::TradeTraceText(status, done));
+    }
+}
+
 void PlayerbotAI::OnMasterCommand(std::string const& filtered, Player* fromPlayer)
 {
     if (!fromPlayer || fromPlayer != master || GET_PLAYERBOT_AI(fromPlayer))
@@ -1668,6 +1698,19 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
     // long for an answer. Take it now; the meal can wait.
     if (packet.GetOpcode() == SMSG_GROUP_INVITE)
         SetNextCheckDelay(0);
+
+    // CoA Economy 3.4.2: a trade window's status is run at the next update, outside the engine's queue, where
+    // "accept trade" lost its turn and expired (a random bot never opened a player's window). CoaRunTradeStatus.
+    if (packet.GetOpcode() == SMSG_TRADE_STATUS)
+    {
+        {
+            std::lock_guard<std::mutex> lock(coaTradeLock);
+            if (CoaEconomyRules::TradeStatusQueued(uint32(coaTradeStatus.size())))
+                coaTradeStatus.push_back(packet);
+        }
+        SetNextCheckDelay(0);
+        return;
+    }
 
     // A real player turned down the bot's invite: a word back (AiPlayerbot.CoaLive.PlayerReplies.Enable).
     if (packet.GetOpcode() == SMSG_GROUP_DECLINE)
