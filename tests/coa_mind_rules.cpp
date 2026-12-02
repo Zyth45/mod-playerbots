@@ -817,6 +817,11 @@ int main()
             // 3.4.2-e: a refused line tried again twice at most; the reason of a skipped turn, for the log.
             Check(RetryAfterRefusal(0) && RetryAfterRefusal(1) && !RetryAfterRefusal(2) && RETRIES_MAX == 2,
                   "chatter refused retry", "");
+            // 3.4.2-f: the player or a third of the group fighting; one bot of 13 no longer.
+            Check(GroupFighting(true, 1, 13) && !GroupFighting(false, 1, 13) && !GroupFighting(false, 4, 13) &&
+                      GroupFighting(false, 5, 13) && GroupFighting(false, 2, 5) && !GroupFighting(false, 1, 5) &&
+                      !GroupFighting(false, 0, 0),
+                  "chatter group fighting", "");
             Check(SkipWhy(true, "Alex", 90000, true, 0, RAID_QUIET_MS) == "fight (Alex)" &&
                       SkipWhy(true, "", 90000, true, 0, RAID_QUIET_MS) == "fight (someone)" &&
                       SkipWhy(false, "", 1000, true, 0, RAID_QUIET_MS) == "the player talked" &&

@@ -2168,28 +2168,40 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             continue;
         if (!raid && !alts)
             continue;
-        bool combat = player->IsInCombat();
-        std::string fighter = combat ? player->GetName() : std::string();
-        std::vector<Player*> speakers;
+        // A fight (3.4.2-f): the player, or a third of the group, fighting; a speaker fighting does not speak (one
+        // member fighting far away no longer silences a whole raid). The same rule in a party and a raid.
+        bool const playerFighting = player->IsInCombat();
+        std::string fighter = playerFighting ? player->GetName() : std::string();
+        uint32 fighters = playerFighting ? 1 : 0, members = 1;
+        std::vector<Player*> speakers;  // the free ones: out of a fight
+        bool anySpeaker = false;
         for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
         {
             Player* const m = r->GetSource();
             if (!m || m == player || !m->IsInWorld())
                 continue;
-            if (!combat && m->IsInCombat())
-                fighter = m->GetName();
-            combat = combat || m->IsInCombat();
+            ++members;
+            if (m->IsInCombat())
+            {
+                ++fighters;
+                if (fighter.empty())
+                    fighter = m->GetName();
+            }
             PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
             if (!ai || !m->IsAlive() || m->GetMapId() != player->GetMapId())
                 continue;
             bool const random = sRandomPlayerbotMgr.IsRandomBot(m);
-            if (!random && ai->GetMaster() == player && (raid ? alts && c.altChatterRaid : alts))
-                speakers.push_back(m);
-            else if (random && raid && c.raidChatter)
+            bool const may = (!random && ai->GetMaster() == player && (raid ? alts && c.altChatterRaid : alts)) ||
+                             (random && raid && c.raidChatter);
+            if (!may)
+                continue;
+            anySpeaker = true;
+            if (!m->IsInCombat())
                 speakers.push_back(m);
         }
-        if (speakers.empty())
+        if (!anySpeaker)
             continue;
+        bool const combat = CoaMindAltChatter::GroupFighting(playerFighting, fighters, members) || speakers.empty();
         uint32 const gid = group->GetGUID().GetCounter();
         if (!seen.insert(gid).second)
             continue;  // two players with alts in one party: the first one met

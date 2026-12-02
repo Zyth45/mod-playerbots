@@ -58,6 +58,14 @@ inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelR
 constexpr uint32_t RETRIES_MAX = 2;
 inline bool RetryAfterRefusal(uint32_t retries) { return retries < RETRIES_MAX; }
 
+// A group fighting, for the chatter (3.4.2-f, the Pilote's rule): the player fights, or FIGHT_SHARE (a third) of the
+// members, the player counted, do; one bot fighting far off no longer silences a raid of 13.
+constexpr uint32_t FIGHT_SHARE_DIV = 3;
+inline bool GroupFighting(bool playerFighting, uint32_t fighters, uint32_t members)
+{
+    return playerFighting || (members && fighters * FIGHT_SHARE_DIV >= members);
+}
+
 // Why a due turn is skipped, for the log (MaySpeak false): "" when it may speak. `fighter`: a member in a fight.
 inline std::string SkipWhy(bool combat, std::string const& fighter, uint64_t sincePlayerMs, bool modelReady,
                            uint32_t waiting, uint64_t quietMs)
