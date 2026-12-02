@@ -89,9 +89,6 @@ namespace CoaWorld
     // without a real-player master and not borrowed already.
     bool IsFreeBot(Player* bot);
 
-    // Borrowed for an event (BorrowBots, SendBot) and not given back yet.
-    bool IsBorrowedBot(ObjectGuid guid);
-
     // Sends that bot (free, checked by the caller) as BorrowBots would. False if it could not go.
     bool SendBot(uint32 owner, Player* bot, BorrowRequest const& request);
 

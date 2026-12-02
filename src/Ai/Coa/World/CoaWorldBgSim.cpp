@@ -791,7 +791,7 @@ private:
             if (gold && worn && wornScore > 0.0f)
             {
                 ItemTemplate const* wornProto = worn->GetTemplate();
-                bool const guarded = CoaEconomyRules::WornBoeGuarded(wornProto->Bonding == BIND_WHEN_EQUIPED,
+                bool const guarded = CoaEconomyRules::WornBoeGuarded(wornProto->Bonding == BIND_WHEN_EQUIPPED,
                                                                      worn->IsSoulBound(), wornProto->Quality, proto->Quality);
                 if (!CoaEconomyRules::BuyReplacesWorn(guarded, gain * 100.0f / wornScore))
                     continue;
