@@ -138,6 +138,7 @@ struct Talk
     std::string lastIntent;  // the intent of the player's last line, asked again after a burst
     uint64 lastMs = 0;
     bool fr = false;
+    int lang = -1;  // 3.4.2: the talk's language (LANG_*), fr is lang == LANG_FR
     std::string botName, playerName;
 };
 
@@ -853,10 +854,18 @@ std::string ClassName(uint8 cls, LocaleConstant locale)
     return c ? Local(c->name, locale) : "";
 }
 
+int DefaultLang(Player* player);
+
 bool French(Player* player)
 {
-    return DefaultFrench(sPlayerbotAIConfig.botTextLocale,
-                         player->GetSession() && player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR);
+    return DefaultLang(player) == LANG_FR;
+}
+
+// The language after the orders and the line: AiPlayerbot.BotTextLocale, else the client's locale (DefaultLanguage).
+int DefaultLang(Player* player)
+{
+    return DefaultLanguage(sPlayerbotAIConfig.botTextLocale,
+                           player && player->GetSession() ? int32(player->GetSession()->GetSessionDbLocaleIndex()) : -1);
 }
 
 // The title of the first quest of the bot's log still to do, in `loc` (the bot's real activity; empty when none).
@@ -1084,8 +1093,10 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
         SendLoad(c);
     if (!model || !warm)
         return CoaLive::MindGreet::Bank;  // no Ollama, or the model is loading: the bank's greet_known
-    bool const fr = ordered >= 0 ? ordered == LANG_FR : French(player);
-    Sheet const sheet = SheetOf(bot, player, fr);
+    int const lang = ordered >= 0 ? ordered : DefaultLang(player);
+    bool const fr = lang == LANG_FR;
+    Sheet sheet = SheetOf(bot, player, fr);
+    sheet.replyIn = ReplyInLine(lang);
     std::string body = GreetBody(c.model, sheet, mem, fr, now, c.opts);
     return Push(Kind::Greet, pair, bot, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Say)
                ? CoaLive::MindGreet::Taken
@@ -1095,7 +1106,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
 // CoA Live's handler (lot L2): a whisper, a party line that gave this bot the floor, or a /say at it.
 // Under stateLock: a player's line the bank answers (or no one: the group's pace) still enters the talk, for the
 // next answers and the memory ("call me Alex" lost in a group, 29/11).
-void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& line, bool fr)
+void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& line, int lang)
 {
     Talk& talk = talks[pair];
     talk.history.push_back({true, line});
@@ -1103,15 +1114,16 @@ void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& l
         talk.history.erase(talk.history.begin(), talk.history.end() - HISTORY);
     ++talk.heard;
     talk.lastMs = NowMs();
-    talk.fr = fr;
+    talk.fr = lang == LANG_FR;
+    talk.lang = lang;
     talk.botName = to->GetName();
     talk.playerName = from->GetName();
 }
 
-void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, bool fr)
+void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, int lang)
 {
     std::lock_guard<std::mutex> guard(stateLock);
-    NoteHeardLocked(pair, from, to, line, fr);
+    NoteHeardLocked(pair, from, to, line, lang);
 }
 
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
@@ -1172,27 +1184,32 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (!crowdEcho.empty() && queue->Waiting() > 0)
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
-    // The language of the line; not sure: the talk's, else the player's last sure line, else the client's locale.
-    bool fr;
+    // The language of the line; not sure: the talk's, else the player's last sure line, else the default
+    // (BotTextLocale, the client's locale). Spanish (3.4.2) and any language the prompts are not written in: the
+    // English prompts and a line of the sheet (ReplyInLine).
+    int lang;
     {
         int const said = LineLanguage(msg);
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pair);
-        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
         uint32 const playerKey = from->GetGUID().GetCounter();
         if (said >= 0)
             playerLanguage[playerKey] = said;
         auto p = playerLanguage.find(playerKey);
         // An order ("parle anglais") comes first, even before the line's own language (OrderedLanguage).
         int const ordered = OrderedLocked(pair, playerKey);
-        fr = AnswerFrench(ordered >= 0 ? ordered : said, talkFr, p != playerLanguage.end() ? p->second : -1, French(from));
+        lang = AnswerLanguage(ordered >= 0 ? ordered : said, talkLang, p != playerLanguage.end() ? p->second : -1,
+                              DefaultLang(from));
     }
+    bool const fr = lang == LANG_FR;
 
     // "forget me": the code decides, never the model, and it works with no model set.
     if (ForgetAsked(Lowered(msg)))
     {
         Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
-        CoaLive::MindSay(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD, ch);
+        LanguageInfo const* const li = LanguageOf(lang);
+        CoaLive::MindSay(to, from, li ? li->forgetAck : "ok, forgotten", TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
         return true;
     }
@@ -1220,7 +1237,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (intent == "note")
     {
         if (!c.model.empty())
-            NoteHeard(pair, from, to, line, fr);
+            NoteHeard(pair, from, to, line, lang);
         return false;
     }
     if (c.model.empty() || !MindIntent(intent) || !HasLetter(line))
@@ -1230,7 +1247,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         std::lock_guard<std::mutex> guard(stateLock);
         if (!reachable)
         {
-            NoteHeardLocked(pair, from, to, line, fr);
+            NoteHeardLocked(pair, from, to, line, lang);
             return false;
         }
     }
@@ -1246,7 +1263,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             SendLoad(c);
         if (!warm)
         {
-            NoteHeard(pair, from, to, line, fr);
+            NoteHeard(pair, from, to, line, lang);
             return false;
         }
     }
@@ -1259,7 +1276,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             busy = busy || (a.kind == Kind::Chat && a.pair == pair);
         if (busy)
         {
-            NoteHeardLocked(pair, from, to, line, fr);
+            NoteHeardLocked(pair, from, to, line, lang);
             talks[pair].lastIntent = intent;
             return true;
         }
@@ -1272,7 +1289,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         Talk& talk = talks[pair];
         if (talk.answers >= c.maxTurns)
         {
-            NoteHeardLocked(pair, from, to, line, fr);
+            NoteHeardLocked(pair, from, to, line, lang);
             return false;  // the bank, and its whisper talk's escape, take the end of a long talk
         }
         history = talk.history;
@@ -1281,6 +1298,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             mem = it->second;
     }
     Sheet sheet = SheetOf(to, from, fr);
+    sheet.replyIn = ReplyInLine(lang);
     if (c.legends)
         sheet.legends = LegendsOf(line);
     // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
@@ -1294,7 +1312,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
     // Queued or not (full queue: the bank answers now), the line enters the talk.
     std::lock_guard<std::mutex> guard(stateLock);
-    NoteHeardLocked(pair, from, to, line, fr);
+    NoteHeardLocked(pair, from, to, line, lang);
     Talk& talk = talks[pair];
     talk.lastIntent = intent;
     if (auto a = asks.find(token); token && a != asks.end())
@@ -1797,16 +1815,18 @@ void ChatterSay(Conf const& c, Player* speaker, Player* player, std::string cons
                 CoaMindRaidChatter::Topic topic, CoaMindRaidChatter::Facts const& facts)
 {
     uint64 const pairKey = PairOf(speaker->GetGUID().GetCounter(), player->GetGUID().GetCounter());
-    bool fr;
+    int lang;
     {
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pairKey);
-        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
         auto p = playerLanguage.find(player->GetGUID().GetCounter());
         int const ordered = OrderedLocked(pairKey, player->GetGUID().GetCounter());
-        fr = AnswerFrench(ordered, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
+        lang = AnswerLanguage(ordered, talkLang, p != playerLanguage.end() ? p->second : -1, DefaultLang(player));
     }
+    bool const fr = lang == LANG_FR;
     Sheet sheet = SheetOf(speaker, player, fr);
+    sheet.replyIn = ReplyInLine(lang);
     if (!sRandomPlayerbotMgr.IsRandomBot(speaker))
         AltRpFor(speaker, sheet);
     bool const raid = topic != CoaMindRaidChatter::NONE;
