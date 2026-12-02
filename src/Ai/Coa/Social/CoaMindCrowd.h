@@ -159,8 +159,24 @@ inline bool Copy(std::string const& say, std::string const& before)
         return true;
     std::string const& shorter = a.size() < b.size() ? a : b;
     std::string const& longer = a.size() < b.size() ? b : a;
-    return std::count(shorter.begin(), shorter.end(), ' ') >= 3 &&
-           (" " + longer + " ").find(" " + shorter + " ") != std::string::npos;
+    if (std::count(shorter.begin(), shorter.end(), ' ') >= 3 &&
+        (" " + longer + " ").find(" " + shorter + " ") != std::string::npos)
+        return true;
+    // The same end (3.4.2, the raid of 01/12: "... explorons un peu la vallée, ça te dit ?" from two bots with their
+    // own start): 5 last words in common, or 4 that are half the shorter line. "ça te dit ?" alone is no copy.
+    size_t tail = 0, ia = a.size(), ib = b.size();
+    while (ia && ib)
+    {
+        size_t const sa = a.rfind(' ', ia - 1), sb = b.rfind(' ', ib - 1);
+        size_t const fa = sa == std::string::npos ? 0 : sa + 1, fb = sb == std::string::npos ? 0 : sb + 1;
+        if (a.compare(fa, ia - fa, b, fb, ib - fb) != 0)
+            break;
+        ++tail;
+        ia = sa == std::string::npos ? 0 : sa;
+        ib = sb == std::string::npos ? 0 : sb;
+    }
+    size_t const words = size_t(std::count(shorter.begin(), shorter.end(), ' ')) + 1;
+    return tail >= 5 || (tail >= 4 && tail * 2 >= words);
 }
 
 // Near the same in a burst (3.5, the probe of 01/12: "le paysage est beau aujourd'hui" then "le paysage est sympa

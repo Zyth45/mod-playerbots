@@ -158,6 +158,13 @@ int main()
     assert(Copy("All good here!", "all good here") && Copy("Ready when you are.", "ready, when you are"));
     assert(Copy("ready when you are", "Yep, ready when you are, boss") && !Copy("ready now", "yep ready now boss"));
     assert(!Copy("all good here", "all good there") && !Copy("", "x") && !Copy("...", "!!!"));
+    // 3.4.2: the same end with another start (fictional lines).
+    assert(Copy("Oh que c'est beau ici, explorons un peu la vall\xc3\xa9" "e, \xc3\xa7" "a te dit ?",
+                "Salut ! Explorons un peu la vall\xc3\xa9" "e, \xc3\xa7" "a te dit ?"));
+    assert(Copy("I love it, we should head to the camp", "Nice, we should head to the camp"));
+    assert(!Copy("on part en donjon, \xc3\xa7" "a te dit ?", "une partie de p\xc3\xaa" "che, \xc3\xa7" "a te dit ?"));
+    assert(!Copy("ready to go now", "i am ready to go later") && !Copy("we go now", "yes we go now"));
+    assert(!Copy("je suis pr\xc3\xaat", "toi aussi je suis pr\xc3\xaat"));
     assert(Words("  Ça VA, toi ?  ") == "Ça va toi");
     {
         Crowd c;
