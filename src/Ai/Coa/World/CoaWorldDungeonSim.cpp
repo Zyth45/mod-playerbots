@@ -48,6 +48,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
+#include "ReputationMgr.h"
 #include "ScriptMgr.h"
 #include "StringFormat.h"
 #include "World.h"
@@ -111,6 +112,7 @@ namespace
         bool announce = true;
         uint32 heroicMinItemLevel = 52;  // a group of level 60 this well geared goes heroic (0: never)
         uint32 mythicMinItemLevel = 61;  // and mythic from here (0: never)
+        bool reputation = true;          // the bosses' reputation on kill, as a real run gives it
     };
 
     Settings settings;
@@ -764,6 +766,43 @@ namespace
                 if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) == EQUIP_ERR_OK)
                     CoaWorld::NoteItemOrigin(bot->StoreNewItem(dest, itemId, true), "dungeonsim", run.dungeon->mapId);
             }
+            if (settings.reputation)
+                GiveReputation(run, bot);
+        }
+
+        // The reputation the bosses killed give on kill (creature_onkill_reputation of the normal boss), as
+        // Player::RewardReputation gives it: the core's gain for the boss's level, up to the row's cap. The Argent
+        // Dawn of Stratholme and Scholomance, the factions of the raids later: the way to the reputation vendors'
+        // epics. Bosses only: the trash of a real run gives more.
+        void GiveReputation(Run const& run, Player* bot)
+        {
+            bool const alliance = bot->GetTeamId(true) == TEAM_ALLIANCE;
+            for (uint32 entry : run.killed)
+            {
+                CreatureTemplate const* cInfo = sObjectMgr->GetCreatureTemplate(entry);
+                ReputationOnKillEntry const* rep = sObjectMgr->GetReputationOnKilEntry(entry);
+                if (!cInfo || !rep)
+                    continue;
+                struct Part
+                {
+                    uint32 faction, cap;
+                    float value;
+                    bool second;
+                };
+                Part const parts[] = { { rep->RepFaction1, rep->ReputationMaxCap1, rep->RepValue1, false },
+                                       { rep->RepFaction2, rep->ReputationMaxCap2, rep->RepValue2, true } };
+                for (Part const& part : parts)
+                {
+                    if (!part.faction || !OnKillFactionFor(rep->TeamDependent, part.second, alliance))
+                        continue;
+                    FactionEntry const* faction = sFactionStore.LookupEntry(part.faction);
+                    if (!faction)
+                        continue;
+                    float const gain = bot->CalculateReputationGain(REPUTATION_SOURCE_KILL, cInfo->maxlevel, part.value,
+                                                                    int32(part.faction));
+                    bot->GetReputationMgr().ModifyReputation(faction, gain, false, static_cast<ReputationRank>(part.cap));
+                }
+            }
         }
 
         // One word on the way out: pleased with a good drop, tired otherwise. To guild chat when the
@@ -832,6 +871,7 @@ namespace
         settings.announce = sConfigMgr->GetOption<bool>(key("Announce"), true, false);
         settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 52, false);
         settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 61, false);
+        settings.reputation = sConfigMgr->GetOption<bool>(key("Reputation"), true, false);
     }
 
     DungeonDef const* FindDungeon(std::string name)

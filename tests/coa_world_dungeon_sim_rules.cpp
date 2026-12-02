@@ -36,5 +36,11 @@ int main()
     assert(GroupTier(heroicFull, 0, 0) == SIM_NORMAL);       // both off
     assert(GroupTier({}, 52, 61) == SIM_NORMAL);
     assert(TierDurationPct(SIM_NORMAL) == 100 && TierDurationPct(SIM_HEROIC) == 125 && TierDurationPct(SIM_MYTHIC) == 150);
+
+    // Reputation on kill: both factions to everyone, or the first to the Alliance and the second to the Horde.
+    assert(OnKillFactionFor(false, false, true) && OnKillFactionFor(false, true, true));
+    assert(OnKillFactionFor(false, false, false) && OnKillFactionFor(false, true, false));
+    assert(OnKillFactionFor(true, false, true) && !OnKillFactionFor(true, true, true));
+    assert(!OnKillFactionFor(true, false, false) && OnKillFactionFor(true, true, false));
     return 0;
 }

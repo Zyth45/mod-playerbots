@@ -66,6 +66,13 @@ inline SimTier GroupTier(std::vector<TierMember> const& group, uint32_t heroicMi
 
 // Heroic and mythic take longer than the normal clear the median was measured on: 125 % and 150 %.
 inline uint32_t TierDurationPct(SimTier tier) { return tier == SIM_MYTHIC ? 150 : tier == SIM_HEROIC ? 125 : 100; }
+
+// A boss's reputation on kill (creature_onkill_reputation), as the core gives it: its first faction to the Alliance
+// and its second to the Horde when it is team dependent, both to everyone otherwise. second: the RepFaction2 column.
+inline bool OnKillFactionFor(bool teamDependent, bool second, bool alliance)
+{
+    return !teamDependent || (second ? !alliance : alliance);
+}
 }  // namespace CoaWorldDungeonSimRules
 
 #endif

@@ -2986,6 +2986,15 @@ AiPlayerbot.CoaWorld.DungeonSim.Announce = 1
 AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 52
 AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 61
 
+#    AiPlayerbot.CoaWorld.DungeonSim.Reputation
+#        Description: the bots of a simulated run get the reputation its bosses give on kill
+#                     (creature_onkill_reputation, the core's gain and cap): the Argent Dawn of Stratholme and
+#                     Scholomance, on the way to the reputation vendors' epics. Bosses only.
+#        Default:     1 - on
+#                     0 - off
+
+AiPlayerbot.CoaWorld.DungeonSim.Reputation = 1
+
 #    AiPlayerbot.CoaWorld.ItemOrigin.Enable
 #        Description: Where each worn piece came from, for the dashboard's armory (table coa_item_origin of the
 #                     characters database, players and bots alike): loot (the creature), dungeon and raid (looted in a
