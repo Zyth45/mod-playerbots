@@ -4582,6 +4582,48 @@ void HearGuildLine(Player* player, std::string const& msg)
             return;
         MindRefused(bot, player, previous);
     }
+    // "who is the guild master?" (LeaderAnswer) and a line to a member who is not online (AwayAnswer): the code
+    // answers, one bot, the model aside (3.4.2-e, the Pilote's probe of 02/12).
+    if (Guild* const guild = sGuildMgr->GetGuildById(guildId))
+    {
+        std::string text;
+        if (AsksLeader(normalized))
+        {
+            Guild::Member const* const leader = guild->GetMember(guild->GetLeaderGUID());
+            text = LeaderAnswer(leader ? leader->GetName() : std::string(), guild->GetLeaderGUID() == player->GetGUID(),
+                                guild->GetLeaderGUID() == bot->GetGUID(), TalkLang(bot, player, normalized));
+        }
+        else if (!named)
+        {
+            std::string word;
+            for (size_t i = 0; i <= lowered.size() && text.empty(); ++i)
+            {
+                char const c = i < lowered.size() ? lowered[i] : ' ';
+                if (c >= 'a' && c <= 'z')
+                {
+                    word += c;
+                    continue;
+                }
+                if (word.size() >= 3)
+                {
+                    std::string name = word;
+                    name[0] = char(name[0] - 'a' + 'A');
+                    if (Guild::Member* const m = guild->GetMember(name);
+                        m && m->GetGUID() != player->GetGUID() && !m->FindPlayer())
+                        text = AwayAnswer(name, TalkLang(bot, player, normalized));
+                }
+                word.clear();
+            }
+        }
+        if (!text.empty())
+        {
+            NoteLineTo(bot, player);
+            uint64 const previous = MindTakes(bot, player);
+            if (MindSay(bot, player, text, 0, MindChannel::Guild))
+                return;
+            MindRefused(bot, player, previous);
+        }
+    }
     if (CoaMindCrowd::GuildReplies(named || target == holder, uint32(freeBots.size()), uint32(rng.between(0, 99))) > 1)
     {
         CoaMindCrowd::Burst burst;

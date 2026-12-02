@@ -33,6 +33,13 @@ int main()
     assert(AsksRank(" what is my rank here ", true) && AsksRank(" je suis quel rang ici ", true));
     assert(AsksRank(" c est quoi mon rang ", false) && AsksRank(" cual es mi rango ", true));
     assert(!AsksRank(" quel rang a kael ", true) && !AsksRank(" nice rank up ", false) && !AsksRank(" hello ", true));
+    // 3.4.2-e B2/B1: who leads the guild, a member not online.
+    assert(AsksLeader(" who is the guild master ") && AsksLeader(" c est qui le chef ") &&
+           AsksLeader(" \xc2\xbfqui\xc3\xa9n es el l\xc3\xad" "der ") && AsksLeader(" whos the gm "));
+    assert(!AsksLeader(" who wants to tank ") && !AsksLeader(" le chef est cool ") && !AsksLeader(" what rank am i "));
+    assert(LeaderAnswer("Kael", false, false, 0) == "that's Kael" && LeaderAnswer("Kael", true, false, 1) ==
+           "c'est toi, bien s\xc3\xbbr" && LeaderAnswer("Kael", false, true, 2) == "soy yo" && LeaderAnswer("", false, false, 0).empty());
+    assert(AwayAnswer("Mira", 0) == "Mira's not online right now");
     assert(RankAnswer(0, 0) == "you're the guild master, of course");
     assert(RankAnswer(0, 1) == "tu es le chef de la guilde, bien s\xc3\xbbr");
     assert(RankAnswer(1, 2) == "eres oficial de la hermandad" && RankAnswer(4, 0) == "you're a member of the guild");

@@ -279,6 +279,49 @@ inline std::string RankAnswer(int rank, int lang)
     return fr ? "tu es membre de la guilde" : es ? "eres miembro de la hermandad" : "you're a member of the guild";
 }
 
+// "who is the guild master?", "c'est qui le chef ?", "¿quién es el líder?" (3.4.2-e, the Pilote's probe of 02/12:
+// "that's boss, right?"): the code answers with the guild's leader (LeaderAnswer). Padded normalized line.
+inline bool AsksLeader(std::string const& normalizedLine)
+{
+    std::string const n = NoOpeningMarks(normalizedLine);
+    static char const* const who[] = {" who ", " whos ", " qui ", " quien ", " qui\xc3\xa9n "};
+    static char const* const head[] = {" guild master ", " guildmaster ", " gm ", " guild leader ", " leader ",
+                                       " leads the guild ", " runs the guild ", " chef ", " maitre de guilde ",
+                                       " ma\xc3\xaetre de guilde ", " meneur ", " lider ", " l\xc3\xad" "der ",
+                                       " jefe "};
+    bool w = false, h = false;
+    for (char const* x : who)
+        w = w || n.find(x) != std::string::npos;
+    for (char const* x : head)
+        h = h || n.find(x) != std::string::npos;
+    return w && h;
+}
+
+// The answer to AsksLeader: `leader` the guild master's name; the asker or the bot that answers may be it.
+// lang: 0 English, 1 French, 2 Spanish.
+inline std::string LeaderAnswer(std::string const& leader, bool askerIs, bool selfIs, int lang)
+{
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    if (askerIs)
+        return fr ? "c'est toi, bien s\xc3\xbbr" : es ? "eres t\xc3\xba, claro" : "you are, of course";
+    if (selfIs)
+        return fr ? "c'est moi" : es ? "soy yo" : "that's me";
+    if (leader.empty())
+        return "";
+    return fr ? "c'est " + leader : es ? "es " + leader : "that's " + leader;
+}
+
+// A guild member the line names who is not online (3.4.2-e, the probe of 02/12: "and you Lettles, doing well?",
+// Lettles offline, and the bot called the player "Lettles"): one bot says so, the model aside.
+inline std::string AwayAnswer(std::string const& name, int lang)
+{
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    return fr ? name + " n'est pas connect\xc3\xa9 l\xc3\xa0" : es ? name + " no est\xc3\xa1 conectado ahora"
+                                                               : name + "'s not online right now";
+}
+
 // The answer to AsksRole, by the code (3.4.2, the Pilote's raid of 01/12: "qui tank ?" got "je vois pas ce que tu veux
 // dire" from the bank): the bot that answers says who holds the role in the whole group. self: the bot holds it;
 // others: the other members that hold it (the asker aside, 4 names at most); asker: the asker holds it.
