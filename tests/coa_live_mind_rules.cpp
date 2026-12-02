@@ -19,7 +19,23 @@ int main()
     assert(RoleAnswer(ROLE_HEAL, false, {"Mira"}, false, false) == "healer: Mira");
     assert(RoleAnswer(ROLE_HEAL, false, {"A", "B", "C", "D", "E"}, false, false) == "healers: A, B, C, D and more");
     assert(RoleAnswer(ROLE_TANK, false, {}, true, true) == "c'est toi le tank !");
-    assert(RoleAnswer(ROLE_HEAL, false, {}, false, false) == "no healer in the group");
+    // 3.4.2-b: nobody holding the role, a careful line, "in the raid" in one; Spanish too.
+    assert(RoleAnswer(ROLE_HEAL, false, {}, false, false) == "nobody's set as healer right now");
+    assert(RoleAnswer(ROLE_HEAL, false, {}, false, 1, true) == "personne n'est en soin dans le raid pour l'instant");
+    assert(RoleAnswer(ROLE_TANK, false, {}, false, 0, true) == "nobody in the raid is set as tank right now");
+    assert(RoleAnswer(ROLE_TANK, false, {}, false, 2, false) == "nadie va de tanque por ahora");
+    assert(RoleAnswer(ROLE_HEAL, false, {"Mira", "Alex"}, false, 2, true) == "sanadores: Mira y Alex");
+    assert(RoleAnswer(ROLE_TANK, true, {}, false, 2, true) == "yo hago de tanque");
+    assert(AsksRole(" quien es el tanque ", true) == ROLE_TANK && AsksRole(" hay sanador ", true) == ROLE_HEAL);
+    assert(AsksRole(" \xc2\xbfqui\xc3\xa9n cura ", true) == ROLE_HEAL);
+    assert(AsksRank(" \xc2\xbfqu\xc3\xa9 rango tengo aqu\xc3\xad ", true));
+    // 3.4.2-b: "what is my rank here?" answered by the code, the player's rank (the probe's master got "plain member").
+    assert(AsksRank(" what is my rank here ", true) && AsksRank(" je suis quel rang ici ", true));
+    assert(AsksRank(" c est quoi mon rang ", false) && AsksRank(" cual es mi rango ", true));
+    assert(!AsksRank(" quel rang a kael ", true) && !AsksRank(" nice rank up ", false) && !AsksRank(" hello ", true));
+    assert(RankAnswer(0, 0) == "you're the guild master, of course");
+    assert(RankAnswer(0, 1) == "tu es le chef de la guilde, bien s\xc3\xbbr");
+    assert(RankAnswer(1, 2) == "eres oficial de la hermandad" && RankAnswer(4, 0) == "you're a member of the guild");
     assert(RoleAnswer(ROLE_DPS, true, {}, false, false).empty());
     assert(!IsCommand("how are you?", commands) && !IsCommand("", commands) && !IsCommand("following you!", commands));
 

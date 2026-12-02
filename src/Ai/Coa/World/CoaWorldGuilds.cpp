@@ -658,7 +658,10 @@ namespace
             std::shuffle(mates.begin(), mates.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
             size_t const count = login ? (settings.coaLive ? urand(0, 1) : urand(1, 2))
                                        : CoaWorldGuildRules::AnswerCount(mates.size(), urand(0, 1));
-            bool const fr = BotsFrench();
+            // The player's language (an order, the last line, else the server's: CoaLive::LocaleFor, 3.4.2-b); the
+            // bank's lines only when it is the bots' own.
+            bool const fr = CoaLive::LocaleFor(player) == LOCALE_frFR;
+            bool const bankLines = fr == BotsFrench();
             static char const* const replyEn[] = { "hey {}", "hi {}!", "o/", "yo {}", "hey hey", "hello {}" };
             static char const* const replyFr[] = { "salut {}", "coucou {}", "yo", "slt", "bonjour {} !", "o/" };
             static char const* const welcomeEn[] = { "hey {}", "wb {}", "re", "o/ {}" };
@@ -677,7 +680,8 @@ namespace
             {
                 std::string text = Acore::StringFormat(pool[lines[i % size]], player->GetName());
                 Speech speech{ mates[i]->GetGUID(), mates[i]->GetGuildId(), text, delays[i] };
-                speech.situation = login ? "guild_welcome" : "guild_greet_reply";
+                if (bankLines)
+                    speech.situation = login ? "guild_welcome" : "guild_greet_reply";
                 speech.player = player->GetName();
                 if (!login)
                     for (size_t m : CoaWorldGuildRules::StandIns(i, delays.size(), mates.size()))
