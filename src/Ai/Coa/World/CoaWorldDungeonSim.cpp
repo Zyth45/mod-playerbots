@@ -115,7 +115,7 @@ namespace
 
     Settings settings;
 
-    // Level 60 bots stopped at the normal loot of five dungeons (ilvl 57 at most, no epic: 02/12). A group of 60 with the
+    // With the normal loot alone, level 60 bots stop at item level 57 and never see an epic. A group of 60 with the
     // gear for it goes heroic, then mythic, and the bosses' loot is the heroic (difficulty_entry_1) or mythic
     // (difficulty_entry_2) one of the world DB: epics of item level 61 and 64 in the 60 dungeons.
     using namespace CoaWorldDungeonSimRules;

@@ -27,7 +27,7 @@ inline uint32_t GroupsPerFaction(uint32_t configured, uint32_t botsOnline)
     return std::clamp<uint32_t>(botsOnline / BOTS_PER_GROUP, 1, MAX_GROUPS);
 }
 
-// The tier of a run (02/12): normal, heroic or mythic.
+// The tier of a run: normal, heroic or mythic.
 enum SimTier : uint8_t { SIM_NORMAL = 0, SIM_HEROIC = 1, SIM_MYTHIC = 2 };
 constexpr uint8_t SIM_TIER_LEVEL = 60;
 constexpr uint32_t SIM_WORN_SLOTS = 15;  // head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet,

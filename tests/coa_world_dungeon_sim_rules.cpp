@@ -16,12 +16,12 @@ int main()
     // An edited value stays as it is (at most 10).
     assert(GroupsPerFaction(2, 2000) == 2 && GroupsPerFaction(3, 0) == 3 && GroupsPerFaction(50, 0) == 10);
 
-    // Tiers (02/12): all of level 60, the worst geared member decides; heroic from 55, mythic from 61.
+    // Tiers: all of level 60, the worst geared member decides; heroic from 55, mythic from 61.
     assert(WornItemLevel(15 * 57) == 57 && WornItemLevel(14 * 57) == 53);  // an empty slot counts 0
     std::vector<TierMember> const normalFull = { { 60, 57 }, { 60, 58 }, { 60, 60 }, { 60, 57 }, { 60, 56 } };
     assert(GroupTier(normalFull, 55, 61) == SIM_HEROIC);
     std::vector<TierMember> oneWeak = normalFull;
-    oneWeak[2].wornItemLevel = 48;  // today's level 60 bots: 36 to 50
+    oneWeak[2].wornItemLevel = 48;  // a member still in leveling gear
     assert(GroupTier(oneWeak, 55, 61) == SIM_NORMAL);
     std::vector<TierMember> const heroicFull = { { 60, 61 }, { 60, 62 }, { 60, 61 }, { 60, 64 }, { 60, 61 } };
     assert(GroupTier(heroicFull, 55, 61) == SIM_MYTHIC);
