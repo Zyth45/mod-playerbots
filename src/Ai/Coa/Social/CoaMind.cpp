@@ -1634,6 +1634,15 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                   player->GetName());
         return;
     }
+    // A spontaneous line whose player fights now (the model took seconds; 3.4.2-h): not said, no bank line instead.
+    if (ask.kind == Kind::Chatter && why.empty() && !r.say.empty() &&
+        (CoaMindAltChatter::PlayerFights(player->IsInCombat(), uint32(player->getAttackers().size())) ||
+         bot->IsInCombat()))
+    {
+        LOG_INFO("playerbots.coa", "CoaMind: chatter in {}'s group skipped: the player fights ({} not said)",
+                 player->GetName(), bot->GetName());
+        return;
+    }
     bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
     if (!said)
     {
@@ -2188,7 +2197,8 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             continue;
         // A fight (3.4.2-f): the player, or a third of the group, fighting; a speaker fighting does not speak (one
         // member fighting far away no longer silences a whole raid). The same rule in a party and a raid.
-        bool const playerFighting = player->IsInCombat();
+        bool const playerFighting =
+            CoaMindAltChatter::PlayerFights(player->IsInCombat(), uint32(player->getAttackers().size()));
         std::string fighter = playerFighting ? player->GetName() : std::string();
         uint32 fighters = playerFighting ? 1 : 0, members = 1;
         std::vector<Player*> speakers;  // the free ones: out of a fight
