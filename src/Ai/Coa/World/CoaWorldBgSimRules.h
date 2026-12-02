@@ -77,6 +77,65 @@ inline bool HonorOfferAllowed(HonorOfferFacts const& f)
     return f.vendorOfSide && !f.honorRankAsked && f.canUse && f.reputationOk && !f.owned && f.hasSlot && f.canEquip;
 }
 
+// Why an offer is refused, for the shop's diagnostic line: the first fact that fails, in HonorOfferRefusalName's
+// order, or HONOR_OFFER_OK when HonorOfferAllowed.
+enum HonorOfferRefusal
+{
+    HONOR_OFFER_SIDE,
+    HONOR_OFFER_RANK,
+    HONOR_OFFER_USE,
+    HONOR_OFFER_REPUTATION,
+    HONOR_OFFER_OWNED,
+    HONOR_OFFER_SLOT,
+    HONOR_OFFER_EQUIP,
+    HONOR_OFFER_OK,
+    HONOR_OFFER_REFUSALS = HONOR_OFFER_OK
+};
+inline HonorOfferRefusal HonorOfferRefused(HonorOfferFacts const& f)
+{
+    if (!f.vendorOfSide)
+        return HONOR_OFFER_SIDE;
+    if (f.honorRankAsked)
+        return HONOR_OFFER_RANK;
+    if (!f.canUse)
+        return HONOR_OFFER_USE;
+    if (!f.reputationOk)
+        return HONOR_OFFER_REPUTATION;
+    if (f.owned)
+        return HONOR_OFFER_OWNED;
+    if (!f.hasSlot)
+        return HONOR_OFFER_SLOT;
+    if (!f.canEquip)
+        return HONOR_OFFER_EQUIP;
+    return HONOR_OFFER_OK;
+}
+inline char const* HonorOfferRefusalName(HonorOfferRefusal r)
+{
+    static char const* const names[] = { "side", "rank", "use", "rep", "owned", "slot", "equip", "ok" };
+    return names[r];
+}
+
+// The diagnostic line of a bot that bought nothing is rate-limited: at most perMinute lines in a minute.
+// True when this one may be written (and counted).
+inline bool DiagLineAllowed(int64_t now, int64_t& minuteStart, uint32_t& written, uint32_t perMinute)
+{
+    if (now >= minuteStart + 60)
+    {
+        minuteStart = now;
+        written = 0;
+    }
+    if (written >= perMinute)
+        return false;
+    ++written;
+    return true;
+}
+
+// A bot that left a real battleground shops once it is free again, within windowSeconds of leaving.
+inline bool AfterBattlegroundStillDue(int64_t leftAt, int64_t now, int64_t windowSeconds)
+{
+    return now < leftAt + windowSeconds;
+}
+
 // A bot shops (and wears at once) only when nothing is going on: in the world, alive, out of combat, out of
 // battlegrounds and arenas, and no real-player master (a player's character or alt is never one of them).
 inline bool MayShopNow(bool inWorld, bool alive, bool inCombat, bool inBattlegroundOrArena, bool hasMaster)
