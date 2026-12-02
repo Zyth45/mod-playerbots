@@ -4161,6 +4161,29 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
             }
         }
         NoteLineTo(bot, player);
+        // "qui tank ?": the code says who holds the role in the whole group (RoleAnswer, 3.4.2), the model and the
+        // bank aside (the bank had no such line: "je vois pas ce que tu veux dire").
+        if (role != ROLE_NONE && roleBots.empty())
+        {
+            std::vector<std::string> others;
+            bool askerHas = false;
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* m = ref->GetSource(); m && m->IsInWorld() && m != bot)
+                {
+                    uint8 const r = PlayerbotAI::IsTank(m) ? ROLE_TANK : PlayerbotAI::IsHeal(m) ? ROLE_HEAL : ROLE_DPS;
+                    if (r != role)
+                        continue;
+                    if (m == player)
+                        askerHas = true;
+                    else
+                        others.push_back(m->GetName());
+                }
+            uint8 const self = PlayerbotAI::IsTank(bot) ? ROLE_TANK : PlayerbotAI::IsHeal(bot) ? ROLE_HEAL : ROLE_DPS;
+            std::string const text =
+                RoleAnswer(role, self == role, others, askerHas, LocaleOfLine(normalized) == LOCALE_frFR);
+            if (!text.empty() && MindSay(bot, player, text, 0, MindChannel::Party))
+                return true;
+        }
         if (AskMind(mind, player, bot, msg, intent, MindChannel::Party))
         {
             // The model answers the order in party chat: no "Following"/"Staying" whisper on top (CoaAckHush).

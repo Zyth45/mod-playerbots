@@ -12,6 +12,15 @@ int main()
     // A playerbots command stays a command.
     std::set<std::string> const commands = {"follow", "stay", "attack", "q", "summon"};
     assert(IsCommand("follow", commands) && IsCommand("  stay here please", commands) && IsCommand("q 123", commands));
+    // 3.4.2: "qui tank ?" answered by the code (fictional names).
+    assert(RoleAnswer(ROLE_TANK, true, {}, false, true) == "c'est moi qui tank");
+    assert(RoleAnswer(ROLE_TANK, true, {"Kael"}, false, false) == "me, with Kael");
+    assert(RoleAnswer(ROLE_TANK, false, {"Kael", "Alex"}, false, true) == "les tanks : Kael et Alex");
+    assert(RoleAnswer(ROLE_HEAL, false, {"Mira"}, false, false) == "healer: Mira");
+    assert(RoleAnswer(ROLE_HEAL, false, {"A", "B", "C", "D", "E"}, false, false) == "healers: A, B, C, D and more");
+    assert(RoleAnswer(ROLE_TANK, false, {}, true, true) == "c'est toi le tank !");
+    assert(RoleAnswer(ROLE_HEAL, false, {}, false, false) == "no healer in the group");
+    assert(RoleAnswer(ROLE_DPS, true, {}, false, false).empty());
     assert(!IsCommand("how are you?", commands) && !IsCommand("", commands) && !IsCommand("following you!", commands));
 
     // A whisper to a bot of the player's own group: talk only when it can be no command.
