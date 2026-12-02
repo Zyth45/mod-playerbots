@@ -744,7 +744,11 @@ void Play(Due isDue)
         {
             std::lock_guard<std::mutex> guard(liveLock);
             if (!MindAnswersLocked(p.bot, p.subject, p.answers))
+            {
+                LOG_INFO("playerbots.coa", "CoaMind: bot {} -> player {}: an answer to an older line, not said",
+                         p.bot.GetCounter(), p.subject.GetCounter());
                 continue;
+            }
         }
         Player* bot = ObjectAccessor::FindPlayer(p.bot);
         if (!bot || !bot->GetSession() || (p.channel == CH_NEAR && (!bot->IsInWorld() || !bot->IsAlive())))
@@ -3417,8 +3421,14 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
     uint8 const own = LocaleOfLine(normalized);
     if (lineLocale)
         *lineLocale = own;
-    return LineIntentOf(normalized, current.IntentsOf(own), current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR),
-                        msg.find('?') != std::string::npos);
+    std::string const intent = LineIntentOf(normalized, current.IntentsOf(own),
+                                            current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR),
+                                            msg.find('?') != std::string::npos);
+    // A Spanish line: the bank has no Spanish keywords, so a hello, a how are you... read by the code (3.4.2-e).
+    if (intent == "fallback" && CoaMind::LineLanguage(normalized) == 2)
+        if (std::string const es = CoaMind::SpanishIntent(normalized); !es.empty())
+            return es;
+    return intent;
 }
 
 bool OnWhisper(Player* from, Player* to, std::string const& msg)
@@ -3838,7 +3848,11 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
     if (!OnWorldThread() || !Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
         return false;
     if (ch == MindChannel::Party && (!bot->GetGroup() || bot->GetGroup() != to->GetGroup()))
+    {
+        LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: not said, not in the player's group", bot->GetName(),
+                 to->GetName());
         return false;
+    }
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     Rule typing;
     typing.delayMinMs = 1500;
@@ -3848,9 +3862,17 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
         // An answer to a line older than one the bank took meanwhile: not said, and taken (no bank answer for it).
         uint64 const answers = MindAnswersLocked(bot->GetGUID(), to->GetGUID(), 0);
         if (!answers)
+        {
+            LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: an answer to an older line, not said", bot->GetName(),
+                     to->GetName());
             return true;
+        }
         if (liveQueue.size() + 2 > QUEUE_MAX)
+        {
+            LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: not said, the chat queue is full ({})", bot->GetName(),
+                     to->GetName(), liveQueue.size());
             return false;
+        }
         Pending p;
         p.bot = bot->GetGUID();
         p.subject = to->GetGUID();
@@ -3902,7 +3924,11 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
                 sayBy && p.dueMs > sayBy)
             {
                 if (nowMs + 1000 > sayBy)
+                {
+                    LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: not said, a follower's answer past its burst",
+                             bot->GetName(), to->GetName());
                     return false;
+                }
                 p.dueMs = sayBy;
             }
             mindCrowd.Said(to->GetGUID().GetRawValue(), bot->GetGUID().GetRawValue(), bot->GetName(), text, p.dueMs,
@@ -4047,6 +4073,23 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
 {
     if (!bot || !to || intent == "note")
         return false;
+    // A Spanish line: the bank has no Spanish lines, so the short Spanish one (CoaMind::SpanishFallback), for a line
+    // not understood only when it asks something (3.4.2-e, the Pilote's probe of 02/12: the followers of "¿qué tal?"
+    // and the bank's answers in /p said nothing).
+    if (CoaMind::LineLanguage(normalized) == 2 &&
+        (intent != "fallback" || normalized.find("\xc2\xbf") != std::string::npos))  // "¿": normalized has no "?"
+    {
+        if (ch == MindChannel::Party && groupChat)
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            mindGroupChatOf[OrderKey(bot, to)] = groupChat;
+        }
+        uint64 const previous = MindTakes(bot, to);
+        if (MindSay(bot, to, CoaMind::SpanishFallback(intent, uint32(rng.between(0, 999))), 0, ch))
+            return true;
+        MindRefused(bot, to, previous);
+        return false;
+    }
     ReactOptions opt;
     opt.force = true;
     opt.sayParty = ch == MindChannel::Party;
@@ -4184,7 +4227,14 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
     // form only: the bank's "group" keywords ("groupe", "donjon", "party") also catch "mon groupe de raid est nul".
     bool const sayGroup = !group && intent == "group" && AsksGroup(normalized);
     if (!sayGroup && !CoaMind::MindIntent(intent))
+    {
+        // A group line the model does not take (a command, trade, group...): said in the log (3.4.2-e, the Pilote's
+        // probe of 02/12: "ça va ?" in a raid, no answer and no trace).
+        if (group)
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: intent {}, not a talk line (the bank's own replies)",
+                     player->GetName(), intent);
         return false;
+    }
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     uint64 const playerKey = player->GetGUID().GetRawValue();
 
@@ -4195,7 +4245,10 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         static std::set<std::string> const commands = ChatTriggerContext().supports();
         // A report command in a sentence ("dps meter ?") is talk (ReportTalk, 3.5): the random bots no longer take it.
         if (IsCommand(lowered, commands) && !ReportTalk(lowered, commands))
+        {
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: a bot command, no talk", player->GetName());
             return false;
+        }
         auto const chat = CoaMindCrowd::ChatOf(chatType);
         uint8 const playerSub = group->GetMemberGroup(player->GetGUID());
         std::vector<Member> members;
@@ -4301,6 +4354,9 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         // and the memory ("call me Alex" lost in a group, 29/11).
         if (!paced)
         {
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: too soon after the last one (PartyPaceSeconds {}), "
+                     "only heard by {}", player->GetName(), sPlayerbotAIConfig.coaMindPartyPaceSeconds,
+                     bot ? bot->GetName() : std::string("nobody"));
             if (bot)
                 mind(player, bot, msg, "note", MindChannel::Party);
             return false;
@@ -4560,6 +4616,48 @@ void HearGuildLine(Player* player, std::string const& msg)
                     MindChannel::Guild))
             return;
         MindRefused(bot, player, previous);
+    }
+    // "who is the guild master?" (LeaderAnswer) and a line to a member who is not online (AwayAnswer): the code
+    // answers, one bot, the model aside (3.4.2-e, the Pilote's probe of 02/12).
+    if (Guild* const guild = sGuildMgr->GetGuildById(guildId))
+    {
+        std::string text;
+        if (AsksLeader(normalized))
+        {
+            Guild::Member const* const leader = guild->GetMember(guild->GetLeaderGUID());
+            text = LeaderAnswer(leader ? leader->GetName() : std::string(), guild->GetLeaderGUID() == player->GetGUID(),
+                                guild->GetLeaderGUID() == bot->GetGUID(), TalkLang(bot, player, normalized));
+        }
+        else if (!named)
+        {
+            std::string word;
+            for (size_t i = 0; i <= lowered.size() && text.empty(); ++i)
+            {
+                char const c = i < lowered.size() ? lowered[i] : ' ';
+                if (c >= 'a' && c <= 'z')
+                {
+                    word += c;
+                    continue;
+                }
+                if (word.size() >= 3)
+                {
+                    std::string name = word;
+                    name[0] = char(name[0] - 'a' + 'A');
+                    if (Guild::Member* const m = guild->GetMember(name);
+                        m && m->GetGUID() != player->GetGUID() && !m->FindPlayer())
+                        text = AwayAnswer(name, TalkLang(bot, player, normalized));
+                }
+                word.clear();
+            }
+        }
+        if (!text.empty())
+        {
+            NoteLineTo(bot, player);
+            uint64 const previous = MindTakes(bot, player);
+            if (MindSay(bot, player, text, 0, MindChannel::Guild))
+                return;
+            MindRefused(bot, player, previous);
+        }
     }
     if (CoaMindCrowd::GuildReplies(named || target == holder, uint32(freeBots.size()), uint32(rng.between(0, 99))) > 1)
     {
@@ -4821,7 +4919,12 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
     {
         std::lock_guard<std::mutex> guard(liveLock);
         if (!MindAnswersLocked(bot->GetGUID(), to->GetGUID(), 0))
-            return true;  // the player said more meanwhile, the bank took it: no answer to the old line
+        {
+            // The player said more meanwhile, the bank took it: no answer to the old line.
+            LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: the bank's answer to an older line, not said",
+                     bot->GetName(), to->GetName());
+            return true;
+        }
         // A raid or battleground line: the bank's answer goes back in the player's chat, as the model's would (3.5:
         // it went to the bot's own subgroup, unseen by a player of another one: a burst with no answer at all).
         if (ch == MindChannel::Party)

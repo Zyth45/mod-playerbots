@@ -187,6 +187,7 @@ void AvoidChatterStarts(uint32 player, Sheet& sheet)
         if (std::find(sheet.avoidStarts.begin(), sheet.avoidStarts.end(), w) == sheet.avoidStarts.end())
             sheet.avoidStarts.push_back(w);
 }
+std::unordered_set<uint32> chatterRefused;  // bots whose spontaneous line a filter refused, under stateLock (3.4.2-e)
 std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
 std::unordered_map<uint32, uint64> playerLanguageMs;  // when it was heard (RecentHome, 3.4.2-b), under stateLock
 // The languages the players asked for (LanguageOrder, 3.4.2): whispered to a bot, for that bot (by pair); in a group,
@@ -198,20 +199,28 @@ std::unordered_map<uint32, int> botLangs;  // player 0 rows: a bot's own languag
 // restart keeps the orders without it (they hold, as before).
 std::unordered_map<uint64, int> pairHomes;
 std::unordered_map<uint32, int> playerHomes;
+std::unordered_map<uint64, uint64> pairOrderMs;  // when each order was given (HomeOfOrder, 3.4.2-e)
+std::unordered_map<uint32, uint64> playerOrderMs;
 uint32 languageOrders = 0;  // mind.json's "languageOrders"
 
-// The `home` of the order OrderedLocked reads (a pair's, else the player's), else -1. Under stateLock.
+uint64 NowMs();  // below
+
+// The `home` of the order OrderedLocked reads (a pair's, else the player's), else -1 (and -1 while the order is
+// fresh: HomeOfOrder). Under stateLock.
 int OrderHomeLocked(uint64 pair, uint32 player)
 {
     if (pairOrders.count(pair))
     {
         auto h = pairHomes.find(pair);
-        return h != pairHomes.end() ? h->second : -1;
+        auto ms = pairOrderMs.find(pair);
+        return HomeOfOrder(h != pairHomes.end() ? h->second : -1, ms != pairOrderMs.end() ? ms->second : 0, NowMs());
     }
     if (playerOrders.count(player))
     {
         auto h = playerHomes.find(player);
-        return h != playerHomes.end() ? h->second : -1;
+        auto ms = playerOrderMs.find(player);
+        return HomeOfOrder(h != playerHomes.end() ? h->second : -1, ms != playerOrderMs.end() ? ms->second : 0,
+                           NowMs());
     }
     return -1;
 }
@@ -1221,10 +1230,11 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             if (ownAlt)
                 botLangs[botKey] = order;  // the alt's own language: the dashboard shows it (its flag)
             else if (whisper)
-                pairOrders[PairOf(botKey, playerKey)] = order, pairHomes[PairOf(botKey, playerKey)] = home;
+                pairOrders[PairOf(botKey, playerKey)] = order, pairHomes[PairOf(botKey, playerKey)] = home,
+                pairOrderMs[PairOf(botKey, playerKey)] = NowMs();
             else
             {
-                playerOrders[playerKey] = order, playerHomes[playerKey] = home;
+                playerOrders[playerKey] = order, playerHomes[playerKey] = home, playerOrderMs[playerKey] = NowMs();
                 for (auto it = pairOrders.begin(); it != pairOrders.end();)  // the newer order for all bots wins
                     it = uint32(it->first & 0xFFFFFFFF) == playerKey ? pairOrders.erase(it) : std::next(it);
             }
@@ -1520,8 +1530,17 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
+        std::string const came = r.say;
         r.say = Tidy(Untic(Unlaugh(Rarer(r.say, prev), uint32(NowMs() / 5 + r.say.size())),
                            uint32(NowMs() / 7 + r.say.size())));
+        // A line the cleaning broke ("tout à, on fait..."): as it came; a line that came broken: refused (3.4.2-e).
+        if (Broken(came))
+        {
+            if (why.empty())
+                why = "filter", r.reason = "cassee";
+        }
+        else if (Broken(r.say))
+            r.say = came;
         // The question back to the player once in three answers of the bot at most; no "what's the plan?" the
         // player's line did not ask for (3.4.2-b).
         if (!r.say.empty())
@@ -1543,7 +1562,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         // An answer surely in another language than the talk's (3.4.2, the probe of 02/12: "yo Sondeur, what's the
         // plan tonite?" to "salut tout le monde", a small model drifting): refused, the bank answers in the right one.
         if (why.empty() && t != talks.end() && t->second.lang >= 0)
-            if (int const got = LineLanguage(r.say); got >= 0 && got != t->second.lang)
+            if (SurelyOtherLanguage(r.say, t->second.lang))
                 why = "filter", r.reason = "langue";
         bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
         bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers + (t->second.history.size() > 1 ? 1 : 0),
@@ -1571,6 +1590,24 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (why.empty() && Repeats(r.say, said))
             why = "filter", r.reason = "repete";
     }
+    // Words put in the mouth of a person the sheet names (the guild master, the group's leader): refused, the bank
+    // answers (3.4.2-e, the Pilote's probe of 02/12: "Aldric said we needed the extra gold", made up).
+    if (why.empty())
+    {
+        std::vector<std::string> names;
+        auto other = [&](ObjectGuid guid, std::string const& name) {
+            if (!name.empty() && guid != bot->GetGUID() && guid != player->GetGUID())
+                names.push_back(name);
+        };
+        if (Guild* guild = bot->GetGuildId() ? sGuildMgr->GetGuildById(bot->GetGuildId()) : nullptr)
+            if (Guild::Member const* master = guild->GetMember(guild->GetLeaderGUID()))
+                other(guild->GetLeaderGUID(), master->GetName());
+        if (Group* group = bot->GetGroup())
+            if (Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID()))
+                other(leader->GetGUID(), leader->GetName());
+        if (QuotesSomeone(r.say, names))
+            why = "filter", r.reason = "parole";
+    }
     // Another bot already said it to the player, word for word (3.4.2, a raid burst): refused (outside stateLock:
     // CrowdCopies takes CoaLive's lock).
     if (why.empty() && (ask.ch == CoaLive::MindChannel::Party || ask.ch == CoaLive::MindChannel::Guild) &&
@@ -1590,7 +1627,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     // bank instead (3.5, the probe of 01/12: a second answer long after, "salut Feri").
     if (ask.follower && !CoaLive::CrowdFollower(bot, player))
     {
-        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: a follower's answer too late, not said", bot->GetName(),
+        LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: a follower's answer too late, not said", bot->GetName(),
                   player->GetName());
         return;
     }
@@ -1622,6 +1659,15 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         }
         LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: the bank answers ({} {})", bot->GetName(), player->GetName(),
                   why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+        // A spontaneous line refused by a filter (a copy, the language): its group tries again soon (AltChatterTick,
+        // 3.4.2-e) rather than after a whole new wait.
+        if (ask.kind == Kind::Chatter && why == "filter")
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (chatterRefused.size() > 1000)
+                chatterRefused.clear();
+            chatterRefused.insert(uint32(ask.pair >> 32));
+        }
         if (ask.kind == Kind::Greet || ask.kind == Kind::Chatter)
             return;  // a greeting (or an alt's own line) that failed: the bot just walks by (the pace is already counted)
         if (!again.empty())
@@ -1649,7 +1695,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             std::string const es = SpanishFallback(ask.intent, uint32(NowMs() / 3));
             if (es.empty() || !CoaLive::MindSay(bot, player, es, 0, ask.ch))
                 LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no Spanish answer ({} {})", bot->GetName(),
-                         player->GetName(), why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+                         player->GetName(), why.empty() ? "the say refused it" : why,
+                         why == "filter" ? r.reason : d.error);
             return;
         }
         if (!CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch, bankLocale))
@@ -1959,6 +2006,10 @@ struct ChatterGroup
     uint64 nextMs = 0;
     uint32 lastAlt = 0;
     uint8 lastTopic = 0;  // a raid's last CoaMindRaidChatter::Topic
+    uint32 asked = 0;     // the bot asked last (its line refused: chatterRefused)
+    uint32 retries = 0;   // tries again after a refusal, CoaMindAltChatter::RETRIES_MAX at most (3.4.2-e)
+    bool retry = false;   // the turn due is such a try
+    std::string skipped;  // the reason the due turn was last skipped, logged once (3.4.2-e)
 };
 // A raid's last rare loot (CoaMindRaidChatter's LOOT), by the group's guid counter, under stateLock.
 struct RaidLoot
@@ -1968,18 +2019,28 @@ struct RaidLoot
 };
 std::unordered_map<uint32, RaidLoot> raidLoot;
 std::unordered_map<uint32, ChatterGroup> chatterGroups;  // world thread, by the group's guid counter
+std::unordered_map<uint32, CoaMindAltChatter::GroupLang> groupLangs;  // by player, under stateLock (3.4.2-e)
 uint64 chatterScanMs = 0;
 constexpr uint64 CHATTER_SCAN_MS = 5000;
 
 // A real player's say, party, raid or guild line: AltChatter keeps quiet a minute, and its language (a sure one) is
 // the player's last (the test of 01/12: an English line from an alt to a French player on an English client).
-void Spoke(Player* player, uint32 lang, std::string const& msg)
+// `groupLine`: said in the player's group, or whispered to one of its members: the group's language (GroupLang).
+void Spoke(Player* player, uint32 lang, std::string const& msg, bool groupLine = false)
 {
     if (!player || lang == LANG_ADDON || !IsRealPlayer(player))
         return;
     // A language order ("/raid speak english") is not the player's own language: OrderHome reads the one before it.
     int const said = LanguageOrder(Lowered(msg)) >= 0 ? -1 : LineLanguage(msg);
+    Group* const group = groupLine ? player->GetGroup() : nullptr;
     std::lock_guard<std::mutex> guard(stateLock);
+    if (group)
+    {
+        if (groupLangs.size() > 5000)
+            groupLangs.clear();
+        CoaMindAltChatter::NoteGroupLine(groupLangs[player->GetGUID().GetCounter()], group->GetGUID().GetRawValue(),
+                                         said);
+    }
     spokeMs[player->GetGUID().GetCounter()] = NowMs();
     if (said >= 0)
         playerLanguage[player->GetGUID().GetCounter()] = said,
@@ -1988,20 +2049,25 @@ void Spoke(Player* player, uint32 lang, std::string const& msg)
 
 // The speaker's line: its sheet (RP side for an alt, zone, level, what the group does), the model, then party chat
 // (a raid: /raid, SetMindGroupChat) through OnChat and MindSay (the same filters as an answer). A refused or failed
-// line: nothing. Its language: an order, the talk with this bot, the player's last sure line, else the default
-// (AnswerFrench, as an answer). `ask` empty: AltChatter's party line.
+// line: nothing. Its language (the user's rule, 02/12): an order, else the group's (the last sure language its human
+// leader, else `player`, wrote since in this group: GroupLang), else the server's (BotTextLocale). A language spoken
+// before the group, or to bots out of it, no longer counts. `ask` empty: AltChatter's party line.
 void ChatterSay(Conf const& c, Player* speaker, Player* player, std::string const& raidTopicKey,
                 CoaMindRaidChatter::Topic topic, CoaMindRaidChatter::Facts const& facts)
 {
     uint64 const pairKey = PairOf(speaker->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    Group* const group = player->GetGroup();
+    Player* const leader = group ? ObjectAccessor::FindPlayer(group->GetLeaderGUID()) : nullptr;
+    Player* const voice = leader && IsRealPlayer(leader) ? leader : player;
     int lang;
     {
         std::lock_guard<std::mutex> guard(stateLock);
-        auto t = talks.find(pairKey);
-        int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
-        auto p = playerLanguage.find(player->GetGUID().GetCounter());
         int const ordered = OrderedLocked(pairKey, player->GetGUID().GetCounter());
-        lang = ChooseLanguage(ordered, -1, talkLang, p != playerLanguage.end() ? p->second : -1, DefaultLang(player));
+        auto g = groupLangs.find(voice->GetGUID().GetCounter());
+        int const groupLang = g == groupLangs.end() || !group
+                                  ? -1
+                                  : CoaMindAltChatter::LangOfGroup(g->second, group->GetGUID().GetRawValue());
+        lang = CoaMindAltChatter::ChatterLanguage(ordered, groupLang, DefaultLang(player));
     }
     bool const fr = lang == LANG_FR;
     Sheet sheet = SheetOf(speaker, player, fr);
@@ -2117,25 +2183,40 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             continue;
         if (!raid && !alts)
             continue;
-        bool combat = player->IsInCombat();
-        std::vector<Player*> speakers;
+        // A fight (3.4.2-f): the player, or a third of the group, fighting; a speaker fighting does not speak (one
+        // member fighting far away no longer silences a whole raid). The same rule in a party and a raid.
+        bool const playerFighting = player->IsInCombat();
+        std::string fighter = playerFighting ? player->GetName() : std::string();
+        uint32 fighters = playerFighting ? 1 : 0, members = 1;
+        std::vector<Player*> speakers;  // the free ones: out of a fight
+        bool anySpeaker = false;
         for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
         {
             Player* const m = r->GetSource();
             if (!m || m == player || !m->IsInWorld())
                 continue;
-            combat = combat || m->IsInCombat();
+            ++members;
+            if (m->IsInCombat())
+            {
+                ++fighters;
+                if (fighter.empty())
+                    fighter = m->GetName();
+            }
             PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
             if (!ai || !m->IsAlive() || m->GetMapId() != player->GetMapId())
                 continue;
             bool const random = sRandomPlayerbotMgr.IsRandomBot(m);
-            if (!random && ai->GetMaster() == player && (raid ? alts && c.altChatterRaid : alts))
-                speakers.push_back(m);
-            else if (random && raid && c.raidChatter)
+            bool const may = (!random && ai->GetMaster() == player && (raid ? alts && c.altChatterRaid : alts)) ||
+                             (random && raid && c.raidChatter);
+            if (!may)
+                continue;
+            anySpeaker = true;
+            if (!m->IsInCombat())
                 speakers.push_back(m);
         }
-        if (speakers.empty())
+        if (!anySpeaker)
             continue;
+        bool const combat = CoaMindAltChatter::GroupFighting(playerFighting, fighters, members) || speakers.empty();
         uint32 const gid = group->GetGUID().GetCounter();
         if (!seen.insert(gid).second)
             continue;  // two players with alts in one party: the first one met
@@ -2149,6 +2230,28 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         {
             cg.nextMs = draw();
             continue;
+        }
+        // The last line asked was refused by a filter: tried again RETRY_MS on, twice at most (3.4.2-e).
+        if (cg.asked)
+        {
+            bool refused = false;
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                refused = chatterRefused.erase(cg.asked) != 0;
+            }
+            if (refused)
+            {
+                cg.asked = 0;
+                if (CoaMindAltChatter::RetryAfterRefusal(cg.retries))
+                {
+                    ++cg.retries;
+                    cg.retry = true;
+                    cg.nextMs = std::min(cg.nextMs, nowMs + CoaMindAltChatter::RETRY_MS);
+                    LOG_INFO("playerbots.coa", "CoaMind: chatter in {}'s group refused, tried again in {} s ({}/{})",
+                             player->GetName(), CoaMindAltChatter::RETRY_MS / 1000, cg.retries,
+                             CoaMindAltChatter::RETRIES_MAX);
+                }
+            }
         }
         if (nowMs < cg.nextMs)
             continue;
@@ -2167,10 +2270,22 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                 std::lock_guard<std::mutex> guard(stateLock);
                 ++chatterSkipped;
             }
-            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s group (fight, player talking, or model busy)",
-                      player->GetName());
+            // In the log once per reason (3.4.2-e): not again every 30 s while the reason holds.
+            std::string const why = CoaMindAltChatter::SkipWhy(combat, fighter, since, MindReady(),
+                                                               uint32(queue->Waiting()),
+                                                               raid ? CoaMindAltChatter::RAID_QUIET_MS
+                                                                    : CoaMindAltChatter::QUIET_MS);
+            if (why != cg.skipped)
+                LOG_INFO("playerbots.coa", "CoaMind: chatter in {}'s {} skipped: {}", player->GetName(),
+                         raid ? "raid" : "group", why);
+            cg.skipped = why;
             continue;
         }
+        cg.skipped.clear();
+        // A turn drawn in full (not a try after a refusal): the tries count again from 0.
+        if (!cg.retry)
+            cg.retries = 0;
+        cg.retry = false;
         cg.nextMs = draw();
         CoaMindRaidChatter::Facts facts;
         CoaMindRaidChatter::Topic topic = CoaMindRaidChatter::NONE;
@@ -2191,6 +2306,7 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             if (a->GetGUID().GetCounter() == pick)
             {
                 cg.lastAlt = pick;
+                cg.asked = pick;
                 {
                     std::lock_guard<std::mutex> guard(stateLock);
                     ++chatterAsked;
@@ -2419,7 +2535,8 @@ class CoaMindPlayerScript : public PlayerScript
 public:
     CoaMindPlayerScript()
         : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT,
-                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT, PLAYERHOOK_ON_LOOT_ITEM})
+                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT, PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT,
+                                               PLAYERHOOK_ON_LOOT_ITEM})
     {
     }
     // A rare item or better looted in a raid: the raid's lines may speak of it (CoaMindRaidChatter, LOOT).
@@ -2442,7 +2559,22 @@ public:
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Group* /*group*/) override
     {
-        Spoke(player, lang, msg);
+        Spoke(player, lang, msg, true);
+        return true;
+    }
+    // A whisper to a member of the player's group: the group's language too (3.4.2-e); else nothing here.
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Player* receiver) override
+    {
+        if (player && receiver && player->GetGroup() && receiver->GetGroup() == player->GetGroup())
+        {
+            int const said = LanguageOrder(Lowered(msg)) >= 0 || lang == LANG_ADDON ? -1 : LineLanguage(msg);
+            if (IsRealPlayer(player))
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                CoaMindAltChatter::NoteGroupLine(groupLangs[player->GetGUID().GetCounter()],
+                                                 player->GetGroup()->GetGUID().GetRawValue(), said);
+            }
+        }
         return true;
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Guild* /*guild*/) override
@@ -2455,8 +2587,15 @@ public:
 class CoaMindGroupScript : public GroupScript
 {
 public:
-    CoaMindGroupScript() : GroupScript("CoaMindGroupScript", {GROUPHOOK_ON_ADD_MEMBER}) {}
+    CoaMindGroupScript() : GroupScript("CoaMindGroupScript", {GROUPHOOK_ON_ADD_MEMBER, GROUPHOOK_ON_REMOVE_MEMBER}) {}
     void OnAddMember(Group* group, ObjectGuid guid) override { AltJoined(group, guid); }
+    // A player who leaves the group: its language goes (rejoined, the server's again; 3.4.2-e).
+    void OnRemoveMember(Group* /*group*/, ObjectGuid guid, RemoveMethod /*method*/, ObjectGuid /*kicker*/,
+                        char const* /*reason*/) override
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        groupLangs.erase(guid.GetCounter());
+    }
 };
 }  // namespace
 

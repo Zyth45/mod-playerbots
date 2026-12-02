@@ -444,7 +444,16 @@ public:
     bool Copies(uint64_t player, uint64_t bot, std::string const& say, uint64_t nowMs) const
     {
         if (!IsFollower(player, bot))
+        {
+            // The first bot: never word for word, or near, another bot's recent answer (3.4.2-e, the Pilote's probe
+            // of 02/12: "ça roule, et toi ?" by two bots of a raid); the same start alone stays a follower's rule.
+            auto it = heard_.find(player);
+            if (it != heard_.end())
+                for (Heard_ const& h : it->second)
+                    if (h.bot != bot && nowMs < h.atMs + HEARD_MS && (Copy(say, h.text) || Near(say, h.text)))
+                        return true;
             return false;
+        }
         // Near the same as an answer of this burst, or to a bot of it rather than the player (3.5).
         if (auto b = bursts_.find(player); b != bursts_.end())
         {

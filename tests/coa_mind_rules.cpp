@@ -460,8 +460,28 @@ int main()
                   DropPlanTail("ok. quel est le plan ?", "salut") == "ok.",
               "plan tail", DropPlanTail("not bad, i could eat. what's the plan?", "anyone hungry?"));
         Check(SpanishFallback("hello", 0) == "\xc2\xa1hola!" && SpanishFallback("thanks", 4) == "nada, para eso estamos" &&
-                  SpanishFallback("fallback", 1).empty() && SpanishFallback("where", 0).empty(),
+                  SpanishFallback("fallback", 1) == "buena pregunta" && SpanishFallback("where", 0) == "uf, ni idea",
               "spanish fallback", SpanishFallback("hello", 0));
+        // D1/D3 (3.4.2-e): a Spanish hello read by the code; a short Spanish answer is not "surely" French.
+        Check(SpanishIntent(" hola a todos ") == "hello" && SpanishIntent(" \xc2\xbfqu\xc3\xa9 tal ") == "howru" &&
+                  SpanishIntent(" muchas gracias ") == "thanks" && SpanishIntent(" nos vemos ") == "bye" &&
+                  SpanishIntent(" d\xc3\xb3nde est\xc3\xa1s ").empty() &&
+                  !SurelyOtherLanguage("De Darnassus. Un lugar tranquilo.", LANG_ES) &&
+                  SurelyOtherLanguage("yeah I am doing good, and you?", LANG_ES) &&
+                  SurelyOtherLanguage("ouais je suis l\xc3\xa0", LANG_EN),
+              "spanish intent", SpanishIntent(" hola a todos "));
+        // C1 (3.4.2-e): a word that never ends a clause before a comma: broken.
+        Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut sondeur tu, toujours pr\xc3\xaat ?") &&
+                  Broken("ready to, go") && !Broken("tout \xc3\xa0 fait, on fait quoi apr\xc3\xa8s ?") &&
+                  !Broken("salut \xc3\xa0 vous, \xc3\xa7" "a va ?") && !Broken("il y en a, t'inqui\xc3\xa8te") &&
+                  !Broken("vas-y, je te suis") && !Broken("hey, you?"),
+              "broken", "");
+        // A3 (3.4.2-e): Spanish "con" is "with"; French "con" and a Spanish line's real insult stay refused.
+        Check(!Insulting("S\xc3\xad, estoy con 'Las Ruinas Ardientes de Thaurissan'. \xc2\xbfT\xc3\xba?") &&
+                  Clean("{\"say\": \"S\xc3\xad, estoy con mi grupo, \xc2\xbfy t\xc3\xba?\"}").ok &&
+                  Insulting("t'es con ou quoi") && Insulting("pauvre con va") &&
+                  Insulting("hola, estoy con un idiot"),
+              "spanish con", "");
         {
             Sheet es;
             es.name = "Ay";
@@ -609,7 +629,14 @@ int main()
     {
         Check(GuildText("Les Veilleurs", "", -1, true) == "Guilde : Les Veilleurs." &&
                   GuildText("Border Watch", "Kael", 2, true) ==
-                      "Guilde : Border Watch. Son chef : Kael. Tu y es simple membre." &&
+                      "Guilde : Border Watch. Son chef : Kael. Tu y es simple membre. Ne pr\xc3\xaate jamais de paroles ni "
+                      "d'actes \xc3\xa0 une personne nomm\xc3\xa9" "e, ton chef compris." &&
+                  GuildText("Border Watch", "Mira", 0, false).find("mouth") == std::string::npos &&
+                  QuotesSomeone("Aldric said we needed the extra gold", {"Aldric"}) &&
+                  QuotesSomeone("ouais, Kael m'a dit qu'on partait", {"Kael"}) &&
+                  QuotesSomeone("Kael dijo que s\xc3\xad", {"Kael"}) &&
+                  !QuotesSomeone("Aldric is our guild master", {"Aldric"}) &&
+                  !QuotesSomeone("I said hi to Kael", {"Kael"}) && !QuotesSomeone("Kael said hi", {}) &&
                   GuildText("Border Watch", "Kael", 1, false).find("Its guild master: Kael. You are one of its officers.") !=
                       std::string::npos &&
                   GuildText("Border Watch", "Mira", 0, true).find("C'est toi le chef.") != std::string::npos,
@@ -632,6 +659,13 @@ int main()
     // The user's language rule (02/12): an order > the player's language > BotTextLocale (-1: English).
     {
         int const def = DefaultLanguage(-1, 2);  // a French client, BotTextLocale -1: English all the same
+        // A4 (3.4.2-e, the user's rule): an order of less than 5 min holds for every language; older, the third
+        // language is answered in it; a restart (no time): as before.
+        Check(ChooseLanguage(LANG_ES, LANG_EN, -1, -1, def, HomeOfOrder(LANG_FR, 1000, 1000 + 60000)) == LANG_ES &&
+                  ChooseLanguage(LANG_ES, LANG_EN, -1, -1, def, HomeOfOrder(LANG_FR, 1000, 1000 + ORDER_HOME_MS)) ==
+                      LANG_EN &&
+                  HomeOfOrder(LANG_FR, 0, 5000) == LANG_FR,
+              "fresh order", "");
         // Rule 1: nothing sure from the player: the server's language.
         Check(def == LANG_EN && ChooseLanguage(-1, -1, -1, -1, def) == LANG_EN &&
                   ChooseLanguage(-1, -1, -1, -1, DefaultLanguage(2, 0)) == LANG_FR,
@@ -780,6 +814,38 @@ int main()
                       !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
                       !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),
                   "chatter guards", "");
+            // 3.4.2-e: a refused line tried again twice at most; the reason of a skipped turn, for the log.
+            Check(RetryAfterRefusal(0) && RetryAfterRefusal(1) && !RetryAfterRefusal(2) && RETRIES_MAX == 2,
+                  "chatter refused retry", "");
+            // 3.4.2-f: the player or a third of the group fighting; one bot of 13 no longer.
+            Check(GroupFighting(true, 1, 13) && !GroupFighting(false, 1, 13) && !GroupFighting(false, 4, 13) &&
+                      GroupFighting(false, 5, 13) && GroupFighting(false, 2, 5) && !GroupFighting(false, 1, 5) &&
+                      !GroupFighting(false, 0, 0),
+                  "chatter group fighting", "");
+            // 3.4.2-e, the user's rule: the chatter speaks an order, else the group's language, else the server's.
+            {
+                GroupLang g;
+                NoteGroupLine(g, 0, LANG_ES);  // Spanish before any group: nothing
+                bool const before = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_EN;
+                NoteGroupLine(g, 7, -1);  // in the group, nothing sure said
+                bool const silent = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_EN;
+                NoteGroupLine(g, 7, LANG_ES);  // Spanish in the group
+                bool const spoke = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_ES;
+                NoteGroupLine(g, 7, -1);  // "ok": kept
+                bool const kept = LangOfGroup(g, 7) == LANG_ES;
+                bool const other = ChatterLanguage(-1, LangOfGroup(g, 8), LANG_EN) == LANG_EN;  // another group
+                g = GroupLang();  // left the group (OnRemoveMember), back in it
+                bool const rejoined = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_EN;
+                bool const ordered = ChatterLanguage(LANG_FR, LANG_ES, LANG_EN) == LANG_FR;
+                Check(before && silent && spoke && kept && other && rejoined && ordered, "chatter language", "");
+            }
+            Check(SkipWhy(true, "Alex", 90000, true, 0, RAID_QUIET_MS) == "fight (Alex)" &&
+                      SkipWhy(true, "", 90000, true, 0, RAID_QUIET_MS) == "fight (someone)" &&
+                      SkipWhy(false, "", 1000, true, 0, RAID_QUIET_MS) == "the player talked" &&
+                      SkipWhy(false, "", 90000, false, 0, RAID_QUIET_MS) == "model not ready" &&
+                      SkipWhy(false, "", 90000, true, 2, RAID_QUIET_MS) == "queue busy" &&
+                      SkipWhy(false, "", 90000, true, 0, RAID_QUIET_MS).empty(),
+                  "chatter skip why", SkipWhy(false, "", 1000, true, 0, RAID_QUIET_MS));
             // 3.4.2: a raid only with AltChatterRaid or RaidChatter, never a battleground; its own minutes, 1 to 3 by
             // default (the user of 02/12), and 25 s of quiet after the player's line (a party: a minute).
             Check(GroupAllowed(false, false, false) && !GroupAllowed(true, false, false) && GroupAllowed(true, false, true) &&

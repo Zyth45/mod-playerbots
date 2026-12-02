@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace CoaMindAltChatter
@@ -50,6 +51,60 @@ inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelR
                      uint64_t quietMs = QUIET_MS)
 {
     return !raid && !combat && sincePlayerMs >= quietMs && modelReady && waiting == 0;
+}
+
+// A line refused by a filter (a copy, the language): tried again RETRY_MS later, twice at most, rather than after a
+// whole new wait (3.4.2-e, the Pilote's probe of 02/12: one line in 6 minutes in a raid).
+constexpr uint32_t RETRIES_MAX = 2;
+inline bool RetryAfterRefusal(uint32_t retries) { return retries < RETRIES_MAX; }
+
+// A group fighting, for the chatter (3.4.2-f, the Pilote's rule): the player fights, or FIGHT_SHARE (a third) of the
+// members, the player counted, do; one bot fighting far off no longer silences a raid of 13.
+constexpr uint32_t FIGHT_SHARE_DIV = 3;
+inline bool GroupFighting(bool playerFighting, uint32_t fighters, uint32_t members)
+{
+    return playerFighting || (members && fighters * FIGHT_SHARE_DIV >= members);
+}
+
+// The language of a group's chatter (3.4.2-e, the user of 02/12: "par défaut langue du serveur mais [...] je parle
+// espagnol il parle espagnol avec moi jusqu'à ce que je leave le groupe"): the last sure language the player wrote
+// since they are in this group (its /p or /raid, a whisper to one of its members). Another group (left, a raid formed
+// again): forgotten. `group`: the group's guid, 0 none.
+struct GroupLang
+{
+    uint64_t group = 0;
+    int lang = -1;
+};
+inline void NoteGroupLine(GroupLang& g, uint64_t group, int said)
+{
+    if (!group)
+        return;
+    if (g.group != group)
+        g = {group, -1};
+    if (said >= 0)
+        g.lang = said;
+}
+inline int LangOfGroup(GroupLang const& g, uint64_t group) { return group && g.group == group ? g.lang : -1; }
+
+// The chatter's language: an order, else the group's (LangOfGroup), else the server's (BotTextLocale).
+inline int ChatterLanguage(int ordered, int groupLang, int serverLang)
+{
+    return ordered >= 0 ? ordered : groupLang >= 0 ? groupLang : serverLang;
+}
+
+// Why a due turn is skipped, for the log (MaySpeak false): "" when it may speak. `fighter`: a member in a fight.
+inline std::string SkipWhy(bool combat, std::string const& fighter, uint64_t sincePlayerMs, bool modelReady,
+                           uint32_t waiting, uint64_t quietMs)
+{
+    if (combat)
+        return "fight (" + (fighter.empty() ? std::string("someone") : fighter) + ")";
+    if (sincePlayerMs < quietMs)
+        return "the player talked";
+    if (!modelReady)
+        return "model not ready";
+    if (waiting)
+        return "queue busy";
+    return "";
 }
 
 // The groups AltChatter speaks in: a party; a raid only with AiPlayerbot.CoaMind.AltChatterRaid (3.4.2, off by
