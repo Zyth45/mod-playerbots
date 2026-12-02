@@ -199,20 +199,28 @@ std::unordered_map<uint32, int> botLangs;  // player 0 rows: a bot's own languag
 // restart keeps the orders without it (they hold, as before).
 std::unordered_map<uint64, int> pairHomes;
 std::unordered_map<uint32, int> playerHomes;
+std::unordered_map<uint64, uint64> pairOrderMs;  // when each order was given (HomeOfOrder, 3.4.2-e)
+std::unordered_map<uint32, uint64> playerOrderMs;
 uint32 languageOrders = 0;  // mind.json's "languageOrders"
 
-// The `home` of the order OrderedLocked reads (a pair's, else the player's), else -1. Under stateLock.
+uint64 NowMs();  // below
+
+// The `home` of the order OrderedLocked reads (a pair's, else the player's), else -1 (and -1 while the order is
+// fresh: HomeOfOrder). Under stateLock.
 int OrderHomeLocked(uint64 pair, uint32 player)
 {
     if (pairOrders.count(pair))
     {
         auto h = pairHomes.find(pair);
-        return h != pairHomes.end() ? h->second : -1;
+        auto ms = pairOrderMs.find(pair);
+        return HomeOfOrder(h != pairHomes.end() ? h->second : -1, ms != pairOrderMs.end() ? ms->second : 0, NowMs());
     }
     if (playerOrders.count(player))
     {
         auto h = playerHomes.find(player);
-        return h != playerHomes.end() ? h->second : -1;
+        auto ms = playerOrderMs.find(player);
+        return HomeOfOrder(h != playerHomes.end() ? h->second : -1, ms != playerOrderMs.end() ? ms->second : 0,
+                           NowMs());
     }
     return -1;
 }
@@ -1222,10 +1230,11 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             if (ownAlt)
                 botLangs[botKey] = order;  // the alt's own language: the dashboard shows it (its flag)
             else if (whisper)
-                pairOrders[PairOf(botKey, playerKey)] = order, pairHomes[PairOf(botKey, playerKey)] = home;
+                pairOrders[PairOf(botKey, playerKey)] = order, pairHomes[PairOf(botKey, playerKey)] = home,
+                pairOrderMs[PairOf(botKey, playerKey)] = NowMs();
             else
             {
-                playerOrders[playerKey] = order, playerHomes[playerKey] = home;
+                playerOrders[playerKey] = order, playerHomes[playerKey] = home, playerOrderMs[playerKey] = NowMs();
                 for (auto it = pairOrders.begin(); it != pairOrders.end();)  // the newer order for all bots wins
                     it = uint32(it->first & 0xFFFFFFFF) == playerKey ? pairOrders.erase(it) : std::next(it);
             }
@@ -1521,8 +1530,17 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
+        std::string const came = r.say;
         r.say = Tidy(Untic(Unlaugh(Rarer(r.say, prev), uint32(NowMs() / 5 + r.say.size())),
                            uint32(NowMs() / 7 + r.say.size())));
+        // A line the cleaning broke ("tout à, on fait..."): as it came; a line that came broken: refused (3.4.2-e).
+        if (Broken(came))
+        {
+            if (why.empty())
+                why = "filter", r.reason = "cassee";
+        }
+        else if (Broken(r.say))
+            r.say = came;
         // The question back to the player once in three answers of the bot at most; no "what's the plan?" the
         // player's line did not ask for (3.4.2-b).
         if (!r.say.empty())
@@ -1544,7 +1562,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         // An answer surely in another language than the talk's (3.4.2, the probe of 02/12: "yo Sondeur, what's the
         // plan tonite?" to "salut tout le monde", a small model drifting): refused, the bank answers in the right one.
         if (why.empty() && t != talks.end() && t->second.lang >= 0)
-            if (int const got = LineLanguage(r.say); got >= 0 && got != t->second.lang)
+            if (SurelyOtherLanguage(r.say, t->second.lang))
                 why = "filter", r.reason = "langue";
         bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
         bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers + (t->second.history.size() > 1 ? 1 : 0),
@@ -1571,6 +1589,24 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                     said.push_back(it->text);
         if (why.empty() && Repeats(r.say, said))
             why = "filter", r.reason = "repete";
+    }
+    // Words put in the mouth of a person the sheet names (the guild master, the group's leader): refused, the bank
+    // answers (3.4.2-e, the Pilote's probe of 02/12: "Aldric said we needed the extra gold", made up).
+    if (why.empty())
+    {
+        std::vector<std::string> names;
+        auto other = [&](ObjectGuid guid, std::string const& name) {
+            if (!name.empty() && guid != bot->GetGUID() && guid != player->GetGUID())
+                names.push_back(name);
+        };
+        if (Guild* guild = bot->GetGuildId() ? sGuildMgr->GetGuildById(bot->GetGuildId()) : nullptr)
+            if (Guild::Member const* master = guild->GetMember(guild->GetLeaderGUID()))
+                other(guild->GetLeaderGUID(), master->GetName());
+        if (Group* group = bot->GetGroup())
+            if (Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID()))
+                other(leader->GetGUID(), leader->GetName());
+        if (QuotesSomeone(r.say, names))
+            why = "filter", r.reason = "parole";
     }
     // Another bot already said it to the player, word for word (3.4.2, a raid burst): refused (outside stateLock:
     // CrowdCopies takes CoaLive's lock).
@@ -1659,7 +1695,8 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             std::string const es = SpanishFallback(ask.intent, uint32(NowMs() / 3));
             if (es.empty() || !CoaLive::MindSay(bot, player, es, 0, ask.ch))
                 LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no Spanish answer ({} {})", bot->GetName(),
-                         player->GetName(), why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+                         player->GetName(), why.empty() ? "the say refused it" : why,
+                         why == "filter" ? r.reason : d.error);
             return;
         }
         if (!CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch, bankLocale))

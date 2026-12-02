@@ -492,10 +492,16 @@ inline uint64_t PartyTarget(std::string const& lowered, std::string const& inten
                 return m.guid;
     if (!toGroup)
         return 0;
+    // The draw: never the floor's holder again when another bot is free (3.4.2-e, the Pilote's probe of 02/12: in a
+    // party of 5, the same bot answered 7 lines of 8).
     std::vector<uint64_t> eligible;
     for (Member const& m : members)
-        if (m.eligible)
+        if (m.eligible && m.guid != floorHolder)
             eligible.push_back(m.guid);
+    if (eligible.empty())
+        for (Member const& m : members)
+            if (m.eligible)
+                eligible.push_back(m.guid);
     return eligible.empty() ? 0 : eligible[draw % eligible.size()];
 }
 

@@ -199,12 +199,15 @@ int main()
     {
         Crowd c;
         c.Heard(7, 1, "Ready when you are.", 1000);
-        // The first bot of a burst is never refused for a copy (3.5: a burst left with no answer); its followers are.
+        // The first bot of a burst: refused for a copy or near copy of another bot's answer (3.4.2-e: the bank answers
+        // it then), never for the same start alone; its followers are, for all three.
         Burst b;
         b.firstBot = 2;
         b.followers = {3};
         c.Start(7, b, 1000);
-        assert(!c.Copies(7, 2, "ready when you are", 1500));  // the first
+        assert(c.Copies(7, 2, "ready when you are", 1500));  // the first, a copy
+        assert(!c.Copies(7, 2, "ready when we pull the boss", 1500));  // the same start: fine for the first
+        assert(!c.Copies(7, 1, "ready when you are", 1500));  // its own answer
         c.Said(7, 2, "Two", "hello", 1500, 0);
         c.Heard(7, 2, "hello", 1500);  // CoaLive::MindSay: Said and Heard together
         assert(c.Due(7, 1500 + FOLLOW_MAX_MS, nullptr) == 3);

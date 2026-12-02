@@ -206,11 +206,16 @@ int main()
                                      {3, "cc bot", true, ROLE_TANK}};
             assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, false) == 1);  // the floor
             // ...one draw in two: else any free bot (3.4.2, a party of 5 where 2 bots never spoke).
-            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 7, ROLE_NONE, false) == 2);   // 7 % 3: bb
-            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 8, ROLE_NONE, false) == 3);   // 8 % 3: cc
+            // 3.4.2-e: the draw leaves the holder out when another bot is free (bb, cc).
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 7, ROLE_NONE, false) == 3);   // 7 % 2: cc
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 8, ROLE_NONE, false) == 2);   // 8 % 2: bb
+            {
+                std::vector<Member> alone = {{1, "aa bot", true, ROLE_NONE}, {2, "bb bot", false, ROLE_NONE}};
+                assert(PartyTarget("ça va tout le monde ?", "howru", alone, 1, 7, ROLE_NONE, false) == 1);  // only one
+            }
             assert(PartyTarget("on y va", "fallback", r, 1, 7, ROLE_NONE, false) == 1);  // not to the group: the floor
-            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 2);   // drawn
-            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 3);
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 3);   // drawn
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 2);
             assert(PartyTarget("on y va", "fallback", r, 1, 1, ROLE_NONE, true) == 1);  // not to the group
             assert(PartyTarget("bb ça va ?", "howru", r, 1, 0, ROLE_NONE, true) == 2);
             // 13 (3.4.2, the probe of 02/12): "salut bb", then "tu viens d'où ?" in the raid goes on to bb, even a

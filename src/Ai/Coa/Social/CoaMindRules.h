@@ -616,7 +616,38 @@ inline std::string GuildText(std::string const& guild, std::string const& master
         out += fr ? " Tu y es officier." : " You are one of its officers.";
     else if (botRank >= 2)
         out += fr ? " Tu y es simple membre." : " You are a plain member.";
+    // 3.4.2-e, the Pilote's probe of 02/12: "Aldric said we needed the extra gold", a quote made up from this line.
+    if (!master.empty() && botRank != 0)
+        out += fr ? " Ne pr\xc3\xaate jamais de paroles ni d'actes \xc3\xa0 une personne nomm\xc3\xa9" "e, ton chef compris."
+                  : " Never put words or deeds in a named person's mouth, your guild master included.";
     return out;
+}
+
+// An answer that quotes a person the sheet names ("Kael said...", "Kael m'a dit...", "Kael dijo..."): words never
+// said, refused (3.4.2-e). `names`: the guild master, the group's leader..., never the player nor the bot. "Kael is
+// our guild master" passes.
+inline bool QuotesSomeone(std::string const& say, std::vector<std::string> const& names)
+{
+    std::vector<std::string> const w = Words(say);
+    static std::vector<std::vector<std::string>> const verbs = {
+        {"said"}, {"says"}, {"told"}, {"tells"}, {"dijo"}, {"dice"}, {"me", "dijo"}, {"nos", "dijo"},
+        {"a", "dit"}, {"m", "a", "dit"}, {"nous", "a", "dit"}, {"t", "a", "dit"}, {"dit"}, {"wants", "us"}};
+    for (std::string const& name : names)
+    {
+        std::vector<std::string> const n = Words(name);
+        if (n.empty())
+            continue;
+        for (size_t i = 0; i + n.size() <= w.size(); ++i)
+        {
+            if (!std::equal(n.begin(), n.end(), w.begin() + i))
+                continue;
+            size_t const at = i + n.size();
+            for (auto const& v : verbs)
+                if (at + v.size() <= w.size() && std::equal(v.begin(), v.end(), w.begin() + at))
+                    return true;
+        }
+    }
+    return false;
 }
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -1278,10 +1309,10 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     }
     // The language of the line, last: a long talk in the other language wins over the preamble (29/11).
     // A third language (3.4.2-b, the Pilote's probe of 02/12: Spanish lines answered in English one time in two, the
-    // last word being "Answer in English."): that language, said in it, with a short example.
+    // last word being "Answer in English."): that language, said in it. No example (3.4.2-e: the model copied it, 9
+    // answers of 38).
     if (b.answerLang == 2)
-        msgs += "," + Msg("system", "Responde SOLO en espa\xc3\xb1ol, nunca en ingl\xc3\xa9s (ejemplo: \"todo bien por "
-                                    "aqu\xc3\xad, \xc2\xbfy t\xc3\xba?\").");
+        msgs += "," + Msg("system", "Responde SOLO en espa\xc3\xb1ol, nunca en ingl\xc3\xa9s, con tus propias palabras.");
     else
         msgs += "," + Msg("system", fr ? "R\xc3\xa9ponds en fran\xc3\xa7" "ais." : "Answer in English.");
     msgs += "," + Msg("user", line) + "]";
@@ -1455,6 +1486,32 @@ inline std::string Tidy(std::string const& say)
     return out;
 }
 
+// A broken line: a word that never ends a clause right before a comma ("tout à, on fait quoi après ?", "salut sondeur
+// tu, toujours prêt ?": 3.4.2-e, the Pilote's probe of 02/12). The cleaning keeps the line as it came then, and a line
+// that came so is refused ("cassee", the bank answers).
+inline bool Broken(std::string const& say)
+{
+    static char const* const dangling[] = {"\xc3\xa0", "au", "aux", "de", "du", "des", "un", "une", "tu", "je", "il",
+                                           "et", "ou", "pour", "avec", "dans", "sur", "the", "an", "to", "of", "my",
+                                           "your", "and", "el", "los", "las", "con"};
+    for (size_t i = 0; i < say.size(); ++i)
+    {
+        if (say[i] != ',')
+            continue;
+        size_t b = i;
+        while (b > 0 && say[b - 1] != ' ' && say[b - 1] != '\'' && say[b - 1] != ',')
+            --b;
+        std::string w = say.substr(b, i - b);
+        for (char& c : w)
+            if (c >= 'A' && c <= 'Z')
+                c = char(c - 'A' + 'a');
+        for (char const* d : dangling)
+            if (w == d)
+                return true;
+    }
+    return false;
+}
+
 // Where an answer's closing question back to the player starts ("... you?", "what about you?", "et toi ?", "¿y tú?"),
 // else std::string::npos: the last piece after a ".", "!" or ",", alone a short question back.
 inline size_t BackQuestion(std::string const& say)
@@ -1525,7 +1582,7 @@ inline bool PastAsked(std::string const& line)
 
 // The answer to a Spanish line when the model's was refused (3.4.2-b, the Pilote's probe of 02/12: the bank has no
 // Spanish lines and said "yeah?", "sorry?", "hmm?" in English): a short line for a hello, a how are you, a thanks, a
-// bye, a laugh or a compliment, by `roll`; any other line: "" (silence).
+// bye, a laugh or a compliment, by `roll`; any other line: a neutral one (3.4.2-e).
 inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
 {
     static char const* const hello[] = {"\xc2\xa1hola!", "\xc2\xa1" "buenas!", "hola, \xc2\xbfqu\xc3\xa9 tal?"};
@@ -1534,6 +1591,11 @@ inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
     static char const* const bye[] = {"\xc2\xa1hasta luego!", "nos vemos", "cu\xc3\xad" "date"};
     static char const* const laugh[] = {"jaja", "jajaja, buena esa", "jeje"};
     static char const* const compliment[] = {"\xc2\xa1gracias!", "muy amable", "gracias, igualmente"};
+    // Any other line, a question too (3.4.2-e, the Pilote's probe of 02/12: three /p lines left with nothing): a
+    // neutral line, never a promise nor a fact.
+    static char const* const other[] = {"uf, ni idea", "buena pregunta", "pues no s\xc3\xa9, la verdad",
+                                        "mmm, no sabr\xc3\xad" "a decirte", "ni idea, la verdad", "ahora mismo no s\xc3\xa9",
+                                        "vaya, no lo s\xc3\xa9"};
     char const* const* pool = intent == "hello"        ? hello
                               : intent == "howru"      ? howru
                               : intent == "thanks"     ? thanks
@@ -1541,7 +1603,39 @@ inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
                               : intent == "laugh"      ? laugh
                               : intent == "compliment" ? compliment
                                                        : nullptr;
-    return pool ? pool[roll % 3] : "";
+    return pool ? pool[roll % 3] : other[roll % 7];
+}
+
+// The intent of a Spanish line the bank does not read (it has no Spanish keywords): a hello, a how are you, a thanks,
+// a bye, a laugh, else "" (3.4.2-e, the Pilote's probe of 02/12: "hola a todos" in a raid of 28, no bot drawn).
+// `normalized`: the line, lower case.
+inline std::string SpanishIntent(std::string const& normalized)
+{
+    std::string l = " ";
+    for (char c : normalized)
+        l += (c == ',' || c == '!' || c == '?' || c == '.') ? ' ' : c;
+    l += " ";
+    for (char const* mark : {"\xc2\xbf", "\xc2\xa1"})
+        for (size_t at = l.find(mark); at != std::string::npos; at = l.find(mark))
+            l.replace(at, 2, " ");
+    auto has = [&l](std::initializer_list<char const*> ws) {
+        for (char const* w : ws)
+            if (l.find(std::string(" ") + w + " ") != std::string::npos)
+                return true;
+        return false;
+    };
+    if (has({"qu\xc3\xa9 tal", "que tal", "c\xc3\xb3mo est\xc3\xa1s", "como estas", "c\xc3\xb3mo est\xc3\xa1is", "c\xc3\xb3mo va",
+             "como va", "c\xc3\xb3mo andas", "como andas", "todo bien"}))
+        return "howru";
+    if (has({"gracias", "muchas gracias"}))
+        return "thanks";
+    if (has({"adi\xc3\xb3s", "adios", "hasta luego", "nos vemos", "hasta ma\xc3\xb1" "ana", "chao", "chau"}))
+        return "bye";
+    if (has({"hola", "buenas", "buenos d\xc3\xad" "as", "buenas tardes", "buenas noches", "saludos", "holi"}))
+        return "hello";
+    if (has({"jaja", "jajaja", "jajajaja", "jeje"}))
+        return "laugh";
+    return "";
 }
 
 // A closing "what's the plan?" the player's line did not ask for (3.4.2-b, the probe of 02/12: "anyone hungry?" got
@@ -1612,7 +1706,20 @@ inline std::string TakeStale(std::vector<Turn>& history, uint32_t& heard, uint32
 // The language of a player's line, without asking the model: 1 French, 0 English, -1 not sure ("ok", "lol", "?").
 // A French player on an English client is answered in French (29/11); not sure: the talk's language, else the
 // client's locale. French accents count double; a word both languages use ("a", "me", "no") counts for neither.
-inline int LineLanguage(std::string const& line)
+inline int LineLanguage(std::string const& line, int* score);
+inline int LineLanguage(std::string const& line) { return LineLanguage(line, nullptr); }
+
+// An answer surely in another language than `lang`: LineLanguage says so, and for a Spanish talk with a score of 2 or
+// more (3.4.2-e, the Pilote's probe of 02/12: "De Darnassus. Un lugar tranquilo." refused, its "un" counted French).
+inline bool SurelyOtherLanguage(std::string const& say, int lang)
+{
+    int score = 0;
+    int const got = LineLanguage(say, &score);
+    return got >= 0 && got != lang && (lang != 2 || score >= 2);
+}
+
+// `score`: the winner's score, when given.
+inline int LineLanguage(std::string const& line, int* score)
 {
     static char const* const fr[] = {"je", "j", "tu", "t", "il", "elle", "on", "nous", "vous", "moi", "toi", "est", "es",
                                      "suis", "pas", "oui", "ouais", "non", "salut", "slt", "coucou", "bonjour", "bonsoir",
@@ -1670,6 +1777,8 @@ inline int LineLanguage(std::string const& line)
             w.clear();
         }
     }
+    if (score)
+        *score = std::max(f, std::max(e, s));
     if (f > e && f > s)
         return LANG_FR;
     if (e > f && e > s)
@@ -2022,6 +2131,14 @@ constexpr uint64_t ORDER_HOME_MS = 5 * 60 * 1000;
 inline int RecentHome(int before, uint64_t beforeMs, uint64_t nowMs)
 {
     return before >= 0 && nowMs >= beforeMs && nowMs - beforeMs <= ORDER_HOME_MS ? before : -1;
+}
+
+// An order given less than ORDER_HOME_MS ago holds for every language the player writes in (the user, 02/12: "on
+// lui dit habla espagnol, il répond en espagnol"); older, a line sure to be in a third language is answered in it.
+// The `home` ChooseLanguage gets: none while the order is fresh. `orderMs` 0: unknown (a restart), not fresh.
+inline int HomeOfOrder(int home, uint64_t orderMs, uint64_t nowMs)
+{
+    return orderMs && nowMs >= orderMs && nowMs - orderMs < ORDER_HOME_MS ? -1 : home;
 }
 
 // "forget me" and LanguageFree lift ALL the player's language orders, the group's (bot 0) and every bot's, whatever
