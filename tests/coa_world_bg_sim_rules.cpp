@@ -39,5 +39,37 @@ int main()
     assert(PickHonorPiece(shop, 30000) == 3);
     assert(PickHonorPiece(shop, 1999) == -1);
     assert(PickHonorPiece({ { 1000, true, -3.0f } }, 5000) == -1);
+
+    // Only honor is paid: arena points, a personal rating or an item asked keep the piece off the shop.
+    assert(HonorOnlyCost(2500, 0, 0, false));
+    assert(!HonorOnlyCost(0, 0, 0, false) && !HonorOnlyCost(2500, 500, 0, false) && !HonorOnlyCost(2500, 0, 1500, false) &&
+           !HonorOnlyCost(2500, 0, 0, true));
+
+    // What a player of this side could buy, and nothing else.
+    HonorOfferFacts const ok{ true, false, true, true, false, true };
+    assert(HonorOfferAllowed(ok));
+    HonorOfferFacts f = ok; f.vendorOfSide = false; assert(!HonorOfferAllowed(f));   // the other faction's vendor
+    f = ok; f.honorRankAsked = true; assert(!HonorOfferAllowed(f));                  // an old honor rank piece
+    f = ok; f.canUse = false; assert(!HonorOfferAllowed(f));                         // plate for a mage, race, level
+    f = ok; f.reputationOk = false; assert(!HonorOfferAllowed(f));
+    f = ok; f.owned = true; assert(!HonorOfferAllowed(f));                           // unique: bought once
+    f = ok; f.hasSlot = false; assert(!HonorOfferAllowed(f));
+
+    // Never in combat, battleground or arena, never a character with a real-player master.
+    assert(MayShopNow(true, true, false, false, false));
+    assert(!MayShopNow(false, true, false, false, false) && !MayShopNow(true, false, false, false, false));
+    assert(!MayShopNow(true, true, true, false, false) && !MayShopNow(true, true, false, true, false));
+    assert(!MayShopNow(true, true, false, false, true));
+
+    // The budget of a visit: ShopPieces at most, stops at the first "nothing worth it", at least one try.
+    uint32_t calls = 0;
+    assert(BuyUpTo(3, [&]() { ++calls; return true; }) == 3 && calls == 3);
+    calls = 0;
+    assert(BuyUpTo(3, [&]() { return ++calls < 2; }) == 1 && calls == 2);
+    calls = 0;
+    assert(BuyUpTo(0, [&]() { ++calls; return true; }) == 1 && calls == 1);
+
+    // No upgrade: skipped even when it is the only piece and affordable.
+    assert(PickHonorPiece({ { 1500, false, 25.0f }, { 2000, false, 3.0f } }, 40000) == -1);
     return 0;
 }

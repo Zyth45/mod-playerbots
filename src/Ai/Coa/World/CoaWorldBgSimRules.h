@@ -53,6 +53,45 @@ inline uint32_t MatchMinutes(uint32_t min, uint32_t max, uint32_t roll)
 
 // A side has enough players: at least half of the team size, and at least 2.
 inline bool EnoughPerSide(uint32_t have, uint32_t teamSize) { return have >= std::max<uint32_t>(2, (teamSize + 1) / 2); }
+// An extended cost the honor shop pays: honor only (no arena points, no personal rating, no item asked).
+inline bool HonorOnlyCost(uint32_t honor, uint32_t arenaPoints, uint32_t personalRating, bool itemsAsked)
+{
+    return honor > 0 && !arenaPoints && !personalRating && !itemsAsked;
+}
+
+// What a player of this bot's side could buy: a vendor of its side, no honor rank asked, the item's class, race and
+// level (CanUseItem), its reputation, not owned already (unique pieces are bought once), and a slot to wear it in.
+struct HonorOfferFacts
+{
+    bool vendorOfSide;
+    bool honorRankAsked;
+    bool canUse;
+    bool reputationOk;
+    bool owned;
+    bool hasSlot;
+};
+inline bool HonorOfferAllowed(HonorOfferFacts const& f)
+{
+    return f.vendorOfSide && !f.honorRankAsked && f.canUse && f.reputationOk && !f.owned && f.hasSlot;
+}
+
+// A bot shops (and wears at once) only when nothing is going on: in the world, alive, out of combat, out of
+// battlegrounds and arenas, and no real-player master (a player's character or alt is never one of them).
+inline bool MayShopNow(bool inWorld, bool alive, bool inCombat, bool inBattlegroundOrArena, bool hasMaster)
+{
+    return inWorld && alive && !inCombat && !inBattlegroundOrArena && !hasMaster;
+}
+
+// One visit: buyOne() until it finds nothing or maxPieces (at least 1) are bought. The pieces bought.
+template <class BuyOne>
+uint32_t BuyUpTo(uint32_t maxPieces, BuyOne buyOne)
+{
+    uint32_t bought = 0;
+    while (bought < std::max<uint32_t>(1, maxPieces) && buyOne())
+        ++bought;
+    return bought;
+}
+
 // A piece a vendor sells for honor, as one bot sees it: its price, whether the bot's own judgment calls it an
 // upgrade for its spec (ItemUsage equip or replace), and the stat-weight gain over the piece it would replace.
 struct HonorPiece

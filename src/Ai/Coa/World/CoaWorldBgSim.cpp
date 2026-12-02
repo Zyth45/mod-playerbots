@@ -412,12 +412,13 @@ private:
             {
                 Field* f = result->Fetch();
                 ItemExtendedCostEntry const* cost = sItemExtendedCostStore.LookupEntry(f[1].Get<uint32>());
-                if (!cost || !cost->reqhonorpoints || cost->reqarenapoints || cost->reqpersonalarenarating)
+                if (!cost)
                     continue;
                 bool items = false;
                 for (uint32 i = 0; i < MAX_ITEM_EXTENDED_COST_REQUIREMENTS; ++i)
                     items |= cost->reqitem[i] != 0;
-                if (items || !sObjectMgr->GetItemTemplate(f[0].Get<uint32>()))
+                if (!HonorOnlyCost(cost->reqhonorpoints, cost->reqarenapoints, cost->reqpersonalarenarating, items) ||
+                    !sObjectMgr->GetItemTemplate(f[0].Get<uint32>()))
                     continue;
                 _offers.push_back({ f[0].Get<uint32>(), cost->reqhonorpoints, f[2].Get<uint32>() });
             } while (result->NextRow());
@@ -470,14 +471,11 @@ private:
     // Up to ShopPieces pieces, the best upgrade first each time. True when one was bought.
     bool ShopPieces(Player* bot)
     {
-        bool bought = false;
-        for (uint32 i = 0; i < std::max<uint32>(1, settings.shopPieces); ++i)
-        {
-            if (!Shop(bot))
-                break;
-            bought = true;
-        }
-        return bought;
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        if (!botAI || !MayShopNow(bot->IsInWorld(), bot->IsAlive(), bot->IsInCombat(), bot->InBattleground() || bot->InArena(),
+                                  botAI->GetMaster() != nullptr))
+            return false;
+        return BuyUpTo(settings.shopPieces, [&]() { return Shop(bot); }) > 0;
     }
 
     // One piece: what a player of this bot's side could buy (spawned vendor of its side, honor only, no honor rank,
@@ -498,22 +496,21 @@ private:
         {
             if (offer.honor > bot->GetHonorPoints())
                 continue;
-            FactionTemplateEntry const* vendor = sFactionTemplateStore.LookupEntry(offer.vendorFaction);
-            if (!own || !vendor || vendor->IsHostileTo(*own))
-                continue;
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(offer.item);
-            if (!proto || proto->RequiredHonorRank || bot->CanUseItem(proto) != EQUIP_ERR_OK)
+            if (!proto)
                 continue;
-            if (proto->RequiredReputationFaction &&
-                uint32(bot->GetReputationRank(proto->RequiredReputationFaction)) < proto->RequiredReputationRank)
-                continue;
-            if (bot->HasItemCount(offer.item, 1, true))
+            FactionTemplateEntry const* vendor = sFactionTemplateStore.LookupEntry(offer.vendorFaction);
+            uint8 const slot = bot->FindEquipSlot(proto, NULL_SLOT, true);
+            HonorOfferFacts const facts{ own && vendor && !vendor->IsHostileTo(*own), proto->RequiredHonorRank != 0,
+                                         bot->CanUseItem(proto) == EQUIP_ERR_OK,
+                                         !proto->RequiredReputationFaction ||
+                                             uint32(bot->GetReputationRank(proto->RequiredReputationFaction)) >=
+                                                 proto->RequiredReputationRank,
+                                         bot->HasItemCount(offer.item, 1, true), slot != NULL_SLOT };
+            if (!HonorOfferAllowed(facts))
                 continue;
             ItemUsage const usage =
                 botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", std::to_string(offer.item))->Get();
-            uint8 const slot = bot->FindEquipSlot(proto, NULL_SLOT, true);
-            if (slot == NULL_SLOT)
-                continue;
             Item* worn = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
             float const wornScore = worn ? calc.CalculateItem(worn->GetEntry(), worn->GetItemRandomPropertyId()) : 0.0f;
             pieces.push_back({ offer.honor, usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE,
