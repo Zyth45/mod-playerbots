@@ -1205,6 +1205,40 @@ inline std::string Untic(std::string const& say, uint32_t roll)
     return out;
 }
 
+// The laugh tic (3.4.2, the probe of 01/12: "mdr" in 5 answers of 24): two times in three, a whole "mdr" or "lol"
+// goes, with the comma or space next to it. An answer that is only the laugh stays as it is.
+inline std::string Unlaugh(std::string const& say, uint32_t roll)
+{
+    if (roll % 3 == 0)
+        return say;
+    std::vector<std::string> kept;
+    bool cut = false;
+    for (std::string const& w : SplitSpaces(say))
+    {
+        std::string core = w;
+        while (!core.empty() && std::strchr(",.!;:", core.back()))
+            core.pop_back();
+        std::string low = core;
+        for (char& c : low)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        if (low == "mdr" || low == "lol" || low == "mdrr" || low == "mdrrr")
+        {
+            cut = true;
+            if (!kept.empty() && core.size() < w.size() && std::strchr(".!", w.back()))
+                kept.back() += w.back();  // "c'est bon mdr!": "c'est bon!"
+            continue;
+        }
+        kept.push_back(w);
+    }
+    if (!cut || kept.empty())
+        return say;
+    std::string out = Join(kept, " ");
+    size_t const b = out.find_first_not_of(" ,;:");
+    size_t const e = out.find_last_not_of(" ,;:");
+    return b == std::string::npos ? say : out.substr(b, e - b + 1);
+}
+
 // A newer line of the player while the bot's answer was still being typed (CoaLive::DropMindLine dropped it): that
 // answer leaves the talk too, never said (29/11: "fine fine" answered after "what is your class ?").
 inline bool Unsay(std::vector<Turn>& history)

@@ -425,6 +425,14 @@ int main()
                   Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posé" &&
                   Untic("tranquillement", 1) == "tranquillement" && Untic("all good", 1) == "all good",
               "untic", Untic("tranquille ici, tranquille", 4));
+        // 3.4.2: the laugh, two times in three; the scenery out of the default soul; varied starts and questions.
+        Check(Unlaugh("mdr, ouais grave", 1) == "ouais grave" && Unlaugh("c'est bon mdr!", 2) == "c'est bon!" &&
+                  Unlaugh("ah ok MDR", 1) == "ah ok" && Unlaugh("mdr", 1) == "mdr" && Unlaugh("mdr ok", 0) == "mdr ok" &&
+                  Unlaugh("mdrague", 1) == "mdrague" && Unlaugh("lol", 2) == "lol",
+              "unlaugh", Unlaugh("c'est bon mdr!", 2));
+        Check(fr.find("paysage") == std::string::npos && fr.find("varie tes d\xc3\xa9" "buts") != std::string::npos &&
+                  en.find("vary how you start") != std::string::npos && fr.find("pas toujours la m\xc3\xaame") != std::string::npos,
+              "fewer tics", "");
         // Never a UTF-8 text encoded twice ("dÃ©tendu" in 3.4.2, "posÃ©" once in 3.5): no "Ã" before a second byte.
         std::string all = fr + en + CrowdText("-", true) + Untic("tranquille tranquille tranquille tranquille", 1);
         for (auto const& a : CoaMindTexts::Archetypes)
