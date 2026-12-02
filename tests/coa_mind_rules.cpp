@@ -474,12 +474,40 @@ int main()
               OrderedLanguage(-1, -1) == -1 && !AnswerFrench(OrderedLanguage(-1, LANG_EN), 1, 1, true) &&
               std::string(LanguageOrderAck(LANG_EN)).find("English") != std::string::npos,
           "language order holds", "");
+    // 3.4.2, Spanish, the pilot language: a sure Spanish line, its orders, its line of the sheet, its default.
+    Check(LineLanguage("hola, qu\xc3\xa9 tal?") == LANG_ES && LineLanguage("\xc2\xbf" "c\xc3\xb3mo est\xc3\xa1s?") == LANG_ES &&
+              LineLanguage("gracias amigo, vamos a la mazmorra") == LANG_ES && LineLanguage("salut \xc3\xa7" "a va ?") == LANG_FR &&
+              LineLanguage("hey how are you") == LANG_EN && LineLanguage("t'as vu le boss ? il est o\xc3\xb9") == LANG_FR &&
+              LineLanguage("ok") == -1 && LineLanguage("tu es o\xc3\xb9 ?") == LANG_FR,
+          "spanish line", "");
+    Check(LanguageOrder("habla espa\xc3\xb1ol") == LANG_ES && LanguageOrder("speak spanish") == LANG_ES &&
+              LanguageOrder("parle espagnol stp") == LANG_ES && LanguageOrder("habla ingl\xc3\xa9s por favor") == LANG_EN &&
+              LanguageOrder("\xc2\xbf" "puedes hablar en franc\xc3\xa9s?") == LANG_FR &&
+              LanguageOrder("no hablo espa\xc3\xb1ol") < 0 && LanguageOrder("\xc2\xbf" "hablas espa\xc3\xb1ol?") < 0 &&
+              std::string(LanguageOrderAck(LANG_ES)).find("espa\xc3\xb1ol") != std::string::npos,
+          "spanish order", "");
+    Check(ReplyInLine(LANG_ES).find("Spanish") != std::string::npos && ReplyInLine(LANG_FR).empty() &&
+              ReplyInLine(LANG_EN).empty() && ReplyInLine(9).empty() && LangOf("es") == LANG_ES &&
+              std::string(LangCode(LANG_ES)) == "es" && DefaultLanguage(6, 0) == LANG_ES && DefaultLanguage(7, 2) == LANG_ES &&
+              DefaultLanguage(-1, 6) == LANG_ES && DefaultLanguage(-1, 2) == LANG_FR && DefaultLanguage(-1, 8) == LANG_EN &&
+              DefaultLanguage(0, 6) == LANG_EN && AnswerLanguage(-1, -1, LANG_ES, LANG_FR) == LANG_ES &&
+              AnswerLanguage(LANG_EN, LANG_ES, -1, LANG_FR) == LANG_EN && AnswerLanguage(-1, -1, -1, LANG_FR) == LANG_FR,
+          "spanish defaults", "");
+    {
+        Sheet es;
+        es.name = "Kael";
+        es.replyIn = ReplyInLine(LANG_ES);
+        Check(SheetText(es, false).find("always write your line in Spanish") != std::string::npos &&
+                  Banned("soy humano, no te preocupes") && Banned("el servidor va lento") && !Banned("hola amigo") &&
+                  Unlaugh("jaja vale", 1) == "vale",
+              "spanish sheet and filters", "");
+    }
     // 3.4.2: the languages kept (playerbots_coa_mind_lang), the bot's own after the orders, BotTextLocale last.
     Check(OrderedLanguage(-1, -1, LANG_FR) == LANG_FR && OrderedLanguage(-1, LANG_EN, LANG_FR) == LANG_EN &&
               OrderedLanguage(LANG_FR, LANG_EN, LANG_EN) == LANG_FR && OrderedLanguage(-1, -1, -1) == -1 &&
               std::string(LangCode(LANG_FR)) == "fr" && std::string(LangCode(LANG_EN)) == "en" &&
               std::string(LangCode(7)).empty() && LangOf("FR") == LANG_FR && LangOf("en") == LANG_EN &&
-              LangOf("es") == -1 && LangOf("") == -1,
+              LangOf("ru") == -1 && LangOf("") == -1,
           "language kept", "");
     Check(DefaultFrench(2, false) && !DefaultFrench(0, true) && DefaultFrench(-1, true) && !DefaultFrench(-1, false) &&
               DefaultFrench(6, true) && !DefaultFrench(8, false),
