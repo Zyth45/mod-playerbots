@@ -66,6 +66,11 @@ inline bool GroupFighting(bool playerFighting, uint32_t fighters, uint32_t membe
     return playerFighting || (members && fighters * FIGHT_SHARE_DIV >= members);
 }
 
+// The player fights (3.4.2-h, a test of 02/12: mobs attacked a player who did not hit back, a raid line came 19 s
+// later): in combat, or the target of an attacker. Checked when the turn is drawn and again when the model's line
+// comes back, before it is said.
+inline bool PlayerFights(bool inCombat, uint32_t attackers) { return inCombat || attackers > 0; }
+
 // The language of a group's chatter (3.4.2-e, the user of 02/12: "par défaut langue du serveur mais [...] je parle
 // espagnol il parle espagnol avec moi jusqu'à ce que je leave le groupe"): the last sure language the player wrote
 // since they are in this group (its /p or /raid, a whisper to one of its members). Another group (left, a raid formed

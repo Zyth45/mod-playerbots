@@ -826,6 +826,10 @@ int main()
                       GroupFighting(false, 5, 13) && GroupFighting(false, 2, 5) && !GroupFighting(false, 1, 5) &&
                       !GroupFighting(false, 0, 0),
                   "chatter group fighting", "");
+            // 3.4.2-h: a player attacked who does not hit back fights too.
+            Check(PlayerFights(true, 0) && PlayerFights(false, 2) && !PlayerFights(false, 0) &&
+                      GroupFighting(PlayerFights(false, 1), 1, 16),
+                  "chatter player attacked", "");
             // 3.4.2-e, the user's rule: the chatter speaks an order, else the group's language, else the server's.
             {
                 GroupLang g;
