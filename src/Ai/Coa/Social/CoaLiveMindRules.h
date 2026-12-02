@@ -409,6 +409,8 @@ private:
 // "Nobumos tu es quel race ?" just after Wadron's answer, none either): a line to the bot that took the last one (a
 // burst: CoaMind answers once, the last line), and a line that names its bot or asks its role (`directed`). bot 0:
 // the pace alone, as before.
+constexpr uint32_t PENDING_FLOOR_SECONDS = 20;
+
 class Pace
 {
 public:
@@ -424,6 +426,14 @@ public:
             return false;
         last_[player] = {nowMs, bot};
         return true;
+    }
+    // The bot the player's last paced line went to, less than `seconds` ago (0: none): it holds the floor while it has
+    // not answered yet (3.4.2, the test of 01/12: a line 3 s after "salut <bot>" went nowhere, 0 answers in 40 s:
+    // the floor came only with the answer). PENDING_FLOOR_SECONDS: about the model's longest answer.
+    uint64_t LastBot(uint64_t player, uint64_t nowMs, uint32_t seconds) const
+    {
+        auto it = last_.find(player);
+        return it == last_.end() || !seconds || nowMs >= it->second.ms + uint64_t(seconds) * 1000 ? 0 : it->second.bot;
     }
 
 private:

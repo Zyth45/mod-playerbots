@@ -377,6 +377,15 @@ int main()
         // The party pace's default (AiPlayerbot.CoaMind.PartyPaceSeconds = 3): a line to the group 3 s later is answered.
         Pace d;
         assert(d.Take(3, 1000, 3, 10, false) && !d.Take(3, 3999, 3, 11, false) && d.Take(3, 4000, 3, 11, false));
+        // 3.4.2: the bot of the last line holds the floor before its answer ("salut Kael", then a line 3 s later).
+        Pace e;
+        assert(e.LastBot(4, 1000, PENDING_FLOOR_SECONDS) == 0 && e.Take(4, 1000, 3, 10, true));
+        assert(e.LastBot(4, 4000, PENDING_FLOOR_SECONDS) == 10 && e.LastBot(4, 21000, PENDING_FLOOR_SECONDS) == 0);
+        assert(e.LastBot(4, 4000, 0) == 0 && e.Take(4, 4000, 3, e.LastBot(4, 4000, PENDING_FLOOR_SECONDS), false));
+        {
+            std::vector<Member> g = {{10, "kael bot", true, ROLE_DPS}, {11, "alex bot", true, ROLE_DPS}};
+            assert(PartyTarget("je vais a la forge", "fallback", g, e.LastBot(4, 5000, PENDING_FLOOR_SECONDS), 1) == 10);
+        }
     }
 
     // A playerbots order in party chat goes to the bots it names (29/11, final 8: "follow me <name>" made the three
