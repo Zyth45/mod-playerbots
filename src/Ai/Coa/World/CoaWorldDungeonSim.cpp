@@ -24,6 +24,7 @@
  * test runs). World thread only. Config: AiPlayerbot.CoaWorld.DungeonSim.*, off by default.
  */
 
+#include "AscensionRaidReleasePolicy.h"
 #include "CoaQuietAchievements.h"
 #include "CoaWorldBots.h"
 #include "CoaWorldDungeonSimRules.h"
@@ -142,7 +143,10 @@ namespace
         std::vector<TierMember> members;
         for (Player* bot : group)
             members.push_back({ bot->GetLevel(), BotWornItemLevel(bot) });
-        return GroupTier(members, settings.heroicMinItemLevel, settings.mythicMinItemLevel);
+        uint32 const stage = RaidRelease::ReleasedStage();
+        return ReleasedTier(GroupTier(members, settings.heroicMinItemLevel, settings.mythicMinItemLevel),
+                            RaidRelease::IsDungeonDifficultyReleased(RaidRelease::DungeonDifficultyHeroic, stage),
+                            RaidRelease::IsDungeonDifficultyReleased(RaidRelease::DungeonDifficultyMythic, stage));
     }
 
     constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.DungeonSim.";

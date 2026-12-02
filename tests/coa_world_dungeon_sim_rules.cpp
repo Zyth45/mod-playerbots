@@ -37,6 +37,13 @@ int main()
     assert(GroupTier({}, 52, 61) == SIM_NORMAL);
     assert(TierDurationPct(SIM_NORMAL) == 100 && TierDurationPct(SIM_HEROIC) == 125 && TierDurationPct(SIM_MYTHIC) == 150);
 
+    // The realm's release stage: a tier not yet open to the players falls to the highest open one.
+    assert(ReleasedTier(SIM_MYTHIC, true, true) == SIM_MYTHIC && ReleasedTier(SIM_HEROIC, true, true) == SIM_HEROIC);
+    assert(ReleasedTier(SIM_MYTHIC, true, false) == SIM_HEROIC);   // stage 1: heroic open, mythic not yet
+    assert(ReleasedTier(SIM_MYTHIC, false, false) == SIM_NORMAL);  // stage 0: neither
+    assert(ReleasedTier(SIM_HEROIC, false, false) == SIM_NORMAL);
+    assert(ReleasedTier(SIM_NORMAL, false, false) == SIM_NORMAL);
+
     // The level 60 first: their dungeons when five are free, then the 60 in the group; each part keeps its order.
     assert(!TierFirstWanted(4) && TierFirstWanted(5));
     std::vector<uint32_t> dungeonMax = { 25, 60, 59, 47, 60, 41 };  // shuffled: Deadmines, Strat, BRD, Uldaman, Scholo, RFD
