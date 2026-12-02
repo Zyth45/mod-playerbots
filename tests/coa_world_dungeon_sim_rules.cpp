@@ -37,6 +37,28 @@ int main()
     assert(GroupTier({}, 52, 61) == SIM_NORMAL);
     assert(TierDurationPct(SIM_NORMAL) == 100 && TierDurationPct(SIM_HEROIC) == 125 && TierDurationPct(SIM_MYTHIC) == 150);
 
+    // The realm's release stage: a tier not yet open to the players falls to the highest open one.
+    assert(ReleasedTier(SIM_MYTHIC, true, true) == SIM_MYTHIC && ReleasedTier(SIM_HEROIC, true, true) == SIM_HEROIC);
+    assert(ReleasedTier(SIM_MYTHIC, true, false) == SIM_HEROIC);   // stage 1: heroic open, mythic not yet
+    assert(ReleasedTier(SIM_MYTHIC, false, false) == SIM_NORMAL);  // stage 0: neither
+    assert(ReleasedTier(SIM_HEROIC, false, false) == SIM_NORMAL);
+    assert(ReleasedTier(SIM_NORMAL, false, false) == SIM_NORMAL);
+
+    // The level 60 first: their dungeons when five are free, then the 60 in the group; each part keeps its order.
+    assert(!TierFirstWanted(4) && TierFirstWanted(5));
+    std::vector<uint32_t> dungeonMax = { 25, 60, 59, 47, 60, 41 };  // shuffled: Deadmines, Strat, BRD, Uldaman, Scholo, RFD
+    TierFirst(dungeonMax, [](uint32_t l) { return l; });
+    assert((dungeonMax == std::vector<uint32_t>{ 60, 60, 25, 59, 47, 41 }));
+    std::vector<TierMember> byDistance = { { 56, 1 }, { 60, 2 }, { 58, 3 }, { 60, 4 }, { 60, 5 }, { 54, 6 }, { 60, 7 }, { 60, 8 } };
+    TierFirst(byDistance, [](TierMember const& m) { return m.level; });
+    std::vector<uint32_t> order;
+    for (TierMember const& m : byDistance)
+        order.push_back(m.wornItemLevel);
+    assert((order == std::vector<uint32_t>{ 2, 4, 5, 7, 8, 1, 3, 6 }));  // the five 60 first, nearest first
+    std::vector<uint32_t> none = { 25, 41 };
+    TierFirst(none, [](uint32_t l) { return l; });
+    assert((none == std::vector<uint32_t>{ 25, 41 }));
+
     // Reputation on kill: both factions to everyone, or the first to the Alliance and the second to the Horde.
     assert(OnKillFactionFor(false, false, true) && OnKillFactionFor(false, true, true));
     assert(OnKillFactionFor(false, false, false) && OnKillFactionFor(false, true, false));

@@ -64,6 +64,31 @@ inline SimTier GroupTier(std::vector<TierMember> const& group, uint32_t heroicMi
     return SIM_NORMAL;
 }
 
+// The tier a run may take on this realm: heroic and mythic only once the realm's release stage has opened them to the
+// players (RaidRelease::IsDungeonDifficultyReleased, Ascension.CallboardCache.ReleaseStage); a group above the open
+// tier goes at the highest open one.
+inline SimTier ReleasedTier(SimTier tier, bool heroicReleased, bool mythicReleased)
+{
+    if (tier == SIM_MYTHIC && !mythicReleased)
+        tier = SIM_HEROIC;
+    if (tier == SIM_HEROIC && !heroicReleased)
+        tier = SIM_NORMAL;
+    return tier;
+}
+
+// The level 60 bots first (3.4.2, gear60 bench of 2 December: 14 runs in 70 minutes, none at level 60). A side starts
+// one run at a time, at the first dungeon of a shuffled list that fills a group, so the lower dungeons took the turns;
+// and the level 60 dungeons also take the 54 to 59, nearest first, so a group of five 60 (the heroic's condition)
+// hardly ever formed. Used twice: the dungeons a level 60 can go to before the others when at least five level 60
+// bots are free (levelOf: the dungeon's highest level), then the level 60 bots before the others in the group
+// (levelOf: the bot's level). Stable: the shuffle and the distance order stay within each part.
+inline bool TierFirstWanted(uint32_t freeAtTierLevel) { return freeAtTierLevel >= 5; }
+template <class T, class LevelOf>
+void TierFirst(std::vector<T>& list, LevelOf levelOf)
+{
+    std::stable_partition(list.begin(), list.end(), [&levelOf](T const& x) { return levelOf(x) >= SIM_TIER_LEVEL; });
+}
+
 // Heroic and mythic take longer than the normal clear the median was measured on: 125 % and 150 %.
 inline uint32_t TierDurationPct(SimTier tier) { return tier == SIM_MYTHIC ? 150 : tier == SIM_HEROIC ? 125 : 100; }
 
