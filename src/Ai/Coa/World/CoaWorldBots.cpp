@@ -372,8 +372,7 @@ namespace CoaWorld
     bool BotsFrench()
     {
         int32 const forced = sPlayerbotAIConfig.botTextLocale;
-        uint32 const locale = forced >= 0 && forced < TOTAL_LOCALES ? uint32(forced)
-                                                                    : uint32(PlayerbotTextMgr::instance().GetLocalePriority());
+        uint32 const locale = forced >= 0 && forced < TOTAL_LOCALES ? uint32(forced) : uint32(LOCALE_enUS);  // -1: English
         return locale == LOCALE_frFR;
     }
 

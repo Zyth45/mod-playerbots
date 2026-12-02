@@ -165,6 +165,7 @@ namespace
     constexpr uint8 LOG_ORDER = 1;
     constexpr uint8 LOG_GIFT = 2;
     constexpr uint8 LOG_GIFT_REFUSED = 3;  // an item refused: not offered again for 30 days
+    constexpr uint8 LOG_GIFT_OFFERED = 4;  // a gift offered (Guilds.GearAsk): the period's gift, whatever the answer
     bool g_logReady = false;
     bool g_logChecked = false;
     bool g_logAsked = false;  // the count asked (3.1.4: 2026_11_16_01), for the addon's GO "5 of 20"
@@ -192,9 +193,9 @@ namespace
             g_logAsked = asked->Fetch()[0].Get<uint64>() == 1;
         if (QueryResult result = PlayerbotsDatabase.Query("SELECT MAX(`id`) FROM `coa_world_guild_log`"))
             g_nextLogId = result->Fetch()[0].Get<uint32>() + 1;
-        PlayerbotsDatabase.Execute("DELETE FROM `coa_world_guild_log` WHERE (`kind` = {} AND `at` < {}) OR (`kind` IN ({}, {}) AND `at` < {})",
+        PlayerbotsDatabase.Execute("DELETE FROM `coa_world_guild_log` WHERE (`kind` = {} AND `at` < {}) OR (`kind` IN ({}, {}, {}) AND `at` < {})",
                                    uint32(LOG_ORDER), uint32(now - 7 * DAY), uint32(LOG_GIFT), uint32(LOG_GIFT_REFUSED),
-                                   uint32(now - 30 * DAY));
+                                   uint32(LOG_GIFT_OFFERED), uint32(now - 30 * DAY));
     }
 
     uint32 LogRow(Player* player, uint8 kind, uint32 item, uint32 count, char const* state, std::string bot, time_t at,
@@ -1448,9 +1449,13 @@ namespace
                              now + OFFER_SECONDS, reason };
             g_offers.push_back(offer);
             player->UpdatePlayerSetting(GEAR_SETTING, GEAR_SETTING_LAST_DAY, today);  // the period's gift, whatever the answer
+            _giftDay[player->GetGUID().GetCounter()] = today;
+            LogRow(player, LOG_GIFT_OFFERED, proto->ItemId, 1, "offered", bot->GetName(), now, 0, "");
             std::string const link = Link(proto, player->GetLevel());
-            if (!BotLine(bot, "guild_gift_offer", { { "player", player->GetName() }, { "item", link } }))
-                bot->Whisper(Acore::StringFormat(Tr("found {} for you, want it? (yes/no)", "j'ai trouv\u00e9 {} pour toi, tu le veux ? (oui/non)"), link), LANG_UNIVERSAL, player);
+            // A whisper: in the player's language (CoaLive::LocaleFor, 3.4.2); the bank's line only when it is the bots'.
+            bool const fr = CoaLive::LocaleFor(player) == LOCALE_frFR;
+            if (fr != BotsFrench() || !BotLine(bot, "guild_gift_offer", { { "player", player->GetName() }, { "item", link } }))
+                bot->Whisper(Acore::StringFormat(fr ? "j'ai trouv\u00e9 {} pour toi, tu le veux ? (oui/non)" : "found {} for you, want it? (yes/no)", link), LANG_UNIVERSAL, player);
             if (settings.addon)
                 CoaWorldAddonSendLines(player, { OfferLine(offer) });
         }
@@ -1515,6 +1520,21 @@ namespace
             uint32 const today = uint32(now / DAY);
             if (!CoaWorldGuildRules::GiftDue(today, player->GetPlayerSetting(GEAR_SETTING, GEAR_SETTING_LAST_DAY).value,
                                              settings.gearDays))
+                return;
+            uint32 const lowGuid = player->GetGUID().GetCounter();
+            if (!_giftDay.count(lowGuid))
+            {
+                // The player setting is not kept by the core (character_settings stays empty, 3.4.2): the day of
+                // the last gift, offer or refusal comes from coa_world_guild_log, once per player and run.
+                uint32 last = 0;
+                if (g_logReady)
+                    if (QueryResult result = PlayerbotsDatabase.Query(
+                            "SELECT MAX(`at`) FROM `coa_world_guild_log` WHERE `guid` = {} AND `kind` IN ({}, {}, {})",
+                            lowGuid, uint32(LOG_GIFT), uint32(LOG_GIFT_REFUSED), uint32(LOG_GIFT_OFFERED)))
+                        last = result->Fetch()[0].Get<uint32>();
+                _giftDay[lowGuid] = last ? uint32(last / DAY) : 0;
+            }
+            if (uint32 const given = _giftDay[lowGuid]; given && !CoaWorldGuildRules::GiftDue(today, given, settings.gearDays))
                 return;
 
             std::vector<uint32> candidates;
@@ -1596,6 +1616,7 @@ namespace
                          Acore::StringFormat(Tr("Found this, it should suit you better. - {}", "Trouv\u00e9 \u00e7a, \u00e7a devrait mieux t'aller. - {}"), bot->GetName()), bestRandom))
                 return;
             player->UpdatePlayerSetting(GEAR_SETTING, GEAR_SETTING_LAST_DAY, today);
+            _giftDay[player->GetGUID().GetCounter()] = today;
             Answer(bot, "guild_gear_gift", { { "player", player->GetName() }, { "item", Link(proto, player->GetLevel()) } },
                    Acore::StringFormat(Tr("{}, sent you something you can use, check your mail", "{}, je t'ai envoy\u00e9 un truc qui devrait te servir, regarde ton courrier"), player->GetName()),
                    now + urand(20, 40));
@@ -1678,6 +1699,9 @@ namespace
         uint32 _askedQty = 0;  // the order being served (its log line)
         std::unordered_map<uint32, time_t> _greeted;  // real player -> last answer to its hello
         std::unordered_map<uint32, time_t> _byed;     // real player -> last answer to its goodbye
+        // real player -> the day of its last gift or offer, beside the player setting (3.4.2, the probe of 02/12: two
+        // offers 45 s apart, one per login: the setting of the first did not reach the second login). Memory only.
+        std::unordered_map<uint32, uint32> _giftDay;
         uint32 _timer = 0;
         uint32 _slow = 0;
         uint32 _recruit = 0;
@@ -2015,12 +2039,15 @@ public:
     {
         if (!settings.enabled || !player || !guild || !IsHuman(player))
             return true;
-        if (settings.greetings && CoaWorldGuildRules::IsGreeting(msg))
+        // IA MIND+ answers the guild's hellos and goodbyes itself (CoaLive::HearGuildLine, the bank when the model
+        // is off): a second answer here would come from a bot picked apart, the same one at times (3.4.2).
+        bool const mindTakes = CoaLive::MindGuildOn();
+        if (settings.greetings && !mindTakes && CoaWorldGuildRules::IsGreeting(msg))
         {
             Push({ GuildEvent::GREET, player->GetGUID(), 0 });
             return true;
         }
-        if (settings.greetings && CoaWorldGuildRules::IsGoodbye(msg))
+        if (settings.greetings && !mindTakes && CoaWorldGuildRules::IsGoodbye(msg))
         {
             Push({ GuildEvent::BYE, player->GetGUID(), 0 });
             return true;

@@ -350,7 +350,8 @@ inline std::vector<uint64_t> RoleAnswerers(std::vector<Member> const& members, u
 // as they are. `crowd`: a raid or battleground line in a group of CoaMindCrowd::CROWD_MIN or more (3.5, the probe of
 // 01/12: the same bot first 9 times in 9): a line to the group draws its first bot, the floor's holder or not.
 inline uint64_t PartyTarget(std::string const& lowered, std::string const& intent, std::vector<Member> const& members,
-                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE, bool crowd = false)
+                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE, bool crowd = false,
+                            bool holderNamed = false)
 {
     for (Member const& m : members)
         if (Names(lowered, m.lowerName))
@@ -360,7 +361,11 @@ inline uint64_t PartyTarget(std::string const& lowered, std::string const& inten
             if (m.eligible && m.role == askedRole)
                 return m.guid;
     bool const toGroup = ToGroup(lowered, intent);
-    if (!crowd || !toGroup)
+    // A line to the whole party: the bot holding the floor takes it one draw in two, else any free bot (3.4.2, the
+    // probe of 02/12: in a party of 5, the floor gave 9 lines of 9 to 2 bots, the other 2 never spoke).
+    // `holderNamed`: the player's last line named the holder (Pace::LastNamed): it goes on with it, raid included.
+    bool const floorTakes = !toGroup || holderNamed || (!crowd && (draw / 7) % 2 == 0);
+    if (floorTakes)
         for (Member const& m : members)
             if (m.eligible && m.guid == floorHolder)
                 return m.guid;
@@ -410,6 +415,7 @@ private:
 // burst: CoaMind answers once, the last line), and a line that names its bot or asks its role (`directed`). bot 0:
 // the pace alone, as before.
 constexpr uint32_t PENDING_FLOOR_SECONDS = 20;
+constexpr uint32_t NAMED_FLOOR_SECONDS = 15;  // a bot named keeps the player's next line this long (raid too)
 
 class Pace
 {
@@ -424,8 +430,18 @@ public:
         if (it != last_.end() && nowMs < it->second.ms + uint64_t(seconds) * 1000 && !directed &&
             (!bot || bot != it->second.bot))
             return false;
-        last_[player] = {nowMs, bot};
+        last_[player] = {nowMs, bot, directed};
         return true;
+    }
+    // The bot the player's last paced line named (or asked by its role), less than `seconds` ago: in a raid, the
+    // player's next line goes on to it (3.4.2, the probe of 02/12: "salut Ruahuun", then "tu viens d'où ?" 3 s later
+    // went to another bot). 0: none.
+    uint64_t LastNamed(uint64_t player, uint64_t nowMs, uint32_t seconds) const
+    {
+        auto it = last_.find(player);
+        return it == last_.end() || !it->second.directed || nowMs >= it->second.ms + uint64_t(seconds) * 1000
+                   ? 0
+                   : it->second.bot;
     }
     // The bot the player's last paced line went to, less than `seconds` ago (0: none): it holds the floor while it has
     // not answered yet (3.4.2, the test of 01/12: a line 3 s after "salut <bot>" went nowhere, 0 answers in 40 s:
@@ -441,6 +457,7 @@ private:
     {
         uint64_t ms = 0;
         uint64_t bot = 0;
+        bool directed = false;
     };
     std::unordered_map<uint64_t, Last> last_;
 };

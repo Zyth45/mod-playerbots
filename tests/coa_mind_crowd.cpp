@@ -209,6 +209,11 @@ int main()
     // Near the same in a burst (3.5): 60 % of the words, 3 words or more; a follower's near copy is refused.
     assert(Near("le paysage est beau aujourd'hui", "le paysage est sympa aujourd'hui"));
     assert(!Near("on part quand ?", "moi je suis pret") && !Near("lol oui", "lol oui ok"));
+    // 3.4.2, the probe of 02/12: 70 % of the shorter answer's words.
+    assert(Near("ouais ça roule, et toi ? toujours à vouloir tout faire, toi ?",
+                "tout va bien, et toi ? toujours à vouloir tout faire, hein ?"));
+    assert(Near("tout va bien pour moi, sondeur, tu fais quoi ?", "tout va bien, sondeur, toi aussi ? tu fais quoi là ?"));
+    assert(!Near("prêt pour le boss, j'ai mes potions", "on attend le tank, il revient vite"));
     {
         Crowd c;
         Burst b;
@@ -263,6 +268,59 @@ int main()
         h.Said(7, 1, "One", "hey", 1000, 0);
         assert(h.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2 && !h.Quiet(7, 2));  // the bank's short hello
         assert(!Crowd().Quiet(7, 2));  // no burst: the bank, as before
+    }
+
+    // A follower's answer later than SAY_LAST_MS after the player's line is dropped (3.4.2, the probe of 02/12: 19.6 s).
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2};
+        b.chat = uint8_t(Chat::Guild);
+        c.Start(9, b, 1000);
+        c.Said(9, 1, "Ay", "salut toi", 3000, 0);
+        uint64_t const asked = c.Due(9, 3000 + FOLLOW_MIN_MS, nullptr);
+        assert(asked == 2 && c.FollowerInTime(9, 2, 1000 + SAY_LAST_MS) && !c.FollowerInTime(9, 2, 1001 + SAY_LAST_MS) &&
+               !c.FollowerInTime(9, 1, 5000));
+    }
+
+    // A third answer too late for the model: the bank's short line, for a line everyone can echo only (3.4.2, the
+    // probe of 02/12: RaidRepliesMax 3 and never a third answer with one worker).
+    {
+        for (char const* intent : {"howru", "fallback"})
+        {
+            Crowd c;
+            Burst b;
+            b.firstBot = 1;
+            b.followers = {2, 3};
+            b.intent = intent;
+            b.chat = uint8_t(Chat::Raid);
+            c.Start(9, b, 0);
+            c.Said(9, 1, "Ay", "ça va bien", 4000, 0);
+            Burst seen;
+            assert(c.Due(9, 4000 + FOLLOW_MIN_MS, &seen) == 2 && !seen.bankOnly);
+            c.Said(9, 2, "Bee", "tranquille ici", 12500, 0);
+            uint64_t const third = c.Due(9, 12500 + FOLLOW_LATER_MAX_MS, &seen);
+            if (std::string(intent) == "howru")
+                assert(third == 3 && seen.bankOnly);
+            else
+                assert(third == 0);
+        }
+    }
+    // The starts the next answer avoids: the other bots' last answers to the player, two words each.
+    {
+        Crowd c;
+        c.Heard(9, 1, "Tout va bien pour moi, sondeur", 1000);
+        c.Heard(9, 2, "salut Sondeur, tu fais quoi ?", 2000);
+        c.Heard(9, 4, "tout va bien, et toi ?", 3000);
+        std::vector<std::string> const s = c.Starts(9, 2, 4000);
+        assert(s.size() == 1 && s[0] == "tout va");
+        assert(c.Starts(9, 3, 4000).size() == 2 && c.Starts(9, 3, 1000 + HEARD_MS + 5000).empty());
+        CoaMind::Sheet sh;
+        sh.name = "Ay";
+        sh.playerName = "Tester";
+        sh.avoidStarts = s;
+        assert(CoaMind::SheetText(sh, false).find("Others just started with \"tout va\"") != std::string::npos);
     }
 
     // The next bot's sheet: the answers said, in quotes, as data; one short line of its own.

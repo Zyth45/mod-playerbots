@@ -216,7 +216,8 @@ AiPlayerbot.SummonWhenGroup = 1
 AiPlayerbot.SelfBotLevel = 1
 
 # Language of bot chat texts (ai_playerbot_texts)
-# -1 = follow the client locale of connected players (default)
+# -1 = English for the CoA lines (phrase bank, IA MIND+, guild lines); the original playerbots texts
+#      follow the client locale of connected players (default)
 #  0 = enUS, 1 = koKR, 2 = frFR, 3 = deDE, 4 = zhCN, 5 = zhTW, 6 = esES, 7 = esMX, 8 = ruRU
 # Forcing is needed when players run an enUS client but want bots in another language.
 AiPlayerbot.BotTextLocale = -1
@@ -3480,7 +3481,8 @@ AiPlayerbot.CoaWorld.Guilds.CharterMinutes = 60
 #        Description: When a real player says hello in guild chat ("hi", "hey", "bonjour", "re"...), 1 to 3 online
 #                     guildmates answer after 2 to 20 seconds (not again within 10 minutes); when a real player of
 #                     the guild logs in, 1 or 2 of them greet it. Lines from the phrase bank (guild_greet_reply,
-#                     guild_welcome), French fallback with BotTextLocale = 2. Needs Guilds.Enable.
+#                     guild_welcome), French fallback with BotTextLocale = 2. Needs Guilds.Enable. With IA MIND+
+#                     in guild chat (CoaMind.Guild), the hellos and goodbyes are its own: no second answer.
 #        Default:     1 - on (3.0: the living world is the base)
 
 AiPlayerbot.CoaWorld.Guilds.Greetings = 1
@@ -4621,15 +4623,24 @@ AiPlayerbot.CoaMind.AltChatterMaxMinutes = 10
 
 #    AiPlayerbot.CoaMind.AltChatterRaid
 #    AiPlayerbot.CoaMind.RaidChatter
-#        Description: The raid's little lines, in /raid, with twice the wait above: now and then ONE bot of your raid
+#        Description: The raid's little lines, in /raid, every RaidChatterMin to MaxMinutes: ONE bot of your raid
 #                     (AltChatterRaid: one of your alts; RaidChatter: one of the raid's random bots) speaks of a TRUE
 #                     fact the game reads just before: a member with no weapon, a healer low on mana, a member with
 #                     no buff from anyone, the next boss in sight, a rare item looted; else a question about potions
-#                     and flasks, or a free line. Never in a fight, never within a minute of your own line, one bot at
-#                     a time, never in a battleground or an arena.
+#                     and flasks, or a free line. Never in a fight, never within 25 seconds of your own line, one bot
+#                     at a time, never the same bot nor the same fact twice in a row, never a line close to one of the
+#                     last ones, never in a battleground or an arena.
 #        Default:     1 and 1 (0: no such lines in a raid)
 AiPlayerbot.CoaMind.AltChatterRaid = 1
 AiPlayerbot.CoaMind.RaidChatter = 1
+
+#    AiPlayerbot.CoaMind.RaidChatterMinMinutes
+#    AiPlayerbot.CoaMind.RaidChatterMaxMinutes
+#        Description: The wait between two of the raid's little lines (AltChatterRaid, RaidChatter), drawn each time
+#                     between Min and Max minutes. A party keeps AltChatterMin/MaxMinutes.
+#        Default:     1 and 3 (Min 1 to 60, Max Min to 120)
+AiPlayerbot.CoaMind.RaidChatterMinMinutes = 1
+AiPlayerbot.CoaMind.RaidChatterMaxMinutes = 3
 
 #    AiPlayerbot.CoaMind.IncludeAlts
 #        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+

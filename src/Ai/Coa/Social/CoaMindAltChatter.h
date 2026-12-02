@@ -21,6 +21,10 @@ namespace CoaMindAltChatter
 {
 constexpr uint32_t MIN_MINUTES_LO = 1, MIN_MINUTES_HI = 60, MAX_MINUTES_HI = 120;
 constexpr uint64_t QUIET_MS = 60000;  // the player spoke less than this ago: no line
+// A raid (3.4.2, the user of 02/12: "en raid [...] un msg entre 1-3 minutes par defaut ça donnera de la vie"): its
+// own minutes (RaidChatterMin/MaxMinutes) and a shorter quiet after the player's line, so it stays alive as they talk.
+constexpr uint32_t RAID_MIN_MINUTES = 1, RAID_MAX_MINUTES = 3;
+constexpr uint64_t RAID_QUIET_MS = 25000;
 constexpr uint64_t RETRY_MS = 30000;  // a due turn skipped (a fight, the player talking, the model busy): tried again
                                       // this much later, not a whole new wait (the test of 01/12: no line in 7 min)
 
@@ -41,20 +45,22 @@ inline uint64_t DelayMs(uint32_t minMinutes, uint32_t maxMinutes, uint32_t roll)
 
 // A due turn speaks only out of a fight, a minute after the player's last line, with the model warm and no job
 // waiting; else the turn is skipped (the next one is drawn all the same).
-inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelReady, uint32_t waiting)
+// `quietMs`: QUIET_MS, a raid's RAID_QUIET_MS.
+inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelReady, uint32_t waiting,
+                     uint64_t quietMs = QUIET_MS)
 {
-    return !raid && !combat && sincePlayerMs >= QUIET_MS && modelReady && waiting == 0;
+    return !raid && !combat && sincePlayerMs >= quietMs && modelReady && waiting == 0;
 }
 
 // The groups AltChatter speaks in: a party; a raid only with AiPlayerbot.CoaMind.AltChatterRaid (3.4.2, off by
 // default: the Pilote's call), never a battleground or an arena group.
 inline bool GroupAllowed(bool raid, bool battleground, bool raidOn) { return !battleground && (!raid || raidOn); }
 
-// In a raid, the wait is twice the party's (a raid talks more already; its own line comes in its own /p, the
-// player's subgroup, from an alt of that subgroup).
-inline uint64_t RaidDelayMs(uint32_t minMinutes, uint32_t maxMinutes, uint32_t roll)
+// In a raid, the wait is drawn in the raid's own minutes (RaidChatterMin/MaxMinutes, 1 to 3 by default; 3.4.2: it was
+// twice the party's, 10 to 20 min, "beaucoup trop rare").
+inline uint64_t RaidDelayMs(uint32_t raidMinMinutes, uint32_t raidMaxMinutes, uint32_t roll)
 {
-    return 2 * DelayMs(minMinutes, maxMinutes, roll);
+    return DelayMs(raidMinMinutes, raidMaxMinutes, roll);
 }
 
 // The alt that speaks: any of them, but never the last one when there are several. 0: none.
