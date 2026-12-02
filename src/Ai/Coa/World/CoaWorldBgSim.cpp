@@ -442,8 +442,8 @@ private:
             } while (result->NextRow());
         }
         size_t const honorOffers = _offers.size();
-        // The reputation shop: the epics a vendor spawned all year (not for a holiday only) sells for gold only, as
-        // GoldOfferListed says.
+        // The reputation shop: the blues and epics asking a reputation that a vendor spawned all year (not for a
+        // holiday only) sells for gold only, as GoldOfferListed says.
         if (QueryResult result = WorldDatabase.Query(
                 "SELECT DISTINCT v.`item`, t.`faction`, v.`entry`, v.`maxcount` FROM `npc_vendor` v "
                 "JOIN `creature_template` t ON t.`entry` = v.`entry` "
@@ -455,7 +455,8 @@ private:
             {
                 Field* f = result->Fetch();
                 ItemTemplate const* proto = sObjectMgr->GetItemTemplate(f[0].Get<uint32>());
-                if (!proto || !GoldOfferListed(0, proto->Quality, proto->BuyPrice, f[3].Get<uint32>()))
+                if (!proto || !GoldOfferListed(0, proto->Quality, proto->BuyPrice, f[3].Get<uint32>(),
+                                               proto->RequiredReputationFaction, proto->RequiredReputationRank))
                     continue;
                 _offers.push_back({ proto->ItemId, 0, f[1].Get<uint32>(), f[2].Get<uint32>() });
             } while (result->NextRow());
@@ -479,7 +480,7 @@ private:
                     time_t& last = _goldBoughtAt[f[0].Get<uint32>()];
                     last = std::max(last, time_t(f[2].Get<uint32>()));
                 } while (result->NextRow());
-        LOG_INFO("playerbots.coa", "CoA World: {} PvP pieces sold for honor, {} epics for gold by vendors in the world",
+        LOG_INFO("playerbots.coa", "CoA World: {} PvP pieces sold for honor, {} reputation pieces for gold by vendors in the world",
                  honorOffers, _offers.size() - honorOffers);
         return _offers;
     }
@@ -761,6 +762,12 @@ private:
                 continue;
             if (look)
                 ++look->affordable;
+            if (!OfferLevelAllowed(proto->RequiredLevel, bot->GetLevel()))
+            {
+                if (look)
+                    ++look->refused[HONOR_OFFER_USE];
+                continue;
+            }
             uint8 const slot = botAI->FindEquipSlot(proto, NULL_SLOT, true);
             uint16 equipDest = 0;
             HonorOfferFacts const facts{ own && vendor && !vendor->IsHostileTo(*own), proto->RequiredHonorRank != 0,
@@ -829,20 +836,14 @@ private:
         Today& today = Day(now);
         uint32 const honorBefore = bot->GetHonorPoints();
         uint64 const moneyBefore = bot->GetMoney();
-        if (gold)
-        {
-            bot->ModifyMoney(-int32(piecePrices[pick]));
-            ++today.goldPurchases;
-            _goldBoughtAt[bot->GetGUID().GetCounter()] = now;
-        }
-        else
+        if (!gold)
         {
             bot->ModifyHonorPoints(-int32(best->honor));
             ++(afterBgSim ? today.purchases : today.shopPurchases);
         }
         Item* item = bot->StoreNewItem(dest, best->item, true);
-        // An honor purchase: detail 0; a gold one: the vendor's entry (the pace is read back from it after a restart).
-        CoaWorld::NoteItemOrigin(item, "vendor", gold ? best->vendor : 0);
+        if (gold && !item)
+            return false;  // nothing made: nothing paid
         // Worn at once, in the slot its gain was measured against: in the bag, the next purchase would score against
         // the old piece and buy the same slot again.
         bool worn = false;
@@ -855,6 +856,21 @@ private:
                 worn = true;
             }
         }
+        if (gold)
+        {
+            // Worn or not bought (CoA Economie): an unbound piece left in the bag would go to the auction house. Paid
+            // only once worn.
+            if (!worn)
+            {
+                bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
+                return false;
+            }
+            bot->ModifyMoney(-int32(piecePrices[pick]));
+            ++today.goldPurchases;
+            _goldBoughtAt[bot->GetGUID().GetCounter()] = now;
+        }
+        // An honor purchase: detail 0; a gold one: the vendor's entry (the pace is read back from it after a restart).
+        CoaWorld::NoteItemOrigin(item, "vendor", gold ? best->vendor : 0);
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(best->item);
         if (gold)
         {

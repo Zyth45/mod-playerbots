@@ -130,12 +130,22 @@ inline bool DiagLineAllowed(int64_t now, int64_t& minuteStart, uint32_t& written
     return true;
 }
 
-// The reputation shop (3.4.2, the pre-raid gear a player gets the honest way): an epic a spawned vendor sells for gold
-// only (no extended cost), its stock unlimited (a limited stock is the vendor's, not ours to empty). The reputation
-// rank, class, side and slot are HonorOfferFacts' as for honor.
-inline bool GoldOfferListed(uint32_t extendedCost, uint32_t quality, uint32_t buyPrice, uint32_t maxCount)
+// The reputation shop (3.4.2, the pre-raid gear a player gets the honest way): a blue or an epic (never a legendary)
+// that asks a reputation of honored or better, sold for gold only (no extended cost) by a vendor, its stock unlimited
+// (a limited stock is the vendor's, not ours to empty). Asking a reputation keeps out the shop, vanity and test
+// vendors: only the factions' quartermasters remain. The bot's own rank, class, side and slot are HonorOfferFacts'.
+constexpr uint32_t GOLD_OFFER_MIN_RANK = 5;  // honored
+inline bool GoldOfferListed(uint32_t extendedCost, uint32_t quality, uint32_t buyPrice, uint32_t maxCount,
+                            uint32_t reputationFaction, uint32_t reputationRank)
 {
-    return extendedCost == 0 && quality >= 4 && buyPrice > 0 && maxCount == 0;
+    return extendedCost == 0 && (quality == 3 || quality == 4) && buyPrice > 0 && maxCount == 0 && reputationFaction &&
+           reputationRank >= GOLD_OFFER_MIN_RANK;
+}
+
+// The item's level, never above the bot's (CanUseItem says it too; kept as a rule of its own).
+inline bool OfferLevelAllowed(uint32_t requiredLevel, uint32_t botLevel)
+{
+    return requiredLevel <= botLevel;
 }
 
 // The gold a bot spends there (CoA Economie's floor): the price at most maxPercent of its money, and floor kept after

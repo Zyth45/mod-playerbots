@@ -142,13 +142,19 @@ int main()
     usageAsked = 0;
     assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 10; }) == -1 && usageAsked == 9);
 
-    // The reputation shop: epics for gold only, at an unlimited stock.
-    assert(GoldOfferListed(0, 4, 1500000, 0));
-    assert(!GoldOfferListed(2966, 4, 1500000, 0));  // an extended cost (honor, tokens)
-    assert(!GoldOfferListed(0, 3, 1500000, 0));     // a blue
-    assert(!GoldOfferListed(0, 4, 0, 0));           // free: not a sale
-    assert(!GoldOfferListed(0, 4, 1500000, 2));     // a limited stock
-    assert(GoldOfferListed(0, 5, 1500000, 0));      // legendary too
+    // The reputation shop: blues and epics asking honored or better, for gold only, at an unlimited stock.
+    assert(GoldOfferListed(0, 4, 1500000, 0, 270, 6));
+    assert(GoldOfferListed(0, 3, 400000, 0, 529, 5));          // a blue at honored
+    assert(!GoldOfferListed(2966, 4, 1500000, 0, 270, 6));     // an extended cost (honor, tokens)
+    assert(!GoldOfferListed(0, 5, 1500000, 0, 270, 7));        // never a legendary
+    assert(!GoldOfferListed(0, 2, 15000, 0, 270, 7));          // a green
+    assert(!GoldOfferListed(0, 4, 0, 0, 270, 7));              // free: not a sale
+    assert(!GoldOfferListed(0, 4, 1500000, 2, 270, 7));        // a limited stock
+    assert(!GoldOfferListed(0, 4, 6000000, 0, 0, 0));          // no reputation asked (Denman's rings, shops, vanity)
+    assert(!GoldOfferListed(0, 4, 1500000, 0, 270, 4));        // friendly only
+    // The item's level never above the bot's.
+    assert(OfferLevelAllowed(60, 60) && OfferLevelAllowed(58, 60));
+    assert(!OfferLevelAllowed(61, 60) && !OfferLevelAllowed(70, 60));
 
     // Gold: at most half its gold, and 100 gold kept (copper).
     uint64_t const g = 10000;

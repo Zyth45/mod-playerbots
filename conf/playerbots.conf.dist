@@ -3466,10 +3466,11 @@ AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes = 20
 AiPlayerbot.CoaWorld.BgSim.ShopPieces = 3
 AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4
 
-#    AiPlayerbot.CoaWorld.BgSim.RepShop            - the same visits also buy the epics a vendor sells for gold (reputation
-#                                                    quartermasters...): the vendor's price for the bot's reputation, the
-#                                                    reputation rank the item asks, class, side and slot as for honor, only
-#                                                    an upgrade worn at once. Random bots only. (1)
+#    AiPlayerbot.CoaWorld.BgSim.RepShop            - the same visits also buy the blues and epics the factions'
+#                                                    quartermasters sell for gold at honored or better: the vendor's price
+#                                                    for the bot's reputation, the rank the item asks, class, side, level
+#                                                    and slot as for honor, only an upgrade, paid once worn. Random bots
+#                                                    only. (1)
 #    AiPlayerbot.CoaWorld.BgSim.RepShopGoldFloor   - gold the bot keeps after the purchase (100)
 #    AiPlayerbot.CoaWorld.BgSim.RepShopMaxPercent  - of its gold, at most, for one piece (50)
 #    AiPlayerbot.CoaWorld.BgSim.RepShopBotDays     - one gold piece per bot in this many days (7)
