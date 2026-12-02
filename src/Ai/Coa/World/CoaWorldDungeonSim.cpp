@@ -648,7 +648,7 @@ namespace
             }
 
             // Each piece to one member, as the rolls would have done: a member it is an upgrade for when there is one
-            // (3.1.8, the user's go of 20/11: it was always a member at random), else any member.
+            // (3.1.8: it was always a member at random), else any member.
             for (auto const& item : items)
             {
                 std::vector<ObjectGuid> wanting;

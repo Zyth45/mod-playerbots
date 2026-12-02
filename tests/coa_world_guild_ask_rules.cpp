@@ -32,7 +32,7 @@ int main()
     assert(AsksForGuild("une guilde qui recrute ?"));
     assert(AsksForGuild("inv guilde svp"));
     assert(AsksForGuild("je voudrais rejoindre une guilde"));
-    // The user's test in the Ascension channel (3.0.1), and close ways to say it.
+    // A player's question in the Ascension channel (3.0.1), and close ways to say it.
     assert(AsksForGuild("looking for guild ?"));
     assert(AsksForGuild("looking for guild"));
     assert(AsksForGuild("Looking for a guild"));

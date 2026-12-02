@@ -7,7 +7,7 @@ using namespace CoaWorldDungeonSimRules;
 
 int main()
 {
-    // 0: proportional, one a side for every 250 bots online (the user's scale: 500 = 2, 1 000 = 4, 2 000 = 8).
+    // 0: proportional, one a side for every 250 bots online (500 = 2, 1 000 = 4, 2 000 = 8).
     assert(GroupsPerFaction(0, 500) == 2);
     assert(GroupsPerFaction(0, 1000) == 4);
     assert(GroupsPerFaction(0, 2000) == 8);

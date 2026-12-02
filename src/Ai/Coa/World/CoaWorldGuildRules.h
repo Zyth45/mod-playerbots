@@ -435,7 +435,7 @@ namespace CoaWorldGuildRules
         return !lastDay || today >= lastDay + everyDays;
     }
 
-    // Guilds.Help (3.3.1, user's test of 26/11: "une fois par jour c'est trop"): one mail of potions and bandages
+    // Guilds.Help (3.3.1: once a day was too often): one mail of potions and bandages
     // per account every GiftHours (a week), all its characters and guilds together, kept in characters.coa_guild_gift
     // across restarts. The guild's gifts and offers wait LoginGraceSeconds after a login ("genre 2 minutes apres").
     constexpr std::uint32_t HelpHours = 168;

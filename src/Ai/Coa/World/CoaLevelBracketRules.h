@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cstdint>
 
-// CoA 3.2 (a player's report of 20/11, the user's "a fix"): under the dynamic distribution
+// CoA 3.2 (a player's report): under the dynamic distribution
 // (AiPlayerbot.LevelBrackets.Dynamic.UseDynamicDistribution) every bracket weighed the same, whatever its width: with
 // the default brackets 50-54 and 55-59, levels 50-59 got two shares (25% of the bots instead of about 13%). A bracket
 // now weighs its width in levels against ten, so two half brackets weigh one; the max level alone (60) keeps a full
