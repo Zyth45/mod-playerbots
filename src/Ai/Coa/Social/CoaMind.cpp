@@ -21,7 +21,13 @@
 #include "CoaMindChannelRules.h"
 #include "CoaMindHttp.h"
 #include "CoaMindQueue.h"
+#include "CoaMindCrowd.h"
 #include "CoaMindRules.h"
+#include "CellImpl.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
+#include "Item.h"
+#include "SpellAuras.h"
 #include "CoaSoul.h"
 #include "Config.h"
 #include "DBCStores.h"
@@ -93,6 +99,8 @@ struct Conf
     bool altRp = true;    // 3.5: the RP side of the player's alts (playerbots_coa_mind_alt_rp)
     bool altChatter = true;  // 3.4.1: an alt's little line in party chat now and then (CoaMindAltChatter)
     uint32 altChatterMin = 5, altChatterMax = 10;  // minutes
+    bool altChatterRaid = true;  // 3.4.2: the player's alts speak in a raid too (/raid, CoaMindRaidChatter)
+    bool raidChatter = true;     // 3.4.2: the raid's random bots too
     Options opts;
 };
 
@@ -130,6 +138,7 @@ struct Talk
     std::string lastIntent;  // the intent of the player's last line, asked again after a burst
     uint64 lastMs = 0;
     bool fr = false;
+    int lang = -1;  // 3.4.2: the talk's language (LANG_*), fr is lang == LANG_FR
     std::string botName, playerName;
 };
 
@@ -153,6 +162,22 @@ bool memoryLoaded = false;  // read at the first update with CoaMind on (no tabl
 std::unordered_map<uint64, Memory> memories;
 std::unordered_map<uint64, Talk> talks;
 std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
+// The languages the players asked for (LanguageOrder, 3.4.2): whispered to a bot, for that bot (by pair); in a group,
+// guild or say line, for every bot. They hold until another order, a "forget me" or a restart.
+std::unordered_map<uint64, int> pairOrders;
+std::unordered_map<uint32, int> playerOrders;
+std::unordered_map<uint32, int> botLangs;  // player 0 rows: a bot's own language (the dashboard's flag on an alt)
+uint32 languageOrders = 0;  // mind.json's "languageOrders"
+
+// The language a player asked of this bot (OrderedLanguage), else -1. Under stateLock.
+int OrderedLocked(uint64 pair, uint32 player)
+{
+    auto p = pairOrders.find(pair);
+    auto a = playerOrders.find(player);
+    auto b = botLangs.find(uint32(pair >> 32));
+    return OrderedLanguage(p != pairOrders.end() ? p->second : -1, a != playerOrders.end() ? a->second : -1,
+                           b != botLangs.end() ? b->second : -1);
+}
 std::unordered_map<uint64, int64> lastGreet;  // L4: the last known greeting of a pair (GreetPairSeconds)
 std::unordered_map<uint64, Ask> asks;  // by job token
 std::unordered_map<uint64, std::string> lines;  // the player's line of a chat job, for LogConversations
@@ -206,6 +231,8 @@ Conf ReadConf()
     c.altChatterMin = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMinMinutes", 5, false);
     c.altChatterMax = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMaxMinutes", 10, false);
     CoaMindAltChatter::Bounds(c.altChatterMin, c.altChatterMax);
+    c.altChatterRaid = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltChatterRaid", true, false);
+    c.raidChatter = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.RaidChatter", true, false);
     c.opts.temperature =
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
@@ -625,6 +652,127 @@ void SaveMemory(uint64 pair, Memory const& m)
         moments);
 }
 
+// ---------------------------------------------------------------- the languages kept (playerbots_coa_mind_lang)
+
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4_2_lang.sql and D:\CoA-Commun\tmp\contrat-langue-342.md
+// (the dashboard writes the player 0 rows). A server that did not apply it gets the table, empty.
+QueryCallbackProcessor langQueries;  // world thread only (Update)
+std::string langStamp;               // world thread
+uint64 langNextMs = 0;
+uint64 langWrittenMs = 0;            // under stateLock: our last write (a read started before it is dropped)
+bool langTable = false;
+constexpr uint32 LANG_MAX = 50000;
+
+void EnsureLangTable()
+{
+    if (langTable)
+        return;
+    langTable = true;
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_lang` ("
+        "`player` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'characters.guid of the player; 0: anyone', "
+        "`bot` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'characters.guid of the bot; 0: every bot of the player', "
+        "`lang` VARCHAR(5) NOT NULL DEFAULT '' COMMENT 'en, fr', "
+        "`updated_at` INT UNSIGNED NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`player`, `bot`), KEY `bot` (`bot`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// An order kept. `all`: an order for every bot of the player, whose older per-bot rows go.
+void WriteLang(uint32 player, uint32 bot, int lang, bool all = false)
+{
+    char const* const code = LangCode(lang);
+    if (!*code)
+        return;
+    EnsureLangTable();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        langWrittenMs = NowMs();
+    }
+    if (all)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_lang` WHERE `player` = {} AND `bot` <> 0", player);
+    PlayerbotsDatabase.Execute("REPLACE INTO `playerbots_coa_mind_lang` (`player`, `bot`, `lang`, `updated_at`) VALUES "
+                               "({}, {}, '{}', UNIX_TIMESTAMP())",
+                               player, bot, code);
+}
+
+// "forget me": the player's orders go (the dashboard's flags on the alts stay).
+void ForgetLangs(uint32 player, uint32 bot)
+{
+    if (!player)
+        return;
+    EnsureLangTable();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        langWrittenMs = NowMs();
+    }
+    if (bot)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_lang` WHERE `player` = {} AND `bot` = {}", player, bot);
+    else
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_lang` WHERE `player` = {}", player);
+}
+
+void ReadLangs()
+{
+    uint64 const askedMs = NowMs();
+    langQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT `player`, `bot`, `lang` FROM `playerbots_coa_mind_lang` LIMIT " + std::to_string(LANG_MAX))
+            .WithCallback([askedMs](QueryResult r)
+            {
+                std::unordered_map<uint64, int> pairs;
+                std::unordered_map<uint32, int> players, bots;
+                if (r)
+                    do
+                    {
+                        Field* f = r->Fetch();
+                        uint32 const player = f[0].Get<uint32>(), bot = f[1].Get<uint32>();
+                        int const lang = LangOf(f[2].Get<std::string>());
+                        if (lang < 0 || (!player && !bot))
+                            continue;
+                        if (player && bot)
+                            pairs[PairOf(bot, player)] = lang;
+                        else if (player)
+                            players[player] = lang;
+                        else
+                            bots[bot] = lang;
+                    } while (r->NextRow());
+                std::lock_guard<std::mutex> guard(stateLock);
+                if (langWrittenMs + 5000 > askedMs)
+                {
+                    langStamp.clear();  // our own write may not be in it yet: read again at the next tick
+                    return;
+                }
+                pairOrders.swap(pairs);
+                playerOrders.swap(players);
+                botLangs.swap(bots);
+            }));
+}
+
+// Every minute with IA MIND+ on, a stamp of the table; read again when it changed (the dashboard writes updated_at).
+// ".coamind reload": at once.
+void LangTick(Conf const& c, uint64 nowMs)
+{
+    langQueries.ProcessReadyCallbacks();
+    if (!c.enable || nowMs < langNextMs)
+        return;
+    langNextMs = nowMs + 60000;
+    EnsureLangTable();
+    langQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT CONCAT(COUNT(*), '/', COALESCE(MAX(`updated_at`), 0), '/', "
+                        "COALESCE(SUM(CRC32(CONCAT_WS('|', `player`, `bot`, `lang`))), 0)) "
+                        "FROM `playerbots_coa_mind_lang`")
+            .WithCallback([](QueryResult r)
+            {
+                std::string const stamp = r ? r->Fetch()[0].Get<std::string>() : std::string();
+                if (stamp == langStamp)
+                    return;
+                langStamp = stamp;
+                ReadLangs();
+            }));
+}
+
 // What the bots know of a player: every bot (bot 0), or one. Returns the memories erased.
 size_t Forget(uint32 player, uint32 bot)
 {
@@ -646,8 +794,17 @@ size_t Forget(uint32 player, uint32 bot)
             uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
             it = p == player && (!bot || b == bot) ? talks.erase(it) : std::next(it);
         }
+        for (auto it = pairOrders.begin(); it != pairOrders.end();)
+        {
+            uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
+            it = p == player && (!bot || b == bot) ? pairOrders.erase(it) : std::next(it);
+        }
+        if (!bot)
+            playerOrders.erase(player);
         ++stats.forgets;
     }
+    if (ready)
+        ForgetLangs(player, bot);
     if (ready && bot)
         PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `player` = {} AND `bot` = {}", player, bot);
     else if (ready)
@@ -697,9 +854,18 @@ std::string ClassName(uint8 cls, LocaleConstant locale)
     return c ? Local(c->name, locale) : "";
 }
 
+int DefaultLang(Player* player);
+
 bool French(Player* player)
 {
-    return player->GetSession() && player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR;
+    return DefaultLang(player) == LANG_FR;
+}
+
+// The language after the orders and the line: AiPlayerbot.BotTextLocale, else the client's locale (DefaultLanguage).
+int DefaultLang(Player* player)
+{
+    return DefaultLanguage(sPlayerbotAIConfig.botTextLocale,
+                           player && player->GetSession() ? int32(player->GetSession()->GetSessionDbLocaleIndex()) : -1);
 }
 
 // The title of the first quest of the bot's log still to do, in `loc` (the bot's real activity; empty when none).
@@ -903,6 +1069,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
     Conf c;
     Memory mem;
     bool model = false, warm = false, load = false;
+    int ordered = -1;
     {
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
@@ -917,6 +1084,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
             return CoaLive::MindGreet::None;
         last = now;
         mem = it->second;
+        ordered = OrderedLocked(pair, player->GetGUID().GetCounter());
         model = !c.model.empty() && reachable && queue;
         if (model)
             warm = WarmOrLoad(c, load);
@@ -925,8 +1093,10 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
         SendLoad(c);
     if (!model || !warm)
         return CoaLive::MindGreet::Bank;  // no Ollama, or the model is loading: the bank's greet_known
-    bool const fr = French(player);
-    Sheet const sheet = SheetOf(bot, player, fr);
+    int const lang = ordered >= 0 ? ordered : DefaultLang(player);
+    bool const fr = lang == LANG_FR;
+    Sheet sheet = SheetOf(bot, player, fr);
+    sheet.replyIn = ReplyInLine(lang);
     std::string body = GreetBody(c.model, sheet, mem, fr, now, c.opts);
     return Push(Kind::Greet, pair, bot, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Say)
                ? CoaLive::MindGreet::Taken
@@ -936,7 +1106,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
 // CoA Live's handler (lot L2): a whisper, a party line that gave this bot the floor, or a /say at it.
 // Under stateLock: a player's line the bank answers (or no one: the group's pace) still enters the talk, for the
 // next answers and the memory ("call me Alex" lost in a group, 29/11).
-void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& line, bool fr)
+void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& line, int lang)
 {
     Talk& talk = talks[pair];
     talk.history.push_back({true, line});
@@ -944,15 +1114,16 @@ void NoteHeardLocked(uint64 pair, Player* from, Player* to, std::string const& l
         talk.history.erase(talk.history.begin(), talk.history.end() - HISTORY);
     ++talk.heard;
     talk.lastMs = NowMs();
-    talk.fr = fr;
+    talk.fr = lang == LANG_FR;
+    talk.lang = lang;
     talk.botName = to->GetName();
     talk.playerName = from->GetName();
 }
 
-void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, bool fr)
+void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, int lang)
 {
     std::lock_guard<std::mutex> guard(stateLock);
-    NoteHeardLocked(pair, from, to, line, fr);
+    NoteHeardLocked(pair, from, to, line, lang);
 }
 
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
@@ -972,6 +1143,35 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     }
     if (!c.enable)
         return false;
+    // "speak english": stored before any other check (a line the bank answers, or heard by the group, still orders).
+    int const order = intent == "forget" ? -1 : LanguageOrder(Lowered(msg));
+    if (order >= 0)
+    {
+        uint32 const playerKey = from->GetGUID().GetCounter(), botKey = to->GetGUID().GetCounter();
+        bool const whisper = ch == CoaLive::MindChannel::Whisper;
+        bool const ownAlt = whisper && !sRandomPlayerbotMgr.IsRandomBot(to);
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (ownAlt)
+                botLangs[botKey] = order;  // the alt's own language: the dashboard shows it (its flag)
+            else if (whisper)
+                pairOrders[PairOf(botKey, playerKey)] = order;
+            else
+            {
+                playerOrders[playerKey] = order;
+                for (auto it = pairOrders.begin(); it != pairOrders.end();)  // the newer order for all bots wins
+                    it = uint32(it->first & 0xFFFFFFFF) == playerKey ? pairOrders.erase(it) : std::next(it);
+            }
+            ++languageOrders;
+        }
+        // Kept for the next run (playerbots_coa_mind_lang): the alt's row (player 0), the pair's, or the player's.
+        if (ownAlt)
+            WriteLang(0, botKey, order);
+        else if (whisper)
+            WriteLang(playerKey, botKey, order);
+        else
+            WriteLang(playerKey, 0, order, true);
+    }
     // A public channel's line (AiPlayerbot.CoaMind.Channels): whispers and party lines first, the bank answers it
     // when jobs already wait.
     if (ch == CoaLive::MindChannel::Channel && !CoaMindChannel::QueueHasRoom(queue->Waiting()))
@@ -984,26 +1184,43 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (!crowdEcho.empty() && queue->Waiting() > 0)
         return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
-    // The language of the line; not sure: the talk's, else the player's last sure line, else the client's locale.
-    bool fr;
+    // The language of the line; not sure: the talk's, else the player's last sure line, else the default
+    // (BotTextLocale, the client's locale). Spanish (3.4.2) and any language the prompts are not written in: the
+    // English prompts and a line of the sheet (ReplyInLine).
+    int lang;
     {
         int const said = LineLanguage(msg);
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pair);
-        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
         uint32 const playerKey = from->GetGUID().GetCounter();
         if (said >= 0)
             playerLanguage[playerKey] = said;
         auto p = playerLanguage.find(playerKey);
-        fr = AnswerFrench(said, talkFr, p != playerLanguage.end() ? p->second : -1, French(from));
+        // An order ("parle anglais") comes first, even before the line's own language (OrderedLanguage).
+        int const ordered = OrderedLocked(pair, playerKey);
+        lang = AnswerLanguage(ordered >= 0 ? ordered : said, talkLang, p != playerLanguage.end() ? p->second : -1,
+                              DefaultLang(from));
     }
+    bool const fr = lang == LANG_FR;
 
     // "forget me": the code decides, never the model, and it works with no model set.
     if (ForgetAsked(Lowered(msg)))
     {
         Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
-        CoaLive::MindSay(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD, ch);
+        LanguageInfo const* const li = LanguageOf(lang);
+        CoaLive::MindSay(to, from, li ? li->forgetAck : "ok, forgotten", TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
+        return true;
+    }
+    // The order's answer, by the code and in the language asked; a line only heard (intent "note") answers nothing.
+    if (order >= 0)
+    {
+        if (intent == "note")
+            return false;
+        CoaLive::MindSay(to, from, LanguageOrderAck(order), TEXT_EMOTE_NOD, ch);
+        LOG_INFO("playerbots.coa", "CoaMind: {} speaks {} to {} from now on", to->GetName(),
+                 order == LANG_FR ? "French" : "English", from->GetName());
         return true;
     }
     std::string const line = Head(msg, 255);
@@ -1020,7 +1237,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (intent == "note")
     {
         if (!c.model.empty())
-            NoteHeard(pair, from, to, line, fr);
+            NoteHeard(pair, from, to, line, lang);
         return false;
     }
     if (c.model.empty() || !MindIntent(intent) || !HasLetter(line))
@@ -1030,7 +1247,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         std::lock_guard<std::mutex> guard(stateLock);
         if (!reachable)
         {
-            NoteHeardLocked(pair, from, to, line, fr);
+            NoteHeardLocked(pair, from, to, line, lang);
             return false;
         }
     }
@@ -1046,7 +1263,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             SendLoad(c);
         if (!warm)
         {
-            NoteHeard(pair, from, to, line, fr);
+            NoteHeard(pair, from, to, line, lang);
             return false;
         }
     }
@@ -1059,7 +1276,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             busy = busy || (a.kind == Kind::Chat && a.pair == pair);
         if (busy)
         {
-            NoteHeardLocked(pair, from, to, line, fr);
+            NoteHeardLocked(pair, from, to, line, lang);
             talks[pair].lastIntent = intent;
             return true;
         }
@@ -1072,7 +1289,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         Talk& talk = talks[pair];
         if (talk.answers >= c.maxTurns)
         {
-            NoteHeardLocked(pair, from, to, line, fr);
+            NoteHeardLocked(pair, from, to, line, lang);
             return false;  // the bank, and its whisper talk's escape, take the end of a long talk
         }
         history = talk.history;
@@ -1081,6 +1298,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             mem = it->second;
     }
     Sheet sheet = SheetOf(to, from, fr);
+    sheet.replyIn = ReplyInLine(lang);
     if (c.legends)
         sheet.legends = LegendsOf(line);
     // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
@@ -1094,7 +1312,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
     // Queued or not (full queue: the bank answers now), the line enters the talk.
     std::lock_guard<std::mutex> guard(stateLock);
-    NoteHeardLocked(pair, from, to, line, fr);
+    NoteHeardLocked(pair, from, to, line, lang);
     Talk& talk = talks[pair];
     talk.lastIntent = intent;
     if (auto a = asks.find(token); token && a != asks.end())
@@ -1185,7 +1403,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
-        r.say = Untic(Rarer(r.say, prev), uint32(NowMs() / 7 + r.say.size()));
+        r.say = Untic(Unlaugh(Rarer(r.say, prev), uint32(NowMs() / 5 + r.say.size())), uint32(NowMs() / 7 + r.say.size()));
         bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
         bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers + (t->second.history.size() > 1 ? 1 : 0),
                                                         t->second.sinceEmote, inSight)
@@ -1518,7 +1736,7 @@ std::string StatusJson()
                     ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
                     ",\"memories\":" + std::to_string(memories.size()) + ",\"altRp\":{\"rows\":" + std::to_string(altRps.size()) +
-                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"altChatter\":{\"asked\":" +
+                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"languageOrders\":" + std::to_string(languageOrders) + ",\"altChatter\":{\"asked\":" +
                     std::to_string(chatterAsked) + ",\"skipped\":" + std::to_string(chatterSkipped) + "}" + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";
     if (conf.logConversations)
@@ -1563,7 +1781,15 @@ struct ChatterGroup
 {
     uint64 nextMs = 0;
     uint32 lastAlt = 0;
+    uint8 lastTopic = 0;  // a raid's last CoaMindRaidChatter::Topic
 };
+// A raid's last rare loot (CoaMindRaidChatter's LOOT), by the group's guid counter, under stateLock.
+struct RaidLoot
+{
+    std::string item, who;
+    uint64 ms = 0;
+};
+std::unordered_map<uint32, RaidLoot> raidLoot;
 std::unordered_map<uint32, ChatterGroup> chatterGroups;  // world thread, by the group's guid counter
 uint64 chatterScanMs = 0;
 constexpr uint64 CHATTER_SCAN_MS = 5000;
@@ -1581,32 +1807,104 @@ void Spoke(Player* player, uint32 lang, std::string const& msg)
         playerLanguage[player->GetGUID().GetCounter()] = said;
 }
 
-// The alt's line: its sheet (RP side, zone, level, what the group does), the model, then party chat through OnChat
-// and MindSay (the same filters as an answer). A refused or failed line: nothing. Its language: the talk with this
-// alt, else the player's last sure line, else the client's locale (AnswerFrench, as an answer).
-void AltChatterSay(Conf const& c, Player* alt, Player* player)
+// The speaker's line: its sheet (RP side for an alt, zone, level, what the group does), the model, then party chat
+// (a raid: /raid, SetMindGroupChat) through OnChat and MindSay (the same filters as an answer). A refused or failed
+// line: nothing. Its language: an order, the talk with this bot, the player's last sure line, else the default
+// (AnswerFrench, as an answer). `ask` empty: AltChatter's party line.
+void ChatterSay(Conf const& c, Player* speaker, Player* player, std::string const& raidTopicKey,
+                CoaMindRaidChatter::Topic topic, CoaMindRaidChatter::Facts const& facts)
 {
-    uint64 const pairKey = PairOf(alt->GetGUID().GetCounter(), player->GetGUID().GetCounter());
-    bool fr;
+    uint64 const pairKey = PairOf(speaker->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    int lang;
     {
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pairKey);
-        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
         auto p = playerLanguage.find(player->GetGUID().GetCounter());
-        fr = AnswerFrench(-1, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
+        int const ordered = OrderedLocked(pairKey, player->GetGUID().GetCounter());
+        lang = AnswerLanguage(ordered, talkLang, p != playerLanguage.end() ? p->second : -1, DefaultLang(player));
     }
-    Sheet sheet = SheetOf(alt, player, fr);
-    AltRpFor(alt, sheet);
-    uint64 const pair = pairKey;
-    std::string body = ChatterBody(c.model, sheet, fr, c.opts);
-    if (Push(Kind::Chatter, pair, alt, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Party))
-        LOG_DEBUG("playerbots.coa", "CoaMind: {} speaks to {}'s party (AltChatter)", alt->GetName(), player->GetName());
+    bool const fr = lang == LANG_FR;
+    Sheet sheet = SheetOf(speaker, player, fr);
+    sheet.replyIn = ReplyInLine(lang);
+    if (!sRandomPlayerbotMgr.IsRandomBot(speaker))
+        AltRpFor(speaker, sheet);
+    bool const raid = topic != CoaMindRaidChatter::NONE;
+    std::string body = raid ? RaidChatterBody(c.model, sheet, fr, CoaMindRaidChatter::Ask(topic, facts, fr), c.opts)
+                            : ChatterBody(c.model, sheet, fr, c.opts);
+    if (raid)
+        CoaLive::SetMindGroupChat(speaker, player, uint8(CoaMindCrowd::Chat::Raid));
+    if (Push(Kind::Chatter, pairKey, speaker, player, "", "/api/chat", std::move(body), "", &sheet,
+             CoaLive::MindChannel::Party))
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} speaks to {}'s {} ({})", speaker->GetName(), player->GetName(),
+                  raid ? "raid" : "party", raid ? raidTopicKey : std::string("AltChatter"));
 }
 
-// Every 5 s: the parties of real players with their own alts in them; each draws its next line in Min..Max minutes.
+// The facts of a raid for its lines (CoaMindRaidChatter), read from the game now: never a fact it did not give.
+CoaMindRaidChatter::Facts RaidFacts(Group* group, Player* player, uint64 nowMs)
+{
+    CoaMindRaidChatter::Facts f;
+    for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
+    {
+        Player* const m = r->GetSource();
+        if (!m || !m->IsInWorld() || !m->IsAlive() || m->GetMapId() != player->GetMapId())
+            continue;
+        if (f.noWeapon.empty() && m->GetLevel() >= 10 &&
+            !m->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
+            f.noWeapon = m->GetName();
+        if (f.lowManaHealer.empty() && !m->IsInCombat() && PlayerbotAI::IsHeal(m) && m->getPowerType() == POWER_MANA &&
+            m->GetMaxPower(POWER_MANA) > 0)
+        {
+            uint32 const pct = uint32(uint64(m->GetPower(POWER_MANA)) * 100 / m->GetMaxPower(POWER_MANA));
+            if (pct < CoaMindRaidChatter::LOW_MANA_PCT)
+                f.lowManaHealer = m->GetName(), f.manaPct = pct;
+        }
+        if (f.noBuff.empty() && m->GetLevel() >= 10)
+        {
+            bool buffed = false;
+            for (auto const& [id, app] : m->GetAppliedAuras())
+            {
+                Aura const* const aura = app->GetBase();
+                if (app->IsPositive() && aura->GetCasterGUID() != m->GetGUID() && aura->GetCasterGUID().IsPlayer() &&
+                    aura->GetMaxDuration() >= 5 * MINUTE * IN_MILLISECONDS)
+                {
+                    buffed = true;
+                    break;
+                }
+            }
+            if (!buffed)
+                f.noBuff = m->GetName();
+        }
+    }
+    // The nearest boss alive in sight, out of a fight, in an instance.
+    if (player->GetMap() && player->GetMap()->IsDungeon())
+    {
+        std::list<Unit*> around;
+        Acore::AnyUnitInObjectRangeCheck check(player, 100.0f);
+        Acore::UnitListSearcher<Acore::AnyUnitInObjectRangeCheck> searcher(player, around, check);
+        Cell::VisitObjects(player, searcher, 100.0f);
+        float best = 1000.0f;
+        for (Unit* u : around)
+            if (Creature* cr = u->ToCreature(); cr && cr->IsAlive() && !cr->IsInCombat() && cr->IsDungeonBoss())
+                if (float const d = player->GetDistance(cr); d < best)
+                    best = d, f.boss = cr->GetName();
+    }
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto l = raidLoot.find(group->GetGUID().GetCounter());
+        if (l != raidLoot.end() && nowMs < l->second.ms + CoaMindRaidChatter::LOOT_MS)
+            f.lootItem = l->second.item, f.lootWho = l->second.who;
+    }
+    return f;
+}
+
+// Every 5 s: the parties of real players with their own alts in them (AltChatter), and their raids (AltChatterRaid:
+// their alts; RaidChatter: the raid's random bots). Each draws its next line in Min..Max minutes (a raid: twice).
 void AltChatterTick(Conf const& c, uint64 nowMs)
 {
-    if (!c.altChatter || !c.altRp || !sPlayerbotAIConfig.coaMindIncludeAlts || c.model.empty())
+    bool const alts = c.altChatter && c.altRp && sPlayerbotAIConfig.coaMindIncludeAlts;
+    bool const raidOn = (alts && c.altChatterRaid) || c.raidChatter;
+    if ((!alts && !raidOn) || c.model.empty())
     {
         chatterGroups.clear();
         return;
@@ -1626,10 +1924,15 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         if (!player || !player->IsInWorld() || !IsRealPlayer(player))
             continue;
         Group* const group = player->GetGroup();
-        if (!group || group->isRaidGroup())
+        bool const raid = group && group->isRaidGroup();
+        if (!group || !CoaMindAltChatter::GroupAllowed(raid, group->isBGGroup() || group->isBFGroup() ||
+                                                                 player->InBattleground() || player->InArena(),
+                                                       raidOn))
+            continue;
+        if (!raid && !alts)
             continue;
         bool combat = player->IsInCombat();
-        std::vector<Player*> alts;
+        std::vector<Player*> speakers;
         for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
         {
             Player* const m = r->GetSource();
@@ -1637,18 +1940,28 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                 continue;
             combat = combat || m->IsInCombat();
             PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
-            if (ai && ai->GetMaster() == player && !sRandomPlayerbotMgr.IsRandomBot(m))
-                alts.push_back(m);
+            if (!ai || !m->IsAlive() || m->GetMapId() != player->GetMapId())
+                continue;
+            bool const random = sRandomPlayerbotMgr.IsRandomBot(m);
+            if (!random && ai->GetMaster() == player && (raid ? alts && c.altChatterRaid : alts))
+                speakers.push_back(m);
+            else if (random && raid && c.raidChatter)
+                speakers.push_back(m);
         }
-        if (alts.empty())
+        if (speakers.empty())
             continue;
         uint32 const gid = group->GetGUID().GetCounter();
         if (!seen.insert(gid).second)
             continue;  // two players with alts in one party: the first one met
         ChatterGroup& cg = chatterGroups[gid];
+        auto draw = [&]() {
+            uint32 const roll = urand(0, 0x7FFFFFFF);
+            return nowMs + (raid ? CoaMindAltChatter::RaidDelayMs(c.altChatterMin, c.altChatterMax, roll)
+                                 : CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, roll));
+        };
         if (!cg.nextMs)
         {
-            cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
+            cg.nextMs = draw();
             continue;
         }
         if (nowMs < cg.nextMs)
@@ -1667,16 +1980,27 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                 std::lock_guard<std::mutex> guard(stateLock);
                 ++chatterSkipped;
             }
-            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s party (fight, player talking, or model busy)",
+            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s group (fight, player talking, or model busy)",
                       player->GetName());
             continue;
         }
+        cg.nextMs = draw();
+        CoaMindRaidChatter::Facts facts;
+        CoaMindRaidChatter::Topic topic = CoaMindRaidChatter::NONE;
+        if (raid)
+        {
+            facts = RaidFacts(group, player, nowMs);
+            topic = CoaMindRaidChatter::Pick(CoaMindRaidChatter::Topics(facts), CoaMindRaidChatter::Topic(cg.lastTopic),
+                                             urand(0, 0x7FFFFFFF));
+            cg.lastTopic = uint8(topic);
+        }
         std::vector<uint32> ids;
-        for (Player* a : alts)
-            ids.push_back(a->GetGUID().GetCounter());
-        cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
-        uint32 const pick = CoaMindAltChatter::PickAlt(ids, cg.lastAlt, urand(0, 0x7FFFFFFF));
-        for (Player* a : alts)
+        std::vector<std::string> names;
+        for (Player* a : speakers)
+            ids.push_back(a->GetGUID().GetCounter()), names.push_back(a->GetName());
+        uint32 const pick = CoaMindRaidChatter::PickSpeaker(ids, names, CoaMindRaidChatter::Named(topic, facts),
+                                                            cg.lastAlt, urand(0, 0x7FFFFFFF));
+        for (Player* a : speakers)
             if (a->GetGUID().GetCounter() == pick)
             {
                 cg.lastAlt = pick;
@@ -1684,7 +2008,7 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                     std::lock_guard<std::mutex> guard(stateLock);
                     ++chatterAsked;
                 }
-                AltChatterSay(c, a, player);
+                ChatterSay(c, a, player, std::to_string(int(topic)), topic, facts);
                 break;
             }
     }
@@ -1716,6 +2040,7 @@ void Update()
     }
     LegendsTick(c, NowMs());
     AltRpTick(c, NowMs());
+    LangTick(c, NowMs());
     AltChatterTick(c, NowMs());
     for (Done& d : queue->Drain())
     {
@@ -1808,6 +2133,8 @@ bool HandleReload(ChatHandler* handler)
     legendsStamp.clear();
     altRpNextMs = 0;
     altRpStamp.clear();
+    langNextMs = 0;
+    langStamp.clear();
     handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
     return true;
 }
@@ -1900,8 +2227,21 @@ class CoaMindPlayerScript : public PlayerScript
 public:
     CoaMindPlayerScript()
         : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT,
-                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT})
+                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT, PLAYERHOOK_ON_LOOT_ITEM})
     {
+    }
+    // A rare item or better looted in a raid: the raid's lines may speak of it (CoaMindRaidChatter, LOOT).
+    void OnPlayerLootItem(Player* player, Item* item, uint32 /*count*/, ObjectGuid /*lootguid*/) override
+    {
+        if (!player || !item || !item->GetTemplate() || item->GetTemplate()->Quality < ITEM_QUALITY_RARE)
+            return;
+        Group* const group = player->GetGroup();
+        if (!group || !group->isRaidGroup())
+            return;
+        std::lock_guard<std::mutex> guard(stateLock);
+        if (raidLoot.size() > 1000)
+            raidLoot.clear();
+        raidLoot[group->GetGUID().GetCounter()] = {item->GetTemplate()->Name1, player->GetName(), NowMs()};
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg) override
     {

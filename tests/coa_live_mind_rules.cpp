@@ -12,6 +12,15 @@ int main()
     // A playerbots command stays a command.
     std::set<std::string> const commands = {"follow", "stay", "attack", "q", "summon"};
     assert(IsCommand("follow", commands) && IsCommand("  stay here please", commands) && IsCommand("q 123", commands));
+    // 3.4.2: "qui tank ?" answered by the code (fictional names).
+    assert(RoleAnswer(ROLE_TANK, true, {}, false, true) == "c'est moi qui tank");
+    assert(RoleAnswer(ROLE_TANK, true, {"Kael"}, false, false) == "me, with Kael");
+    assert(RoleAnswer(ROLE_TANK, false, {"Kael", "Alex"}, false, true) == "les tanks : Kael et Alex");
+    assert(RoleAnswer(ROLE_HEAL, false, {"Mira"}, false, false) == "healer: Mira");
+    assert(RoleAnswer(ROLE_HEAL, false, {"A", "B", "C", "D", "E"}, false, false) == "healers: A, B, C, D and more");
+    assert(RoleAnswer(ROLE_TANK, false, {}, true, true) == "c'est toi le tank !");
+    assert(RoleAnswer(ROLE_HEAL, false, {}, false, false) == "no healer in the group");
+    assert(RoleAnswer(ROLE_DPS, true, {}, false, false).empty());
     assert(!IsCommand("how are you?", commands) && !IsCommand("", commands) && !IsCommand("following you!", commands));
 
     // A whisper to a bot of the player's own group: talk only when it can be no command.
@@ -368,6 +377,15 @@ int main()
         // The party pace's default (AiPlayerbot.CoaMind.PartyPaceSeconds = 3): a line to the group 3 s later is answered.
         Pace d;
         assert(d.Take(3, 1000, 3, 10, false) && !d.Take(3, 3999, 3, 11, false) && d.Take(3, 4000, 3, 11, false));
+        // 3.4.2: the bot of the last line holds the floor before its answer ("salut Kael", then a line 3 s later).
+        Pace e;
+        assert(e.LastBot(4, 1000, PENDING_FLOOR_SECONDS) == 0 && e.Take(4, 1000, 3, 10, true));
+        assert(e.LastBot(4, 4000, PENDING_FLOOR_SECONDS) == 10 && e.LastBot(4, 21000, PENDING_FLOOR_SECONDS) == 0);
+        assert(e.LastBot(4, 4000, 0) == 0 && e.Take(4, 4000, 3, e.LastBot(4, 4000, PENDING_FLOOR_SECONDS), false));
+        {
+            std::vector<Member> g = {{10, "kael bot", true, ROLE_DPS}, {11, "alex bot", true, ROLE_DPS}};
+            assert(PartyTarget("je vais a la forge", "fallback", g, e.LastBot(4, 5000, PENDING_FLOOR_SECONDS), 1) == 10);
+        }
     }
 
     // A playerbots order in party chat goes to the bots it names (29/11, final 8: "follow me <name>" made the three

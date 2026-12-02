@@ -63,6 +63,23 @@ int main()
         assert(Followers({2}, 2, 2, {}).empty());
     }
     assert(FollowDelayMs(0) == FOLLOW_MIN_MS && FollowDelayMs(999) == FOLLOW_MAX_MS);
+    assert(FollowDelayMs(999, 2) == FOLLOW_LATER_MAX_MS && FollowDelayMs(0, 3) == FOLLOW_MIN_MS);
+    {
+        // 3.4.2: the third answer no longer comes 18 to 22 s after the line.
+        Crowd late;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2, 3};
+        late.Start(7, b, 0);
+        assert(late.Said(7, 1, "A", "one", 3000, 999));        // the second asked at 11 s at most
+        assert(late.Due(7, 11000, nullptr) == 2);
+        assert(late.Said(7, 2, "B", "two", 11500, 999));       // the third would be asked at 15.5 s: no
+        assert(late.Due(7, 15500, nullptr) == 0 && late.Due(7, 16000, nullptr) == 0);
+        Crowd soon;
+        soon.Start(8, b, 0);
+        assert(soon.Said(8, 1, "A", "one", 2500, 0) && soon.Due(8, 5500, nullptr) == 2);
+        assert(soon.Said(8, 2, "B", "two", 8000, 0) && soon.Due(8, 11000, nullptr) == 3);
+    }
 
     // A burst: the follower waits for the first answer, then 3 to 8 s; it knows what was said.
     {
@@ -158,6 +175,13 @@ int main()
     assert(Copy("All good here!", "all good here") && Copy("Ready when you are.", "ready, when you are"));
     assert(Copy("ready when you are", "Yep, ready when you are, boss") && !Copy("ready now", "yep ready now boss"));
     assert(!Copy("all good here", "all good there") && !Copy("", "x") && !Copy("...", "!!!"));
+    // 3.4.2: the same end with another start (fictional lines).
+    assert(Copy("Oh que c'est beau ici, explorons un peu la vall\xc3\xa9" "e, \xc3\xa7" "a te dit ?",
+                "Salut ! Explorons un peu la vall\xc3\xa9" "e, \xc3\xa7" "a te dit ?"));
+    assert(Copy("I love it, we should head to the camp", "Nice, we should head to the camp"));
+    assert(!Copy("on part en donjon, \xc3\xa7" "a te dit ?", "une partie de p\xc3\xaa" "che, \xc3\xa7" "a te dit ?"));
+    assert(!Copy("ready to go now", "i am ready to go later") && !Copy("we go now", "yes we go now"));
+    assert(!Copy("je suis pr\xc3\xaat", "toi aussi je suis pr\xc3\xaat"));
     assert(Words("  Ça VA, toi ?  ") == "Ça va toi");
     {
         Crowd c;

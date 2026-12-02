@@ -425,6 +425,14 @@ int main()
                   Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posé" &&
                   Untic("tranquillement", 1) == "tranquillement" && Untic("all good", 1) == "all good",
               "untic", Untic("tranquille ici, tranquille", 4));
+        // 3.4.2: the laugh, two times in three; the scenery out of the default soul; varied starts and questions.
+        Check(Unlaugh("mdr, ouais grave", 1) == "ouais grave" && Unlaugh("c'est bon mdr!", 2) == "c'est bon!" &&
+                  Unlaugh("ah ok MDR", 1) == "ah ok" && Unlaugh("mdr", 1) == "mdr" && Unlaugh("mdr ok", 0) == "mdr ok" &&
+                  Unlaugh("mdrague", 1) == "mdrague" && Unlaugh("lol", 2) == "lol",
+              "unlaugh", Unlaugh("c'est bon mdr!", 2));
+        Check(fr.find("paysage") == std::string::npos && fr.find("varie tes d\xc3\xa9" "buts") != std::string::npos &&
+                  en.find("vary how you start") != std::string::npos && fr.find("pas toujours la m\xc3\xaame") != std::string::npos,
+              "fewer tics", "");
         // Never a UTF-8 text encoded twice ("dÃ©tendu" in 3.4.2, "posÃ©" once in 3.5): no "Ã" before a second byte.
         std::string all = fr + en + CrowdText("-", true) + Untic("tranquille tranquille tranquille tranquille", 1);
         for (auto const& a : CoaMindTexts::Archetypes)
@@ -448,6 +456,62 @@ int main()
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&
               !ForgetAsked("dont forget meat") && !ForgetAsked("i forget"), "forget", "");
+    // 3.4.2: a language order holds until another one.
+    Check(LanguageOrder("parle anglais") == LANG_EN && LanguageOrder("speak english") == LANG_EN &&
+              LanguageOrder("parle-moi en anglais stp") == LANG_EN && LanguageOrder("english please") == LANG_EN &&
+              LanguageOrder("can you speak english?") == LANG_EN && LanguageOrder("parle fran\xc3\xa7" "ais") == LANG_FR &&
+              LanguageOrder("parlez en francais svp") == LANG_FR && LanguageOrder("speak french") == LANG_FR &&
+              LanguageOrder("en fran\xc3\xa7" "ais stp") == LANG_FR &&
+              LanguageOrder("parle fran\xc3\xa7" "ais, je comprends rien") == LANG_FR,
+          "language order", "");
+    Check(LanguageOrder("je parle pas anglais") < 0 && LanguageOrder("i don't speak french") < 0 &&
+              LanguageOrder("tu parles anglais ?") < 0 && LanguageOrder("je parle anglais avec mon fr\xc3\xa8re") < 0 &&
+              LanguageOrder("the english are coming") < 0 && LanguageOrder("speak english or french") < 0 &&
+              LanguageOrder("salut \xc3\xa7" "a va ?") < 0 && LanguageOrder("parle anglais. speak french") < 0 &&
+              LanguageOrder("on va faire la quete des anglais dans la vallee avec le groupe ce soir") < 0,
+          "language order, not one", "");
+    Check(OrderedLanguage(LANG_EN, LANG_FR) == LANG_EN && OrderedLanguage(-1, LANG_FR) == LANG_FR &&
+              OrderedLanguage(-1, -1) == -1 && !AnswerFrench(OrderedLanguage(-1, LANG_EN), 1, 1, true) &&
+              std::string(LanguageOrderAck(LANG_EN)).find("English") != std::string::npos,
+          "language order holds", "");
+    // 3.4.2, Spanish, the pilot language: a sure Spanish line, its orders, its line of the sheet, its default.
+    Check(LineLanguage("hola, qu\xc3\xa9 tal?") == LANG_ES && LineLanguage("\xc2\xbf" "c\xc3\xb3mo est\xc3\xa1s?") == LANG_ES &&
+              LineLanguage("gracias amigo, vamos a la mazmorra") == LANG_ES && LineLanguage("salut \xc3\xa7" "a va ?") == LANG_FR &&
+              LineLanguage("hey how are you") == LANG_EN && LineLanguage("t'as vu le boss ? il est o\xc3\xb9") == LANG_FR &&
+              LineLanguage("ok") == -1 && LineLanguage("tu es o\xc3\xb9 ?") == LANG_FR,
+          "spanish line", "");
+    Check(LanguageOrder("habla espa\xc3\xb1ol") == LANG_ES && LanguageOrder("speak spanish") == LANG_ES &&
+              LanguageOrder("parle espagnol stp") == LANG_ES && LanguageOrder("habla ingl\xc3\xa9s por favor") == LANG_EN &&
+              LanguageOrder("\xc2\xbf" "puedes hablar en franc\xc3\xa9s?") == LANG_FR &&
+              LanguageOrder("no hablo espa\xc3\xb1ol") < 0 && LanguageOrder("\xc2\xbf" "hablas espa\xc3\xb1ol?") < 0 &&
+              std::string(LanguageOrderAck(LANG_ES)).find("espa\xc3\xb1ol") != std::string::npos,
+          "spanish order", "");
+    Check(ReplyInLine(LANG_ES).find("Spanish") != std::string::npos && ReplyInLine(LANG_FR).empty() &&
+              ReplyInLine(LANG_EN).empty() && ReplyInLine(9).empty() && LangOf("es") == LANG_ES &&
+              std::string(LangCode(LANG_ES)) == "es" && DefaultLanguage(6, 0) == LANG_ES && DefaultLanguage(7, 2) == LANG_ES &&
+              DefaultLanguage(-1, 6) == LANG_ES && DefaultLanguage(-1, 2) == LANG_FR && DefaultLanguage(-1, 8) == LANG_EN &&
+              DefaultLanguage(0, 6) == LANG_EN && AnswerLanguage(-1, -1, LANG_ES, LANG_FR) == LANG_ES &&
+              AnswerLanguage(LANG_EN, LANG_ES, -1, LANG_FR) == LANG_EN && AnswerLanguage(-1, -1, -1, LANG_FR) == LANG_FR,
+          "spanish defaults", "");
+    {
+        Sheet es;
+        es.name = "Kael";
+        es.replyIn = ReplyInLine(LANG_ES);
+        Check(SheetText(es, false).find("always write your line in Spanish") != std::string::npos &&
+                  Banned("soy humano, no te preocupes") && Banned("el servidor va lento") && !Banned("hola amigo") &&
+                  Unlaugh("jaja vale", 1) == "vale",
+              "spanish sheet and filters", "");
+    }
+    // 3.4.2: the languages kept (playerbots_coa_mind_lang), the bot's own after the orders, BotTextLocale last.
+    Check(OrderedLanguage(-1, -1, LANG_FR) == LANG_FR && OrderedLanguage(-1, LANG_EN, LANG_FR) == LANG_EN &&
+              OrderedLanguage(LANG_FR, LANG_EN, LANG_EN) == LANG_FR && OrderedLanguage(-1, -1, -1) == -1 &&
+              std::string(LangCode(LANG_FR)) == "fr" && std::string(LangCode(LANG_EN)) == "en" &&
+              std::string(LangCode(7)).empty() && LangOf("FR") == LANG_FR && LangOf("en") == LANG_EN &&
+              LangOf("ru") == -1 && LangOf("") == -1,
+          "language kept", "");
+    Check(DefaultFrench(2, false) && !DefaultFrench(0, true) && DefaultFrench(-1, true) && !DefaultFrench(-1, false) &&
+              DefaultFrench(6, true) && !DefaultFrench(8, false),
+          "bot text locale", "");
     Check(Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1050) &&
               !Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1200) &&
               !Watched("{\"at\": 1000, \"topics\": [\"world\"]}", "mind", 0, 1000) &&
@@ -503,6 +567,39 @@ int main()
                       !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
                       !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),
                   "chatter guards", "");
+            // 3.4.2: a raid only with AltChatterRaid (off by default), never a battleground; twice the wait.
+            Check(GroupAllowed(false, false, false) && !GroupAllowed(true, false, false) && GroupAllowed(true, false, true) &&
+                      !GroupAllowed(true, true, true) && !GroupAllowed(false, true, true) &&
+                      RaidDelayMs(5, 10, 0) == 2 * DelayMs(5, 10, 0) && RaidDelayMs(5, 10, 7) == 2 * DelayMs(5, 10, 7),
+                  "chatter raid", "");
+            {
+                using namespace CoaMindRaidChatter;
+                Facts f;
+                Check(Topics(f).size() == 2 && Topics(f)[0] == PREP && FactText(FREE, f, true).empty() &&
+                          Ask(FREE, f, false).find("raid") != std::string::npos,
+                      "raid chatter, no fact", "");
+                f.noWeapon = "Kael";
+                f.lowManaHealer = "Mira", f.manaPct = 20;
+                f.boss = "Gardien";
+                f.lootItem = "Lame", f.lootWho = "Alex";
+                Check(Topics(f).size() == 6 && FactText(NO_WEAPON, f, true) == "Kael n'a aucune arme \xc3\xa9quip\xc3\xa9" "e en main." &&
+                          FactText(HEALER_MANA, f, false) == "The healer Mira is down to 20% mana." &&
+                          Ask(LOOT, f, true).find("Alex vient de looter Lame.") != std::string::npos &&
+                          Ask(PREP, f, false).find("Claim nothing") != std::string::npos,
+                      "raid chatter, facts", "");
+                f.manaPct = 50;  // not low: no HEALER_MANA
+                bool noMana = true;
+                for (Topic t : Topics(f))
+                    noMana = noMana && t != HEALER_MANA;
+                bool neverLast = true;
+                for (uint32_t r = 0; r < 50; ++r)
+                    neverLast = neverLast && Pick(Topics(f), NO_WEAPON, r) != NO_WEAPON;
+                Check(noMana && neverLast && Pick({FREE}, FREE, 3) == FREE, "raid chatter, pick", "");
+                Check(PickSpeaker({1, 2, 3}, {"Kael", "Lyra", "Borin"}, "Kael", 2, 0) == 3 &&
+                          PickSpeaker({1}, {"Kael"}, "Kael", 0, 0) == 0 && PickSpeaker({1}, {"Lyra"}, "", 1, 5) == 1 &&
+                          Named(LOOT, f) == "Alex" && Named(NEXT_BOSS, f).empty(),
+                      "raid chatter, speaker", "");
+            }
             bool never = true;
             for (uint32_t r = 0; r < 20; ++r)
                 never = never && PickAlt({7, 8, 9}, 8, r) != 8 && PickAlt({7, 8, 9}, 8, r) != 0;

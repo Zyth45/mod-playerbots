@@ -3754,6 +3754,16 @@ void RegisterMindHandler(MindHandler handler)
     mindHandler = std::move(handler);
 }
 
+void SetMindGroupChat(Player* bot, Player* to, uint8 chat)
+{
+    if (!bot || !to)
+        return;
+    std::lock_guard<std::mutex> guard(liveLock);
+    if (mindGroupChatOf.size() > CoaLiveMindRules::TABLE_MAX)
+        mindGroupChatOf.clear();
+    mindGroupChatOf[OrderKey(bot, to)] = chat;
+}
+
 bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch)
 {
     if (!OnWorldThread() || !Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
@@ -3999,6 +4009,20 @@ bool FreeInGroupChat(Player* member, Player* player)
     return member->IsAlive() || member->InBattleground();
 }
 
+// Free to talk in guild chat: as in group chat, but a fight or death far away does not stop a line typed in /g (3.4.2,
+// the test of 01/12: "et toi Neliasto la forme ?" in /g, the bot named was busy and no one answered).
+bool FreeInGuildChat(Player* member, Player* player)
+{
+    if (!member)
+        return false;
+    PlayerbotAI* const memberAI = GET_PLAYERBOT_AI(member);
+    Player* const master = memberAI ? memberAI->GetMaster() : nullptr;
+    if (!CoaLiveMindRules::MindBot(IsRandom(member), sPlayerbotAIConfig.coaMindIncludeAlts,
+                                   player && master == player))
+        return false;
+    return member->IsInWorld() && !CoaBotMute::IsMuted(member);
+}
+
 // A party line or a /say of a real player (AiPlayerbot.CoaMind.Group): one bot answers it with the model, the one
 // named, targeted or holding the floor, or for a line to the whole group one bot of it, at the party's pace. False:
 // the bank's ways stay as they are.
@@ -4062,6 +4086,9 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         {
             std::lock_guard<std::mutex> guard(liveLock);
             holder = mindFloor.Holder(playerKey, nowMs);
+            if (!holder)  // the bot of the last line, still typing its answer, has the floor already (Pace::LastBot)
+                holder = mindPace.LastBot(playerKey, nowMs,
+                                          std::min<uint32>(sPlayerbotAIConfig.coaMindFloorSeconds, CoaLiveMindRules::PENDING_FLOOR_SECONDS));
             // A new line of the player: the followers of the line before say nothing more.
             mindCrowd.Stop(playerKey);
             calm = mindCrowd.Calm(playerKey, nowMs);
@@ -4161,6 +4188,29 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
             }
         }
         NoteLineTo(bot, player);
+        // "qui tank ?": the code says who holds the role in the whole group (RoleAnswer, 3.4.2), the model and the
+        // bank aside (the bank had no such line: "je vois pas ce que tu veux dire").
+        if (role != ROLE_NONE && roleBots.empty())
+        {
+            std::vector<std::string> others;
+            bool askerHas = false;
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* m = ref->GetSource(); m && m->IsInWorld() && m != bot)
+                {
+                    uint8 const r = PlayerbotAI::IsTank(m) ? ROLE_TANK : PlayerbotAI::IsHeal(m) ? ROLE_HEAL : ROLE_DPS;
+                    if (r != role)
+                        continue;
+                    if (m == player)
+                        askerHas = true;
+                    else
+                        others.push_back(m->GetName());
+                }
+            uint8 const self = PlayerbotAI::IsTank(bot) ? ROLE_TANK : PlayerbotAI::IsHeal(bot) ? ROLE_HEAL : ROLE_DPS;
+            std::string const text =
+                RoleAnswer(role, self == role, others, askerHas, LocaleOfLine(normalized) == LOCALE_frFR);
+            if (!text.empty() && MindSay(bot, player, text, 0, MindChannel::Party))
+                return true;
+        }
         if (AskMind(mind, player, bot, msg, intent, MindChannel::Party))
         {
             // The model answers the order in party chat: no "Following"/"Staying" whisper on top (CoaAckHush).
@@ -4273,13 +4323,16 @@ void HearGuildLine(Player* player, std::string const& msg)
                 continue;
             std::string name = member->GetName();
             std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            members.push_back({member->GetGUID().GetRawValue(), name, FreeInGroupChat(member, player), ROLE_NONE});
+            members.push_back({member->GetGUID().GetRawValue(), name, FreeInGuildChat(member, player), ROLE_NONE});
         }
     }
     uint64 holder = 0;
     {
         std::lock_guard<std::mutex> guard(liveLock);
         holder = mindFloor.Holder(playerKey, nowMs);
+        if (!holder)
+            holder = mindPace.LastBot(playerKey, nowMs,
+                                          std::min<uint32>(sPlayerbotAIConfig.coaMindFloorSeconds, CoaLiveMindRules::PENDING_FLOOR_SECONDS));
         mindCrowd.Stop(playerKey);
     }
     uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)));

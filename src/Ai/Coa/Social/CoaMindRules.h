@@ -15,6 +15,7 @@
 #define PLAYERBOTS_COAMINDRULES_H
 
 #include "CoaMindAltChatter.h"
+#include "CoaMindRaidChatter.h"
 #include "CoaMindAltRp.h"
 #include "CoaMindLegends.h"
 #include "CoaMindTexts.h"
@@ -552,6 +553,8 @@ struct Sheet
     // The player's own alt (3.5, AiPlayerbot.CoaMind.AltPersonality): its mood and its player's words
     // (playerbots_coa_mind_alt_rp, CoaMindAltRp); empty: the archetype alone.
     std::string altMood, altText;
+    // 3.4.2: a language the prompts are not written in (ReplyInLine: "always write in Spanish"); empty: none.
+    std::string replyIn;
 };
 
 // The player's rank, as the sheet tells it (3.5, the user: "si je suis chef certains utilisent des fois chef, Hey
@@ -718,6 +721,8 @@ inline std::string SheetText(Sheet const& b, bool fr)
     if (b.playerGuild)
         if (std::string const rank = RankText(b.playerRank, fr, b.rankRoll); !rank.empty())
             L.push_back(rank);
+    if (!b.replyIn.empty())
+        L.push_back(b.replyIn);
     return Join(L, "\n");
 }
 
@@ -858,6 +863,44 @@ inline std::vector<std::string> Numbers(std::string const& s)
             cur.clear();
         }
     return out;
+}
+
+// The languages IA MIND+ speaks, by code (the int of LineLanguage, AnswerLanguage, the orders): 0 English, 1 French,
+// 2 Spanish (3.4.2, the pilot language: the model only; with no model the bank answers in English or French). The
+// prompts and the sheet stay in English or French; another language is a line of the sheet ("always write in
+// Spanish"). A new language: a row here, its words in LineLanguage and OrderLanguages, its banned words.
+constexpr int LANG_EN = 0, LANG_FR = 1, LANG_ES = 2;
+
+struct LanguageInfo
+{
+    int code;
+    char const* id;         // playerbots_coa_mind_lang.lang
+    char const* name;       // for the model, in English: "always write in <name>"
+    char const* orderAck;   // the bot's answer to an order, in that language
+    char const* forgetAck;  // the bot's answer to "forget me"
+};
+inline constexpr LanguageInfo Languages[] = {
+    {LANG_EN, "en", "English", "ok, English from now on", "ok, forgotten"},
+    {LANG_FR, "fr", "French", "d'accord, je te parle en fran\xc3\xa7" "ais maintenant", "ok, c'est oubli\xc3\xa9"},
+    {LANG_ES, "es", "Spanish (espa\xc3\xb1ol)", "vale, ahora te hablo en espa\xc3\xb1ol", "vale, olvidado"},
+};
+
+inline LanguageInfo const* LanguageOf(int code)
+{
+    for (LanguageInfo const& l : Languages)
+        if (l.code == code)
+            return &l;
+    return nullptr;
+}
+
+// The sheet's line for a language the prompts are not written in (empty for English and French).
+inline std::string ReplyInLine(int lang)
+{
+    LanguageInfo const* const l = LanguageOf(lang);
+    if (!l || lang == LANG_EN || lang == LANG_FR)
+        return "";
+    return std::string("Language: always write your line in ") + l->name +
+           ", whatever the language of this sheet; the same casual chat style.";
 }
 
 inline int LineLanguage(std::string const& line);  // below, with the talk's language
@@ -1205,6 +1248,41 @@ inline std::string Untic(std::string const& say, uint32_t roll)
     return out;
 }
 
+// The laugh tic (3.4.2, the probe of 01/12: "mdr" in 5 answers of 24): two times in three, a whole "mdr" or "lol"
+// goes, with the comma or space next to it. An answer that is only the laugh stays as it is.
+inline std::string Unlaugh(std::string const& say, uint32_t roll)
+{
+    if (roll % 3 == 0)
+        return say;
+    std::vector<std::string> kept;
+    bool cut = false;
+    for (std::string const& w : SplitSpaces(say))
+    {
+        std::string core = w;
+        while (!core.empty() && std::strchr(",.!;:", core.back()))
+            core.pop_back();
+        std::string low = core;
+        for (char& c : low)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        if (low == "mdr" || low == "lol" || low == "mdrr" || low == "mdrrr" || low == "jaja" || low == "jajaja" ||
+            low == "jeje" || low == "xd")
+        {
+            cut = true;
+            if (!kept.empty() && core.size() < w.size() && std::strchr(".!", w.back()))
+                kept.back() += w.back();  // "c'est bon mdr!": "c'est bon!"
+            continue;
+        }
+        kept.push_back(w);
+    }
+    if (!cut || kept.empty())
+        return say;
+    std::string out = Join(kept, " ");
+    size_t const b = out.find_first_not_of(" ,;:");
+    size_t const e = out.find_last_not_of(" ,;:");
+    return b == std::string::npos ? say : out.substr(b, e - b + 1);
+}
+
 // A newer line of the player while the bot's answer was still being typed (CoaLive::DropMindLine dropped it): that
 // answer leaves the talk too, never said (29/11: "fine fine" answered after "what is your class ?").
 inline bool Unsay(std::vector<Turn>& history)
@@ -1250,13 +1328,33 @@ inline int LineLanguage(std::string const& line)
                                      "it", "this", "that", "with", "for", "want", "wanna", "can", "where", "who", "why",
                                      "we", "us", "im", "dont", "not", "have", "be", "was", "call", "play", "group", "join",
                                      "level", "too", "much", "nice", "cool", "good", "man", "bro", "buddy", "love", "name"};
-    int f = 0, e = 0;
+    // 3.4.2, Spanish: words neither French nor English use ("la", "que", "de", "en", "te", "si", "con" count for none).
+    static char const* const es[] = {"hola", "gracias", "qu\xc3\xa9", "tal", "c\xc3\xb3mo", "como", "est\xc3\xa1s", "estas",
+                                     "est\xc3\xa1", "esta", "estoy", "soy", "eres", "yo", "usted", "nosotros", "vosotros",
+                                     "muy", "pero", "porque", "por", "favor", "d\xc3\xb3nde", "donde", "qui\xc3\xa9n", "quien",
+                                     "cu\xc3\xa1l", "cual", "nada", "vamos", "hablo", "habla", "quieres", "quiero",
+                                     "puedes", "puedo", "tengo", "tienes", "tiene", "hermano", "amigo", "amiga", "jaja",
+                                     "jajaja", "vale", "s\xc3\xad", "tambi\xc3\xa9n", "tambien", "ahora", "aqu\xc3\xad", "aqui",
+                                     "mucho", "buenas", "buenos", "d\xc3\xad" "as", "dias", "noches", "el", "los", "las",
+                                     "una", "del", "hacer", "haces", "bueno", "claro", "oye", "venga", "genial", "guay",
+                                     "mira", "ayuda", "mazmorra", "misi\xc3\xb3n", "mision", "nivel", "grupo", "conmigo",
+                                     "contigo", "despu\xc3\xa9s", "despues", "luego", "entonces", "hablar", "espa\xc3\xb1ol"};
+    int f = 0, e = 0, s = 0;
     for (unsigned char const* p = reinterpret_cast<unsigned char const*>(line.c_str()); *p; ++p)
+    {
         if (*p == 0xC3 && p[1] && (p[1] == 0xA0 || p[1] == 0xA2 || p[1] == 0xA7 || (p[1] >= 0xA8 && p[1] <= 0xAB) ||
                                    p[1] == 0xAE || p[1] == 0xAF || p[1] == 0xB4 || p[1] == 0xB9 || p[1] == 0xBB))
             f += 2;  // à â ç è é ê ë î ï ô ù û
+        if ((*p == 0xC3 && p[1] && (p[1] == 0xA1 || p[1] == 0xAD || p[1] == 0xB3 || p[1] == 0xBA || p[1] == 0xB1)) ||
+            (*p == 0xC2 && p[1] && (p[1] == 0xBF || p[1] == 0xA1)))
+            s += 2;  // á í ó ú ñ ¿ ¡
+    }
+    std::string text = line;
+    for (char const* mark : {"\xc2\xbf", "\xc2\xa1"})  // "¿cómo": the word is "cómo"
+        for (size_t at = text.find(mark); at != std::string::npos; at = text.find(mark))
+            text.replace(at, 2, " ");
     std::string w;
-    for (char ch : line + " ")
+    for (char ch : text + " ")
     {
         unsigned char const c = static_cast<unsigned char>(ch);
         if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80)
@@ -1267,13 +1365,18 @@ inline int LineLanguage(std::string const& line)
                 f += w == k;
             for (char const* k : en)
                 e += w == k;
+            for (char const* k : es)
+                if (w == k)
+                    s += w.find("\xc3\xa9") != std::string::npos ? 3 : 1;  // "qué": its é is no French accent
             w.clear();
         }
     }
-    if (f > e)
-        return 1;
-    if (e > f)
-        return 0;
+    if (f > e && f > s)
+        return LANG_FR;
+    if (e > f && e > s)
+        return LANG_EN;
+    if (s > f && s > e)
+        return LANG_ES;
     return -1;
 }
 
@@ -1369,6 +1472,16 @@ inline std::string ChatterBody(std::string const& model, Sheet const& b, bool fr
     return Body(model, msgs, ReplySchema(), o);
 }
 
+// A raid line (CoaMindRaidChatter): the AltChatter body with the topic's ask, its fact read from the game.
+inline std::string RaidChatterBody(std::string const& model, Sheet const& b, bool fr, std::string const& ask,
+                                   Options const& o = Options())
+{
+    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
+    msgs += "," + Msg("system", SheetText(b, fr));
+    msgs += "," + Msg("user", ask) + "]";
+    return Body(model, msgs, ReplySchema(), o);
+}
+
 inline std::string Replace(std::string s, std::string const& from, std::string const& to)
 {
     for (size_t p = s.find(from); p != std::string::npos; p = s.find(from, p + to.size()))
@@ -1459,6 +1572,168 @@ inline bool ForgetAsked(std::string const& lowered)
     std::string const t = " " + Squeeze(s) + " ";
     return t.find(" forget me ") != std::string::npos || t.find(" forget about me ") != std::string::npos ||
            t.find(" oublie moi ") != std::string::npos || t.find(" oubliez moi ") != std::string::npos;
+}
+
+struct OrderLanguage
+{
+    int code;
+    char const* const* words;  // the language's names, lowered, in any language ("english", "anglais")
+    size_t count;
+};
+inline constexpr char const* OrderWordsEn[] = {"english", "anglais", "anglai", "englais", "ingles", "ingl\xc3\xa9s"};
+inline constexpr char const* OrderWordsFr[] = {"french", "francais", "fran\xc3\xa7" "ais", "fr", "francai", "frances",
+                                               "franc\xc3\xa9s"};
+inline constexpr char const* OrderWordsEs[] = {"spanish", "espagnol", "espanol", "espa\xc3\xb1ol", "castellano"};
+inline constexpr OrderLanguage OrderLanguages[] = {
+    {LANG_EN, OrderWordsEn, 6}, {LANG_FR, OrderWordsFr, 7}, {LANG_ES, OrderWordsEs, 5}};
+
+// "parle anglais", "speak english", "en français stp", "can you talk in french ?": the language the player asks the
+// bot to speak from now on, until another order (the user, 01/12: "si je parle francais les alts savent qu'ils
+// doivent parler francais sauf contre ordre"). -1: no order. Decided by the code, never by the model. Not an order: a
+// clause of 8 words and more, a negation ("je parle pas anglais", "i don't speak french"), the player about
+// themselves ("je parle anglais avec mon frère"), a question about the bot ("tu parles anglais ?"), two languages.
+// Each clause (",", ".", "!", "?", ";") is read alone: "parle français, je comprends rien" is an order.
+inline int LanguageOrderClause(std::vector<std::string> const& words);
+inline int LanguageOrder(std::string const& lowered)
+{
+    std::vector<std::string> words;
+    std::string w;
+    int found = -1, total = 0;
+    for (char ch : lowered + ".")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || c >= 0x80)
+            w += ch;
+        else if (c == '\'' && !w.empty())
+            w.clear();  // "don't", "t'as": the part before the apostrophe goes ("t" then says the negation)
+        else
+        {
+            if (!w.empty())
+                words.push_back(w), w.clear(), ++total;
+            if (c == ',' || c == '.' || c == '!' || c == '?' || c == ';')
+            {
+                int const l = words.empty() ? -1 : LanguageOrderClause(words);
+                if (l >= 0 && found >= 0 && l != found)
+                    return -1;
+                if (l >= 0)
+                    found = l;
+                words.clear();
+            }
+        }
+    }
+    return total > 12 ? -1 : found;
+}
+
+inline int LanguageOrderClause(std::vector<std::string> const& words)
+{
+    if (words.size() > 7)
+        return -1;
+    static char const* const verbs[] = {"speak", "talk", "answer", "write", "reply", "parle", "parlez", "parler",
+                                        "reponds", "r\xc3\xa9ponds", "repond", "ecris", "\xc3\xa9" "cris", "causes",
+                                        "cause", "habla", "hablar", "hablame", "h\xc3\xa1" "blame", "hablad", "responde",
+                                        "escribe", "contesta"};
+    static char const* const soft[] = {"in", "en", "please", "pls", "plz", "stp", "svp", "now", "maintenant", "ok",
+                                       "moi", "me", "to", "with", "avec", "only", "seulement", "from", "on", "desormais",
+                                       "d\xc3\xa9sormais", "can", "you", "u", "tu", "peux", "pourrais", "could", "bot",
+                                       "dorenavant", "plutot", "plut\xc3\xb4t", "instead", "por", "favor", "porfa",
+                                       "ahora", "conmigo", "solo", "s\xc3\xb3lo", "mejor", "puedes"};
+    static char const* const no[] = {"pas", "not", "dont", "don", "t", "cant", "can't", "ne", "n", "never", "jamais",
+                                     "je", "j", "i", "im", "parles", "speaks", "do", "does", "comprends", "understand",
+                                     "no", "yo", "hablo", "hablas", "entiendo", "nunca"};
+    int lang = -1;
+    bool verb = false, other = false;
+    for (std::string const& x : words)
+    {
+        bool known = false;
+        for (OrderLanguage const& l : OrderLanguages)
+            for (size_t i = 0; i < l.count; ++i)
+                if (x == l.words[i])
+                {
+                    if (lang >= 0 && lang != l.code)
+                        return -1;
+                    lang = l.code, known = true;
+                }
+        for (char const* k : no)
+            if (x == k)
+                return -1;
+        for (char const* k : verbs)
+            if (x == k)
+                verb = known = true;
+        for (char const* k : soft)
+            if (x == k)
+                known = true;
+        other |= !known;
+    }
+    // "speak english, i'm lost here": a verb with a language. Without a verb ("english please", "en français stp"):
+    // nothing but the language and soft words.
+    if (lang < 0 || (!verb && other))
+        return -1;
+    return lang;
+}
+
+// The bot's answer to a LanguageOrder: said at once, in the language asked, no model.
+inline char const* LanguageOrderAck(int lang)
+{
+    LanguageInfo const* const l = LanguageOf(lang);
+    return l ? l->orderAck : Languages[0].orderAck;
+}
+
+// The language asked by the player (LanguageOrder) for this bot, else for all bots, else -1. It comes before even the
+// line's own language: an English order holds when the player goes back to French.
+inline int OrderedLanguage(int pairOrder, int playerOrder) { return pairOrder >= 0 ? pairOrder : playerOrder; }
+
+// The same with the bot's own language (playerbots_coa_mind_lang, player 0: the dashboard's flag on an alt), after
+// the player's orders.
+inline int OrderedLanguage(int pairOrder, int playerOrder, int botLang)
+{
+    int const o = OrderedLanguage(pairOrder, playerOrder);
+    return o >= 0 ? o : botLang;
+}
+
+// A language's code in playerbots_coa_mind_lang ("en", "fr"), and back (-1: unknown, ignored).
+inline char const* LangCode(int lang)
+{
+    LanguageInfo const* const l = LanguageOf(lang);
+    return l ? l->id : "";
+}
+inline int LangOf(std::string const& code)
+{
+    std::string c;
+    for (char ch : code)
+        c += (ch >= 'A' && ch <= 'Z') ? char(ch - 'A' + 'a') : ch;
+    for (LanguageInfo const& l : Languages)
+        if (c == l.id)
+            return l.code;
+    return -1;
+}
+
+// The last word on a line's language, after the orders and the line: AiPlayerbot.BotTextLocale (0 enUS, 2 frFR; the
+// launcher's "Langue des bots"), else the client's locale (-1, or a language IA MIND+ does not speak yet).
+inline bool DefaultFrench(int32_t botTextLocale, bool clientFr)
+{
+    if (botTextLocale == 2)
+        return true;
+    if (botTextLocale == 0)
+        return false;
+    return clientFr;
+}
+
+// The same as a language: BotTextLocale (0 enUS, 2 frFR, 6 esES, 7 esMX), else the client's locale (the same codes),
+// else English.
+inline int DefaultLanguage(int32_t botTextLocale, int32_t clientLocale)
+{
+    auto of = [](int32_t l) { return l == 2 ? LANG_FR : (l == 6 || l == 7) ? LANG_ES : l == 0 ? LANG_EN : -1; };
+    int const forced = of(botTextLocale);
+    if (forced >= 0)
+        return forced;
+    int const client = of(clientLocale);
+    return client >= 0 ? client : LANG_EN;
+}
+
+// AnswerFrench as a language: the line's own (LineLanguage), the talk's, the player's last sure line, the default.
+inline int AnswerLanguage(int said, int talkLang, int playerLang, int defaultLang)
+{
+    return said >= 0 ? said : talkLang >= 0 ? talkLang : playerLang >= 0 ? playerLang : defaultLang;
 }
 
 // squidbot/watch.json: {"at": 1762600000, "topics": ["mind"]}. True when `topic` is asked and the request is less

@@ -46,6 +46,17 @@ inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelR
     return !raid && !combat && sincePlayerMs >= QUIET_MS && modelReady && waiting == 0;
 }
 
+// The groups AltChatter speaks in: a party; a raid only with AiPlayerbot.CoaMind.AltChatterRaid (3.4.2, off by
+// default: the Pilote's call), never a battleground or an arena group.
+inline bool GroupAllowed(bool raid, bool battleground, bool raidOn) { return !battleground && (!raid || raidOn); }
+
+// In a raid, the wait is twice the party's (a raid talks more already; its own line comes in its own /p, the
+// player's subgroup, from an alt of that subgroup).
+inline uint64_t RaidDelayMs(uint32_t minMinutes, uint32_t maxMinutes, uint32_t roll)
+{
+    return 2 * DelayMs(minMinutes, maxMinutes, roll);
+}
+
 // The alt that speaks: any of them, but never the last one when there are several. 0: none.
 inline uint32_t PickAlt(std::vector<uint32_t> const& alts, uint32_t last, uint32_t roll)
 {

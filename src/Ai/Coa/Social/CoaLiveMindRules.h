@@ -224,6 +224,37 @@ inline uint8_t AsksRole(std::string const& normalized, bool question)
     return ROLE_NONE;
 }
 
+// The answer to AsksRole, by the code (3.4.2, the Pilote's raid of 01/12: "qui tank ?" got "je vois pas ce que tu veux
+// dire" from the bank): the bot that answers says who holds the role in the whole group. self: the bot holds it;
+// others: the other members that hold it (the asker aside, 4 names at most); asker: the asker holds it.
+inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, bool fr)
+{
+    if (role != ROLE_TANK && role != ROLE_HEAL)
+        return "";
+    bool const tank = role == ROLE_TANK;
+    std::string names;
+    size_t const n = std::min<size_t>(others.size(), 4);
+    for (size_t i = 0; i < n; ++i)
+        names += (i == 0 ? "" : i + 1 == n && others.size() == n ? (fr ? " et " : " and ") : ", ") + others[i];
+    if (others.size() > n)
+        names += fr ? " et d'autres" : " and more";
+    if (self && names.empty())
+        return tank ? (fr ? "c'est moi qui tank" : "I'm tanking") : (fr ? "c'est moi qui soigne" : "I'm healing");
+    if (self)
+        return fr ? "moi, avec " + names : "me, with " + names;
+    if (!names.empty())
+    {
+        bool const many = others.size() > 1;
+        return tank ? (fr ? (many ? "les tanks : " : "le tank, c'est ") + names : (many ? "tanks: " : "tank: ") + names)
+                    : (fr ? (many ? "les soigneurs : " : "le soigneur, c'est ") + names
+                          : (many ? "healers: " : "healer: ") + names);
+    }
+    if (asker)
+        return tank ? (fr ? "c'est toi le tank !" : "you're the tank!") : (fr ? "c'est toi qui soignes !" : "you're the healer!");
+    return tank ? (fr ? "pas de tank dans le groupe" : "no tank in the group")
+                : (fr ? "pas de soigneur dans le groupe" : "no healer in the group");
+}
+
 // A line to the bots of a role ("les tanks ça va ?", "the healers, all good?", "dps, on me", "hey heals"), the user's
 // raid of 01/12: every free bot of the role answers (RoleAnswerers). The noun after "les", "the" (the singular too:
 // "les tank"), or the plural after "all", "hey", "yo", "ok". Opening the line, the plural only when a comma, a lone
@@ -378,6 +409,8 @@ private:
 // "Nobumos tu es quel race ?" just after Wadron's answer, none either): a line to the bot that took the last one (a
 // burst: CoaMind answers once, the last line), and a line that names its bot or asks its role (`directed`). bot 0:
 // the pace alone, as before.
+constexpr uint32_t PENDING_FLOOR_SECONDS = 20;
+
 class Pace
 {
 public:
@@ -393,6 +426,14 @@ public:
             return false;
         last_[player] = {nowMs, bot};
         return true;
+    }
+    // The bot the player's last paced line went to, less than `seconds` ago (0: none): it holds the floor while it has
+    // not answered yet (3.4.2, the test of 01/12: a line 3 s after "salut <bot>" went nowhere, 0 answers in 40 s:
+    // the floor came only with the answer). PENDING_FLOOR_SECONDS: about the model's longest answer.
+    uint64_t LastBot(uint64_t player, uint64_t nowMs, uint32_t seconds) const
+    {
+        auto it = last_.find(player);
+        return it == last_.end() || !seconds || nowMs >= it->second.ms + uint64_t(seconds) * 1000 ? 0 : it->second.bot;
     }
 
 private:
