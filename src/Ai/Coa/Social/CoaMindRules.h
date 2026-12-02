@@ -543,6 +543,8 @@ struct Sheet
     // A raid or battleground line other bots already answered (CoaMindCrowd): their answers ("Name: text | ...",
     // "-": not kept); empty: the bot answers first, or alone.
     std::string crowdEcho;
+    // The starts of the other bots' last answers to the player (CoaMindCrowd::Crowd::Starts, 3.4.2): not reused.
+    std::vector<std::string> avoidStarts;
     // A line asking who someone is, with no legend cited (CoaMindLegends::AsksAboutSomeone, 3.4.2): the rule "never
     // heard of them", never a made-up person.
     bool unknownAsked = false;
@@ -550,6 +552,14 @@ struct Sheet
     // rankRoll: one answer in three may call them by the rank ("chef", "boss", "lord"...), never every line.
     int playerRank = -1;
     uint32_t rankRoll = 0;
+    // The bot's guild (3.4.2, the probe of 02/12: "qui est le chef de la guilde ?" got "never heard of them"): its
+    // master's name (empty: unknown) and the bot's own rank (0 the master, 1 an officer, more a member; -1 none).
+    std::string guildMaster;
+    int botRank = -1;
+    // The bot's race (ChrRaces id) and faction (3.4.2, the probe of 02/12: an Alliance bot said it came from
+    // Silvermoon): HomeText. raceId 0: nothing said.
+    uint8_t raceId = 0;
+    bool alliance = true;
     // The player's own alt (3.5, AiPlayerbot.CoaMind.AltPersonality): its mood and its player's words
     // (playerbots_coa_mind_alt_rp, CoaMindAltRp); empty: the archetype alone.
     std::string altMood, altText;
@@ -575,6 +585,22 @@ inline std::string RankText(int rank, bool fr, uint32_t roll)
                     (now ? " Cette fois, tu peux l'appeler \xc2\xab chef \xc2\xbb ou \xc2\xab capitaine \xc2\xbb." : "")
               : std::string("This player is an officer of your guild.") +
                     (now ? " This time you may call them \"lord\", \"captain\" or \"sir\"." : "");
+}
+
+// The bot's guild as the sheet tells it: its name, its master, the bot's own rank. A master's name that is the
+// player's is still told (RankText says it too).
+inline std::string GuildText(std::string const& guild, std::string const& master, int botRank, bool fr)
+{
+    std::string out = std::string(fr ? "Guilde : " : "Guild: ") + guild + ".";
+    if (!master.empty())
+        out += std::string(fr ? " Son chef : " : " Its guild master: ") + master + ".";
+    if (botRank == 0)
+        out += fr ? " C'est toi le chef." : " You are its guild master.";
+    else if (botRank == 1)
+        out += fr ? " Tu y es officier." : " You are one of its officers.";
+    else if (botRank >= 2)
+        out += fr ? " Tu y es simple membre." : " You are a plain member.";
+    return out;
 }
 
 inline std::string Join(std::vector<std::string> const& v, char const* sep)
@@ -624,8 +650,43 @@ inline std::string CrowdText(std::string const& echo, bool fr)
                 "another way).";
 }
 
+// The bot's faction and where it comes from: its race's capital when the race is of its faction, else its faction's
+// capitals; never a city of the other faction. raceId: ChrRaces (1 human ... 11 draenei); 0: empty.
+inline std::string HomeText(uint8_t raceId, bool alliance, bool fr)
+{
+    if (!raceId)
+        return "";
+    // by ChrRaces id: the race's capital (en, fr) and its faction (true: Alliance)
+    struct Home { char const* en; char const* fr; bool alliance; };
+    static Home const homes[] = {{"", "", true},
+                                 {"Stormwind", "Hurlevent", true},
+                                 {"Orgrimmar", "Orgrimmar", false},
+                                 {"Ironforge", "Forgefer", true},
+                                 {"Darnassus", "Darnassus", true},
+                                 {"Undercity", "Fossoyeuse", false},
+                                 {"Thunder Bluff", "les Pitons-du-Tonnerre", false},
+                                 {"Ironforge", "Forgefer", true},  // gnome: Ironforge (Gnomeregan is lost)
+                                 {"Orgrimmar", "Orgrimmar", false},  // troll
+                                 {"", "", false},
+                                 {"Silvermoon", "Lune-d'argent", false},
+                                 {"the Exodar", "l'Exodar", true}};
+    std::string const side = alliance ? "Alliance" : "Horde";
+    std::string const others = alliance ? (fr ? "Hurlevent, Forgefer, Darnassus ou l'Exodar"
+                                              : "Stormwind, Ironforge, Darnassus or the Exodar")
+                                        : (fr ? "Orgrimmar, Fossoyeuse, les Pitons-du-Tonnerre ou Lune-d'argent"
+                                              : "Orgrimmar, Undercity, Thunder Bluff or Silvermoon");
+    bool const own = raceId < sizeof(homes) / sizeof(homes[0]) && *homes[raceId].en && homes[raceId].alliance == alliance;
+    std::string const city = own ? (fr ? homes[raceId].fr : homes[raceId].en) : "";
+    if (fr)
+        return "Ta faction : " + side + (own ? ". Tu viens de " + city : ". Tes villes : " + others) +
+               " ; jamais une ville de l'autre faction.";
+    return "Your faction: " + side + (own ? ". You come from " + city : ". Your cities: " + others) +
+           "; never a city of the other faction.";
+}
+
 inline std::string SheetText(Sheet const& b, bool fr)
 {
+
     std::vector<std::string> L;
     std::vector<std::string> who;
     for (std::string const* x : {&b.gender, &b.race, &b.cls})
@@ -638,8 +699,10 @@ inline std::string SheetText(Sheet const& b, bool fr)
                                    : "Average item level of your gear (ilvl): ") +
                     std::to_string(b.ilvl) +
                     (fr ? " ; ne donne jamais un autre chiffre." : "; never give another number."));
+    if (std::string const home = HomeText(b.raceId, b.alliance, fr); !home.empty())
+        L.push_back(home);
     if (!b.guild.empty())
-        L.push_back(std::string(fr ? "Guilde : " : "Guild: ") + b.guild + ".");
+        L.push_back(GuildText(b.guild, b.guildMaster, b.botRank, fr));
     L.push_back(std::string(fr ? "Tu es \xc3\xa0 : " : "You are in: ") + b.zone + (b.subzone.empty() ? "" : ", " + b.subzone) + ".");
     if (!b.doing.empty())
         L.push_back(std::string(fr ? "Tu es en train de : " : "Right now you are: ") + b.doing + ".");
@@ -710,6 +773,14 @@ inline std::string SheetText(Sheet const& b, bool fr)
         L.push_back(CoaMindLegends::UnknownText(fr));
     if (!b.crowdEcho.empty())
         L.push_back(CrowdText(b.crowdEcho, fr));
+    if (!b.avoidStarts.empty())
+    {
+        std::string list;
+        for (std::string const& s : b.avoidStarts)
+            list += (list.empty() ? "\"" : ", \"") + s + "\"";
+        L.push_back(std::string(fr ? "D'autres viennent de commencer par " : "Others just started with ") + list +
+                    (fr ? " : commence ta ligne autrement." : ": start your line another way."));
+    }
     std::vector<std::string> rel;
     if (b.playerGroup)
         rel.push_back(fr ? "dans ton groupe" : "in your group");
@@ -719,8 +790,17 @@ inline std::string SheetText(Sheet const& b, bool fr)
                 b.playerClass + " " + (fr ? "niveau " : "level ") + std::to_string(b.playerLevel) +
                 (rel.empty() ? "" : ", " + Join(rel, ", ")) + ".");
     if (b.playerGuild)
+    {
         if (std::string const rank = RankText(b.playerRank, fr, b.rankRoll); !rank.empty())
             L.push_back(rank);
+        else if (b.playerRank >= 2)
+            L.push_back(fr ? "Ce joueur est un simple membre de ta guilde, ni chef ni officier."
+                           : "This player is a plain member of your guild, neither its master nor an officer.");
+        // 3.4.2, the probe of 02/12: "je suis quel rang ici ?" got the bot's own rank.
+        if (b.playerRank >= 0)
+            L.push_back(fr ? "S'il demande quel est son rang, c'est celui-l\xc3\xa0 (le sien, pas le tien)."
+                           : "If they ask what their rank is, it is this one (theirs, not yours).");
+    }
     if (!b.replyIn.empty())
         L.push_back(b.replyIn);
     return Join(L, "\n");
@@ -903,7 +983,31 @@ inline std::string ReplyInLine(int lang)
            ", whatever the language of this sheet; the same casual chat style.";
 }
 
+// A language's game locale for the bank (enUS 0, frFR 2, esES 6); -1: none.
+inline int LocaleOfLanguage(int lang)
+{
+    return lang == LANG_EN ? 0 : lang == LANG_FR ? 2 : lang == LANG_ES ? 6 : -1;
+}
+
 inline int LineLanguage(std::string const& line);  // below, with the talk's language
+
+// The sheet's language line for an answer: ReplyInLine, or, when the player wrote in another language than the one
+// asked (an order: "speak english", then French lines), the rule to keep to the answer's (3.4.2, the probe of
+// 02/12: the bot answered French lines in French after "ok, English from now on"). `said`: LineLanguage of the line.
+inline std::string AnswerInLine(int lang, int said)
+{
+    std::string const other = ReplyInLine(lang);
+    if (!other.empty())
+        return other;
+    LanguageInfo const* const l = LanguageOf(lang);
+    LanguageInfo const* const s = LanguageOf(said);
+    if (!l || !s || said == lang)
+        return "";
+    if (lang == LANG_FR)
+        return "Langue : \xc3\xa9" "cris toujours ta ligne en fran\xc3\xa7" "ais, m\xc3\xaame si le joueur t'\xc3\xa9" "crit dans une autre langue.";
+    return std::string("Language: always write your line in ") + l->name + ", even though the player writes in " + s->name +
+           ".";
+}
 
 // At most `n` code points, cut at the end of a word (29/11, the dashboard: "pour Th", "Aesera Bo"). One word longer
 // than `n`: cut as before.
@@ -1671,6 +1775,52 @@ inline int LanguageOrderClause(std::vector<std::string> const& words)
     return lang;
 }
 
+// The player lifts their language orders without "forget me" (3.4.2, the Pilote of 02/12): "speak any language",
+// "parle comme tu veux", "habla como quieras". The bots follow the player's language again. lowered: the line.
+inline bool LanguageFree(std::string const& lowered)
+{
+    static char const* const phrases[] = {"any language", "whatever language", "speak whatever", "talk whatever",
+                                          "speak as you like", "speak as you want", "speak how you want",
+                                          "comme tu veux", "comme vous voulez", "la langue que tu veux",
+                                          "la langue que vous voulez", "n'importe quelle langue",
+                                          "importe quelle langue", "como quieras", "como quier\xc3\xa1is",
+                                          "cualquier idioma", "el idioma que quieras"};
+    bool speak = false;
+    for (char const* v : {"speak", "talk", "parle", "parlez", "cause", "habla", "hablad", "answer", "reponds",
+                          "r\xc3\xa9ponds", "responde", "write", "ecris", "\xc3\xa9" "cris", "escribe"})
+        speak = speak || lowered.find(v) != std::string::npos;
+    if (!speak || lowered.size() > 80)
+        return false;
+    for (char const* p : phrases)
+        if (lowered.find(p) != std::string::npos)
+            return true;
+    return false;
+}
+
+// "forget me" and LanguageFree lift ALL the player's language orders, the group's (bot 0) and every bot's, whatever
+// bot hears it (3.4.2, defect 23: "forget me" to one bot left "/raid parlez français" in force). pairs: by
+// (bot << 32 | player); homes: their OrderHome. Returns the orders erased.
+template <class Pairs, class Players>
+inline size_t ForgetOrders(Pairs& pairs, Players& players, Pairs& pairHomes, Players& playerHomes, uint32_t player)
+{
+    size_t n = players.erase(player);
+    playerHomes.erase(player);
+    for (auto it = pairs.begin(); it != pairs.end();)
+        if (uint32_t(it->first & 0xFFFFFFFF) == player)
+            pairHomes.erase(it->first), it = pairs.erase(it), ++n;
+        else
+            ++it;
+    return n;
+}
+
+// The bot's answer to LanguageFree, in the language of the line (the default when not sure).
+inline char const* LanguageFreeAck(int lang)
+{
+    return lang == LANG_FR   ? "ok, je te r\xc3\xa9ponds dans ta langue"
+           : lang == LANG_ES ? "vale, te contesto en tu idioma"
+                             : "ok, I'll answer in whatever language you use";
+}
+
 // The bot's answer to a LanguageOrder: said at once, in the language asked, no model.
 inline char const* LanguageOrderAck(int lang)
 {
@@ -1723,17 +1873,36 @@ inline bool DefaultFrench(int32_t botTextLocale, bool clientFr)
 inline int DefaultLanguage(int32_t botTextLocale, int32_t clientLocale)
 {
     auto of = [](int32_t l) { return l == 2 ? LANG_FR : (l == 6 || l == 7) ? LANG_ES : l == 0 ? LANG_EN : -1; };
-    int const forced = of(botTextLocale);
-    if (forced >= 0)
-        return forced;
-    int const client = of(clientLocale);
-    return client >= 0 ? client : LANG_EN;
+    (void)clientLocale;  // 3.4.2, the user (02/12): "par default = english et apres les gens peuvent swap": no client's
+    int const forced = of(botTextLocale);  // locale any more; -1 or a language not spoken: English
+    return forced >= 0 ? forced : LANG_EN;
 }
 
 // AnswerFrench as a language: the line's own (LineLanguage), the talk's, the player's last sure line, the default.
 inline int AnswerLanguage(int said, int talkLang, int playerLang, int defaultLang)
 {
     return said >= 0 ? said : talkLang >= 0 ? talkLang : playerLang >= 0 ? playerLang : defaultLang;
+}
+
+// The language of an answer to a player's line, the user's rule (02/12): an explicit order first (OrderedLanguage:
+// "speak english", the alt's flag), then the language the player writes in (the line's, the talk's, the player's
+// last sure line), then BotTextLocale (DefaultLanguage).
+// `home`: the language the player wrote in when they gave the order (-1: unknown, the order holds). The order is
+// about that language: a line sure to be in a third one is answered in it (3.4.2, the probe of 02/12: "/raid parlez
+// français", then "hola, ¿qué tal?" whispered to a bot 17 min later got French; the user: "si un joueur parle
+// espagnol à un bot le bot lui repond espagnol"). "speak english", then French lines: English, as ordered.
+inline int ChooseLanguage(int ordered, int said, int talkLang, int playerLang, int defaultLang, int home = -1)
+{
+    if (ordered >= 0 && !(said >= 0 && home >= 0 && said != ordered && said != home))
+        return ordered;
+    return AnswerLanguage(said, talkLang, playerLang, defaultLang);
+}
+
+// The `home` of an order (ChooseLanguage): the player's last sure language before it, else the order line's own when
+// it is not the language ordered ("parle anglais" says French), else -1.
+inline int OrderHome(int before, int orderLine, int ordered)
+{
+    return before >= 0 ? before : orderLine >= 0 && orderLine != ordered ? orderLine : -1;
 }
 
 // squidbot/watch.json: {"at": 1762600000, "topics": ["mind"]}. True when `topic` is asked and the request is less

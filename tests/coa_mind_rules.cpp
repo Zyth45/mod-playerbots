@@ -4,6 +4,7 @@
 #include "CoaMindChannelRules.h"
 
 #include <algorithm>
+#include <unordered_map>
 #include <cassert>
 #include <cstdio>
 
@@ -420,6 +421,9 @@ int main()
         std::string const en = CoaMindTexts::Preamble_en;
         Check(fr.find("farm un peu") == std::string::npos && en.find("just farming") == std::string::npos,
               "no vague example", "");
+        // 3.4.2, the English pass: the slang rule the French prompt has for "mdr" and "jsp".
+        Check(en.find("\"lol\", \"idk\"") != std::string::npos && en.find("never twice in a row") != std::string::npos,
+              "english slang rule", "");
         // The tic, two times in three: another word, its capital kept, whole words only.
         Check(Untic("tranquille et toi ?", 0) == "tranquille et toi ?" && Untic("tranquille et toi ?", 1) == "peinard et toi ?" &&
                   Untic("Tranquille, et toi", 2) == "Peinard, et toi" && Untic("tranquille ici, tranquille", 4) == "cool ici, posé" &&
@@ -489,7 +493,7 @@ int main()
     Check(ReplyInLine(LANG_ES).find("Spanish") != std::string::npos && ReplyInLine(LANG_FR).empty() &&
               ReplyInLine(LANG_EN).empty() && ReplyInLine(9).empty() && LangOf("es") == LANG_ES &&
               std::string(LangCode(LANG_ES)) == "es" && DefaultLanguage(6, 0) == LANG_ES && DefaultLanguage(7, 2) == LANG_ES &&
-              DefaultLanguage(-1, 6) == LANG_ES && DefaultLanguage(-1, 2) == LANG_FR && DefaultLanguage(-1, 8) == LANG_EN &&
+              DefaultLanguage(-1, 6) == LANG_EN && DefaultLanguage(-1, 2) == LANG_EN && DefaultLanguage(-1, 8) == LANG_EN &&
               DefaultLanguage(0, 6) == LANG_EN && AnswerLanguage(-1, -1, LANG_ES, LANG_FR) == LANG_ES &&
               AnswerLanguage(LANG_EN, LANG_ES, -1, LANG_FR) == LANG_EN && AnswerLanguage(-1, -1, -1, LANG_FR) == LANG_FR,
           "spanish defaults", "");
@@ -542,6 +546,129 @@ int main()
         g.playerGuild = false;
         Check(SheetText(g, false).find("guild master") == std::string::npos, "rank not in guild", "");
     }
+    // The bot's guild (3.4.2, the probe of 02/12): its master's name and the bot's own rank; a member player is told
+    // a plain member ("qui est le chef ?", "je suis quel rang ?").
+    {
+        Check(GuildText("Les Veilleurs", "", -1, true) == "Guilde : Les Veilleurs." &&
+                  GuildText("Border Watch", "Kael", 2, true) ==
+                      "Guilde : Border Watch. Son chef : Kael. Tu y es simple membre." &&
+                  GuildText("Border Watch", "Kael", 1, false).find("Its guild master: Kael. You are one of its officers.") !=
+                      std::string::npos &&
+                  GuildText("Border Watch", "Mira", 0, true).find("C'est toi le chef.") != std::string::npos,
+              "guild text", GuildText("Border Watch", "Kael", 2, true));
+        Sheet g;
+        g.name = "Ay";
+        g.guild = "Border Watch";
+        g.guildMaster = "Kael";
+        g.botRank = 2;
+        g.playerName = "Tester";
+        g.playerGuild = true;
+        g.playerRank = 3;
+        std::string const sheet = SheetText(g, true);
+        Check(sheet.find("Son chef : Kael.") != std::string::npos &&
+                  sheet.find("Ce joueur est un simple membre de ta guilde") != std::string::npos,
+              "guild sheet", sheet);
+        g.playerRank = 1;
+        Check(SheetText(g, true).find("simple membre de ta guilde") == std::string::npos, "guild sheet officer", "");
+    }
+    // The user's language rule (02/12): an order > the player's language > BotTextLocale (-1: English).
+    {
+        int const def = DefaultLanguage(-1, 2);  // a French client, BotTextLocale -1: English all the same
+        // Rule 1: nothing sure from the player: the server's language.
+        Check(def == LANG_EN && ChooseLanguage(-1, -1, -1, -1, def) == LANG_EN &&
+                  ChooseLanguage(-1, -1, -1, -1, DefaultLanguage(2, 0)) == LANG_FR,
+              "rule 1 default", "");
+        // Rule 2: a player who writes French on an English server gets French; the default stays English.
+        Check(ChooseLanguage(-1, LineLanguage("salut tout le monde"), -1, -1, def) == LANG_FR &&
+                  ChooseLanguage(-1, LineLanguage("hablas espanol amigo"), -1, -1, def) == LineLanguage("hablas espanol amigo"),
+              "rule 2 player's language", "");
+        // Rule 3 (defect 6 of 02/12): "speak english", then three French lines: English each time, and the sheet
+        // says to keep to English though the player writes French.
+        int const order = LanguageOrder("speak english");
+        Check(order == LANG_EN, "rule 3 order", "");
+        char const* const lines[] = {"je me rends au temple englouti", "tu fais quoi ce soir ?", "ça va toi ?"};
+        for (char const* l : lines)
+        {
+            int const said = LineLanguage(l);
+            int const lang = ChooseLanguage(OrderedLanguage(order, -1, -1), said, LANG_FR, LANG_FR, def);
+            Check(said == LANG_FR && lang == LANG_EN && AnswerInLine(lang, said).find("always write your line in English") !=
+                                                            std::string::npos,
+                  "rule 3 order holds", l);
+        }
+        // 15 (the probe of 02/12): the order holds against the player's own language (home), a third one is answered
+        // in it: "/raid parlez français" by a French player, then "hola, ¿qué tal?" whispered: Spanish.
+        {
+            int const homeFr = OrderHome(LANG_FR, LineLanguage("parlez fran\xc3\xa7" "ais"), LANG_FR);
+            Check(homeFr == LANG_FR, "15 home", "");
+            for (char const* l : {"hola, \xc2\xbfqu\xc3\xa9 tal?", "\xc2\xbfqu\xc3\xa9 haces por aqu\xc3\xad?",
+                                  "\xc2\xbf" "de d\xc3\xb3nde eres?"})
+                Check(ChooseLanguage(LANG_FR, LineLanguage(l), LANG_FR, LANG_FR, def, homeFr) == LANG_ES, "15 spanish", l);
+            // "speak english" by a French player (home FR): French lines stay English (defect 6), Spanish ones Spanish.
+            int const homeEn = OrderHome(LANG_FR, LineLanguage("speak english"), LANG_EN);
+            Check(homeEn == LANG_FR && ChooseLanguage(LANG_EN, LANG_FR, LANG_FR, LANG_FR, def, homeEn) == LANG_EN &&
+                      ChooseLanguage(LANG_EN, LANG_ES, LANG_FR, LANG_FR, def, homeEn) == LANG_ES,
+                  "15 speak english", "");
+            // "parle français" as the first line ever: its own line says French = the order: no home, it holds.
+            Check(OrderHome(-1, LANG_FR, LANG_FR) == -1 && OrderHome(-1, LANG_FR, LANG_EN) == LANG_FR &&
+                      ChooseLanguage(LANG_FR, LANG_ES, -1, -1, def, -1) == LANG_FR,
+                  "15 no home", "");
+            // 23: "forget me" (or the free phrase) to ONE bot lifts all the player's orders: the group's and every bot's;
+            // another player's stay.
+            {
+                std::unordered_map<uint64_t, int> pairs = {{(uint64_t(9452) << 32) | 16406, LANG_FR},
+                                                           {(uint64_t(77) << 32) | 16406, LANG_EN},
+                                                           {(uint64_t(77) << 32) | 500, LANG_EN}};
+                std::unordered_map<uint32_t, int> players = {{16406, LANG_FR}, {500, LANG_ES}};
+                std::unordered_map<uint64_t, int> ph = pairs;
+                std::unordered_map<uint32_t, int> pl = players;
+                Check(ForgetOrders(pairs, players, ph, pl, 16406) == 3 && pairs.size() == 1 && players.size() == 1 &&
+                          players.count(500) && ph.size() == 1 && pl.size() == 1,
+                      "23 forget orders", "");
+            }
+            // b) "speak any language" lifts the orders, in the three languages; an order is no free line.
+            for (char const* l : {"speak any language", "ok speak whatever language you want", "parle comme tu veux",
+                                  "parlez dans n'importe quelle langue", "habla como quieras"})
+                Check(LanguageFree(l) && LanguageOrder(l) < 0, "free phrase", l);
+            for (char const* l : {"speak english", "je fais comme tu veux", "any language is fine for the guild name"})
+                Check(!LanguageFree(l), "not a free phrase", l);
+            Check(std::string(LanguageFreeAck(LANG_FR)).find("ta langue") != std::string::npos &&
+                      std::string(LanguageFreeAck(LANG_ES)).find("idioma") != std::string::npos &&
+                      std::string(LanguageFreeAck(LANG_EN)).find("language") != std::string::npos,
+                  "free ack", "");
+            // 16: "habla español", then "parle français": the next French line is French (home FR, ordered FR).
+            Check(ChooseLanguage(LANG_FR, LANG_FR, LANG_ES, LANG_FR, def, LANG_FR) == LANG_FR, "16 back to french", "");
+        }
+        // 17 (the probe of 02/12: an Alliance bot came "from Silvermoon"): the sheet says the faction and the home.
+        Check(HomeText(1, true, false).find("Stormwind") != std::string::npos &&
+                  HomeText(1, true, false).find("Silvermoon") == std::string::npos &&
+                  HomeText(10, true, false).find("Silvermoon") == std::string::npos &&  // a blood elf of the Alliance
+                  HomeText(10, true, false).find("Ironforge") != std::string::npos &&
+                  HomeText(10, false, true).find("Lune-d'argent") != std::string::npos && HomeText(0, true, true).empty(),
+              "17 home", "");
+        {
+            Sheet hs;
+            hs.name = "Kael", hs.zone = "Elwynn", hs.raceId = 4, hs.alliance = true;
+            Check(SheetText(hs, false).find("You come from Darnassus") != std::string::npos, "17 sheet", "");
+            // The officer's rank (sonde 47): the player's, and asked, theirs not the bot's.
+            hs.playerGuild = true, hs.playerRank = 1, hs.botRank = 3, hs.guild = "Probe Company";
+            std::string const t = SheetText(hs, true);
+            Check(t.find("officier de ta guilde") != std::string::npos && t.find("le sien, pas le tien") != std::string::npos &&
+                      t.find("Tu y es simple membre") != std::string::npos,
+                  "rank asked", t);
+        }
+        // The group's order (player, 0) holds for every bot, the acknowledging one included; a bot's own order wins.
+        Check(OrderedLanguage(-1, LANG_EN, -1) == LANG_EN && OrderedLanguage(LANG_FR, LANG_EN, -1) == LANG_FR &&
+                  OrderedLanguage(-1, -1, LANG_FR) == LANG_FR,
+              "orders priority", "");
+        // "parle français" on an English line: French, and the sheet's rule in French.
+        Check(AnswerInLine(LANG_FR, LANG_EN).find("fran\xc3\xa7" "ais") != std::string::npos && AnswerInLine(LANG_EN, LANG_EN).empty() &&
+                  AnswerInLine(LANG_EN, -1).empty(),
+              "answer in line", AnswerInLine(LANG_FR, LANG_EN));
+        // The bank's locale of an answer's language; Spanish has no bank lines yet (LinesOf falls back to English).
+        Check(LocaleOfLanguage(LANG_EN) == 0 && LocaleOfLanguage(LANG_FR) == 2 && LocaleOfLanguage(LANG_ES) == 6 &&
+                  LocaleOfLanguage(-1) == -1,
+              "locale of language", "");
+    }
     // The alts' RP side (3.5, playerbots_coa_mind_alt_rp): 8 moods, a text of 200 code points at most on one line,
     // no link; in the sheet as data, in quotes; nothing for no mood and no text.
     {
@@ -567,14 +694,28 @@ int main()
                       !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
                       !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),
                   "chatter guards", "");
-            // 3.4.2: a raid only with AltChatterRaid (off by default), never a battleground; twice the wait.
+            // 3.4.2: a raid only with AltChatterRaid or RaidChatter, never a battleground; its own minutes, 1 to 3 by
+            // default (the user of 02/12), and 25 s of quiet after the player's line (a party: a minute).
             Check(GroupAllowed(false, false, false) && !GroupAllowed(true, false, false) && GroupAllowed(true, false, true) &&
                       !GroupAllowed(true, true, true) && !GroupAllowed(false, true, true) &&
-                      RaidDelayMs(5, 10, 0) == 2 * DelayMs(5, 10, 0) && RaidDelayMs(5, 10, 7) == 2 * DelayMs(5, 10, 7),
+                      RaidDelayMs(RAID_MIN_MINUTES, RAID_MAX_MINUTES, 0) == 60000 &&
+                      RaidDelayMs(RAID_MIN_MINUTES, RAID_MAX_MINUTES, 120000) == 180000 &&
+                      RaidDelayMs(RAID_MIN_MINUTES, RAID_MAX_MINUTES, 120001) == 60000 && RaidDelayMs(0, 0, 5) == 60000,
                   "chatter raid", "");
+            Check(MaySpeak(false, false, RAID_QUIET_MS, true, 0, RAID_QUIET_MS) &&
+                      !MaySpeak(false, false, RAID_QUIET_MS - 1, true, 0, RAID_QUIET_MS) &&
+                      RAID_QUIET_MS >= 20000 && RAID_QUIET_MS <= 30000 && RETRY_MS <= 30000,
+                  "chatter raid quiet", "");
             {
                 using namespace CoaMindRaidChatter;
                 Facts f;
+                // 18 (the probe of 02/12: "hey tout le monde, ... ou on va ... ?" twice): a drawn form, never a greeting
+                // of everyone; the potions topic no longer always a question.
+                Check(Form(0, true) != Form(1, true) && Form(1, true) != Form(2, true) && Form(3, false) == Form(0, false) &&
+                          Form(2, true).find("hey tout le monde") != std::string::npos &&
+                          Form(0, false).find("hey everyone") != std::string::npos &&
+                          Ask(PREP, f, true).find("si tout le monde a") == std::string::npos,
+                      "18 forms", "");
                 Check(Topics(f).size() == 2 && Topics(f)[0] == PREP && FactText(FREE, f, true).empty() &&
                           Ask(FREE, f, false).find("raid") != std::string::npos,
                       "raid chatter, no fact", "");

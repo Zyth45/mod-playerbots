@@ -57,6 +57,12 @@ bool AnswersWhispers(PlayerbotAI* botAI, ObjectGuid from);
 // AiPlayerbot.CoaLive.Chat.Enable (the launcher's "Bot chat" switch): false, no bot line is written. Other sessions
 // writing their own lines ask it too.
 bool ChatOn();
+// IA MIND+ takes a real player's guild lines (AiPlayerbot.CoaMind.Guild, HearGuildLine), hellos and goodbyes
+// included: CoaWorldGuilds then leaves them to it (3.4.2, the probe of 02/12: two answers from one bot).
+bool MindGuildOn();
+// The language to speak to this real player (3.4.2, the user's rule of 02/12): an order kept for every bot of the
+// player first, else the language of the player's last line to the bots (a sure one), else BotTextLocale.
+uint8 LocaleFor(Player* player);
 // The module's older unsolicited lines (broadcasts, RandomBotTalk): false while the living chat speaks, unless
 // AiPlayerbot.CoaLive.LegacyChat (CoaChatRules.h).
 bool LegacyChatOn();
@@ -144,6 +150,8 @@ bool DropMindLine(Player* bot, Player* to);
 // A raid or battleground burst (CoaMindCrowd): the answers the other bots already gave to the line `bot` answers
 // now ("Name: text | ..."; "-": none kept, the bank's), empty when `bot` is not a burst's next bot for `player`.
 std::string CrowdEcho(Player* bot, Player* player);
+// The starts of the other bots' last answers to this player (two words each, 2 min): the model avoids them (3.4.2).
+std::vector<std::string> CrowdStarts(Player* bot, Player* player);
 // `say` copies word for word an answer another bot gave `player` within 2 minutes (CoaMindCrowd::Copy, 3.4.2).
 bool CrowdCopies(Player* bot, Player* player, std::string const& say);
 // `bot`, a burst's follower, had its answer refused: true when it says nothing (the line is not one everyone can
@@ -156,13 +164,18 @@ bool CrowdFollower(Player* bot, Player* player);
 // done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);
 // The bank's answer of an intent ("wh_<intent>"), forced (no chance roll), on the line's channel.
-bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChannel ch = MindChannel::Whisper);
+// `locale`: the bank's language (the answer's, an order kept: 3.4.2); -1: the player's last line's.
+bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChannel ch = MindChannel::Whisper,
+                    int locale = -1);
 // Moments a bot and a real player lived together, noted by the code with no model call: "dungeon" (detail: the
 // dungeon's name), "rez" (the zone), "duel_won" and "duel_lost" (the zone; won or lost by the bot), "order" (the
 // item's name). CoaMind keeps them in its memory of the pair.
 using MindEventSink =
     std::function<void(uint32 botGuid, uint32 playerGuid, std::string const& key, std::string const& detail)>;
 void RegisterMindEventSink(MindEventSink sink);
+// The bank's locale an IA MIND+ language order asks for a bot and a player (an order, the alt's flag; 3.4.2); -1: none.
+using MindLocaleSource = std::function<int(uint32 botGuid, uint32 playerGuid)>;
+void RegisterMindLocaleSource(MindLocaleSource source);
 // Notes a moment (AiPlayerbot.CoaMind.Events): any thread; CoA Live gives it to the sink at its next world update.
 void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail);
 // IA MIND+ L4 (Approach): a bot passing a real player it knows may greet them first. The bot's own update (its map

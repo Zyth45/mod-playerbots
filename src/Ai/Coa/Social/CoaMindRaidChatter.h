@@ -103,6 +103,22 @@ inline std::string FactText(Topic t, Facts const& f, bool fr)
     }
 }
 
+// The line's form, drawn each time (3.4.2, the probe of 02/12: 2 lines of 2 began "hey tout le monde," and went "X ou
+// on va Y ?"; at one line every 1 to 3 min the mold shows): a remark, a joke, a grumble; never a greeting of
+// everyone. `roll`: any number.
+constexpr uint32_t FORMS = 3;
+inline std::string Form(uint32_t roll, bool fr)
+{
+    static char const* const en[FORMS] = {"a plain remark", "a dry joke", "a sigh or a grumble to yourself"};
+    static char const* const frs[FORMS] = {"une simple remarque", "une blague pince-sans-rire",
+                                           "un soupir ou un ronchonnement pour toi-m\xc3\xaame"};
+    return fr ? std::string(" Forme : ") + frs[roll % FORMS] +
+                    ". Ne commence pas par saluer ni par interpeller tout le monde (\xc2\xab hey tout le monde \xc2\xbb), "
+                    "pas de \xc2\xab ou on va \xc2\xbb."
+              : std::string(" Form: ") + en[roll % FORMS] +
+                    ". Do not start by greeting or calling everyone (\"hey everyone\"), no \"or are we gonna\".";
+}
+
 // What the model is asked: one fun line to the raid on that fact alone (FREE: as AltChatter, but to the raid).
 inline std::string Ask(Topic t, Facts const& f, bool fr)
 {
@@ -115,11 +131,11 @@ inline std::string Ask(Topic t, Facts const& f, bool fr)
                     "zone or what the raid is doing. No question to answer, no greeting. Under 100 characters. "
                     "\"action\" stays empty.";
     if (t == PREP)
-        return fr ? "Personne ne t'a parl\xc3\xa9. " + fact + " Demande au raid, en UNE courte phrase dr\xc3\xb4le dans ton "
-                    "caract\xc3\xa8re, si tout le monde a ses potions et ses flacons. N'affirme rien sur personne. Moins de "
+        return fr ? "Personne ne t'a parl\xc3\xa9. " + fact + " En UNE courte phrase dans ton caract\xc3\xa8re, parle au raid "
+                    "des potions et des flacons. N'affirme rien sur personne. Moins de "
                     "100 caract\xc3\xa8res. \xc2\xab action \xc2\xbb reste vide."
-                  : "Nobody spoke to you. " + fact + " Ask the raid, in ONE short fun line in your character, whether "
-                    "everyone has their potions and flasks. Claim nothing about anyone. Under 100 characters. "
+                  : "Nobody spoke to you. " + fact + " In ONE short line in your character, talk to the raid about "
+                    "potions and flasks. Claim nothing about anyone. Under 100 characters. "
                     "\"action\" stays empty.";
     return fr ? "Personne ne t'a parl\xc3\xa9. Un fait vrai du raid : " + fact + " Dis-le au raid en UNE courte phrase, "
                 "taquine ou dr\xc3\xb4le, dans ton caract\xc3\xa8re. Rien d'autre que ce fait, aucun autre nom ni chiffre. "

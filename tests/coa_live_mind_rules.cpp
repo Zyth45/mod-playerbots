@@ -182,10 +182,42 @@ int main()
             std::vector<Member> r = {{1, "aa bot", true, ROLE_NONE}, {2, "bb bot", true, ROLE_NONE},
                                      {3, "cc bot", true, ROLE_TANK}};
             assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, false) == 1);  // the floor
+            // ...one draw in two: else any free bot (3.4.2, a party of 5 where 2 bots never spoke).
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 7, ROLE_NONE, false) == 2);   // 7 % 3: bb
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 8, ROLE_NONE, false) == 3);   // 8 % 3: cc
+            assert(PartyTarget("on y va", "fallback", r, 1, 7, ROLE_NONE, false) == 1);  // not to the group: the floor
             assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 2);   // drawn
             assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 3);
             assert(PartyTarget("on y va", "fallback", r, 1, 1, ROLE_NONE, true) == 1);  // not to the group
             assert(PartyTarget("bb ça va ?", "howru", r, 1, 0, ROLE_NONE, true) == 2);
+            // 13 (3.4.2, the probe of 02/12): "salut bb", then "tu viens d'où ?" in the raid goes on to bb, even a
+            // line to the group; never past a name or a role asked.
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 2, 0, ROLE_NONE, true, true) == 2);
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 2, 2, ROLE_NONE, true, true) == 2);
+            assert(PartyTarget("aa ça va ?", "howru", r, 2, 0, ROLE_NONE, true, true) == 1);
+            assert(PartyTarget("qui tank ?", "fallback", r, 2, 0, ROLE_TANK, true, true) == 3);
+            // 12 (regression of 02/12, "qui tank ?" / "qui heal ?" / "who tanks?" never answered): the line, the
+            // bot of the role, its answer, and the answer passes (MindTakes' ticket before MindSay).
+            {
+                std::vector<Member> rr = {{1, "aa bot", true, ROLE_DPS}, {2, "bb bot", true, ROLE_HEAL},
+                                          {3, "cc bot", true, ROLE_TANK}};
+                struct Case { char const* line; uint8_t role; uint64_t bot; bool fr; };
+                for (Case const& c : {Case{"qui tank ?", ROLE_TANK, 3, true}, Case{"qui heal ?", ROLE_HEAL, 2, true},
+                                      Case{"who tanks?", ROLE_TANK, 3, false}})
+                {
+                    uint8_t const asked = role(c.line);
+                    assert(asked == c.role);
+                    assert(PartyTarget(c.line, "fallback", rr, 1, 0, asked, true) == c.bot);
+                    assert(!RoleAnswer(asked, true, {}, false, c.fr).empty());
+                    // The ticket: an earlier line to the bot (ask 1), this one is line 2. Without MindTakes the
+                    // answer checks the old ticket and is dropped as outdated; with it, it passes.
+                    LineOrder o;
+                    o.last = 2, o.lastMs = 1000, o.ask = 1;
+                    assert(Outdated(o, o.ask, 2000));
+                    o.ask = o.last;
+                    assert(!Outdated(o, o.ask, 2000));
+                }
+            }
             // "qui tank ?" (the probe of 01/12, no answer in 20 s): the chain picks the tank, the floor elsewhere.
             // So the silence was after the pick: its refused answer's bank line went to the tank's own subgroup
             // (AnswerFromBank without the player's chat, fixed in 66e4b6cc).
@@ -382,6 +414,11 @@ int main()
         assert(e.LastBot(4, 1000, PENDING_FLOOR_SECONDS) == 0 && e.Take(4, 1000, 3, 10, true));
         assert(e.LastBot(4, 4000, PENDING_FLOOR_SECONDS) == 10 && e.LastBot(4, 21000, PENDING_FLOOR_SECONDS) == 0);
         assert(e.LastBot(4, 4000, 0) == 0 && e.Take(4, 4000, 3, e.LastBot(4, 4000, PENDING_FLOOR_SECONDS), false));
+        // 13: LastNamed, the bot the last line named, for NAMED_FLOOR_SECONDS; a line not naming it ends it.
+        Pace f;
+        assert(f.LastNamed(5, 1000, NAMED_FLOOR_SECONDS) == 0 && f.Take(5, 1000, 3, 10, true));
+        assert(f.LastNamed(5, 4000, NAMED_FLOOR_SECONDS) == 10 && f.LastNamed(5, 16000, NAMED_FLOOR_SECONDS) == 0);
+        assert(f.Take(5, 5000, 3, 10, false) && f.LastNamed(5, 6000, NAMED_FLOOR_SECONDS) == 0);
         {
             std::vector<Member> g = {{10, "kael bot", true, ROLE_DPS}, {11, "alex bot", true, ROLE_DPS}};
             assert(PartyTarget("je vais a la forge", "fallback", g, e.LastBot(4, 5000, PENDING_FLOOR_SECONDS), 1) == 10);
