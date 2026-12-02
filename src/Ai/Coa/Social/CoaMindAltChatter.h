@@ -54,7 +54,7 @@ inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelR
 }
 
 // A line refused by a filter (a copy, the language): tried again RETRY_MS later, twice at most, rather than after a
-// whole new wait (3.4.2-e, the Pilote's probe of 02/12: one line in 6 minutes in a raid).
+// whole new wait (3.4.2-e, a test of 02/12: one line in 6 minutes in a raid).
 constexpr uint32_t RETRIES_MAX = 2;
 inline bool RetryAfterRefusal(uint32_t retries) { return retries < RETRIES_MAX; }
 

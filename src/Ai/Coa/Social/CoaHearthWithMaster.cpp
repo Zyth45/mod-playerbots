@@ -77,7 +77,7 @@ bool CanStart(Player* bot, Player* master)
 {
     return bot->IsAlive() && !bot->IsInCombat() && !bot->InBattleground() && bot->IsInWorld() &&
            !bot->IsBeingTeleported() && bot->GetMapId() == master->GetMapId() &&
-           bot->GetDistance(master) <= NEAR_MASTER && bot->GetGroup() && bot->GetGroup() == master->GetGroup() &&
+           bot->GetDistance(master) <= NEAR_MASTER && master->GetGroup() && master->GetGroup()->IsMember(bot->GetGUID()) &&
            !bot->GetCurrentSpell(CURRENT_GENERIC_SPELL) && !bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) &&
            !bot->HasSpellCooldown(HEARTHSTONE_SPELL) && bot->HasItemCount(HEARTHSTONE_ITEM, 1, false);
 }

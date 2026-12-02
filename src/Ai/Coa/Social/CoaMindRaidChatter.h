@@ -65,13 +65,14 @@ inline std::vector<Topic> Topics(Facts const& f)
     return out;
 }
 
-// One topic, never the raid's last one when another is there. A fact counts twice in the draw (the user wants the
-// raid's own news), PREP and FREE once.
+// One topic, never the raid's last one when another is there, FREE aside (3.4.2-g, a test of 02/12: with no fact,
+// PREP and FREE took turns, potions in 8 lines of 16). A fact counts twice in the draw (the user wants the raid's own
+// news), PREP and FREE once.
 inline Topic Pick(std::vector<Topic> const& topics, Topic last, uint32_t roll)
 {
     std::vector<Topic> pool;
     for (Topic t : topics)
-        if (t != last || topics.size() == 1)
+        if (t != last || t == FREE || topics.size() == 1)
         {
             pool.push_back(t);
             if (t != PREP && t != FREE)
@@ -80,8 +81,21 @@ inline Topic Pick(std::vector<Topic> const& topics, Topic last, uint32_t roll)
     return pool.empty() ? NONE : pool[roll % pool.size()];
 }
 
-// The fact as the model gets it: one sentence, the game's names and numbers only. Empty for FREE.
-inline std::string FactText(Topic t, Facts const& f, bool fr)
+// PREP's subject, drawn by `prep` (3.4.2-g: potions and flasks alone made a mold in three languages).
+constexpr uint32_t PREPS = 5;
+inline std::string PrepSubject(uint32_t prep, bool fr)
+{
+    static char const* const en[PREPS] = {"potions and flasks", "food buffs", "gear repairs", "reagents",
+                                          "bandages"};
+    static char const* const frs[PREPS] = {"les potions et les flacons", "la nourriture et ses buffs",
+                                           "les r\xc3\xa9parations de l'\xc3\xa9quipement", "les composants",
+                                           "les bandages"};
+    return fr ? frs[prep % PREPS] : en[prep % PREPS];
+}
+
+// The fact as the model gets it: one sentence, the game's names and numbers only. Empty for FREE. `prep`: PREP's
+// subject (PrepSubject).
+inline std::string FactText(Topic t, Facts const& f, bool fr, uint32_t prep = 0)
 {
     switch (t)
     {
@@ -97,7 +111,8 @@ inline std::string FactText(Topic t, Facts const& f, bool fr)
         case LOOT:
             return fr ? f.lootWho + " vient de looter " + f.lootItem + "." : f.lootWho + " just looted " + f.lootItem + ".";
         case PREP:
-            return fr ? "Personne n'a parl\xc3\xa9 des potions ni des flacons." : "Nobody talked about potions or flasks.";
+            return fr ? "Personne n'a parl\xc3\xa9 de \xc2\xab " + PrepSubject(prep, true) + " \xc2\xbb."
+                      : "Nobody talked about " + PrepSubject(prep, false) + ".";
         default:
             return "";
     }
@@ -120,9 +135,9 @@ inline std::string Form(uint32_t roll, bool fr)
 }
 
 // What the model is asked: one fun line to the raid on that fact alone (FREE: as AltChatter, but to the raid).
-inline std::string Ask(Topic t, Facts const& f, bool fr)
+inline std::string Ask(Topic t, Facts const& f, bool fr, uint32_t prep = 0)
 {
-    std::string const fact = FactText(t, f, fr);
+    std::string const fact = FactText(t, f, fr, prep);
     if (fact.empty())
         return fr ? "Personne ne t'a parl\xc3\xa9. Dis UNE courte phrase spontan\xc3\xa9" "e au raid, dans ton caract\xc3\xa8re : "
                     "l'ambiance, la zone ou ce que fait le raid. Pas de question \xc3\xa0 laquelle r\xc3\xa9pondre, pas de salut. "
@@ -132,10 +147,10 @@ inline std::string Ask(Topic t, Facts const& f, bool fr)
                     "\"action\" stays empty.";
     if (t == PREP)
         return fr ? "Personne ne t'a parl\xc3\xa9. " + fact + " En UNE courte phrase dans ton caract\xc3\xa8re, parle au raid "
-                    "des potions et des flacons. N'affirme rien sur personne. Moins de "
+                    "de ce sujet seul. N'affirme rien sur personne. Moins de "
                     "100 caract\xc3\xa8res. \xc2\xab action \xc2\xbb reste vide."
                   : "Nobody spoke to you. " + fact + " In ONE short line in your character, talk to the raid about "
-                    "potions and flasks. Claim nothing about anyone. Under 100 characters. "
+                    "that alone. Claim nothing about anyone. Under 100 characters. "
                     "\"action\" stays empty.";
     return fr ? "Personne ne t'a parl\xc3\xa9. Un fait vrai du raid : " + fact + " Dis-le au raid en UNE courte phrase, "
                 "taquine ou dr\xc3\xb4le, dans ton caract\xc3\xa8re. Rien d'autre que ce fait, aucun autre nom ni chiffre. "
