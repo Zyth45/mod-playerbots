@@ -521,6 +521,11 @@ int main()
                       !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
                       !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),
                   "chatter guards", "");
+            // 3.4.2: a raid only with AltChatterRaid (off by default), never a battleground; twice the wait.
+            Check(GroupAllowed(false, false, false) && !GroupAllowed(true, false, false) && GroupAllowed(true, false, true) &&
+                      !GroupAllowed(true, true, true) && !GroupAllowed(false, true, true) &&
+                      RaidDelayMs(5, 10, 0) == 2 * DelayMs(5, 10, 0) && RaidDelayMs(5, 10, 7) == 2 * DelayMs(5, 10, 7),
+                  "chatter raid", "");
             bool never = true;
             for (uint32_t r = 0; r < 20; ++r)
                 never = never && PickAlt({7, 8, 9}, 8, r) != 8 && PickAlt({7, 8, 9}, 8, r) != 0;

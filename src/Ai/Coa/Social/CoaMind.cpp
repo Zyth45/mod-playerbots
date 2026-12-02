@@ -93,6 +93,7 @@ struct Conf
     bool altRp = true;    // 3.5: the RP side of the player's alts (playerbots_coa_mind_alt_rp)
     bool altChatter = true;  // 3.4.1: an alt's little line in party chat now and then (CoaMindAltChatter)
     uint32 altChatterMin = 5, altChatterMax = 10;  // minutes
+    bool altChatterRaid = false;  // 3.4.2: AltChatter in a raid too (the player's subgroup), off by default
     Options opts;
 };
 
@@ -219,6 +220,7 @@ Conf ReadConf()
     c.altChatterMin = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMinMinutes", 5, false);
     c.altChatterMax = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMaxMinutes", 10, false);
     CoaMindAltChatter::Bounds(c.altChatterMin, c.altChatterMax);
+    c.altChatterRaid = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltChatterRaid", false, false);
     c.opts.temperature =
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
@@ -1677,8 +1679,12 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         if (!player || !player->IsInWorld() || !IsRealPlayer(player))
             continue;
         Group* const group = player->GetGroup();
-        if (!group || group->isRaidGroup())
+        bool const raid = group && group->isRaidGroup();
+        if (!group || !CoaMindAltChatter::GroupAllowed(raid, group->isBGGroup() || group->isBFGroup() ||
+                                                                 player->InBattleground() || player->InArena(),
+                                                       c.altChatterRaid))
             continue;
+        uint8 const sub = group->GetMemberGroup(player->GetGUID());
         bool combat = player->IsInCombat();
         std::vector<Player*> alts;
         for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
@@ -1687,6 +1693,8 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             if (!m || m == player || !m->IsInWorld())
                 continue;
             combat = combat || m->IsInCombat();
+            if (raid && group->GetMemberGroup(m->GetGUID()) != sub)
+                continue;  // in a raid: an alt of the player's subgroup, whose /p the player hears
             PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
             if (ai && ai->GetMaster() == player && !sRandomPlayerbotMgr.IsRandomBot(m))
                 alts.push_back(m);
@@ -1699,7 +1707,8 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         ChatterGroup& cg = chatterGroups[gid];
         if (!cg.nextMs)
         {
-            cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
+            cg.nextMs = nowMs + (raid ? CoaMindAltChatter::RaidDelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF))
+                                      : CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF)));
             continue;
         }
         if (nowMs < cg.nextMs)
@@ -1725,7 +1734,8 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         std::vector<uint32> ids;
         for (Player* a : alts)
             ids.push_back(a->GetGUID().GetCounter());
-        cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
+        cg.nextMs = nowMs + (raid ? CoaMindAltChatter::RaidDelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF))
+                                  : CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF)));
         uint32 const pick = CoaMindAltChatter::PickAlt(ids, cg.lastAlt, urand(0, 0x7FFFFFFF));
         for (Player* a : alts)
             if (a->GetGUID().GetCounter() == pick)
