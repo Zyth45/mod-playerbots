@@ -220,7 +220,7 @@ int main()
         assert(!c.Copies(7, 3, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
         assert(!Crowd().Copies(7, 3, "x", 0));  // no burst: never a copy
     }
-    // 3.4.2-b, the Pilote's probe of 02/12: the same start in a burst, a bank line heard, SayBy.
+    // 3.4.2-b, a test of 02/12: the same start in a burst, a bank line heard, SayBy.
     {
         Crowd c;
         Burst b;

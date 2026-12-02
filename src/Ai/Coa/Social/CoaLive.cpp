@@ -325,7 +325,7 @@ struct ReactOptions
     bool asked = false;  // an answer a real player asked for (a craft quote): whispered even with the chat off
     int16 locale = -1;   // the language of the player's line (LineLocaleOf); -1: the bot's (BotLocale)
     std::string avoidLead;                         // draw again a line naming this first (a second class answer)
-    // 3.4.2-b, the Pilote's probe of 02/12: a line refused (a copy of a bot's recent answer to the player) or shorter
+    // 3.4.2-b, a test of 02/12: a line refused (a copy of a bot's recent answer to the player) or shorter
     // than minWords is drawn again (6 draws), else nothing is said; sayByMs: said by then at the latest (the typing
     // shortened), else nothing ("salut o/" 20 s after the player's line).
     std::function<bool(std::string const&)> reject;
@@ -4082,7 +4082,7 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
     if (!bot || !to || intent == "note")
         return false;
     // A Spanish line: the bank has no Spanish lines, so the short Spanish one (CoaMind::SpanishFallback), for a line
-    // not understood only when it asks something (3.4.2-e, the Pilote's probe of 02/12: the followers of "¿qué tal?"
+    // not understood only when it asks something (3.4.2-e, a test of 02/12: the followers of "¿qué tal?"
     // and the bank's answers in /p said nothing).
     if (CoaMind::LineLanguage(normalized) == 2 &&
         (intent != "fallback" || normalized.find("\xc2\xbf") != std::string::npos))  // "¿": normalized has no "?"
@@ -4112,7 +4112,7 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
     bool const group = ch == MindChannel::Party || ch == MindChannel::Guild;
     if (group)
     {
-        // 3.4.2-b, the Pilote's probe of 02/12: in group and guild chat, never a line that repeats one of the bots'
+        // 3.4.2-b, a test of 02/12: in group and guild chat, never a line that repeats one of the bots'
         // recent answers to the player ("salut, quoi de neuf ?" twice), a follower's line no shorter than 4 words
         // ("yo", "good u?") and said by its burst's last moment (SayBy), else nothing.
         uint64 const nowMs = GameTime::GetGameTimeMS().count();
@@ -4184,7 +4184,7 @@ char const* NotFreeWhy(Player* member, Player* player)
 }
 
 // A member's role for the bots' talk: its strategies (what it does in a fight) or its active specialization (3.4.2-b,
-// the Pilote's probe of 02/12: "pas de soigneur" in a raid of 26; a bot just invited may not have its strategies yet).
+// a test of 02/12: "pas de soigneur" in a raid of 26; a bot just invited may not have its strategies yet).
 uint8 TalkRole(Player* member)
 {
     using namespace CoaLiveMindRules;
@@ -4236,8 +4236,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
     bool const sayGroup = !group && intent == "group" && AsksGroup(normalized);
     if (!sayGroup && !CoaMind::MindIntent(intent))
     {
-        // A group line the model does not take (a command, trade, group...): said in the log (3.4.2-e, the Pilote's
-        // probe of 02/12: "ça va ?" in a raid, no answer and no trace).
+        // A group line the model does not take (a command, trade, group...): said in the log (3.4.2-e, a test
+        // of 02/12: "ça va ?" in a raid, no answer and no trace).
         if (group)
             LOG_INFO("playerbots.coa", "CoaMind: group line of {}: intent {}, not a talk line (the bank's own replies)",
                      player->GetName(), intent);
@@ -4626,7 +4626,7 @@ void HearGuildLine(Player* player, std::string const& msg)
         MindRefused(bot, player, previous);
     }
     // "who is the guild master?" (LeaderAnswer) and a line to a member who is not online (AwayAnswer): the code
-    // answers, one bot, the model aside (3.4.2-e, the Pilote's probe of 02/12).
+    // answers, one bot, the model aside (3.4.2-e, a test of 02/12).
     if (Guild* const guild = sGuildMgr->GetGuildById(guildId))
     {
         std::string text;

@@ -201,8 +201,8 @@ struct Member
 // A party line that asks who holds a role ("quelqu'un joue tank ?", "one of you is tank?", "qui heal ?", "on a un
 // soigneur ?", "who tanks?"): the user's rule of 29/11, the one with the right spec answers. normalized: the line as
 // CoaLiveRules::NormalizeWhisper makes it. A question or a "who/anyone" form only ("passe en tank stp" asks nobody).
-// The Spanish opening marks ("¿", "¡") as spaces: NormalizeWhisper keeps them stuck to the next word (3.4.2-b, the
-// Pilote's probe of 02/12: "¿quién cura?" not read as a question about the healer).
+// The Spanish opening marks ("¿", "¡") as spaces: NormalizeWhisper keeps them stuck to the next word (3.4.2-b, a
+// test of 02/12: "¿quién cura?" not read as a question about the healer).
 inline std::string NoOpeningMarks(std::string s)
 {
     for (char const* mark : {"\xc2\xbf", "\xc2\xa1"})
@@ -238,7 +238,7 @@ inline uint8_t AsksRole(std::string const& normalizedLine, bool question)
 }
 
 // A guild line that asks the player's own rank ("what is my rank here?", "je suis quel rang ici ?", "c'est quoi mon
-// rang", "cual es mi rango"): the code answers (3.4.2-b, the Pilote's probe of 02/12: the guild master was told "just a
+// rang", "cual es mi rango"): the code answers (3.4.2-b, a test of 02/12: the guild master was told "just a
 // plain member, like me" twice, the model mixing the bot's rank in). normalized: as for AsksRole.
 inline bool AsksRank(std::string const& normalizedLine, bool question)
 {
@@ -279,7 +279,7 @@ inline std::string RankAnswer(int rank, int lang)
     return fr ? "tu es membre de la guilde" : es ? "eres miembro de la hermandad" : "you're a member of the guild";
 }
 
-// "who is the guild master?", "c'est qui le chef ?", "¿quién es el líder?" (3.4.2-e, the Pilote's probe of 02/12:
+// "who is the guild master?", "c'est qui le chef ?", "¿quién es el líder?" (3.4.2-e, a test of 02/12:
 // "that's boss, right?"): the code answers with the guild's leader (LeaderAnswer). Padded normalized line.
 inline bool AsksLeader(std::string const& normalizedLine)
 {
@@ -326,7 +326,7 @@ inline std::string AwayAnswer(std::string const& name, int lang)
 // dire" from the bank): the bot that answers says who holds the role in the whole group. self: the bot holds it;
 // others: the other members that hold it (the asker aside, 4 names at most); asker: the asker holds it.
 // lang: 0 English, 1 French, 2 Spanish (CoaMind's LANG_*). Nobody holding the role: a careful line, never a flat "no
-// tank" (3.4.2-b, the Pilote's probe of 02/12: a "no healer" in a raid of 26 was not believable), "in the raid" in one.
+// tank" (3.4.2-b, a test of 02/12: a "no healer" in a raid of 26 was not believable), "in the raid" in one.
 inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, int lang,
                               bool raid)
 {
@@ -492,7 +492,7 @@ inline uint64_t PartyTarget(std::string const& lowered, std::string const& inten
                 return m.guid;
     if (!toGroup)
         return 0;
-    // The draw: never the floor's holder again when another bot is free (3.4.2-e, the Pilote's probe of 02/12: in a
+    // The draw: never the floor's holder again when another bot is free (3.4.2-e, a test of 02/12: in a
     // party of 5, the same bot answered 7 lines of 8).
     std::vector<uint64_t> eligible;
     for (Member const& m : members)

@@ -1562,7 +1562,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 r.say = DropBackQuestion(r.say);
             recent = uint8((recent << 1) | (BackQuestion(r.say) != std::string::npos ? 1 : 0));
         }
-        // An answer surely in another language than the talk's (3.4.2, the probe of 02/12: "yo Sondeur, what's the
+        // An answer surely in another language than the talk's (3.4.2, the probe of 02/12: "yo Tester, what's the
         // plan tonite?" to "salut tout le monde", a small model drifting): refused, the bank answers in the right one.
         if (why.empty() && t != talks.end() && t->second.lang >= 0)
             if (SurelyOtherLanguage(r.say, t->second.lang))
@@ -1594,7 +1594,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             why = "filter", r.reason = "repete";
     }
     // Words put in the mouth of a person the sheet names (the guild master, the group's leader): refused, the bank
-    // answers (3.4.2-e, the Pilote's probe of 02/12: "Aldric said we needed the extra gold", made up).
+    // answers (3.4.2-e, a test of 02/12: "Aldric said we needed the extra gold", made up).
     if (why.empty())
     {
         std::vector<std::string> names;
@@ -1692,7 +1692,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
                 bankLocale = LocaleOfLanguage(t->second.lang);
         }
         // A Spanish talk: the bank has no Spanish lines, so a short Spanish line for a hello, a how are you...,
-        // else silence, never an English "yeah?" (3.4.2-b, the Pilote's probe of 02/12).
+        // else silence, never an English "yeah?" (3.4.2-b, a test of 02/12).
         if (bankLocale == LocaleOfLanguage(LANG_ES))
         {
             std::string const es = SpanishFallback(ask.intent, uint32(NowMs() / 3));

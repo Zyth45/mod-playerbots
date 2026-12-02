@@ -341,7 +341,7 @@ inline bool Contains(std::string const& s, char const* const (&words)[W], char c
 inline bool Banned(std::string const& s);
 
 // mind.insulte: never an insult towards the player, even when baited (the bank answers instead).
-// A Spanish line: "con" is "with", never the French insult (3.4.2-e, the Pilote's probe of 02/12: "Sí, estoy con 'Las
+// A Spanish line: "con" is "with", never the French insult (3.4.2-e, a test of 02/12: "Sí, estoy con 'Las
 // Ruinas Ardientes de Thaurissan'. ¿Tú?" refused).
 inline int LineLanguage(std::string const& line);
 inline bool Insulting(std::string const& s)
@@ -616,7 +616,7 @@ inline std::string GuildText(std::string const& guild, std::string const& master
         out += fr ? " Tu y es officier." : " You are one of its officers.";
     else if (botRank >= 2)
         out += fr ? " Tu y es simple membre." : " You are a plain member.";
-    // 3.4.2-e, the Pilote's probe of 02/12: "Aldric said we needed the extra gold", a quote made up from this line.
+    // 3.4.2-e, a test of 02/12: "Aldric said we needed the extra gold", a quote made up from this line.
     if (!master.empty() && botRank != 0)
         out += fr ? " Ne pr\xc3\xaate jamais de paroles ni d'actes \xc3\xa0 une personne nomm\xc3\xa9" "e, ton chef compris."
                   : " Never put words or deeds in a named person's mouth, your guild master included.";
@@ -848,7 +848,7 @@ inline std::string SheetText(Sheet const& b, bool fr)
             L.push_back(fr ? "S'il demande quel est son rang, c'est celui-l\xc3\xa0 (le sien, pas le tien)."
                            : "If they ask what their rank is, it is this one (theirs, not yours).");
     }
-    // 3.4.2-b, the Pilote's probe of 02/12: "pretty long actually, since the exodar."
+    // 3.4.2-b, a test of 02/12: "pretty long actually, since the exodar."
     if (b.pastAsked)
         L.push_back(fr ? "N'invente jamais depuis combien de temps tu es quelque part ni d'o\xc3\xb9 tu arrives : sur "
                          "ton pass\xc3\xa9, reste vague."
@@ -1308,7 +1308,7 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
                                        : "The player asks where you are: name your zone (" + at + "), never another place.");
     }
     // The language of the line, last: a long talk in the other language wins over the preamble (29/11).
-    // A third language (3.4.2-b, the Pilote's probe of 02/12: Spanish lines answered in English one time in two, the
+    // A third language (3.4.2-b, a test of 02/12: Spanish lines answered in English one time in two, the
     // last word being "Answer in English."): that language, said in it. No example (3.4.2-e: the model copied it, 9
     // answers of 38).
     if (b.answerLang == 2)
@@ -1486,8 +1486,8 @@ inline std::string Tidy(std::string const& say)
     return out;
 }
 
-// A broken line: a word that never ends a clause right before a comma ("tout à, on fait quoi après ?", "salut sondeur
-// tu, toujours prêt ?": 3.4.2-e, the Pilote's probe of 02/12). The cleaning keeps the line as it came then, and a line
+// A broken line: a word that never ends a clause right before a comma ("tout à, on fait quoi après ?", "salut tester
+// tu, toujours prêt ?": 3.4.2-e, a test of 02/12). The cleaning keeps the line as it came then, and a line
 // that came so is refused ("cassee", the bank answers).
 inline bool Broken(std::string const& say)
 {
@@ -1580,7 +1580,7 @@ inline bool PastAsked(std::string const& line)
     return false;
 }
 
-// The answer to a Spanish line when the model's was refused (3.4.2-b, the Pilote's probe of 02/12: the bank has no
+// The answer to a Spanish line when the model's was refused (3.4.2-b, a test of 02/12: the bank has no
 // Spanish lines and said "yeah?", "sorry?", "hmm?" in English): a short line for a hello, a how are you, a thanks, a
 // bye, a laugh or a compliment, by `roll`; any other line: a neutral one (3.4.2-e).
 inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
@@ -1591,7 +1591,7 @@ inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
     static char const* const bye[] = {"\xc2\xa1hasta luego!", "nos vemos", "cu\xc3\xad" "date"};
     static char const* const laugh[] = {"jaja", "jajaja, buena esa", "jeje"};
     static char const* const compliment[] = {"\xc2\xa1gracias!", "muy amable", "gracias, igualmente"};
-    // Any other line, a question too (3.4.2-e, the Pilote's probe of 02/12: three /p lines left with nothing): a
+    // Any other line, a question too (3.4.2-e, a test of 02/12: three /p lines left with nothing): a
     // neutral line, never a promise nor a fact.
     static char const* const other[] = {"uf, ni idea", "buena pregunta", "pues no s\xc3\xa9, la verdad",
                                         "mmm, no sabr\xc3\xad" "a decirte", "ni idea, la verdad", "ahora mismo no s\xc3\xa9",
@@ -1607,7 +1607,7 @@ inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
 }
 
 // The intent of a Spanish line the bank does not read (it has no Spanish keywords): a hello, a how are you, a thanks,
-// a bye, a laugh, else "" (3.4.2-e, the Pilote's probe of 02/12: "hola a todos" in a raid of 28, no bot drawn).
+// a bye, a laugh, else "" (3.4.2-e, a test of 02/12: "hola a todos" in a raid of 28, no bot drawn).
 // `normalized`: the line, lower case.
 inline std::string SpanishIntent(std::string const& normalized)
 {
@@ -1710,7 +1710,7 @@ inline int LineLanguage(std::string const& line, int* score);
 inline int LineLanguage(std::string const& line) { return LineLanguage(line, nullptr); }
 
 // An answer surely in another language than `lang`: LineLanguage says so, and for a Spanish talk with a score of 2 or
-// more (3.4.2-e, the Pilote's probe of 02/12: "De Darnassus. Un lugar tranquilo." refused, its "un" counted French).
+// more (3.4.2-e, a test of 02/12: "De Darnassus. Un lugar tranquilo." refused, its "un" counted French).
 inline bool SurelyOtherLanguage(std::string const& say, int lang)
 {
     int score = 0;
@@ -1866,7 +1866,7 @@ inline std::string GreetBody(std::string const& model, Sheet const& b, Memory co
         greet.replace(p, 8, b.playerName);
     std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
     msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
-    // No shared moment noted: none to recall (3.4.2-b, the Pilote's probe of 02/12: "tu te souviens quand on a failli
+    // No shared moment noted: none to recall (3.4.2-b, a test of 02/12: "tu te souviens quand on a failli
     // se faire dévorer par ces loups ?", the memory held nothing of the kind).
     if (m.events.empty())
         msgs += "," + Msg("system", fr ? "Vous n'avez v\xc3\xa9" "cu aucun moment ensemble : n'\xc3\xa9voque aucun "
@@ -2108,8 +2108,8 @@ inline bool LanguageFree(std::string const& lowered)
     return false;
 }
 
-// The language of a LanguageFree line, by its verb ("speak any language": English), for its ack (3.4.2-b, the
-// Pilote's probe of 02/12: answered "ok, je te réponds dans ta langue"); -1: none sure.
+// The language of a LanguageFree line, by its verb ("speak any language": English), for its ack (3.4.2-b, a
+// test of 02/12: answered "ok, je te réponds dans ta langue"); -1: none sure.
 inline int LanguageFreeLang(std::string const& lowered)
 {
     for (char const* v : {"habla", "hablad", "responde", "escribe", "idioma", "como quier"})
@@ -2124,8 +2124,8 @@ inline int LanguageFreeLang(std::string const& lowered)
     return -1;
 }
 
-// The player's language before an order counts as its `home` (OrderHome) only when heard this recently (3.4.2-b, the
-// Pilote's probe of 02/12: a Spanish talk 20 minutes before "parle français" made every English line after it a
+// The player's language before an order counts as its `home` (OrderHome) only when heard this recently (3.4.2-b, a
+// test of 02/12: a Spanish talk 20 minutes before "parle français" made every English line after it a
 // "third language", the order never held).
 constexpr uint64_t ORDER_HOME_MS = 5 * 60 * 1000;
 inline int RecentHome(int before, uint64_t beforeMs, uint64_t nowMs)
