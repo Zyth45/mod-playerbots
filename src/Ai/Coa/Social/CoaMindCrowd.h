@@ -188,6 +188,28 @@ inline bool Copy(std::string const& say, std::string const& before)
 
 // Near the same in a burst (3.5, the probe of 01/12: "le paysage est beau aujourd'hui" then "le paysage est sympa
 // aujourd'hui"): 3 words or more each, and 60 % of their words in common (as CoaMind::Repeats for one bot's answers).
+// The first words that began 2 of `texts` or more ("yeah" 4 times in 6, the English probe of 02/12; "tout" for "tout
+// va bien"): the next line starts another way, in any language. A one-word line counts too.
+inline std::vector<std::string> RepeatedFirstWords(std::vector<std::string> const& texts)
+{
+    std::vector<std::string> seen, out;
+    for (std::string const& t : texts)
+    {
+        std::string const w = Words(t);
+        std::string const first = w.substr(0, w.find(' '));
+        if (first.empty())
+            continue;
+        if (std::find(seen.begin(), seen.end(), first) != seen.end())
+        {
+            if (std::find(out.begin(), out.end(), first) == out.end())
+                out.push_back(first);
+        }
+        else
+            seen.push_back(first);
+    }
+    return out;
+}
+
 // A line's first two words (Words), the start the next lines should not reuse; empty: a line of one word.
 inline std::string StartOf(std::string const& text)
 {
@@ -438,14 +460,21 @@ public:
         auto it = heard_.find(player);
         if (it == heard_.end())
             return out;
+        std::vector<std::string> recent;
         for (Heard_ const& h : it->second)
         {
-            if (h.bot == bot || nowMs >= h.atMs + HEARD_MS)
+            if (nowMs >= h.atMs + HEARD_MS)
+                continue;
+            recent.push_back(h.text);  // the bot's own lines too, for the repeated first words
+            if (h.bot == bot)
                 continue;
             std::string const start = StartOf(h.text);
             if (!start.empty() && std::find(out.begin(), out.end(), start) == out.end())
                 out.push_back(start);
         }
+        for (std::string const& w : RepeatedFirstWords(recent))
+            if (std::find(out.begin(), out.end(), w) == out.end())
+                out.push_back(w);
         return out;
     }
 

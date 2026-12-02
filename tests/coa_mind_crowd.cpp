@@ -177,6 +177,14 @@ int main()
     assert(Copy("All good here!", "all good here") && Copy("Ready when you are.", "ready, when you are"));
     assert(Copy("ready when you are", "Yep, ready when you are, boss") && !Copy("ready now", "yep ready now boss"));
     assert(!Copy("all good here", "all good there") && !Copy("", "x") && !Copy("...", "!!!"));
+    // The English probe of 02/12: "yeah" began 4 answers of 6; any language.
+    {
+        std::vector<std::string> const en = {"yeah alright, just chillin'. what's up?", "yeah, alright. just looting",
+                                             "yeah i'm here. what's up?", "hi, what's up?", "good, you?"};
+        assert(RepeatedFirstWords(en) == std::vector<std::string>{"yeah"});
+        assert(RepeatedFirstWords({"tout va bien", "Tout va bien ici", "salut"}) == std::vector<std::string>{"tout"});
+        assert(RepeatedFirstWords({"hola", "vale"}).empty() && RepeatedFirstWords({}).empty());
+    }
     // StartOf: the first two words, not reused by the next spontaneous lines (18).
     assert(StartOf("Hey tout le monde, on y va ?") == "hey tout" && StartOf("sup") == "" &&
            StartOf("ça fait plaisir de te croiser") == StartOf("ça fait du bien"));
@@ -317,8 +325,8 @@ int main()
         c.Heard(9, 2, "salut Sondeur, tu fais quoi ?", 2000);
         c.Heard(9, 4, "tout va bien, et toi ?", 3000);
         std::vector<std::string> const s = c.Starts(9, 2, 4000);
-        assert(s.size() == 1 && s[0] == "tout va");
-        assert(c.Starts(9, 3, 4000).size() == 2 && c.Starts(9, 3, 1000 + HEARD_MS + 5000).empty());
+        assert(s.size() == 2 && s[0] == "tout va" && s[1] == "tout");  // "tout" began 2 lines: alone too
+        assert(c.Starts(9, 3, 4000).size() == 3 && c.Starts(9, 3, 1000 + HEARD_MS + 5000).empty());
         CoaMind::Sheet sh;
         sh.name = "Ay";
         sh.playerName = "Tester";

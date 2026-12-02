@@ -180,6 +180,9 @@ void AvoidChatterStarts(uint32 player, Sheet& sheet)
             !start.empty() &&
             std::find(sheet.avoidStarts.begin(), sheet.avoidStarts.end(), start) == sheet.avoidStarts.end())
             sheet.avoidStarts.push_back(start);
+    for (std::string const& w : CoaMindCrowd::RepeatedFirstWords({rc->second.begin(), rc->second.end()}))
+        if (std::find(sheet.avoidStarts.begin(), sheet.avoidStarts.end(), w) == sheet.avoidStarts.end())
+            sheet.avoidStarts.push_back(w);
 }
 std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
 // The languages the players asked for (LanguageOrder, 3.4.2): whispered to a bot, for that bot (by pair); in a group,
