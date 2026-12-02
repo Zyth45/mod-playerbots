@@ -1418,7 +1418,7 @@ inline std::string Unlaugh(std::string const& say, uint32_t roll)
     if (roll % 3 == 0)
         return say;
     std::vector<std::string> kept;
-    bool cut = false;
+    bool cut = false, sep = false;
     for (std::string const& w : SplitSpaces(say))
     {
         std::string core = w;
@@ -1439,8 +1439,20 @@ inline std::string Unlaugh(std::string const& say, uint32_t roll)
                     kept.back().pop_back();
                 kept.back() += w.back();  // "c'est bon mdr!": "c'est bon!"
             }
+            // "un peu ennuyeuse mdr, et toi ?": "un peu ennuyeuse, et toi ?", the comma kept (3.4.2-g, a test of
+            // 02/12: "un peu ennuyeuse et toi ?", two sentences run together).
+            else if (!kept.empty() && core.size() < w.size() && std::strchr(",;:", w.back()) &&
+                     !std::strchr(",;:.!?", kept.back().back()))
+                kept.back() += w.back();
+            // A bare laugh between two words was their separator: a comma there ("pour le moment mdr tu cherches"),
+            // never two sentences run together.
+            else if (!kept.empty() && core.size() == w.size())
+                sep = true;
             continue;
         }
+        if (sep && !std::strchr(",;:.!?", kept.back().back()))
+            kept.back() += ',';
+        sep = false;
         kept.push_back(w);
     }
     if (!cut || kept.empty())

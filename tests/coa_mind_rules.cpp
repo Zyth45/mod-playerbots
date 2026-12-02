@@ -437,7 +437,11 @@ int main()
         // 3.4.2-b: the punctuation a cut word leaves; the question back once in three answers of a bot.
         Check(Unlaugh("just me and the ghosts of the plaguelands, lol. you?", 1) ==
                       "just me and the ghosts of the plaguelands. you?" &&
-                  Unlaugh("haha, good one", 1) == "good one",
+                  Unlaugh("haha, good one", 1) == "good one" &&
+                  Unlaugh("un peu ennuyeuse mdr, et toi ?", 1) == "un peu ennuyeuse, et toi ?" &&
+                  Unlaugh("ouais, mdr, et toi ?", 1) == "ouais, et toi ?" &&
+                  Unlaugh("pour le moment mdr tu cherches quoi ?", 1) == "pour le moment, tu cherches quoi ?" &&
+                  Unlaugh("ah ok MDR", 1) == "ah ok",
               "unlaugh comma", Unlaugh("just me and the ghosts of the plaguelands, lol. you?", 1));
         Check(Tidy("It's a long trip from there,.") == "It's a long trip from there." &&
                   Tidy("plaguelands,. you?") == "plaguelands. you?" && Tidy("c'est bon, ?") == "c'est bon ?" &&
