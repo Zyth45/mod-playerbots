@@ -892,6 +892,17 @@ int main()
                 for (uint32_t r = 0; r < 50; ++r)
                     neverLast = neverLast && Pick(Topics(f), NO_WEAPON, r) != NO_WEAPON;
                 Check(noMana && neverLast && Pick({FREE}, FREE, 3) == FREE, "raid chatter, pick", "");
+                // 3.4.2-g: with no fact, PREP never twice in a row, FREE may be; PREP's subject drawn.
+                Facts none;
+                bool prepTwice = false, freeAgain = false;
+                for (uint32_t r = 0; r < 20; ++r)
+                    prepTwice = prepTwice || Pick(Topics(none), PREP, r) == PREP,
+                    freeAgain = freeAgain || Pick(Topics(none), FREE, r) == FREE;
+                Check(!prepTwice && freeAgain && PrepSubject(0, false) == "potions and flasks" &&
+                          PrepSubject(1, false) != PrepSubject(0, false) && PrepSubject(5, true) == PrepSubject(0, true) &&
+                          Ask(PREP, none, false, 2).find("gear repairs") != std::string::npos &&
+                          Ask(PREP, none, false, 2).find("potions") == std::string::npos,
+                      "raid chatter, prep subjects", "");
                 Check(PickSpeaker({1, 2, 3}, {"Kael", "Lyra", "Borin"}, "Kael", 2, 0) == 3 &&
                           PickSpeaker({1}, {"Kael"}, "Kael", 0, 0) == 0 && PickSpeaker({1}, {"Lyra"}, "", 1, 5) == 1 &&
                           Named(LOOT, f) == "Alex" && Named(NEXT_BOSS, f).empty(),

@@ -4087,7 +4087,10 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
         }
         return true;
     }
-    // As if the player typed it: the command checks the player's rights on this bot.
+    // As if the player typed it: the command checks the player's rights on this bot. The model's line answers it:
+    // no "Following"/"Staying" whisper on top (3.4.2-g, a test of 02/12: "Staying" whispered after "on attend un peu
+    // ici" in a raid, the old group check sending the order here).
+    botAI->HushNextAck();
     botAI->HandleCommand(CHAT_MSG_WHISPER, CommandOf(act), player);
     return true;
 }
@@ -4324,12 +4327,21 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
                 members, addressed,
                 std::min<uint32>(sPlayerbotAIConfig.coaMindRaidRepliesMax, CoaMindCrowd::REPLIES_HARD_MAX),
                 {uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000)), uint32(rng.between(0, 1000))});
-        uint64 const target = !roleBots.empty()
-                                  ? roleBots.front()
-                                  : PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role,
-                                                chat != CoaMindCrowd::Chat::Party &&
-                                                    group->GetMembersCount() >= CoaMindCrowd::CROWD_MIN,
-                                                holderNamed);
+        uint64 target = !roleBots.empty()
+                            ? roleBots.front()
+                            : PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), role,
+                                          chat != CoaMindCrowd::Chat::Party &&
+                                              group->GetMembersCount() >= CoaMindCrowd::CROWD_MIN,
+                                          holderNamed);
+        // A language order or its lifting is always answered by one free bot, in any form: the draw of a raid took
+        // none for "/raid hablad español" (3.4.2-g, a test of 02/12: the order taken silently, never acknowledged).
+        if (!target && (CoaMind::LanguageOrder(lowered) >= 0 || CoaMind::LanguageFree(lowered)))
+            for (Member const& m : members)
+                if (m.eligible)
+                {
+                    target = m.guid;
+                    break;
+                }
         if (!target)
         {
             // A bot named but not free to answer: said in the log, with why (3.4.2-b, the probe of 02/12: "hello

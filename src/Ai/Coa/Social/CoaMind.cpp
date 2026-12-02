@@ -2080,7 +2080,7 @@ void ChatterSay(Conf const& c, Player* speaker, Player* player, std::string cons
         AltRpFor(speaker, sheet);
     bool const raid = topic != CoaMindRaidChatter::NONE;
     std::string body = raid ? RaidChatterBody(c.model, sheet, fr,
-                                              CoaMindRaidChatter::Ask(topic, facts, fr) +
+                                              CoaMindRaidChatter::Ask(topic, facts, fr, urand(0, 0x7FFFFFFF)) +
                                                   CoaMindRaidChatter::Form(urand(0, 0x7FFFFFFF), fr),
                                               c.opts)
                             : ChatterBody(c.model, sheet, fr, c.opts);
