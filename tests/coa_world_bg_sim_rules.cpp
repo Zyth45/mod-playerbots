@@ -26,37 +26,46 @@ int main()
     assert(MatchMinutes(12, 25, 0) == 12 && MatchMinutes(12, 25, 100) == 25 && MatchMinutes(12, 25, 200) == 25 && MatchMinutes(5, 5, 50) == 5);
     assert(EnoughPerSide(5, 10) && !EnoughPerSide(4, 10) && EnoughPerSide(8, 15) && !EnoughPerSide(1, 2));
 
-    // The honor shop: only an upgrade the bot can afford, the best gain per point of honor first, the larger gain on a tie.
-    assert(PickHonorPiece({}, 50000) == -1);
+    // The honor shop ranks the affordable pieces with a gain, the best gain per point of honor first.
+    auto yes = [](int) { return true; };
+    assert(PickHonorPiece({}, 50000, 3, yes) == -1);
     std::vector<HonorPiece> const shop = {
-        { 2500, true, 12.0f },   // chest, upgrade
-        { 34100, true, 30.0f },  // epic trinket, upgrade, dear
-        { 1500, false, 40.0f },  // the bot's judgment says no (other spec): never
-        { 2000, true, 12.0f },   // same gain, cheaper
-        { 1000, true, 0.0f },    // no gain
+        { 2500, 12.0f },   // 0: chest
+        { 34100, 30.0f },  // 1: epic trinket, dear
+        { 1500, 40.0f },   // 2: the best rate, but the bot's judgment will say no (other spec)
+        { 2000, 12.0f },   // 3: same gain as 0, cheaper
+        { 1000, 0.0f },    // 4: no gain
     };
-    assert(PickHonorPiece(shop, 50000) == 3);  // 12 for 2 000 before 30 for 34 100
-    assert(PickHonorPiece(shop, 30000) == 3);
-    assert(PickHonorPiece(shop, 2400) == 3 && PickHonorPiece(shop, 2600) == 3);
-    assert(PickHonorPiece({ { 34100, true, 30.0f }, { 2500, true, 1.0f } }, 40000) == 0);  // the epic, when it is worth it
-    assert(PickHonorPiece({ { 1000, true, 5.0f }, { 2000, true, 10.0f } }, 5000) == 1);    // same rate: the larger gain
-    assert(PickHonorPiece(shop, 1999) == -1);
-    assert(PickHonorPiece({ { 1000, true, -3.0f } }, 5000) == -1);
+    std::vector<int> const ranked = RankHonorPieces(shop, 50000);
+    assert((ranked == std::vector<int>{ 2, 3, 0, 1 }));
+    assert((RankHonorPieces(shop, 2400) == std::vector<int>{ 2, 3 }));
+    assert(RankHonorPieces({ { 1000, -3.0f } }, 5000).empty());
+    assert((RankHonorPieces({ { 1000, 5.0f }, { 2000, 10.0f } }, 5000) == std::vector<int>{ 1, 0 }));  // same rate: larger gain
+
+    // The bot's judgment (ItemUsage) decides, asked of the best few only: no upgrade, skipped.
+    auto notTwo = [](int i) { return i != 2; };
+    assert(PickHonorPiece(shop, 50000, 3, notTwo) == 3);
+    assert(PickHonorPiece(shop, 1999, 3, notTwo) == -1);
+    assert(PickHonorPiece({ { 1500, 25.0f }, { 2000, 3.0f } }, 40000, 3, [](int) { return false; }) == -1);
+    uint32_t asked = 0;
+    assert(PickHonorPiece(shop, 50000, 2, [&](int) { ++asked; return false; }) == -1 && asked == 2);  // heavy: 2 at most
+    assert(PickHonorPiece({ { 34100, 30.0f }, { 2500, 1.0f } }, 40000, 3, [](int i) { return i == 0; }) == 0);
 
     // Only honor is paid: arena points, a personal rating or an item asked keep the piece off the shop.
     assert(HonorOnlyCost(2500, 0, 0, false));
     assert(!HonorOnlyCost(0, 0, 0, false) && !HonorOnlyCost(2500, 500, 0, false) && !HonorOnlyCost(2500, 0, 1500, false) &&
            !HonorOnlyCost(2500, 0, 0, true));
 
-    // What a player of this side could buy, and nothing else.
-    HonorOfferFacts const ok{ true, false, true, true, false, true };
+    // What a player of this side could buy and wear, and nothing else.
+    HonorOfferFacts const ok{ true, false, true, true, false, true, true };
     assert(HonorOfferAllowed(ok));
     HonorOfferFacts f = ok; f.vendorOfSide = false; assert(!HonorOfferAllowed(f));   // the other faction's vendor
     f = ok; f.honorRankAsked = true; assert(!HonorOfferAllowed(f));                  // an old honor rank piece
     f = ok; f.canUse = false; assert(!HonorOfferAllowed(f));                         // plate for a mage, race, level
     f = ok; f.reputationOk = false; assert(!HonorOfferAllowed(f));
-    f = ok; f.owned = true; assert(!HonorOfferAllowed(f));                           // unique: bought once
+    f = ok; f.owned = true; assert(!HonorOfferAllowed(f));                           // bought once
     f = ok; f.hasSlot = false; assert(!HonorOfferAllowed(f));
+    f = ok; f.canEquip = false; assert(!HonorOfferAllowed(f));                       // a 2nd unique-equipped insignia
 
     // Never in combat, battleground or arena, never a character with a real-player master.
     assert(MayShopNow(true, true, false, false, false));
@@ -72,7 +81,10 @@ int main()
     calls = 0;
     assert(BuyUpTo(0, [&]() { ++calls; return true; }) == 1 && calls == 1);
 
-    // No upgrade: skipped even when it is the only piece and affordable.
-    assert(PickHonorPiece({ { 1500, false, 25.0f }, { 2000, false, 3.0f } }, 40000) == -1);
+    // Nothing found: looked at again on more honor, a new level, or after the wait.
+    assert(!ShopAgain(5000, 60, 1000, 5000, 60, 900, 21600));
+    assert(ShopAgain(5001, 60, 1000, 5000, 60, 900, 21600));
+    assert(ShopAgain(4000, 60, 1000, 5000, 59, 900, 21600));
+    assert(ShopAgain(5000, 60, 900 + 21600, 5000, 60, 900, 21600));
     return 0;
 }

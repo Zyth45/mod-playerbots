@@ -59,8 +59,9 @@ inline bool HonorOnlyCost(uint32_t honor, uint32_t arenaPoints, uint32_t persona
     return honor > 0 && !arenaPoints && !personalRating && !itemsAsked;
 }
 
-// What a player of this bot's side could buy: a vendor of its side, no honor rank asked, the item's class, race and
-// level (CanUseItem), its reputation, not owned already (unique pieces are bought once), and a slot to wear it in.
+// What a player of this bot's side could buy and wear: a vendor of its side, no honor rank asked, the item's class,
+// race and level (CanUseItem), its reputation, not owned already, a slot to wear it in, and wearable there now
+// (CanEquipNewItem: unique-equipped and item limit categories, so a second insignia is never paid for the bag).
 struct HonorOfferFacts
 {
     bool vendorOfSide;
@@ -69,10 +70,11 @@ struct HonorOfferFacts
     bool reputationOk;
     bool owned;
     bool hasSlot;
+    bool canEquip;
 };
 inline bool HonorOfferAllowed(HonorOfferFacts const& f)
 {
-    return f.vendorOfSide && !f.honorRankAsked && f.canUse && f.reputationOk && !f.owned && f.hasSlot;
+    return f.vendorOfSide && !f.honorRankAsked && f.canUse && f.reputationOk && !f.owned && f.hasSlot && f.canEquip;
 }
 
 // A bot shops (and wears at once) only when nothing is going on: in the world, alive, out of combat, out of
@@ -92,39 +94,54 @@ uint32_t BuyUpTo(uint32_t maxPieces, BuyOne buyOne)
     return bought;
 }
 
-// A piece a vendor sells for honor, as one bot sees it: its price, whether the bot's own judgment calls it an
-// upgrade for its spec (ItemUsage equip or replace), and the stat-weight gain over the piece it would replace.
+// A piece a vendor sells for honor, as one bot sees it: its price and the stat-weight gain over the piece it would
+// replace.
 struct HonorPiece
 {
     uint32_t honor;
-    bool upgrade;
     float gain;
 };
 
-// The piece to buy, -1 for none: an upgrade, affordable, with a gain; the best gain per point of honor first, then
-// the larger gain. Per point and not the largest gain (02/12, on the 15 level 60 bots of two realms): the largest gain
-// spent 34 100 honor on one epic trinket and left slots in greens; per point, the blues of the set come first and the
-// epics when the honor is there again, for an equal or better item level on every bot.
-inline int PickHonorPiece(std::vector<HonorPiece> const& pieces, uint32_t honorPoints)
+// The affordable pieces with a gain, the best gain per point of honor first, then the larger gain. Per point and not
+// the largest gain: the largest gain first spends a whole stock of honor on one epic trinket and leaves the other
+// slots as they were; per point, the cheap blues come first and the epics when the honor is there again.
+inline std::vector<int> RankHonorPieces(std::vector<HonorPiece> const& pieces, uint32_t honorPoints)
 {
-    int best = -1;
+    std::vector<int> order;
     for (int i = 0; i < int(pieces.size()); ++i)
+        if (pieces[i].honor <= honorPoints && pieces[i].gain > 0.0f)
+            order.push_back(i);
+    std::stable_sort(order.begin(), order.end(), [&pieces](int a, int b)
     {
-        HonorPiece const& p = pieces[i];
-        if (!p.upgrade || p.honor > honorPoints || !(p.gain > 0.0f))
-            continue;
-        if (best < 0)
-        {
-            best = i;
-            continue;
-        }
-        HonorPiece const& b = pieces[best];
-        float const mine = p.gain * float(std::max<uint32_t>(1, b.honor));
-        float const theirs = b.gain * float(std::max<uint32_t>(1, p.honor));
-        if (mine > theirs || (mine == theirs && p.gain > b.gain))
-            best = i;
+        float const left = pieces[a].gain * float(std::max<uint32_t>(1, pieces[b].honor));
+        float const right = pieces[b].gain * float(std::max<uint32_t>(1, pieces[a].honor));
+        return left > right || (left == right && pieces[a].gain > pieces[b].gain);
+    });
+    return order;
+}
+
+// The piece to buy, -1 for none: the first of the ranking that the bot's own judgment calls an upgrade
+// (isUpgrade(i): ItemUsage, heavy, so asked of the maxChecks best ones only).
+template <class IsUpgrade>
+int PickHonorPiece(std::vector<HonorPiece> const& pieces, uint32_t honorPoints, uint32_t maxChecks, IsUpgrade isUpgrade)
+{
+    uint32_t checks = 0;
+    for (int i : RankHonorPieces(pieces, honorPoints))
+    {
+        if (checks++ >= maxChecks)
+            break;
+        if (isUpgrade(i))
+            return i;
     }
-    return best;
+    return -1;
+}
+
+// A bot that found nothing worth buying is looked at again when its honor or its level grew, or after retryAfter
+// seconds (a reputation gained opens pieces too).
+inline bool ShopAgain(uint32_t honorNow, uint32_t levelNow, int64_t now, uint32_t honorThen, uint32_t levelThen,
+                      int64_t then, int64_t retryAfter)
+{
+    return honorNow > honorThen || levelNow != levelThen || now >= then + retryAfter;
 }
 }  // namespace CoaWorldBgSimRules
 
