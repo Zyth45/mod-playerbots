@@ -100,8 +100,11 @@ int main()
         assert(c.IsFollower(P, B) && !c.IsFollower(P, A));
         assert(c.EchoFor(P, B) == "Ay: all good here" && c.EchoFor(P, C).empty());
         assert(c.Due(P, 9000, nullptr) == 0);  // B has not spoken yet
-        assert(c.Said(P, B, "Bee", "same, ready to go", 9000, 999));
-        assert(c.Due(P, 9000 + FOLLOW_MAX_MS, &seen) == C);
+        // 3.4.2: after the second answer, 3 to 4 s (FOLLOW_LATER_MAX_MS), and no follower asked 12 s (LAST_ASK_MS)
+        // after the line (1000 here): C at 12000.
+        assert(c.Said(P, B, "Bee", "same, ready to go", 9000, 0));
+        assert(c.Due(P, 9000 + FOLLOW_MIN_MS - 1, nullptr) == 0);
+        assert(c.Due(P, 9000 + FOLLOW_MIN_MS, &seen) == C);
         assert(c.EchoFor(P, C) == "Ay: all good here | Bee: same, ready to go");
         assert(c.Said(P, C, "Cee", "lol", 18000, 0));
         // Three said: the burst is over, nobody else.
@@ -126,8 +129,8 @@ int main()
         c.Start(7, b, 0);
         c.Said(7, 1, "One", "yo", 100, 0);
         assert(c.Due(7, 100 + FOLLOW_MAX_MS, nullptr) == 2);
-        c.Skip(7, 9000, 0);
-        assert(c.Due(7, 9000 + FOLLOW_MIN_MS, nullptr) == 3);
+        c.Skip(7, 8000, 0);  // 3.4.2: asked before LAST_ASK_MS (12 s after the line)
+        assert(c.Due(7, 8000 + FOLLOW_MIN_MS, nullptr) == 3);
         c.Stop(7);
         assert(c.Players().empty() && !c.Said(7, 3, "Three", "late", 20000, 0));
     }
@@ -166,9 +169,8 @@ int main()
         uint64_t const first = c.Due(7, 3000 + FOLLOW_MAX_MS, &b);
         assert(first == 2 && !BankFollows(b.intent));
         c.Skip(7, 11000, 0);
-        assert(c.Due(7, 11000 + FOLLOW_MIN_MS, nullptr) == 3);
-        c.Skip(7, 14000, 0);
-        assert(c.Players().empty());
+        // 3.4.2: the third would be asked 14 s after the line, past LAST_ASK_MS: none, the burst ends.
+        assert(c.Due(7, 11000 + FOLLOW_MIN_MS, nullptr) == 0 && c.Players().empty());
     }
 
     // A copy, word for word (3.4.2): case and punctuation aside; a long line held whole in another; never a near one.
@@ -253,8 +255,8 @@ int main()
         assert(!c.Quiet(7, 1));
         assert(c.Due(7, 1000 + FOLLOW_MAX_MS, nullptr) == 2);
         assert(c.Quiet(7, 2) && !c.Quiet(7, 3));  // 3 is not asked yet
-        c.Skip(7, 10000, 0);  // CoaLive::CrowdQuiet: the next one
-        assert(c.Due(7, 10000 + FOLLOW_MIN_MS, nullptr) == 3 && c.Quiet(7, 3));
+        c.Skip(7, 8000, 0);  // CoaLive::CrowdQuiet: the next one (3.4.2: within LAST_ASK_MS)
+        assert(c.Due(7, 8000 + FOLLOW_MIN_MS, nullptr) == 3 && c.Quiet(7, 3));
         Crowd h;
         b.intent = "hello";
         h.Start(7, b, 0);
