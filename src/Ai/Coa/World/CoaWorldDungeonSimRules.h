@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <vector>
 
 namespace CoaWorldDungeonSimRules
 {
@@ -25,6 +26,46 @@ inline uint32_t GroupsPerFaction(uint32_t configured, uint32_t botsOnline)
         return std::min(configured, MAX_GROUPS);
     return std::clamp<uint32_t>(botsOnline / BOTS_PER_GROUP, 1, MAX_GROUPS);
 }
+
+// The tier of a run (02/12): normal, heroic or mythic.
+enum SimTier : uint8_t { SIM_NORMAL = 0, SIM_HEROIC = 1, SIM_MYTHIC = 2 };
+constexpr uint8_t SIM_TIER_LEVEL = 60;
+constexpr uint32_t SIM_WORN_SLOTS = 15;  // head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet,
+                                         // two rings, two trinkets, main hand
+
+// The mean item level of the 15 pieces from their sum (an empty slot adds 0).
+inline uint32_t WornItemLevel(uint32_t sumOfItemLevels) { return sumOfItemLevels / SIM_WORN_SLOTS; }
+
+// One member of a group, as the tier sees it.
+struct TierMember
+{
+    uint32_t level;
+    uint32_t wornItemLevel;
+};
+
+// The tier of a group: all of level 60, and the worst geared of them at heroicMin, or mythicMin (0: never).
+// 55: the 15 pieces mostly in the blues of the normal 60 dungeons and of the honor vendors (item level 57 to 63);
+// 61: the item level of the heroic epics, so mythic once the group wears heroic loot.
+inline SimTier GroupTier(std::vector<TierMember> const& group, uint32_t heroicMin, uint32_t mythicMin)
+{
+    if (group.empty())
+        return SIM_NORMAL;
+    uint32_t lowest = UINT32_MAX;
+    for (TierMember const& m : group)
+    {
+        if (m.level < SIM_TIER_LEVEL)
+            return SIM_NORMAL;
+        lowest = std::min(lowest, m.wornItemLevel);
+    }
+    if (mythicMin && lowest >= mythicMin)
+        return SIM_MYTHIC;
+    if (heroicMin && lowest >= heroicMin)
+        return SIM_HEROIC;
+    return SIM_NORMAL;
+}
+
+// Heroic and mythic take longer than the normal clear the median was measured on: 125 % and 150 %.
+inline uint32_t TierDurationPct(SimTier tier) { return tier == SIM_MYTHIC ? 150 : tier == SIM_HEROIC ? 125 : 100; }
 }  // namespace CoaWorldDungeonSimRules
 
 #endif
