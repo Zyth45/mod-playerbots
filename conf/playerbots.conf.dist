@@ -3429,10 +3429,10 @@ AiPlayerbot.CoaWorld.BotOnlyBgPace.IntervalMs = 500
 #    AiPlayerbot.CoaWorld.BgSim.Shop               - buy PvP pieces with the honor (1)
 #    AiPlayerbot.CoaWorld.BgSim.Announce           - a word when they go (1)
 #    AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes   - also spend the honor of real battlegrounds: a round of purchases
-#                                                    every N minutes, even with BgSim off (20; 0 = after BgSim only).
-#                                                    Needs Shop = 1.
+#                                                    every N minutes, even with BgSim off, self-found realms included
+#                                                    (20; 0 = after BgSim only). Needs Shop = 1. Random bots only.
 #    AiPlayerbot.CoaWorld.BgSim.ShopPieces         - pieces a bot may buy per visit, best upgrade first, worn at once (3)
-#    AiPlayerbot.CoaWorld.BgSim.ShopBotsPerRound   - bots looked at per round (60)
+#    AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick    - bots that shop per check of 30 s, the round spread over time (4)
 
 AiPlayerbot.CoaWorld.BgSim.Enable = 0
 AiPlayerbot.CoaWorld.BgSim.ReplaceAutoJoin = 0
@@ -3443,7 +3443,7 @@ AiPlayerbot.CoaWorld.BgSim.Shop = 1
 AiPlayerbot.CoaWorld.BgSim.Announce = 1
 AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes = 20
 AiPlayerbot.CoaWorld.BgSim.ShopPieces = 3
-AiPlayerbot.CoaWorld.BgSim.ShopBotsPerRound = 60
+AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4
 
 #    AiPlayerbot.CoaWorld.StateFile.Enable
 #        Description: monde.json for the CoA Dashboard: the current invasions, gathering rushes, guilds online,

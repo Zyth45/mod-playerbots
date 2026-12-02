@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace CoaWorldBgSimRules
 {
@@ -52,6 +53,29 @@ inline uint32_t MatchMinutes(uint32_t min, uint32_t max, uint32_t roll)
 
 // A side has enough players: at least half of the team size, and at least 2.
 inline bool EnoughPerSide(uint32_t have, uint32_t teamSize) { return have >= std::max<uint32_t>(2, (teamSize + 1) / 2); }
+// A piece a vendor sells for honor, as one bot sees it: its price, whether the bot's own judgment calls it an
+// upgrade for its spec (ItemUsage equip or replace), and the stat-weight gain over the piece it would replace.
+struct HonorPiece
+{
+    uint32_t honor;
+    bool upgrade;
+    float gain;
+};
+
+// The piece to buy, -1 for none: an upgrade, affordable, with a gain; the largest gain first, then the cheaper.
+inline int PickHonorPiece(std::vector<HonorPiece> const& pieces, uint32_t honorPoints)
+{
+    int best = -1;
+    for (int i = 0; i < int(pieces.size()); ++i)
+    {
+        HonorPiece const& p = pieces[i];
+        if (!p.upgrade || p.honor > honorPoints || !(p.gain > 0.0f))
+            continue;
+        if (best < 0 || p.gain > pieces[best].gain || (p.gain == pieces[best].gain && p.honor < pieces[best].honor))
+            best = i;
+    }
+    return best;
+}
 }  // namespace CoaWorldBgSimRules
 
 #endif

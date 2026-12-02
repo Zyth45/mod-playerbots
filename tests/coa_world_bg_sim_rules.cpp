@@ -25,5 +25,19 @@ int main()
     assert(ArathiTicks(1600) == 6 && ArathiTicks(259) == 0);
     assert(MatchMinutes(12, 25, 0) == 12 && MatchMinutes(12, 25, 100) == 25 && MatchMinutes(12, 25, 200) == 25 && MatchMinutes(5, 5, 50) == 5);
     assert(EnoughPerSide(5, 10) && !EnoughPerSide(4, 10) && EnoughPerSide(8, 15) && !EnoughPerSide(1, 2));
+
+    // The honor shop: only an upgrade the bot can afford, the largest gain first, the cheaper on a tie.
+    assert(PickHonorPiece({}, 50000) == -1);
+    std::vector<HonorPiece> const shop = {
+        { 2500, true, 12.0f },   // chest, upgrade
+        { 34100, true, 30.0f },  // epic trinket, upgrade, dear
+        { 1500, false, 40.0f },  // the bot's judgment says no (other spec): never
+        { 2000, true, 12.0f },   // same gain, cheaper
+        { 1000, true, 0.0f },    // no gain
+    };
+    assert(PickHonorPiece(shop, 50000) == 1);
+    assert(PickHonorPiece(shop, 30000) == 3);
+    assert(PickHonorPiece(shop, 1999) == -1);
+    assert(PickHonorPiece({ { 1000, true, -3.0f } }, 5000) == -1);
     return 0;
 }
