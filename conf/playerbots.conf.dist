@@ -2975,6 +2975,17 @@ AiPlayerbot.CoaWorld.DungeonSim.XpPct = 100
 
 AiPlayerbot.CoaWorld.DungeonSim.Announce = 1
 
+#    AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel
+#    AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel
+#        Description: a group of five level 60 bots whose worst geared member wears this mean item level
+#                     (15 pieces, an empty slot counts 0) goes heroic, then mythic: the bosses' heroic or
+#                     mythic loot of the world DB (epics of item level 61 and 64), a run 25 % or 50 % longer.
+#                     0 - never.
+#        Default:     55, 61
+
+AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 55
+AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 61
+
 #    AiPlayerbot.CoaWorld.ItemOrigin.Enable
 #        Description: Where each worn piece came from, for the dashboard's armory (table coa_item_origin of the
 #                     characters database, players and bots alike): loot (the creature), dungeon and raid (looted in a

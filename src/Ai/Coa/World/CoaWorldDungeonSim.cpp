@@ -109,9 +109,52 @@ namespace
         uint32 durationSpreadPct = 25;
         uint32 xpPct = 100;
         bool announce = true;
+        uint32 heroicMinItemLevel = 55;  // a group of level 60 this well geared goes heroic (0: never)
+        uint32 mythicMinItemLevel = 61;  // and mythic from here (0: never)
     };
 
     Settings settings;
+
+    // Level 60 bots stopped at the normal loot of five dungeons (ilvl 57 at most, no epic: 02/12). A group of 60 with the
+    // gear for it goes heroic, then mythic, and the bosses' loot is the heroic (difficulty_entry_1) or mythic
+    // (difficulty_entry_2) one of the world DB: epics of item level 61 and 64 in the 60 dungeons.
+    enum : uint8 { SIM_NORMAL = 0, SIM_HEROIC = 1, SIM_MYTHIC = 2 };
+    constexpr uint8 SIM_TIER_LEVEL = 60;
+    char const* const SIM_TIER_NAMES[] = { "normal", "heroic", "mythic" };
+
+    // The mean item level of the 15 pieces every character wears (an empty slot counts 0): head, neck, shoulders,
+    // back, chest, wrists, hands, waist, legs, feet, two rings, two trinkets, main hand.
+    uint32 WornItemLevel(Player* bot)
+    {
+        static uint8 const SLOTS[] = { EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_NECK, EQUIPMENT_SLOT_SHOULDERS, EQUIPMENT_SLOT_BACK,
+            EQUIPMENT_SLOT_CHEST, EQUIPMENT_SLOT_WRISTS, EQUIPMENT_SLOT_HANDS, EQUIPMENT_SLOT_WAIST, EQUIPMENT_SLOT_LEGS,
+            EQUIPMENT_SLOT_FEET, EQUIPMENT_SLOT_FINGER1, EQUIPMENT_SLOT_FINGER2, EQUIPMENT_SLOT_TRINKET1,
+            EQUIPMENT_SLOT_TRINKET2, EQUIPMENT_SLOT_MAINHAND };
+        uint32 sum = 0;
+        for (uint8 slot : SLOTS)
+            if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                sum += item->GetTemplate()->ItemLevel;
+        return sum / uint32(std::size(SLOTS));
+    }
+
+    // The tier of a group: all of level 60, and the worst geared of them has the item level for it.
+    uint8 GroupTier(std::vector<Player*> const& group)
+    {
+        if (group.empty())
+            return SIM_NORMAL;
+        uint32 lowest = UINT32_MAX;
+        for (Player* bot : group)
+        {
+            if (bot->GetLevel() < SIM_TIER_LEVEL)
+                return SIM_NORMAL;
+            lowest = std::min(lowest, WornItemLevel(bot));
+        }
+        if (settings.mythicMinItemLevel && lowest >= settings.mythicMinItemLevel)
+            return SIM_MYTHIC;
+        if (settings.heroicMinItemLevel && lowest >= settings.heroicMinItemLevel)
+            return SIM_HEROIC;
+        return SIM_NORMAL;
+    }
 
     constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.DungeonSim.";
     constexpr uint32 CHECK_MS = 30 * IN_MILLISECONDS;
@@ -153,6 +196,7 @@ namespace
         std::vector<uint32> killed;
         std::unordered_map<ObjectGuid, Reward> rewards;
         uint32 level = 0;  // the group's mean level
+        uint8 tier = SIM_NORMAL;
         time_t startedAt = 0, enteredAt = 0, insideUntil = 0;
 
         uint32 Owner() const { return BOT_OWNER_DUNGEON_SIM_BASE + id; }
@@ -328,6 +372,7 @@ namespace
                 for (Player* bot : group)
                     run.level += bot->GetLevel();
                 run.level /= uint32(group.size());
+                run.tier = GroupTier(group);
 
                 BorrowRequest request;
                 request.mapId = entrance.GetMapId();
@@ -348,8 +393,8 @@ namespace
                 if (settings.announce)
                     Announce(run, group.front());
 
-                LOG_INFO("playerbots.coa", "CoA World: simulated {} run for {} ({} bots gathering)", dungeon->name,
-                    team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", run.members.size());
+                LOG_INFO("playerbots.coa", "CoA World: simulated {} run ({}) for {} ({} bots gathering)", dungeon->name,
+                    SIM_TIER_NAMES[run.tier], team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", run.members.size());
                 _runs.push_back(std::move(run));
                 return true;
             }
@@ -468,7 +513,9 @@ namespace
         // Those at the door go in, and those still on their way when time is up if nobody sees them.
         void Enter(Run& run, time_t now)
         {
-            uint32 minutes = std::max<uint32>(5, run.dungeon->medianMinutes * settings.durationPct / 100);
+            // Heroic and mythic take longer than the normal clear the median was measured on.
+            uint32 const tierPct = run.tier == SIM_MYTHIC ? 150 : run.tier == SIM_HEROIC ? 125 : 100;
+            uint32 minutes = std::max<uint32>(5, run.dungeon->medianMinutes * settings.durationPct / 100 * tierPct / 100);
             int32 spread = int32(minutes * settings.durationSpreadPct / 100);
             minutes = uint32(std::max<int32>(5, int32(minutes) + irand(-spread, spread)));
 
@@ -581,6 +628,11 @@ namespace
                 CreatureTemplate const* cInfo = sObjectMgr->GetCreatureTemplate(entry);
                 if (!cInfo)
                     continue;
+                // The heroic or mythic boss, with its own loot, when the world DB has it.
+                if (run.tier != SIM_NORMAL && cInfo->DifficultyEntry[run.tier - 1])
+                    if (CreatureTemplate const* tiered = sObjectMgr->GetCreatureTemplate(cInfo->DifficultyEntry[run.tier - 1]))
+                        if (tiered->lootid)
+                            cInfo = tiered;
                 bossLevelSum += cInfo->maxlevel;
                 money += urand(cInfo->mingold, std::max(cInfo->mingold, cInfo->maxgold));
                 if (!cInfo->lootid)
@@ -649,7 +701,7 @@ namespace
                 items += uint32(reward.items.size());
             _today.items += items;
             _last.push_front({ run.dungeon, uint32(run.members.size()), uint32(run.insideUntil - run.enteredAt),
-                               uint32(run.killed.size()), run.level, now });
+                               uint32(run.killed.size()), run.level, now, run.tier });
             if (_last.size() > 8)
                 _last.pop_back();
         }
@@ -668,7 +720,8 @@ namespace
                 running += std::string(running.size() > 1 ? "," : "") + "{\"dungeon\":" + std::to_string(run.dungeon->mapId) +
                            ",\"dungeonName\":" + Quote(run.dungeon->name) +
                            ",\"faction\":" + (run.team == TEAM_ALLIANCE ? "\"alliance\"" : "\"horde\"") +
-                           ",\"level\":" + std::to_string(run.level) + ",\"bots\":" + std::to_string(run.members.size()) +
+                           ",\"level\":" + std::to_string(run.level) + ",\"tier\":\"" + SIM_TIER_NAMES[run.tier] + "\"" +
+                           ",\"bots\":" + std::to_string(run.members.size()) +
                            ",\"phase\":\"" + phase + "\",\"startedAt\":" + std::to_string(int64(run.startedAt)) +
                            ",\"endsAt\":" + CoaWorldStateRules::DateOrNull(ends) + ",\"bosses\":" + std::to_string(run.killed.size()) + "}";
             }
@@ -679,6 +732,7 @@ namespace
             for (Done const& d : _last)
                 last += std::string(last.size() > 1 ? "," : "") + "{\"dungeon\":" + std::to_string(d.dungeon->mapId) +
                         ",\"dungeonName\":" + Quote(d.dungeon->name) + ",\"level\":" + std::to_string(d.level) +
+                        ",\"tier\":\"" + SIM_TIER_NAMES[d.tier] + "\"" +
                         ",\"bots\":" + std::to_string(d.bots) +
                         ",\"durationS\":" + std::to_string(d.durationS) + ",\"bossesKilled\":" + std::to_string(d.bosses) +
                         ",\"at\":" + std::to_string(int64(d.at)) + "}";
@@ -699,6 +753,7 @@ namespace
             uint32 bots, durationS, bosses;
             uint32 level;  // the group's mean level
             time_t at;
+            uint8 tier;
         };
         Today _today;
         std::deque<Done> _last;
@@ -788,6 +843,8 @@ namespace
         settings.durationSpreadPct = std::min<uint32>(90, sConfigMgr->GetOption<uint32>(key("DurationSpreadPct"), 25, false));
         settings.xpPct = std::min<uint32>(1000, sConfigMgr->GetOption<uint32>(key("XpPct"), 100, false));
         settings.announce = sConfigMgr->GetOption<bool>(key("Announce"), true, false);
+        settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 55, false);
+        settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 61, false);
     }
 
     DungeonDef const* FindDungeon(std::string name)
