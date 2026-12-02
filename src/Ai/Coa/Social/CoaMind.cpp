@@ -188,6 +188,7 @@ void AvoidChatterStarts(uint32 player, Sheet& sheet)
             sheet.avoidStarts.push_back(w);
 }
 std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
+std::unordered_map<uint32, uint64> playerLanguageMs;  // when it was heard (RecentHome, 3.4.2-b), under stateLock
 // The languages the players asked for (LanguageOrder, 3.4.2): whispered to a bot, for that bot (by pair); in a group,
 // guild or say line, for every bot. They hold until another order, a "forget me" or a restart.
 std::unordered_map<uint64, int> pairOrders;
@@ -847,6 +848,9 @@ size_t Forget(uint32 player, uint32 bot)
         }
         // The language orders: all of the player's, whatever bot is told (defect 23, ForgetOrders).
         ForgetOrders(pairOrders, playerOrders, pairHomes, playerHomes, player);
+        // And the player's last language: a later order's home is the lines after "forget me" (3.4.2-b).
+        playerLanguage.erase(player);
+        playerLanguageMs.erase(player);
         ++stats.forgets;
     }
     if (ready)
@@ -1210,7 +1214,10 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         {
             std::lock_guard<std::mutex> guard(stateLock);
             auto before = playerLanguage.find(playerKey);
-            int const home = OrderHome(before != playerLanguage.end() ? before->second : -1, LineLanguage(msg), order);
+            auto beforeMs = playerLanguageMs.find(playerKey);
+            int const home = OrderHome(RecentHome(before != playerLanguage.end() ? before->second : -1,
+                                                  beforeMs != playerLanguageMs.end() ? beforeMs->second : 0, NowMs()),
+                                       LineLanguage(msg), order);
             if (ownAlt)
                 botLangs[botKey] = order;  // the alt's own language: the dashboard shows it (its flag)
             else if (whisper)
@@ -1281,7 +1288,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
         uint32 const playerKey = from->GetGUID().GetCounter();
         if (said >= 0)
-            playerLanguage[playerKey] = said;
+            playerLanguage[playerKey] = said, playerLanguageMs[playerKey] = NowMs();
         auto p = playerLanguage.find(playerKey);
         // An order ("parle anglais") comes first, even before the line's own language (OrderedLanguage).
         int const ordered = OrderedLocked(pair, playerKey);
@@ -1304,7 +1311,8 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         if (intent == "note" || ((ch == CoaLive::MindChannel::Party || ch == CoaLive::MindChannel::Guild) &&
                                  CoaLive::CrowdFollower(to, from)))
             return intent != "note";
-        CoaLive::MindSay(to, from, LanguageFreeAck(lang), TEXT_EMOTE_NOD, ch);
+        int const freeLang = LanguageFreeLang(Lowered(msg));
+        CoaLive::MindSay(to, from, LanguageFreeAck(freeLang >= 0 ? freeLang : lang), TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} follows {}'s language again (orders lifted)", to->GetName(),
                  from->GetName());
         return true;
@@ -1974,7 +1982,8 @@ void Spoke(Player* player, uint32 lang, std::string const& msg)
     std::lock_guard<std::mutex> guard(stateLock);
     spokeMs[player->GetGUID().GetCounter()] = NowMs();
     if (said >= 0)
-        playerLanguage[player->GetGUID().GetCounter()] = said;
+        playerLanguage[player->GetGUID().GetCounter()] = said,
+        playerLanguageMs[player->GetGUID().GetCounter()] = NowMs();
 }
 
 // The speaker's line: its sheet (RP side for an alt, zone, level, what the group does), the model, then party chat

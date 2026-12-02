@@ -472,6 +472,13 @@ int main()
                       body.find("Answer in English.") == std::string::npos &&
                       ChatBody("m", Sheet(), Memory(), {}, "hi", false, 0).find("Answer in English.") != std::string::npos,
                   "spanish last word", "");
+            // Y: a greeting with no shared moment noted is told to recall none.
+            Memory none;
+            Memory shared;
+            shared.events = {"duel_lost:Stranglethorn Vale"};
+            Check(GreetBody("m", es, none, false, 0).find("recall no common memory") != std::string::npos &&
+                      GreetBody("m", es, shared, false, 0).find("recall no common memory") == std::string::npos,
+                  "greet no memory", "");
         }
         Check(PastAsked("How long have you been here?") && PastAsked("tu viens d'o\xc3\xb9 ?") &&
                   PastAsked("de d\xc3\xb3nde eres?") && !PastAsked("how are you?") && !PastAsked("on y va ?"),
@@ -663,6 +670,34 @@ int main()
             Check(OrderHome(-1, LANG_FR, LANG_FR) == -1 && OrderHome(-1, LANG_FR, LANG_EN) == LANG_FR &&
                       ChooseLanguage(LANG_FR, LANG_ES, -1, -1, def, -1) == LANG_FR,
                   "15 no home", "");
+            // T (3.4.2-b): a Spanish talk 20 min before "parle français" is no home: English lines after it get French.
+            {
+                uint64_t const now = 30 * 60 * 1000;
+                int const stale = OrderHome(RecentHome(LANG_ES, now - 20 * 60 * 1000, now), LANG_FR, LANG_FR);
+                int const fresh = OrderHome(RecentHome(LANG_FR, now - 60 * 1000, now), LANG_FR, LANG_EN);
+                Check(stale == -1 && ChooseLanguage(LANG_FR, LANG_EN, -1, LANG_EN, def, stale) == LANG_FR &&
+                          fresh == LANG_FR && ChooseLanguage(LANG_EN, LANG_FR, -1, LANG_FR, def, fresh) == LANG_EN &&
+                          RecentHome(LANG_FR, now + 5, now) == -1,
+                      "T recent home", std::to_string(stale) + " " + std::to_string(fresh));
+                // W: the whole matrix, verb in each language (singular, plural) x language asked.
+                {
+                    char const* const verbs[] = {"speak", "parle", "parlez", "habla", "hablad"};
+                    struct Target { char const* word; int lang; } const targets[] = {
+                        {"english", LANG_EN}, {"anglais", LANG_EN}, {"ingl\xc3\xa9s", LANG_EN},
+                        {"french", LANG_FR}, {"fran\xc3\xa7" "ais", LANG_FR}, {"franc\xc3\xa9s", LANG_FR},
+                        {"spanish", LANG_ES}, {"espagnol", LANG_ES}, {"espa\xc3\xb1ol", LANG_ES}};
+                    std::string bad;
+                    for (char const* v : verbs)
+                        for (Target const& t : targets)
+                            if (LanguageOrder(std::string(v) + " " + t.word) != t.lang)
+                                bad += std::string(v) + " " + t.word + "; ";
+                    Check(bad.empty(), "W order matrix", bad);
+                }
+                Check(LanguageFreeLang("speak any language") == LANG_EN &&
+                          LanguageFreeLang("parle comme tu veux") == LANG_FR &&
+                          LanguageFreeLang("habla como quieras") == LANG_ES && LanguageFreeLang("ok") == -1,
+                      "U free ack", "");
+            }
             // 23: "forget me" (or the free phrase) to ONE bot lifts all the player's orders: the group's and every bot's;
             // another player's stay.
             {

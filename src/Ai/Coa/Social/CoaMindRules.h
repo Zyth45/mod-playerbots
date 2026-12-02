@@ -1743,6 +1743,13 @@ inline std::string GreetBody(std::string const& model, Sheet const& b, Memory co
         greet.replace(p, 8, b.playerName);
     std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
     msgs += "," + Msg("system", SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now));
+    // No shared moment noted: none to recall (3.4.2-b, the Pilote's probe of 02/12: "tu te souviens quand on a failli
+    // se faire dévorer par ces loups ?", the memory held nothing of the kind).
+    if (m.events.empty())
+        msgs += "," + Msg("system", fr ? "Vous n'avez v\xc3\xa9" "cu aucun moment ensemble : n'\xc3\xa9voque aucun "
+                                         "souvenir commun (pas de \xc2\xab tu te souviens \xc2\xbb)."
+                                       : "You have shared no moment together: recall no common memory (no \"remember "
+                                         "when\").");
     msgs += "," + Msg("user", greet) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
@@ -1976,6 +1983,31 @@ inline bool LanguageFree(std::string const& lowered)
         if (lowered.find(p) != std::string::npos)
             return true;
     return false;
+}
+
+// The language of a LanguageFree line, by its verb ("speak any language": English), for its ack (3.4.2-b, the
+// Pilote's probe of 02/12: answered "ok, je te réponds dans ta langue"); -1: none sure.
+inline int LanguageFreeLang(std::string const& lowered)
+{
+    for (char const* v : {"habla", "hablad", "responde", "escribe", "idioma", "como quier"})
+        if (lowered.find(v) != std::string::npos)
+            return LANG_ES;
+    for (char const* v : {"parle", "cause", "reponds", "r\xc3\xa9ponds", "ecris", "\xc3\xa9" "cris", "langue"})
+        if (lowered.find(v) != std::string::npos)
+            return LANG_FR;
+    for (char const* v : {"speak", "talk", "answer", "write", "language"})
+        if (lowered.find(v) != std::string::npos)
+            return LANG_EN;
+    return -1;
+}
+
+// The player's language before an order counts as its `home` (OrderHome) only when heard this recently (3.4.2-b, the
+// Pilote's probe of 02/12: a Spanish talk 20 minutes before "parle français" made every English line after it a
+// "third language", the order never held).
+constexpr uint64_t ORDER_HOME_MS = 5 * 60 * 1000;
+inline int RecentHome(int before, uint64_t beforeMs, uint64_t nowMs)
+{
+    return before >= 0 && nowMs >= beforeMs && nowMs - beforeMs <= ORDER_HOME_MS ? before : -1;
 }
 
 // "forget me" and LanguageFree lift ALL the player's language orders, the group's (bot 0) and every bot's, whatever

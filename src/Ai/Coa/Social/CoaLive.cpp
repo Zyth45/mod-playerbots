@@ -4259,6 +4259,18 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
                     if (Player* named = ObjectAccessor::FindPlayer(ObjectGuid(m.guid)))
                         LOG_INFO("playerbots.coa", "CoaMind: group line of {} names {}, who may not answer ({})",
                                  player->GetName(), named->GetName(), NotFreeWhy(named, player));
+            // No bot free (a fight): said in the log; a language order ("/p parlez anglais") or its lifting is still
+            // taken, by any bot of the group, silently (3.4.2-b, the probe of 02/12: the order lost in a fight).
+            std::string why;
+            for (Member const& m : members)
+                if (Player* b = ObjectAccessor::FindPlayer(ObjectGuid(m.guid)))
+                    why += (why.empty() ? "" : ", ") + b->GetName() + " " + NotFreeWhy(b, player);
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: no bot may answer ({})", player->GetName(),
+                     why.empty() ? "no bot hears it" : why);
+            if (!members.empty() &&
+                (CoaMind::LanguageOrder(lowered) >= 0 || CoaMind::LanguageFree(lowered)))
+                if (Player* b = ObjectAccessor::FindPlayer(ObjectGuid(members.front().guid)))
+                    mind(player, b, msg, "note", MindChannel::Party);
             return false;
         }
         // The line names its bot or asks its role: it is answered within the pace.
