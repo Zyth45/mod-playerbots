@@ -165,6 +165,7 @@ std::unordered_map<uint32, int> playerLanguage;  // the last sure language (Line
 // guild or say line, for every bot. They hold until another order, a "forget me" or a restart.
 std::unordered_map<uint64, int> pairOrders;
 std::unordered_map<uint32, int> playerOrders;
+std::unordered_map<uint32, int> botLangs;  // player 0 rows: a bot's own language (the dashboard's flag on an alt)
 uint32 languageOrders = 0;  // mind.json's "languageOrders"
 
 // The language a player asked of this bot (OrderedLanguage), else -1. Under stateLock.
@@ -172,7 +173,9 @@ int OrderedLocked(uint64 pair, uint32 player)
 {
     auto p = pairOrders.find(pair);
     auto a = playerOrders.find(player);
-    return OrderedLanguage(p != pairOrders.end() ? p->second : -1, a != playerOrders.end() ? a->second : -1);
+    auto b = botLangs.find(uint32(pair >> 32));
+    return OrderedLanguage(p != pairOrders.end() ? p->second : -1, a != playerOrders.end() ? a->second : -1,
+                           b != botLangs.end() ? b->second : -1);
 }
 std::unordered_map<uint64, int64> lastGreet;  // L4: the last known greeting of a pair (GreetPairSeconds)
 std::unordered_map<uint64, Ask> asks;  // by job token
@@ -648,6 +651,127 @@ void SaveMemory(uint64 pair, Memory const& m)
         moments);
 }
 
+// ---------------------------------------------------------------- the languages kept (playerbots_coa_mind_lang)
+
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4_2_lang.sql and D:\CoA-Commun\tmp\contrat-langue-342.md
+// (the dashboard writes the player 0 rows). A server that did not apply it gets the table, empty.
+QueryCallbackProcessor langQueries;  // world thread only (Update)
+std::string langStamp;               // world thread
+uint64 langNextMs = 0;
+uint64 langWrittenMs = 0;            // under stateLock: our last write (a read started before it is dropped)
+bool langTable = false;
+constexpr uint32 LANG_MAX = 50000;
+
+void EnsureLangTable()
+{
+    if (langTable)
+        return;
+    langTable = true;
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_lang` ("
+        "`player` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'characters.guid of the player; 0: anyone', "
+        "`bot` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'characters.guid of the bot; 0: every bot of the player', "
+        "`lang` VARCHAR(5) NOT NULL DEFAULT '' COMMENT 'en, fr', "
+        "`updated_at` INT UNSIGNED NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`player`, `bot`), KEY `bot` (`bot`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// An order kept. `all`: an order for every bot of the player, whose older per-bot rows go.
+void WriteLang(uint32 player, uint32 bot, int lang, bool all = false)
+{
+    char const* const code = LangCode(lang);
+    if (!*code)
+        return;
+    EnsureLangTable();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        langWrittenMs = NowMs();
+    }
+    if (all)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_lang` WHERE `player` = {} AND `bot` <> 0", player);
+    PlayerbotsDatabase.Execute("REPLACE INTO `playerbots_coa_mind_lang` (`player`, `bot`, `lang`, `updated_at`) VALUES "
+                               "({}, {}, '{}', UNIX_TIMESTAMP())",
+                               player, bot, code);
+}
+
+// "forget me": the player's orders go (the dashboard's flags on the alts stay).
+void ForgetLangs(uint32 player, uint32 bot)
+{
+    if (!player)
+        return;
+    EnsureLangTable();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        langWrittenMs = NowMs();
+    }
+    if (bot)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_lang` WHERE `player` = {} AND `bot` = {}", player, bot);
+    else
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_lang` WHERE `player` = {}", player);
+}
+
+void ReadLangs()
+{
+    uint64 const askedMs = NowMs();
+    langQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT `player`, `bot`, `lang` FROM `playerbots_coa_mind_lang` LIMIT " + std::to_string(LANG_MAX))
+            .WithCallback([askedMs](QueryResult r)
+            {
+                std::unordered_map<uint64, int> pairs;
+                std::unordered_map<uint32, int> players, bots;
+                if (r)
+                    do
+                    {
+                        Field* f = r->Fetch();
+                        uint32 const player = f[0].Get<uint32>(), bot = f[1].Get<uint32>();
+                        int const lang = LangOf(f[2].Get<std::string>());
+                        if (lang < 0 || (!player && !bot))
+                            continue;
+                        if (player && bot)
+                            pairs[PairOf(bot, player)] = lang;
+                        else if (player)
+                            players[player] = lang;
+                        else
+                            bots[bot] = lang;
+                    } while (r->NextRow());
+                std::lock_guard<std::mutex> guard(stateLock);
+                if (langWrittenMs + 5000 > askedMs)
+                {
+                    langStamp.clear();  // our own write may not be in it yet: read again at the next tick
+                    return;
+                }
+                pairOrders.swap(pairs);
+                playerOrders.swap(players);
+                botLangs.swap(bots);
+            }));
+}
+
+// Every minute with IA MIND+ on, a stamp of the table; read again when it changed (the dashboard writes updated_at).
+// ".coamind reload": at once.
+void LangTick(Conf const& c, uint64 nowMs)
+{
+    langQueries.ProcessReadyCallbacks();
+    if (!c.enable || nowMs < langNextMs)
+        return;
+    langNextMs = nowMs + 60000;
+    EnsureLangTable();
+    langQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT CONCAT(COUNT(*), '/', COALESCE(MAX(`updated_at`), 0), '/', "
+                        "COALESCE(SUM(CRC32(CONCAT_WS('|', `player`, `bot`, `lang`))), 0)) "
+                        "FROM `playerbots_coa_mind_lang`")
+            .WithCallback([](QueryResult r)
+            {
+                std::string const stamp = r ? r->Fetch()[0].Get<std::string>() : std::string();
+                if (stamp == langStamp)
+                    return;
+                langStamp = stamp;
+                ReadLangs();
+            }));
+}
+
 // What the bots know of a player: every bot (bot 0), or one. Returns the memories erased.
 size_t Forget(uint32 player, uint32 bot)
 {
@@ -678,6 +802,8 @@ size_t Forget(uint32 player, uint32 bot)
             playerOrders.erase(player);
         ++stats.forgets;
     }
+    if (ready)
+        ForgetLangs(player, bot);
     if (ready && bot)
         PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_mind_memory` WHERE `player` = {} AND `bot` = {}", player, bot);
     else if (ready)
@@ -729,7 +855,8 @@ std::string ClassName(uint8 cls, LocaleConstant locale)
 
 bool French(Player* player)
 {
-    return player->GetSession() && player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR;
+    return DefaultFrench(sPlayerbotAIConfig.botTextLocale,
+                         player->GetSession() && player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR);
 }
 
 // The title of the first quest of the bot's log still to do, in `loc` (the bot's real activity; empty when none).
@@ -1008,17 +1135,30 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     int const order = intent == "forget" ? -1 : LanguageOrder(Lowered(msg));
     if (order >= 0)
     {
-        std::lock_guard<std::mutex> guard(stateLock);
-        uint32 const playerKey = from->GetGUID().GetCounter();
-        if (ch == CoaLive::MindChannel::Whisper)
-            pairOrders[PairOf(to->GetGUID().GetCounter(), playerKey)] = order;
-        else
+        uint32 const playerKey = from->GetGUID().GetCounter(), botKey = to->GetGUID().GetCounter();
+        bool const whisper = ch == CoaLive::MindChannel::Whisper;
+        bool const ownAlt = whisper && !sRandomPlayerbotMgr.IsRandomBot(to);
         {
-            playerOrders[playerKey] = order;
-            for (auto it = pairOrders.begin(); it != pairOrders.end();)  // the newer order for all bots wins
-                it = uint32(it->first & 0xFFFFFFFF) == playerKey ? pairOrders.erase(it) : std::next(it);
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (ownAlt)
+                botLangs[botKey] = order;  // the alt's own language: the dashboard shows it (its flag)
+            else if (whisper)
+                pairOrders[PairOf(botKey, playerKey)] = order;
+            else
+            {
+                playerOrders[playerKey] = order;
+                for (auto it = pairOrders.begin(); it != pairOrders.end();)  // the newer order for all bots wins
+                    it = uint32(it->first & 0xFFFFFFFF) == playerKey ? pairOrders.erase(it) : std::next(it);
+            }
+            ++languageOrders;
         }
-        ++languageOrders;
+        // Kept for the next run (playerbots_coa_mind_lang): the alt's row (player 0), the pair's, or the player's.
+        if (ownAlt)
+            WriteLang(0, botKey, order);
+        else if (whisper)
+            WriteLang(playerKey, botKey, order);
+        else
+            WriteLang(playerKey, 0, order, true);
     }
     // A public channel's line (AiPlayerbot.CoaMind.Channels): whispers and party lines first, the bank answers it
     // when jobs already wait.
@@ -1880,6 +2020,7 @@ void Update()
     }
     LegendsTick(c, NowMs());
     AltRpTick(c, NowMs());
+    LangTick(c, NowMs());
     AltChatterTick(c, NowMs());
     for (Done& d : queue->Drain())
     {
@@ -1972,6 +2113,8 @@ bool HandleReload(ChatHandler* handler)
     legendsStamp.clear();
     altRpNextMs = 0;
     altRpStamp.clear();
+    langNextMs = 0;
+    langStamp.clear();
     handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
     return true;
 }

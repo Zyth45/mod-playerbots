@@ -1612,6 +1612,35 @@ inline char const* LanguageOrderAck(int lang)
 // line's own language: an English order holds when the player goes back to French.
 inline int OrderedLanguage(int pairOrder, int playerOrder) { return pairOrder >= 0 ? pairOrder : playerOrder; }
 
+// The same with the bot's own language (playerbots_coa_mind_lang, player 0: the dashboard's flag on an alt), after
+// the player's orders.
+inline int OrderedLanguage(int pairOrder, int playerOrder, int botLang)
+{
+    int const o = OrderedLanguage(pairOrder, playerOrder);
+    return o >= 0 ? o : botLang;
+}
+
+// A language's code in playerbots_coa_mind_lang ("en", "fr"), and back (-1: unknown, ignored).
+inline char const* LangCode(int lang) { return lang == LANG_FR ? "fr" : lang == LANG_EN ? "en" : ""; }
+inline int LangOf(std::string const& code)
+{
+    std::string c;
+    for (char ch : code)
+        c += (ch >= 'A' && ch <= 'Z') ? char(ch - 'A' + 'a') : ch;
+    return c == "fr" ? LANG_FR : c == "en" ? LANG_EN : -1;
+}
+
+// The last word on a line's language, after the orders and the line: AiPlayerbot.BotTextLocale (0 enUS, 2 frFR; the
+// launcher's "Langue des bots"), else the client's locale (-1, or a language IA MIND+ does not speak yet).
+inline bool DefaultFrench(int32_t botTextLocale, bool clientFr)
+{
+    if (botTextLocale == 2)
+        return true;
+    if (botTextLocale == 0)
+        return false;
+    return clientFr;
+}
+
 // squidbot/watch.json: {"at": 1762600000, "topics": ["mind"]}. True when `topic` is asked and the request is less
 // than 90 s old (its own "at", else the file's date): the same reading as CoaWorldFile's.
 inline bool Watched(std::string const& text, char const* topic, int64_t fileTime, int64_t now)

@@ -474,6 +474,16 @@ int main()
               OrderedLanguage(-1, -1) == -1 && !AnswerFrench(OrderedLanguage(-1, LANG_EN), 1, 1, true) &&
               std::string(LanguageOrderAck(LANG_EN)).find("English") != std::string::npos,
           "language order holds", "");
+    // 3.4.2: the languages kept (playerbots_coa_mind_lang), the bot's own after the orders, BotTextLocale last.
+    Check(OrderedLanguage(-1, -1, LANG_FR) == LANG_FR && OrderedLanguage(-1, LANG_EN, LANG_FR) == LANG_EN &&
+              OrderedLanguage(LANG_FR, LANG_EN, LANG_EN) == LANG_FR && OrderedLanguage(-1, -1, -1) == -1 &&
+              std::string(LangCode(LANG_FR)) == "fr" && std::string(LangCode(LANG_EN)) == "en" &&
+              std::string(LangCode(7)).empty() && LangOf("FR") == LANG_FR && LangOf("en") == LANG_EN &&
+              LangOf("es") == -1 && LangOf("") == -1,
+          "language kept", "");
+    Check(DefaultFrench(2, false) && !DefaultFrench(0, true) && DefaultFrench(-1, true) && !DefaultFrench(-1, false) &&
+              DefaultFrench(6, true) && !DefaultFrench(8, false),
+          "bot text locale", "");
     Check(Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1050) &&
               !Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1200) &&
               !Watched("{\"at\": 1000, \"topics\": [\"world\"]}", "mind", 0, 1000) &&
