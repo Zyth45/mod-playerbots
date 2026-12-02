@@ -26,7 +26,7 @@ int main()
     assert(MatchMinutes(12, 25, 0) == 12 && MatchMinutes(12, 25, 100) == 25 && MatchMinutes(12, 25, 200) == 25 && MatchMinutes(5, 5, 50) == 5);
     assert(EnoughPerSide(5, 10) && !EnoughPerSide(4, 10) && EnoughPerSide(8, 15) && !EnoughPerSide(1, 2));
 
-    // The honor shop: only an upgrade the bot can afford, the largest gain first, the cheaper on a tie.
+    // The honor shop: only an upgrade the bot can afford, the best gain per point of honor first, the larger gain on a tie.
     assert(PickHonorPiece({}, 50000) == -1);
     std::vector<HonorPiece> const shop = {
         { 2500, true, 12.0f },   // chest, upgrade
@@ -35,8 +35,11 @@ int main()
         { 2000, true, 12.0f },   // same gain, cheaper
         { 1000, true, 0.0f },    // no gain
     };
-    assert(PickHonorPiece(shop, 50000) == 1);
+    assert(PickHonorPiece(shop, 50000) == 3);  // 12 for 2 000 before 30 for 34 100
     assert(PickHonorPiece(shop, 30000) == 3);
+    assert(PickHonorPiece(shop, 2400) == 3 && PickHonorPiece(shop, 2600) == 3);
+    assert(PickHonorPiece({ { 34100, true, 30.0f }, { 2500, true, 1.0f } }, 40000) == 0);  // the epic, when it is worth it
+    assert(PickHonorPiece({ { 1000, true, 5.0f }, { 2000, true, 10.0f } }, 5000) == 1);    // same rate: the larger gain
     assert(PickHonorPiece(shop, 1999) == -1);
     assert(PickHonorPiece({ { 1000, true, -3.0f } }, 5000) == -1);
 

@@ -480,8 +480,8 @@ private:
 
     // One piece: what a player of this bot's side could buy (spawned vendor of its side, honor only, no honor rank,
     // the item's class/race/level and reputation needs, not owned already), that the bot's own judgment calls an
-    // upgrade for its spec (ItemUsage: equip or replace, the EquipUpgradeThreshold of looting), the largest gain of
-    // the bot's stat weights first (PickHonorPiece). Worn at once.
+    // upgrade for its spec (ItemUsage: equip or replace, the EquipUpgradeThreshold of looting), the best gain of the
+    // bot's stat weights per point of honor first (PickHonorPiece). Worn at once.
     bool Shop(Player* bot)
     {
         std::vector<Offer> const& offers = Offers();

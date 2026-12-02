@@ -101,7 +101,10 @@ struct HonorPiece
     float gain;
 };
 
-// The piece to buy, -1 for none: an upgrade, affordable, with a gain; the largest gain first, then the cheaper.
+// The piece to buy, -1 for none: an upgrade, affordable, with a gain; the best gain per point of honor first, then
+// the larger gain. Per point and not the largest gain (02/12, on the 15 level 60 bots of two realms): the largest gain
+// spent 34 100 honor on one epic trinket and left slots in greens; per point, the blues of the set come first and the
+// epics when the honor is there again, for an equal or better item level on every bot.
 inline int PickHonorPiece(std::vector<HonorPiece> const& pieces, uint32_t honorPoints)
 {
     int best = -1;
@@ -110,7 +113,15 @@ inline int PickHonorPiece(std::vector<HonorPiece> const& pieces, uint32_t honorP
         HonorPiece const& p = pieces[i];
         if (!p.upgrade || p.honor > honorPoints || !(p.gain > 0.0f))
             continue;
-        if (best < 0 || p.gain > pieces[best].gain || (p.gain == pieces[best].gain && p.honor < pieces[best].honor))
+        if (best < 0)
+        {
+            best = i;
+            continue;
+        }
+        HonorPiece const& b = pieces[best];
+        float const mine = p.gain * float(std::max<uint32_t>(1, b.honor));
+        float const theirs = b.gain * float(std::max<uint32_t>(1, p.honor));
+        if (mine > theirs || (mine == theirs && p.gain > b.gain))
             best = i;
     }
     return best;
