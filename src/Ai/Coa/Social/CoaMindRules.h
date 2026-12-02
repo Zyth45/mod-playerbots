@@ -341,7 +341,21 @@ inline bool Contains(std::string const& s, char const* const (&words)[W], char c
 inline bool Banned(std::string const& s);
 
 // mind.insulte: never an insult towards the player, even when baited (the bank answers instead).
-inline bool Insulting(std::string const& s) { return Contains(s, CoaMindTexts::InsultWords, CoaMindTexts::InsultPhrases); }
+// A Spanish line: "con" is "with", never the French insult (3.4.2-e, the Pilote's probe of 02/12: "Sí, estoy con 'Las
+// Ruinas Ardientes de Thaurissan'. ¿Tú?" refused).
+inline int LineLanguage(std::string const& line);
+inline bool Insulting(std::string const& s)
+{
+    if (!Contains(s, CoaMindTexts::InsultWords, CoaMindTexts::InsultPhrases))
+        return false;
+    if (LineLanguage(s) != 2)  // LANG_ES, below
+        return true;
+    std::string rest;
+    for (std::string const& w : Words(s))
+        if (w != "con" && w != "cons")
+            rest += w + " ";
+    return Contains(rest, CoaMindTexts::InsultWords, CoaMindTexts::InsultPhrases);
+}
 
 inline bool Banned(std::string const& s)
 {

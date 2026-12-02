@@ -744,7 +744,11 @@ void Play(Due isDue)
         {
             std::lock_guard<std::mutex> guard(liveLock);
             if (!MindAnswersLocked(p.bot, p.subject, p.answers))
+            {
+                LOG_INFO("playerbots.coa", "CoaMind: bot {} -> player {}: an answer to an older line, not said",
+                         p.bot.GetCounter(), p.subject.GetCounter());
                 continue;
+            }
         }
         Player* bot = ObjectAccessor::FindPlayer(p.bot);
         if (!bot || !bot->GetSession() || (p.channel == CH_NEAR && (!bot->IsInWorld() || !bot->IsAlive())))
@@ -3848,7 +3852,11 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
         // An answer to a line older than one the bank took meanwhile: not said, and taken (no bank answer for it).
         uint64 const answers = MindAnswersLocked(bot->GetGUID(), to->GetGUID(), 0);
         if (!answers)
+        {
+            LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: an answer to an older line, not said", bot->GetName(),
+                     to->GetName());
             return true;
+        }
         if (liveQueue.size() + 2 > QUEUE_MAX)
             return false;
         Pending p;
@@ -4184,7 +4192,14 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
     // form only: the bank's "group" keywords ("groupe", "donjon", "party") also catch "mon groupe de raid est nul".
     bool const sayGroup = !group && intent == "group" && AsksGroup(normalized);
     if (!sayGroup && !CoaMind::MindIntent(intent))
+    {
+        // A group line the model does not take (a command, trade, group...): said in the log (3.4.2-e, the Pilote's
+        // probe of 02/12: "ça va ?" in a raid, no answer and no trace).
+        if (group)
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: intent {}, not a talk line (the bank's own replies)",
+                     player->GetName(), intent);
         return false;
+    }
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
     uint64 const playerKey = player->GetGUID().GetRawValue();
 
@@ -4195,7 +4210,10 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         static std::set<std::string> const commands = ChatTriggerContext().supports();
         // A report command in a sentence ("dps meter ?") is talk (ReportTalk, 3.5): the random bots no longer take it.
         if (IsCommand(lowered, commands) && !ReportTalk(lowered, commands))
+        {
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: a bot command, no talk", player->GetName());
             return false;
+        }
         auto const chat = CoaMindCrowd::ChatOf(chatType);
         uint8 const playerSub = group->GetMemberGroup(player->GetGUID());
         std::vector<Member> members;
@@ -4301,6 +4319,9 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         // and the memory ("call me Alex" lost in a group, 29/11).
         if (!paced)
         {
+            LOG_INFO("playerbots.coa", "CoaMind: group line of {}: too soon after the last one (PartyPaceSeconds {}), "
+                     "only heard by {}", player->GetName(), sPlayerbotAIConfig.coaMindPartyPaceSeconds,
+                     bot ? bot->GetName() : std::string("nobody"));
             if (bot)
                 mind(player, bot, msg, "note", MindChannel::Party);
             return false;
@@ -4821,7 +4842,12 @@ bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChan
     {
         std::lock_guard<std::mutex> guard(liveLock);
         if (!MindAnswersLocked(bot->GetGUID(), to->GetGUID(), 0))
-            return true;  // the player said more meanwhile, the bank took it: no answer to the old line
+        {
+            // The player said more meanwhile, the bank took it: no answer to the old line.
+            LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: the bank's answer to an older line, not said",
+                     bot->GetName(), to->GetName());
+            return true;
+        }
         // A raid or battleground line: the bank's answer goes back in the player's chat, as the model's would (3.5:
         // it went to the bot's own subgroup, unseen by a player of another one: a burst with no answer at all).
         if (ch == MindChannel::Party)

@@ -462,6 +462,12 @@ int main()
         Check(SpanishFallback("hello", 0) == "\xc2\xa1hola!" && SpanishFallback("thanks", 4) == "nada, para eso estamos" &&
                   SpanishFallback("fallback", 1).empty() && SpanishFallback("where", 0).empty(),
               "spanish fallback", SpanishFallback("hello", 0));
+        // A3 (3.4.2-e): Spanish "con" is "with"; French "con" and a Spanish line's real insult stay refused.
+        Check(!Insulting("S\xc3\xad, estoy con 'Las Ruinas Ardientes de Thaurissan'. \xc2\xbfT\xc3\xba?") &&
+                  Clean("{\"say\": \"S\xc3\xad, estoy con mi grupo, \xc2\xbfy t\xc3\xba?\"}").ok &&
+                  Insulting("t'es con ou quoi") && Insulting("pauvre con va") &&
+                  Insulting("hola, estoy con un idiot"),
+              "spanish con", "");
         {
             Sheet es;
             es.name = "Ay";

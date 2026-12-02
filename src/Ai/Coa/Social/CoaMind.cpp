@@ -1591,7 +1591,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     // bank instead (3.5, the probe of 01/12: a second answer long after, "salut Feri").
     if (ask.follower && !CoaLive::CrowdFollower(bot, player))
     {
-        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: a follower's answer too late, not said", bot->GetName(),
+        LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: a follower's answer too late, not said", bot->GetName(),
                   player->GetName());
         return;
     }
