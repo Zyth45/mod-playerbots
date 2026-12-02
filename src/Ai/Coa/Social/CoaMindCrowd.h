@@ -39,6 +39,9 @@ constexpr uint64_t CALM_MS = 15000;     // after a burst: one bot per open line 
 constexpr uint64_t WAIT_FIRST_MS = 20000;  // the first answer never came (the model failed): no follower
 constexpr uint32_t FOLLOW_MIN_MS = 3000;
 constexpr uint32_t FOLLOW_MAX_MS = 8000;
+constexpr uint32_t FOLLOW_LATER_MAX_MS = 4000;  // after the second answer: 3 to 4 s (3.4.2)
+constexpr uint64_t LAST_ASK_MS = 12000;  // no follower asked later than this after the player's line (3.4.2: a third
+                                         // answer came 18 to 22 s after it, the talk had moved on)
 constexpr size_t ECHO_MAX = 400;       // the answers said, as the followers' context
 constexpr size_t HEARD_MAX = 8;        // the bots' last answers to a player, to refuse a copy (3.4.2)
 constexpr uint64_t HEARD_MS = 120000;
@@ -113,10 +116,12 @@ inline std::vector<uint64_t> Followers(std::vector<uint64_t> freeBots, uint64_t 
     return out;
 }
 
-// The pause before the next follower, after the answer before it is said: 3 to 8 s. `roll` in 0..999.
-inline uint32_t FollowDelayMs(uint32_t roll)
+// The pause before the next follower, after the answer before it is said: 3 to 8 s; after the second answer (`said`
+// 2 or more), 3 to 4 s. `roll` in 0..999.
+inline uint32_t FollowDelayMs(uint32_t roll, uint32_t said = 1)
 {
-    return FOLLOW_MIN_MS + (roll % 1000) * (FOLLOW_MAX_MS - FOLLOW_MIN_MS) / 999;
+    uint32_t const top = said >= 2 ? FOLLOW_LATER_MAX_MS : FOLLOW_MAX_MS;
+    return FOLLOW_MIN_MS + (roll % 1000) * (top - FOLLOW_MIN_MS) / 999;
 }
 
 // A follower without the model (off, cold or busy): the bank's short line only for a line everyone can echo, a hello,
@@ -224,7 +229,8 @@ inline bool TalksToBot(std::string const& say, std::vector<std::string> const& n
 }
 
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
-// (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
+// (Said); each follower then speaks FollowDelayMs after the one before, none asked LAST_ASK_MS after the line. CALM_MS
+// after the burst began: calm.
 struct Burst
 {
     uint64_t firstBot = 0;
@@ -296,7 +302,7 @@ public:
             if (b.echo.size() > ECHO_MAX)
                 b.echo = b.echo.substr(b.echo.size() - ECHO_MAX);
         }
-        b.nextMs = saidAtMs + FollowDelayMs(roll);
+        b.nextMs = saidAtMs + FollowDelayMs(roll, b.said);
         if (b.followers.empty() || b.said >= REPLIES_HARD_MAX)
             bursts_.erase(it);
         return true;
@@ -318,7 +324,7 @@ public:
         }
         if (nowMs < b.nextMs)
             return 0;
-        if (b.followers.empty() || b.said >= REPLIES_HARD_MAX)
+        if (b.followers.empty() || b.said >= REPLIES_HARD_MAX || nowMs >= b.startMs + LAST_ASK_MS)
         {
             bursts_.erase(it);
             return 0;
@@ -341,7 +347,7 @@ public:
         if (it->second.followers.empty())
             bursts_.erase(it);
         else
-            it->second.nextMs = nowMs + FollowDelayMs(roll);
+            it->second.nextMs = nowMs + FollowDelayMs(roll, it->second.said);
     }
 
     // The answers said before this follower's turn (its context), empty when `bot` is not the follower asked now.

@@ -63,6 +63,23 @@ int main()
         assert(Followers({2}, 2, 2, {}).empty());
     }
     assert(FollowDelayMs(0) == FOLLOW_MIN_MS && FollowDelayMs(999) == FOLLOW_MAX_MS);
+    assert(FollowDelayMs(999, 2) == FOLLOW_LATER_MAX_MS && FollowDelayMs(0, 3) == FOLLOW_MIN_MS);
+    {
+        // 3.4.2: the third answer no longer comes 18 to 22 s after the line.
+        Crowd late;
+        Burst b;
+        b.firstBot = 1;
+        b.followers = {2, 3};
+        late.Start(7, b, 0);
+        assert(late.Said(7, 1, "A", "one", 3000, 999));        // the second asked at 11 s at most
+        assert(late.Due(7, 11000, nullptr) == 2);
+        assert(late.Said(7, 2, "B", "two", 11500, 999));       // the third would be asked at 15.5 s: no
+        assert(late.Due(7, 15500, nullptr) == 0 && late.Due(7, 16000, nullptr) == 0);
+        Crowd soon;
+        soon.Start(8, b, 0);
+        assert(soon.Said(8, 1, "A", "one", 2500, 0) && soon.Due(8, 5500, nullptr) == 2);
+        assert(soon.Said(8, 2, "B", "two", 8000, 0) && soon.Due(8, 11000, nullptr) == 3);
+    }
 
     // A burst: the follower waits for the first answer, then 3 to 8 s; it knows what was said.
     {
