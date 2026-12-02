@@ -16,21 +16,25 @@ int main()
     // An edited value stays as it is (at most 10).
     assert(GroupsPerFaction(2, 2000) == 2 && GroupsPerFaction(3, 0) == 3 && GroupsPerFaction(50, 0) == 10);
 
-    // Tiers: all of level 60, the worst geared member decides; heroic from 55, mythic from 61.
+    // Tiers: all of level 60, the worst geared member decides; heroic from 52, mythic from 61.
     assert(WornItemLevel(15 * 57) == 57 && WornItemLevel(14 * 57) == 53);  // an empty slot counts 0
     std::vector<TierMember> const normalFull = { { 60, 57 }, { 60, 58 }, { 60, 60 }, { 60, 57 }, { 60, 56 } };
-    assert(GroupTier(normalFull, 55, 61) == SIM_HEROIC);
+    assert(GroupTier(normalFull, 52, 61) == SIM_HEROIC);
     std::vector<TierMember> oneWeak = normalFull;
     oneWeak[2].wornItemLevel = 48;  // a member still in leveling gear
-    assert(GroupTier(oneWeak, 55, 61) == SIM_NORMAL);
+    assert(GroupTier(oneWeak, 52, 61) == SIM_NORMAL);
+    oneWeak[2].wornItemLevel = 52;  // the threshold itself is enough
+    assert(GroupTier(oneWeak, 52, 61) == SIM_HEROIC);
+    oneWeak[2].wornItemLevel = 51;
+    assert(GroupTier(oneWeak, 52, 61) == SIM_NORMAL);
     std::vector<TierMember> const heroicFull = { { 60, 61 }, { 60, 62 }, { 60, 61 }, { 60, 64 }, { 60, 61 } };
-    assert(GroupTier(heroicFull, 55, 61) == SIM_MYTHIC);
+    assert(GroupTier(heroicFull, 52, 61) == SIM_MYTHIC);
     std::vector<TierMember> oneLow = heroicFull;
     oneLow[0].level = 59;
-    assert(GroupTier(oneLow, 55, 61) == SIM_NORMAL);         // a level 59 keeps the group in normal
-    assert(GroupTier(heroicFull, 55, 0) == SIM_HEROIC);      // mythic off
+    assert(GroupTier(oneLow, 52, 61) == SIM_NORMAL);         // a level 59 keeps the group in normal
+    assert(GroupTier(heroicFull, 52, 0) == SIM_HEROIC);      // mythic off
     assert(GroupTier(heroicFull, 0, 0) == SIM_NORMAL);       // both off
-    assert(GroupTier({}, 55, 61) == SIM_NORMAL);
+    assert(GroupTier({}, 52, 61) == SIM_NORMAL);
     assert(TierDurationPct(SIM_NORMAL) == 100 && TierDurationPct(SIM_HEROIC) == 125 && TierDurationPct(SIM_MYTHIC) == 150);
     return 0;
 }

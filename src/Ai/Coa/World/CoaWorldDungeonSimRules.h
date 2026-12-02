@@ -44,8 +44,8 @@ struct TierMember
 };
 
 // The tier of a group: all of level 60, and the worst geared of them at heroicMin, or mythicMin (0: never).
-// 55: the 15 pieces mostly in the blues of the normal 60 dungeons and of the honor vendors (item level 57 to 63);
-// 61: the item level of the heroic epics, so mythic once the group wears heroic loot.
+// 52: most of the 15 pieces in the blues of the normal 60 dungeons and of the honor vendors (item level 57 to 63),
+// a few still from leveling; 61: the item level of the heroic epics, so mythic once the group wears heroic loot.
 inline SimTier GroupTier(std::vector<TierMember> const& group, uint32_t heroicMin, uint32_t mythicMin)
 {
     if (group.empty())

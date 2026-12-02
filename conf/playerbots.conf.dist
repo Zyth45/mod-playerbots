@@ -2981,9 +2981,9 @@ AiPlayerbot.CoaWorld.DungeonSim.Announce = 1
 #                     (15 pieces, an empty slot counts 0) goes heroic, then mythic: the bosses' heroic or
 #                     mythic loot of the world DB (epics of item level 61 and 64), a run 25 % or 50 % longer.
 #                     0 - never.
-#        Default:     55, 61
+#        Default:     52, 61
 
-AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 55
+AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 52
 AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 61
 
 #    AiPlayerbot.CoaWorld.ItemOrigin.Enable

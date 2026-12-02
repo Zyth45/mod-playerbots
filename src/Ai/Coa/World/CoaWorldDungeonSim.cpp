@@ -109,7 +109,7 @@ namespace
         uint32 durationSpreadPct = 25;
         uint32 xpPct = 100;
         bool announce = true;
-        uint32 heroicMinItemLevel = 55;  // a group of level 60 this well geared goes heroic (0: never)
+        uint32 heroicMinItemLevel = 52;  // a group of level 60 this well geared goes heroic (0: never)
         uint32 mythicMinItemLevel = 61;  // and mythic from here (0: never)
     };
 
@@ -830,7 +830,7 @@ namespace
         settings.durationSpreadPct = std::min<uint32>(90, sConfigMgr->GetOption<uint32>(key("DurationSpreadPct"), 25, false));
         settings.xpPct = std::min<uint32>(1000, sConfigMgr->GetOption<uint32>(key("XpPct"), 100, false));
         settings.announce = sConfigMgr->GetOption<bool>(key("Announce"), true, false);
-        settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 55, false);
+        settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 52, false);
         settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 61, false);
     }
 
