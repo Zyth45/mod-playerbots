@@ -130,6 +130,27 @@ inline bool DiagLineAllowed(int64_t now, int64_t& minuteStart, uint32_t& written
     return true;
 }
 
+// The reputation shop (3.4.2, the pre-raid gear a player gets the honest way): an epic a spawned vendor sells for gold
+// only (no extended cost), its stock unlimited (a limited stock is the vendor's, not ours to empty). The reputation
+// rank, class, side and slot are HonorOfferFacts' as for honor.
+inline bool GoldOfferListed(uint32_t extendedCost, uint32_t quality, uint32_t buyPrice, uint32_t maxCount)
+{
+    return extendedCost == 0 && quality >= 4 && buyPrice > 0 && maxCount == 0;
+}
+
+// The gold a bot spends there (CoA Economie's floor): the price at most maxPercent of its money, and floor kept after
+// (repairs, the auction house budget, enchanting orders). In copper.
+inline bool GoldAffordable(uint64_t money, uint64_t price, uint64_t floor, uint32_t maxPercent)
+{
+    return price > 0 && price * 100 <= money * maxPercent && money >= price + floor;
+}
+
+// The pace (CoA Economie): one gold piece per bot every botDays days (lastBuyAt 0: never), perDay in all a day.
+inline bool GoldBuyAllowed(int64_t now, int64_t lastBuyAt, uint32_t botDays, uint32_t boughtToday, uint32_t perDay)
+{
+    return (lastBuyAt <= 0 || now >= lastBuyAt + int64_t(botDays) * 86400) && boughtToday < perDay;
+}
+
 // A round's queue: the bots skipped as busy in the last round first (they waited a whole round already), then the
 // highest level first (the level 60 bots hold the most honor and the biggest gap); the rest keeps its order.
 struct ShopQueueEntry

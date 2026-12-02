@@ -141,5 +141,28 @@ int main()
     assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 7; }) == 7 && usageAsked == 8);
     usageAsked = 0;
     assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 10; }) == -1 && usageAsked == 9);
+
+    // The reputation shop: epics for gold only, at an unlimited stock.
+    assert(GoldOfferListed(0, 4, 1500000, 0));
+    assert(!GoldOfferListed(2966, 4, 1500000, 0));  // an extended cost (honor, tokens)
+    assert(!GoldOfferListed(0, 3, 1500000, 0));     // a blue
+    assert(!GoldOfferListed(0, 4, 0, 0));           // free: not a sale
+    assert(!GoldOfferListed(0, 4, 1500000, 2));     // a limited stock
+    assert(GoldOfferListed(0, 5, 1500000, 0));      // legendary too
+
+    // Gold: at most half its gold, and 100 gold kept (copper).
+    uint64_t const g = 10000;
+    assert(GoldAffordable(300 * g, 150 * g, 100 * g, 50));    // half, 150 left
+    assert(!GoldAffordable(300 * g, 151 * g, 100 * g, 50));   // over half
+    assert(!GoldAffordable(240 * g, 120 * g, 130 * g, 50));   // half, but under the floor after
+    assert(!GoldAffordable(1000 * g, 600 * g, 100 * g, 50));  // Denman's ring at 600: more than half
+    assert(!GoldAffordable(1000 * g, 0, 100 * g, 50));
+    assert(GoldAffordable(1000 * g, 600 * g, 100 * g, 100));
+
+    // The pace: one piece per bot in 7 days, 20 a day in all.
+    assert(GoldBuyAllowed(1000000, 0, 7, 0, 20));                 // never bought
+    assert(!GoldBuyAllowed(1000000, 1000000 - 86400, 7, 0, 20));  // a day ago
+    assert(GoldBuyAllowed(1000000, 1000000 - 7 * 86400, 7, 0, 20));
+    assert(!GoldBuyAllowed(1000000, 0, 7, 20, 20));               // the day's 20 sold
     return 0;
 }

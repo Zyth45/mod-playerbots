@@ -3466,6 +3466,20 @@ AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes = 20
 AiPlayerbot.CoaWorld.BgSim.ShopPieces = 3
 AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4
 
+#    AiPlayerbot.CoaWorld.BgSim.RepShop            - the same visits also buy the epics a vendor sells for gold (reputation
+#                                                    quartermasters...): the vendor's price for the bot's reputation, the
+#                                                    reputation rank the item asks, class, side and slot as for honor, only
+#                                                    an upgrade worn at once. Random bots only. (1)
+#    AiPlayerbot.CoaWorld.BgSim.RepShopGoldFloor   - gold the bot keeps after the purchase (100)
+#    AiPlayerbot.CoaWorld.BgSim.RepShopMaxPercent  - of its gold, at most, for one piece (50)
+#    AiPlayerbot.CoaWorld.BgSim.RepShopBotDays     - one gold piece per bot in this many days (7)
+#    AiPlayerbot.CoaWorld.BgSim.RepShopPerDay      - gold pieces a day, all bots together (20)
+AiPlayerbot.CoaWorld.BgSim.RepShop = 1
+AiPlayerbot.CoaWorld.BgSim.RepShopGoldFloor = 100
+AiPlayerbot.CoaWorld.BgSim.RepShopMaxPercent = 50
+AiPlayerbot.CoaWorld.BgSim.RepShopBotDays = 7
+AiPlayerbot.CoaWorld.BgSim.RepShopPerDay = 20
+
 #    AiPlayerbot.CoaWorld.StateFile.Enable
 #        Description: monde.json for the CoA Dashboard: the current invasions, gathering rushes, guilds online,
 #                     last guild orders, last server firsts and the recovery counts of the last 24 hours. Written
