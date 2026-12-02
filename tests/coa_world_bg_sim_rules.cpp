@@ -113,5 +113,33 @@ int main()
     assert(AfterBattlegroundStillDue(1000, 1000, 600));
     assert(AfterBattlegroundStillDue(1000, 1599, 600));
     assert(!AfterBattlegroundStillDue(1000, 1600, 600));
+
+    // The round's queue: skipped as busy last round first, then the highest level, the rest in its order.
+    std::vector<ShopQueueEntry> queue = { { 1, 30, false }, { 2, 60, false }, { 3, 45, true }, { 4, 60, false },
+                                          { 5, 20, true }, { 6, 45, false } };
+    OrderShopQueue(queue);
+    uint32_t const order[] = { 3, 5, 2, 4, 6, 1 };
+    for (size_t i = 0; i < queue.size(); ++i)
+        assert(queue[i].id == order[i]);
+    std::vector<ShopQueueEntry> none;
+    OrderShopQueue(none);
+    assert(none.empty());
+
+    // People: a random bot alone or in a group of bots shops; a group with a player, a player's alt, never.
+    assert(PeopleLetShop(true, false, false, false));   // alone
+    assert(PeopleLetShop(true, false, true, false));    // group of bots only
+    assert(!PeopleLetShop(true, false, true, true));    // group with one human
+    assert(!PeopleLetShop(false, true, false, false));  // a player's alt (not a random bot, a master)
+    assert(!PeopleLetShop(false, false, false, false)); // not a random bot
+    assert(!PeopleLetShop(true, true, false, false));   // a random bot a player took as master
+
+    // ItemUsage: when the 3 best are refused, the 3 next are asked, 9 at most.
+    std::vector<HonorPiece> many;
+    for (int i = 0; i < 12; ++i)
+        many.push_back({ uint32_t(100 + i * 100), 10.0f });  // the cheapest first in gain per point
+    int usageAsked = 0;
+    assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 7; }) == 7 && usageAsked == 8);
+    usageAsked = 0;
+    assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 10; }) == -1 && usageAsked == 9);
     return 0;
 }

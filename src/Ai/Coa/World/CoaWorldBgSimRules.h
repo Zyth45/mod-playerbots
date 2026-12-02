@@ -130,6 +130,31 @@ inline bool DiagLineAllowed(int64_t now, int64_t& minuteStart, uint32_t& written
     return true;
 }
 
+// A round's queue: the bots skipped as busy in the last round first (they waited a whole round already), then the
+// highest level first (the level 60 bots hold the most honor and the biggest gap); the rest keeps its order.
+struct ShopQueueEntry
+{
+    uint32_t id;
+    uint32_t level;
+    bool skippedBefore;
+};
+inline void OrderShopQueue(std::vector<ShopQueueEntry>& queue)
+{
+    std::stable_sort(queue.begin(), queue.end(), [](ShopQueueEntry const& a, ShopQueueEntry const& b)
+    {
+        if (a.skippedBefore != b.skippedBefore)
+            return a.skippedBefore;
+        return a.level > b.level;
+    });
+}
+
+// Who may shop as far as people go: a random bot only (never a player's character or alt), without a real-player
+// master, alone or in a group of bots only; a group with a real player in it (or a player's alt bot), never.
+inline bool PeopleLetShop(bool randomBot, bool hasPlayerMaster, bool inGroup, bool playerInGroup)
+{
+    return randomBot && !hasPlayerMaster && (!inGroup || !playerInGroup);
+}
+
 // A bot that left a real battleground shops once it is free again, within windowSeconds of leaving.
 inline bool AfterBattlegroundStillDue(int64_t leftAt, int64_t now, int64_t windowSeconds)
 {

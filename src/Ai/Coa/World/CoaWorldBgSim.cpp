@@ -40,6 +40,7 @@
 #include "Config.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
+#include "Group.h"
 #include "Item.h"
 #include "ItemUsageValue.h"
 #include "Log.h"
@@ -72,7 +73,9 @@ constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.BgSim.";
 constexpr uint32 CHECK_MS = 30 * IN_MILLISECONDS;
 constexpr uint32 RETURN_WAIT_SECONDS = 15 * MINUTE;
 constexpr int64 SHOP_RETRY_SECONDS = 6 * HOUR;  // a bot that found nothing is looked at again after this at the latest
-constexpr uint32 SHOP_USAGE_CHECKS = 3;         // ItemUsage asked of the best pieces only (heavy, cached per bot)
+// ItemUsage asked of the best pieces only (heavy, cached per bot): the 3 best, then the 3 next if all 3 were refused,
+// 9 at most per piece bought (with 3, cheap pieces first in gain per point could all be refused and the bot gave up).
+constexpr uint32 SHOP_USAGE_CHECKS = 9;
 constexpr uint32 SHOP_DIAG_PER_MINUTE = 20;     // "honor shop: ... nothing" lines at most, all bots together
 constexpr int64 SHOP_AFTER_BG_SECONDS = 10 * MINUTE;  // a bot back from a real battleground shops within this
 
@@ -436,10 +439,11 @@ private:
 
     // Honor earned in real battlegrounds was never spent: only BgSim's return shopped, and BgSim is off by default, so
     // level 60 bots kept tens of thousands of honor in the greens and blues of their leveling. Every ShopEveryMinutes,
-    // the random bots with enough honor for the cheapest piece are queued; ShopBotsPerTick of them shop at each check
-    // (30 s), so a round never walks all bots at once. A bot that found nothing waits for more honor, a new level or
-    // SHOP_RETRY_SECONDS. Random bots only (RandomBots, IsFreeBot: no real-player master): the honor of a player's
-    // character or alt is never spent.
+    // the random bots with enough honor for the cheapest piece are queued (OrderShopQueue: those skipped as busy in the
+    // last round first, then the highest level first); ShopBotsPerTick of them shop at each check (30 s), so a round
+    // never walks all bots at once, and the next round starts when the queue is done. A bot that found nothing waits
+    // for more honor, a new level or SHOP_RETRY_SECONDS. Random bots only, alone or in a group of bots (BusyWhy,
+    // PeopleLetShop): the honor of a player's character or alt, or of a bot grouped with a player, is never spent.
     void ShopRound(time_t now)
     {
         if (settings.shopEveryMinutes && now >= _nextShopRound)
@@ -451,6 +455,7 @@ private:
                 uint32 cheapest = offers.front().honor;
                 for (Offer const& offer : offers)
                     cheapest = std::min(cheapest, offer.honor);
+                std::vector<ShopQueueEntry> queue;
                 for (auto const& [guid, bot] : RandomBots())
                 {
                     if (!bot || bot->GetHonorPoints() < cheapest)
@@ -459,8 +464,12 @@ private:
                     if (seen == _nothingAt.end() ||
                         ShopAgain(bot->GetHonorPoints(), bot->GetLevel(), int64(now), seen->second.honor,
                                   seen->second.level, int64(seen->second.at), SHOP_RETRY_SECONDS))
-                        _shopQueue.push_back(guid);
+                        queue.push_back({ guid.GetCounter(), bot->GetLevel(), _skipped.count(guid.GetCounter()) != 0 });
                 }
+                OrderShopQueue(queue);
+                for (ShopQueueEntry const& entry : queue)
+                    _shopQueue.push_back(ObjectGuid::Create<HighGuid::Player>(entry.id));
+                _skipped.clear();
                 _round = Round{ now, uint32(_shopQueue.size()) };
             }
         }
@@ -473,6 +482,7 @@ private:
             if (char const* why = BusyWhy(bot))
             {
                 ++_round.busy;
+                _skipped.insert(guid.GetCounter());  // first in the next round's queue
                 if (bot)
                     DiagLine(bot, "round", why, nullptr, now);
                 continue;  // busy: the next round
@@ -507,17 +517,42 @@ private:
             return "battleground";
         if (bot->InBattlegroundQueue())
             return "bg queue";
-        if (bot->GetGroup())
-            return "group";
         if (bot->IsInFlight() || bot->IsBeingTeleported())
             return "travel";
-        if (bot->GetMap() && bot->GetMap()->Instanceable())
+        if (!bot->GetMap() || bot->GetMap()->Instanceable())
             return "instance";
         if (IsHeld(bot->GetGUID().GetCounter()))
             return "held";
-        if (!IsFreeBot(bot))
-            return "borrowed or master";
+        if (IsBorrowedBot(bot->GetGUID()))
+            return "borrowed";
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        if (!botAI)
+            return "no AI";
+        // A group of bots only may shop in town (unlike IsFreeBot, which keeps groups for the events).
+        if (!PeopleLetShop(sRandomPlayerbotMgr.IsRandomBot(bot), botAI->GetMaster() != nullptr, bot->GetGroup() != nullptr,
+                           PlayerInGroup(bot)))
+            return bot->GetGroup() ? "group with a player" : "a player's bot";
         return nullptr;
+    }
+
+    // A real player in the bot's group, or one who may be (a member offline or unknown), or a player's own bot.
+    static bool PlayerInGroup(Player* bot)
+    {
+        Group* group = bot->GetGroup();
+        if (!group)
+            return false;
+        for (Group::MemberSlot const& slot : group->GetMemberSlots())
+        {
+            if (slot.guid == bot->GetGUID())
+                continue;
+            Player* member = ObjectAccessor::FindConnectedPlayer(slot.guid);
+            if (!member || IsHumanPlayer(member))
+                return true;
+            PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+            if (!memberAI || memberAI->GetMaster() || !sRandomPlayerbotMgr.IsRandomBot(member))
+                return true;
+        }
+        return false;
     }
 
     // The level 60 bots spend their time in real battlegrounds, where the rounds skip them: a random bot seen in one
@@ -803,7 +838,8 @@ private:
         uint32 queued = 0, busy = 0, looked = 0, bought = 0;
     };
     Round _round;                                   // counted for the round's closing line
-    std::unordered_set<uint32> _inRealBg;           // random bots seen in a real battleground at the last check
+    std::unordered_set<uint32> _skipped;            // bots skipped as busy this round: first in the next one
+    std::unordered_set<uint32> _inRealBg;          // random bots seen in a real battleground at the last check
     std::unordered_map<uint32, time_t> _leftBgAt;   // bot -> when it left a real battleground, still to shop
     int64 _diagMinute = 0;
     uint32 _diagWritten = 0;

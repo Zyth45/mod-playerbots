@@ -247,6 +247,11 @@ namespace CoaWorld
         return IsFreeImpl(bot);
     }
 
+    bool IsBorrowedBot(ObjectGuid guid)
+    {
+        return IsBorrowed(guid);
+    }
+
     bool SendBot(uint32 owner, Player* bot, BorrowRequest const& request)
     {
         if (!IsFreeImpl(bot))
