@@ -21,7 +21,13 @@
 #include "CoaMindChannelRules.h"
 #include "CoaMindHttp.h"
 #include "CoaMindQueue.h"
+#include "CoaMindCrowd.h"
 #include "CoaMindRules.h"
+#include "CellImpl.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
+#include "Item.h"
+#include "SpellAuras.h"
 #include "CoaSoul.h"
 #include "Config.h"
 #include "DBCStores.h"
@@ -93,7 +99,8 @@ struct Conf
     bool altRp = true;    // 3.5: the RP side of the player's alts (playerbots_coa_mind_alt_rp)
     bool altChatter = true;  // 3.4.1: an alt's little line in party chat now and then (CoaMindAltChatter)
     uint32 altChatterMin = 5, altChatterMax = 10;  // minutes
-    bool altChatterRaid = false;  // 3.4.2: AltChatter in a raid too (the player's subgroup), off by default
+    bool altChatterRaid = true;  // 3.4.2: the player's alts speak in a raid too (/raid, CoaMindRaidChatter)
+    bool raidChatter = true;     // 3.4.2: the raid's random bots too
     Options opts;
 };
 
@@ -220,7 +227,8 @@ Conf ReadConf()
     c.altChatterMin = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMinMinutes", 5, false);
     c.altChatterMax = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMaxMinutes", 10, false);
     CoaMindAltChatter::Bounds(c.altChatterMin, c.altChatterMax);
-    c.altChatterRaid = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltChatterRaid", false, false);
+    c.altChatterRaid = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltChatterRaid", true, false);
+    c.raidChatter = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.RaidChatter", true, false);
     c.opts.temperature =
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
@@ -1615,7 +1623,15 @@ struct ChatterGroup
 {
     uint64 nextMs = 0;
     uint32 lastAlt = 0;
+    uint8 lastTopic = 0;  // a raid's last CoaMindRaidChatter::Topic
 };
+// A raid's last rare loot (CoaMindRaidChatter's LOOT), by the group's guid counter, under stateLock.
+struct RaidLoot
+{
+    std::string item, who;
+    uint64 ms = 0;
+};
+std::unordered_map<uint32, RaidLoot> raidLoot;
 std::unordered_map<uint32, ChatterGroup> chatterGroups;  // world thread, by the group's guid counter
 uint64 chatterScanMs = 0;
 constexpr uint64 CHATTER_SCAN_MS = 5000;
@@ -1633,12 +1649,14 @@ void Spoke(Player* player, uint32 lang, std::string const& msg)
         playerLanguage[player->GetGUID().GetCounter()] = said;
 }
 
-// The alt's line: its sheet (RP side, zone, level, what the group does), the model, then party chat through OnChat
-// and MindSay (the same filters as an answer). A refused or failed line: nothing. Its language: the talk with this
-// alt, else the player's last sure line, else the client's locale (AnswerFrench, as an answer).
-void AltChatterSay(Conf const& c, Player* alt, Player* player)
+// The speaker's line: its sheet (RP side for an alt, zone, level, what the group does), the model, then party chat
+// (a raid: /raid, SetMindGroupChat) through OnChat and MindSay (the same filters as an answer). A refused or failed
+// line: nothing. Its language: an order, the talk with this bot, the player's last sure line, else the default
+// (AnswerFrench, as an answer). `ask` empty: AltChatter's party line.
+void ChatterSay(Conf const& c, Player* speaker, Player* player, std::string const& raidTopicKey,
+                CoaMindRaidChatter::Topic topic, CoaMindRaidChatter::Facts const& facts)
 {
-    uint64 const pairKey = PairOf(alt->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    uint64 const pairKey = PairOf(speaker->GetGUID().GetCounter(), player->GetGUID().GetCounter());
     bool fr;
     {
         std::lock_guard<std::mutex> guard(stateLock);
@@ -1648,18 +1666,85 @@ void AltChatterSay(Conf const& c, Player* alt, Player* player)
         int const ordered = OrderedLocked(pairKey, player->GetGUID().GetCounter());
         fr = AnswerFrench(ordered, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
     }
-    Sheet sheet = SheetOf(alt, player, fr);
-    AltRpFor(alt, sheet);
-    uint64 const pair = pairKey;
-    std::string body = ChatterBody(c.model, sheet, fr, c.opts);
-    if (Push(Kind::Chatter, pair, alt, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Party))
-        LOG_DEBUG("playerbots.coa", "CoaMind: {} speaks to {}'s party (AltChatter)", alt->GetName(), player->GetName());
+    Sheet sheet = SheetOf(speaker, player, fr);
+    if (!sRandomPlayerbotMgr.IsRandomBot(speaker))
+        AltRpFor(speaker, sheet);
+    bool const raid = topic != CoaMindRaidChatter::NONE;
+    std::string body = raid ? RaidChatterBody(c.model, sheet, fr, CoaMindRaidChatter::Ask(topic, facts, fr), c.opts)
+                            : ChatterBody(c.model, sheet, fr, c.opts);
+    if (raid)
+        CoaLive::SetMindGroupChat(speaker, player, uint8(CoaMindCrowd::Chat::Raid));
+    if (Push(Kind::Chatter, pairKey, speaker, player, "", "/api/chat", std::move(body), "", &sheet,
+             CoaLive::MindChannel::Party))
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} speaks to {}'s {} ({})", speaker->GetName(), player->GetName(),
+                  raid ? "raid" : "party", raid ? raidTopicKey : std::string("AltChatter"));
 }
 
-// Every 5 s: the parties of real players with their own alts in them; each draws its next line in Min..Max minutes.
+// The facts of a raid for its lines (CoaMindRaidChatter), read from the game now: never a fact it did not give.
+CoaMindRaidChatter::Facts RaidFacts(Group* group, Player* player, uint64 nowMs)
+{
+    CoaMindRaidChatter::Facts f;
+    for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
+    {
+        Player* const m = r->GetSource();
+        if (!m || !m->IsInWorld() || !m->IsAlive() || m->GetMapId() != player->GetMapId())
+            continue;
+        if (f.noWeapon.empty() && m->GetLevel() >= 10 &&
+            !m->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
+            f.noWeapon = m->GetName();
+        if (f.lowManaHealer.empty() && !m->IsInCombat() && PlayerbotAI::IsHeal(m) && m->getPowerType() == POWER_MANA &&
+            m->GetMaxPower(POWER_MANA) > 0)
+        {
+            uint32 const pct = uint32(uint64(m->GetPower(POWER_MANA)) * 100 / m->GetMaxPower(POWER_MANA));
+            if (pct < CoaMindRaidChatter::LOW_MANA_PCT)
+                f.lowManaHealer = m->GetName(), f.manaPct = pct;
+        }
+        if (f.noBuff.empty() && m->GetLevel() >= 10)
+        {
+            bool buffed = false;
+            for (auto const& [id, app] : m->GetAppliedAuras())
+            {
+                Aura const* const aura = app->GetBase();
+                if (app->IsPositive() && aura->GetCasterGUID() != m->GetGUID() && aura->GetCasterGUID().IsPlayer() &&
+                    aura->GetMaxDuration() >= 5 * MINUTE * IN_MILLISECONDS)
+                {
+                    buffed = true;
+                    break;
+                }
+            }
+            if (!buffed)
+                f.noBuff = m->GetName();
+        }
+    }
+    // The nearest boss alive in sight, out of a fight, in an instance.
+    if (player->GetMap() && player->GetMap()->IsDungeon())
+    {
+        std::list<Unit*> around;
+        Acore::AnyUnitInObjectRangeCheck check(player, 100.0f);
+        Acore::UnitListSearcher<Acore::AnyUnitInObjectRangeCheck> searcher(player, around, check);
+        Cell::VisitObjects(player, searcher, 100.0f);
+        float best = 1000.0f;
+        for (Unit* u : around)
+            if (Creature* cr = u->ToCreature(); cr && cr->IsAlive() && !cr->IsInCombat() && cr->IsDungeonBoss())
+                if (float const d = player->GetDistance(cr); d < best)
+                    best = d, f.boss = cr->GetName();
+    }
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto l = raidLoot.find(group->GetGUID().GetCounter());
+        if (l != raidLoot.end() && nowMs < l->second.ms + CoaMindRaidChatter::LOOT_MS)
+            f.lootItem = l->second.item, f.lootWho = l->second.who;
+    }
+    return f;
+}
+
+// Every 5 s: the parties of real players with their own alts in them (AltChatter), and their raids (AltChatterRaid:
+// their alts; RaidChatter: the raid's random bots). Each draws its next line in Min..Max minutes (a raid: twice).
 void AltChatterTick(Conf const& c, uint64 nowMs)
 {
-    if (!c.altChatter || !c.altRp || !sPlayerbotAIConfig.coaMindIncludeAlts || c.model.empty())
+    bool const alts = c.altChatter && c.altRp && sPlayerbotAIConfig.coaMindIncludeAlts;
+    bool const raidOn = (alts && c.altChatterRaid) || c.raidChatter;
+    if ((!alts && !raidOn) || c.model.empty())
     {
         chatterGroups.clear();
         return;
@@ -1682,33 +1767,41 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         bool const raid = group && group->isRaidGroup();
         if (!group || !CoaMindAltChatter::GroupAllowed(raid, group->isBGGroup() || group->isBFGroup() ||
                                                                  player->InBattleground() || player->InArena(),
-                                                       c.altChatterRaid))
+                                                       raidOn))
             continue;
-        uint8 const sub = group->GetMemberGroup(player->GetGUID());
+        if (!raid && !alts)
+            continue;
         bool combat = player->IsInCombat();
-        std::vector<Player*> alts;
+        std::vector<Player*> speakers;
         for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
         {
             Player* const m = r->GetSource();
             if (!m || m == player || !m->IsInWorld())
                 continue;
             combat = combat || m->IsInCombat();
-            if (raid && group->GetMemberGroup(m->GetGUID()) != sub)
-                continue;  // in a raid: an alt of the player's subgroup, whose /p the player hears
             PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
-            if (ai && ai->GetMaster() == player && !sRandomPlayerbotMgr.IsRandomBot(m))
-                alts.push_back(m);
+            if (!ai || !m->IsAlive() || m->GetMapId() != player->GetMapId())
+                continue;
+            bool const random = sRandomPlayerbotMgr.IsRandomBot(m);
+            if (!random && ai->GetMaster() == player && (raid ? alts && c.altChatterRaid : alts))
+                speakers.push_back(m);
+            else if (random && raid && c.raidChatter)
+                speakers.push_back(m);
         }
-        if (alts.empty())
+        if (speakers.empty())
             continue;
         uint32 const gid = group->GetGUID().GetCounter();
         if (!seen.insert(gid).second)
             continue;  // two players with alts in one party: the first one met
         ChatterGroup& cg = chatterGroups[gid];
+        auto draw = [&]() {
+            uint32 const roll = urand(0, 0x7FFFFFFF);
+            return nowMs + (raid ? CoaMindAltChatter::RaidDelayMs(c.altChatterMin, c.altChatterMax, roll)
+                                 : CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, roll));
+        };
         if (!cg.nextMs)
         {
-            cg.nextMs = nowMs + (raid ? CoaMindAltChatter::RaidDelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF))
-                                      : CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF)));
+            cg.nextMs = draw();
             continue;
         }
         if (nowMs < cg.nextMs)
@@ -1727,17 +1820,27 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                 std::lock_guard<std::mutex> guard(stateLock);
                 ++chatterSkipped;
             }
-            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s party (fight, player talking, or model busy)",
+            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s group (fight, player talking, or model busy)",
                       player->GetName());
             continue;
         }
+        cg.nextMs = draw();
+        CoaMindRaidChatter::Facts facts;
+        CoaMindRaidChatter::Topic topic = CoaMindRaidChatter::NONE;
+        if (raid)
+        {
+            facts = RaidFacts(group, player, nowMs);
+            topic = CoaMindRaidChatter::Pick(CoaMindRaidChatter::Topics(facts), CoaMindRaidChatter::Topic(cg.lastTopic),
+                                             urand(0, 0x7FFFFFFF));
+            cg.lastTopic = uint8(topic);
+        }
         std::vector<uint32> ids;
-        for (Player* a : alts)
-            ids.push_back(a->GetGUID().GetCounter());
-        cg.nextMs = nowMs + (raid ? CoaMindAltChatter::RaidDelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF))
-                                  : CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF)));
-        uint32 const pick = CoaMindAltChatter::PickAlt(ids, cg.lastAlt, urand(0, 0x7FFFFFFF));
-        for (Player* a : alts)
+        std::vector<std::string> names;
+        for (Player* a : speakers)
+            ids.push_back(a->GetGUID().GetCounter()), names.push_back(a->GetName());
+        uint32 const pick = CoaMindRaidChatter::PickSpeaker(ids, names, CoaMindRaidChatter::Named(topic, facts),
+                                                            cg.lastAlt, urand(0, 0x7FFFFFFF));
+        for (Player* a : speakers)
             if (a->GetGUID().GetCounter() == pick)
             {
                 cg.lastAlt = pick;
@@ -1745,7 +1848,7 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                     std::lock_guard<std::mutex> guard(stateLock);
                     ++chatterAsked;
                 }
-                AltChatterSay(c, a, player);
+                ChatterSay(c, a, player, std::to_string(int(topic)), topic, facts);
                 break;
             }
     }
@@ -1961,8 +2064,21 @@ class CoaMindPlayerScript : public PlayerScript
 public:
     CoaMindPlayerScript()
         : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT,
-                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT})
+                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT, PLAYERHOOK_ON_LOOT_ITEM})
     {
+    }
+    // A rare item or better looted in a raid: the raid's lines may speak of it (CoaMindRaidChatter, LOOT).
+    void OnPlayerLootItem(Player* player, Item* item, uint32 /*count*/, ObjectGuid /*lootguid*/) override
+    {
+        if (!player || !item || !item->GetTemplate() || item->GetTemplate()->Quality < ITEM_QUALITY_RARE)
+            return;
+        Group* const group = player->GetGroup();
+        if (!group || !group->isRaidGroup())
+            return;
+        std::lock_guard<std::mutex> guard(stateLock);
+        if (raidLoot.size() > 1000)
+            raidLoot.clear();
+        raidLoot[group->GetGUID().GetCounter()] = {item->GetTemplate()->Name1, player->GetName(), NowMs()};
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg) override
     {

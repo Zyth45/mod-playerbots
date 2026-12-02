@@ -3754,6 +3754,16 @@ void RegisterMindHandler(MindHandler handler)
     mindHandler = std::move(handler);
 }
 
+void SetMindGroupChat(Player* bot, Player* to, uint8 chat)
+{
+    if (!bot || !to)
+        return;
+    std::lock_guard<std::mutex> guard(liveLock);
+    if (mindGroupChatOf.size() > CoaLiveMindRules::TABLE_MAX)
+        mindGroupChatOf.clear();
+    mindGroupChatOf[OrderKey(bot, to)] = chat;
+}
+
 bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch)
 {
     if (!OnWorldThread() || !Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())

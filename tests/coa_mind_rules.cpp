@@ -534,6 +534,34 @@ int main()
                       !GroupAllowed(true, true, true) && !GroupAllowed(false, true, true) &&
                       RaidDelayMs(5, 10, 0) == 2 * DelayMs(5, 10, 0) && RaidDelayMs(5, 10, 7) == 2 * DelayMs(5, 10, 7),
                   "chatter raid", "");
+            {
+                using namespace CoaMindRaidChatter;
+                Facts f;
+                Check(Topics(f).size() == 2 && Topics(f)[0] == PREP && FactText(FREE, f, true).empty() &&
+                          Ask(FREE, f, false).find("raid") != std::string::npos,
+                      "raid chatter, no fact", "");
+                f.noWeapon = "Kael";
+                f.lowManaHealer = "Mira", f.manaPct = 20;
+                f.boss = "Gardien";
+                f.lootItem = "Lame", f.lootWho = "Alex";
+                Check(Topics(f).size() == 6 && FactText(NO_WEAPON, f, true) == "Kael n'a aucune arme \xc3\xa9quip\xc3\xa9" "e en main." &&
+                          FactText(HEALER_MANA, f, false) == "The healer Mira is down to 20% mana." &&
+                          Ask(LOOT, f, true).find("Alex vient de looter Lame.") != std::string::npos &&
+                          Ask(PREP, f, false).find("Claim nothing") != std::string::npos,
+                      "raid chatter, facts", "");
+                f.manaPct = 50;  // not low: no HEALER_MANA
+                bool noMana = true;
+                for (Topic t : Topics(f))
+                    noMana = noMana && t != HEALER_MANA;
+                bool neverLast = true;
+                for (uint32_t r = 0; r < 50; ++r)
+                    neverLast = neverLast && Pick(Topics(f), NO_WEAPON, r) != NO_WEAPON;
+                Check(noMana && neverLast && Pick({FREE}, FREE, 3) == FREE, "raid chatter, pick", "");
+                Check(PickSpeaker({1, 2, 3}, {"Kael", "Lyra", "Borin"}, "Kael", 2, 0) == 3 &&
+                          PickSpeaker({1}, {"Kael"}, "Kael", 0, 0) == 0 && PickSpeaker({1}, {"Lyra"}, "", 1, 5) == 1 &&
+                          Named(LOOT, f) == "Alex" && Named(NEXT_BOSS, f).empty(),
+                      "raid chatter, speaker", "");
+            }
             bool never = true;
             for (uint32_t r = 0; r < 20; ++r)
                 never = never && PickAlt({7, 8, 9}, 8, r) != 8 && PickAlt({7, 8, 9}, 8, r) != 0;

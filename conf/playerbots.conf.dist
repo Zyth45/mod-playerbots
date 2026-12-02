@@ -4620,10 +4620,16 @@ AiPlayerbot.CoaMind.AltChatterMinMinutes = 5
 AiPlayerbot.CoaMind.AltChatterMaxMinutes = 10
 
 #    AiPlayerbot.CoaMind.AltChatterRaid
-#        Description: AltChatter in a raid too: an alt of your own subgroup says its line in your subgroup's party
-#                     chat, with twice the wait above. Never in a battleground or an arena.
-#        Default:     0 (disabled: a party only, as before)
-AiPlayerbot.CoaMind.AltChatterRaid = 0
+#    AiPlayerbot.CoaMind.RaidChatter
+#        Description: The raid's little lines, in /raid, with twice the wait above: now and then ONE bot of your raid
+#                     (AltChatterRaid: one of your alts; RaidChatter: one of the raid's random bots) speaks of a TRUE
+#                     fact the game reads just before: a member with no weapon, a healer low on mana, a member with
+#                     no buff from anyone, the next boss in sight, a rare item looted; else a question about potions
+#                     and flasks, or a free line. Never in a fight, never within a minute of your own line, one bot at
+#                     a time, never in a battleground or an arena.
+#        Default:     1 and 1 (0: no such lines in a raid)
+AiPlayerbot.CoaMind.AltChatterRaid = 1
+AiPlayerbot.CoaMind.RaidChatter = 1
 
 #    AiPlayerbot.CoaMind.IncludeAlts
 #        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+

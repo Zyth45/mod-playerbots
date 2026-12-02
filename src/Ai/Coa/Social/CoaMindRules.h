@@ -15,6 +15,7 @@
 #define PLAYERBOTS_COAMINDRULES_H
 
 #include "CoaMindAltChatter.h"
+#include "CoaMindRaidChatter.h"
 #include "CoaMindAltRp.h"
 #include "CoaMindLegends.h"
 #include "CoaMindTexts.h"
@@ -1400,6 +1401,16 @@ inline std::string ChatterBody(std::string const& model, Sheet const& b, bool fr
     std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
     msgs += "," + Msg("system", SheetText(b, fr));
     msgs += "," + Msg("user", fr ? CoaMindAltChatter::Ask_fr : CoaMindAltChatter::Ask_en) + "]";
+    return Body(model, msgs, ReplySchema(), o);
+}
+
+// A raid line (CoaMindRaidChatter): the AltChatter body with the topic's ask, its fact read from the game.
+inline std::string RaidChatterBody(std::string const& model, Sheet const& b, bool fr, std::string const& ask,
+                                   Options const& o = Options())
+{
+    std::string msgs = "[" + Msg("system", fr ? CoaMindTexts::Preamble_fr : CoaMindTexts::Preamble_en);
+    msgs += "," + Msg("system", SheetText(b, fr));
+    msgs += "," + Msg("user", ask) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
 
