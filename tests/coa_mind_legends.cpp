@@ -103,7 +103,7 @@ int main()
         for (int i = 0; i < 80; ++i)
             longTopo += "word ";
         Legend const big = Make("y", std::string(50, 'n'), "", longTopo, "shipped");
-        assert(big.name.size() == NAME_MAX && big.topo.size() <= TOPO_MAX && big.topo.back() != ' ');
+        assert(big.name.size() == LEGEND_NAME_MAX && big.topo.size() <= TOPO_MAX && big.topo.back() != ' ');
         assert(Clean("été  au   bord", 5) == "été" && Clean("  a\tb  ", 10) == "a b");
         assert(CodePoints("Elóra") == 5 && CodePoints("") == 0);
     }

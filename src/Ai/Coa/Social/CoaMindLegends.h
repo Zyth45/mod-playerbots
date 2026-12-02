@@ -19,7 +19,7 @@
 
 namespace CoaMindLegends
 {
-constexpr size_t NAME_MAX = 32;
+constexpr size_t LEGEND_NAME_MAX = 32;  // not NAME_MAX: a POSIX macro of <limits.h>
 constexpr size_t ALIASES_MAX = 160;
 constexpr size_t TOPO_MAX = 300;
 constexpr size_t CITED_MAX = 2;  // legends told per line at most
@@ -99,7 +99,7 @@ inline std::vector<std::string> SplitAliases(std::string const& column)
         size_t end = all.find('|', start);
         if (end == std::string::npos)
             end = all.size();
-        std::string const one = Clean(all.substr(start, end - start), NAME_MAX);
+        std::string const one = Clean(all.substr(start, end - start), LEGEND_NAME_MAX);
         if (one.size() >= 2)
             out.push_back(one);
         start = end + 1;
@@ -113,7 +113,7 @@ inline Legend Make(std::string const& key, std::string const& name, std::string 
 {
     Legend l;
     l.key = key;
-    l.name = Clean(name, NAME_MAX);
+    l.name = Clean(name, LEGEND_NAME_MAX);
     l.aliases = SplitAliases(aliases);
     l.topo = Clean(topo, TOPO_MAX);
     l.state = StateOf(state);
