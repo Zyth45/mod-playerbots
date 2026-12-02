@@ -2019,18 +2019,28 @@ struct RaidLoot
 };
 std::unordered_map<uint32, RaidLoot> raidLoot;
 std::unordered_map<uint32, ChatterGroup> chatterGroups;  // world thread, by the group's guid counter
+std::unordered_map<uint32, CoaMindAltChatter::GroupLang> groupLangs;  // by player, under stateLock (3.4.2-e)
 uint64 chatterScanMs = 0;
 constexpr uint64 CHATTER_SCAN_MS = 5000;
 
 // A real player's say, party, raid or guild line: AltChatter keeps quiet a minute, and its language (a sure one) is
 // the player's last (the test of 01/12: an English line from an alt to a French player on an English client).
-void Spoke(Player* player, uint32 lang, std::string const& msg)
+// `groupLine`: said in the player's group, or whispered to one of its members: the group's language (GroupLang).
+void Spoke(Player* player, uint32 lang, std::string const& msg, bool groupLine = false)
 {
     if (!player || lang == LANG_ADDON || !IsRealPlayer(player))
         return;
     // A language order ("/raid speak english") is not the player's own language: OrderHome reads the one before it.
     int const said = LanguageOrder(Lowered(msg)) >= 0 ? -1 : LineLanguage(msg);
+    Group* const group = groupLine ? player->GetGroup() : nullptr;
     std::lock_guard<std::mutex> guard(stateLock);
+    if (group)
+    {
+        if (groupLangs.size() > 5000)
+            groupLangs.clear();
+        CoaMindAltChatter::NoteGroupLine(groupLangs[player->GetGUID().GetCounter()], group->GetGUID().GetRawValue(),
+                                         said);
+    }
     spokeMs[player->GetGUID().GetCounter()] = NowMs();
     if (said >= 0)
         playerLanguage[player->GetGUID().GetCounter()] = said,
@@ -2039,20 +2049,25 @@ void Spoke(Player* player, uint32 lang, std::string const& msg)
 
 // The speaker's line: its sheet (RP side for an alt, zone, level, what the group does), the model, then party chat
 // (a raid: /raid, SetMindGroupChat) through OnChat and MindSay (the same filters as an answer). A refused or failed
-// line: nothing. Its language: an order, the talk with this bot, the player's last sure line, else the default
-// (AnswerFrench, as an answer). `ask` empty: AltChatter's party line.
+// line: nothing. Its language (the user's rule, 02/12): an order, else the group's (the last sure language its human
+// leader, else `player`, wrote since in this group: GroupLang), else the server's (BotTextLocale). A language spoken
+// before the group, or to bots out of it, no longer counts. `ask` empty: AltChatter's party line.
 void ChatterSay(Conf const& c, Player* speaker, Player* player, std::string const& raidTopicKey,
                 CoaMindRaidChatter::Topic topic, CoaMindRaidChatter::Facts const& facts)
 {
     uint64 const pairKey = PairOf(speaker->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    Group* const group = player->GetGroup();
+    Player* const leader = group ? ObjectAccessor::FindPlayer(group->GetLeaderGUID()) : nullptr;
+    Player* const voice = leader && IsRealPlayer(leader) ? leader : player;
     int lang;
     {
         std::lock_guard<std::mutex> guard(stateLock);
-        auto t = talks.find(pairKey);
-        int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
-        auto p = playerLanguage.find(player->GetGUID().GetCounter());
         int const ordered = OrderedLocked(pairKey, player->GetGUID().GetCounter());
-        lang = ChooseLanguage(ordered, -1, talkLang, p != playerLanguage.end() ? p->second : -1, DefaultLang(player));
+        auto g = groupLangs.find(voice->GetGUID().GetCounter());
+        int const groupLang = g == groupLangs.end() || !group
+                                  ? -1
+                                  : CoaMindAltChatter::LangOfGroup(g->second, group->GetGUID().GetRawValue());
+        lang = CoaMindAltChatter::ChatterLanguage(ordered, groupLang, DefaultLang(player));
     }
     bool const fr = lang == LANG_FR;
     Sheet sheet = SheetOf(speaker, player, fr);
@@ -2520,7 +2535,8 @@ class CoaMindPlayerScript : public PlayerScript
 public:
     CoaMindPlayerScript()
         : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT,
-                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT, PLAYERHOOK_ON_LOOT_ITEM})
+                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT, PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT,
+                                               PLAYERHOOK_ON_LOOT_ITEM})
     {
     }
     // A rare item or better looted in a raid: the raid's lines may speak of it (CoaMindRaidChatter, LOOT).
@@ -2543,7 +2559,22 @@ public:
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Group* /*group*/) override
     {
-        Spoke(player, lang, msg);
+        Spoke(player, lang, msg, true);
+        return true;
+    }
+    // A whisper to a member of the player's group: the group's language too (3.4.2-e); else nothing here.
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Player* receiver) override
+    {
+        if (player && receiver && player->GetGroup() && receiver->GetGroup() == player->GetGroup())
+        {
+            int const said = LanguageOrder(Lowered(msg)) >= 0 || lang == LANG_ADDON ? -1 : LineLanguage(msg);
+            if (IsRealPlayer(player))
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                CoaMindAltChatter::NoteGroupLine(groupLangs[player->GetGUID().GetCounter()],
+                                                 player->GetGroup()->GetGUID().GetRawValue(), said);
+            }
+        }
         return true;
     }
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Guild* /*guild*/) override
@@ -2556,8 +2587,15 @@ public:
 class CoaMindGroupScript : public GroupScript
 {
 public:
-    CoaMindGroupScript() : GroupScript("CoaMindGroupScript", {GROUPHOOK_ON_ADD_MEMBER}) {}
+    CoaMindGroupScript() : GroupScript("CoaMindGroupScript", {GROUPHOOK_ON_ADD_MEMBER, GROUPHOOK_ON_REMOVE_MEMBER}) {}
     void OnAddMember(Group* group, ObjectGuid guid) override { AltJoined(group, guid); }
+    // A player who leaves the group: its language goes (rejoined, the server's again; 3.4.2-e).
+    void OnRemoveMember(Group* /*group*/, ObjectGuid guid, RemoveMethod /*method*/, ObjectGuid /*kicker*/,
+                        char const* /*reason*/) override
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        groupLangs.erase(guid.GetCounter());
+    }
 };
 }  // namespace
 

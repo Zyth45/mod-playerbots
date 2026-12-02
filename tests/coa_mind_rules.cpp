@@ -822,6 +822,23 @@ int main()
                       GroupFighting(false, 5, 13) && GroupFighting(false, 2, 5) && !GroupFighting(false, 1, 5) &&
                       !GroupFighting(false, 0, 0),
                   "chatter group fighting", "");
+            // 3.4.2-e, the user's rule: the chatter speaks an order, else the group's language, else the server's.
+            {
+                GroupLang g;
+                NoteGroupLine(g, 0, LANG_ES);  // Spanish before any group: nothing
+                bool const before = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_EN;
+                NoteGroupLine(g, 7, -1);  // in the group, nothing sure said
+                bool const silent = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_EN;
+                NoteGroupLine(g, 7, LANG_ES);  // Spanish in the group
+                bool const spoke = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_ES;
+                NoteGroupLine(g, 7, -1);  // "ok": kept
+                bool const kept = LangOfGroup(g, 7) == LANG_ES;
+                bool const other = ChatterLanguage(-1, LangOfGroup(g, 8), LANG_EN) == LANG_EN;  // another group
+                g = GroupLang();  // left the group (OnRemoveMember), back in it
+                bool const rejoined = ChatterLanguage(-1, LangOfGroup(g, 7), LANG_EN) == LANG_EN;
+                bool const ordered = ChatterLanguage(LANG_FR, LANG_ES, LANG_EN) == LANG_FR;
+                Check(before && silent && spoke && kept && other && rejoined && ordered, "chatter language", "");
+            }
             Check(SkipWhy(true, "Alex", 90000, true, 0, RAID_QUIET_MS) == "fight (Alex)" &&
                       SkipWhy(true, "", 90000, true, 0, RAID_QUIET_MS) == "fight (someone)" &&
                       SkipWhy(false, "", 1000, true, 0, RAID_QUIET_MS) == "the player talked" &&

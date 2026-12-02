@@ -66,6 +66,32 @@ inline bool GroupFighting(bool playerFighting, uint32_t fighters, uint32_t membe
     return playerFighting || (members && fighters * FIGHT_SHARE_DIV >= members);
 }
 
+// The language of a group's chatter (3.4.2-e, the user of 02/12: "par défaut langue du serveur mais [...] je parle
+// espagnol il parle espagnol avec moi jusqu'à ce que je leave le groupe"): the last sure language the player wrote
+// since they are in this group (its /p or /raid, a whisper to one of its members). Another group (left, a raid formed
+// again): forgotten. `group`: the group's guid, 0 none.
+struct GroupLang
+{
+    uint64_t group = 0;
+    int lang = -1;
+};
+inline void NoteGroupLine(GroupLang& g, uint64_t group, int said)
+{
+    if (!group)
+        return;
+    if (g.group != group)
+        g = {group, -1};
+    if (said >= 0)
+        g.lang = said;
+}
+inline int LangOfGroup(GroupLang const& g, uint64_t group) { return group && g.group == group ? g.lang : -1; }
+
+// The chatter's language: an order, else the group's (LangOfGroup), else the server's (BotTextLocale).
+inline int ChatterLanguage(int ordered, int groupLang, int serverLang)
+{
+    return ordered >= 0 ? ordered : groupLang >= 0 ? groupLang : serverLang;
+}
+
 // Why a due turn is skipped, for the log (MaySpeak false): "" when it may speak. `fighter`: a member in a fight.
 inline std::string SkipWhy(bool combat, std::string const& fighter, uint64_t sincePlayerMs, bool modelReady,
                            uint32_t waiting, uint64_t quietMs)
