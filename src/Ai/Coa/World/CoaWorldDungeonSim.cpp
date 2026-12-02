@@ -337,6 +337,12 @@ namespace
                 if (!only || &d == only)
                     order.push_back(&d);
             std::shuffle(order.begin(), order.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
+            uint32 freeAtTier = 0;
+            for (Player* bot : free)
+                if (bot->GetLevel() >= SIM_TIER_LEVEL)
+                    ++freeAtTier;
+            if (TierFirstWanted(freeAtTier))
+                TierFirst(order, [](DungeonDef const* d) { return uint32(d->maxLevel); });
 
             for (DungeonDef const* dungeon : order)
             {
@@ -407,6 +413,7 @@ namespace
                 float db = b->GetMapId() == entrance.GetMapId() ? b->GetExactDist(&entrance) : 1e9f;
                 return da < db;
             });
+            TierFirst(fit, [](Player* bot) { return uint32(bot->GetLevel()); });
 
             Player* tank = nullptr;
             Player* healer = nullptr;
