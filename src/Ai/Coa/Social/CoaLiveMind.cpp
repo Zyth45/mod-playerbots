@@ -5,6 +5,7 @@
  */
 
 #include "CoaLiveMind.h"
+#include "CoaLive.h"
 
 #include "CoaLiveMindRules.h"
 #include "DBCStores.h"
@@ -74,7 +75,7 @@ void StartHold(Player* bot, Player* player)
 {
     if (!bot || !player)
         return;
-    bool const sameGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
+    bool const sameGroup = CoaLive::InPlayersGroup(bot, player);
     if (!CoaLiveMindRules::MayHold(sPlayerbotAIConfig.coaMindHold && sPlayerbotAIConfig.coaMindHoldSeconds, Random(bot),
                                    sameGroup, false))
         return;
@@ -105,7 +106,7 @@ bool HoldTick(Player* bot)
     s.alive = bot->IsAlive();
     s.playerThere = player && player->IsInWorld() && bot->IsInWorld() && player->GetMapId() == bot->GetMapId() &&
                     player->GetInstanceId() == bot->GetInstanceId();
-    s.inPlayersGroup = s.playerThere && bot->GetGroup() && bot->GetGroup() == player->GetGroup();
+    s.inPlayersGroup = s.playerThere && CoaLive::InPlayersGroup(bot, player);
     s.distance = s.playerThere ? bot->GetDistance(player) : 0.0f;
     s.travelling = bot->IsInFlight() || bot->IsBeingTeleported() || bot->HasUnitState(UNIT_STATE_IN_FLIGHT);
     s.ordered = bot->GetGroup() != nullptr;  // it joined a group: what the group asks comes first

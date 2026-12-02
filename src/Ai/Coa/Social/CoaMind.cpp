@@ -948,6 +948,9 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
 {
     LocaleConstant const loc = fr ? LOCALE_frFR : LOCALE_enUS;
     Sheet s;
+    // The bot's group: the player's when its roster has the bot (3.4.2-g, CoaLive::InPlayersGroup), else its own.
+    bool const withPlayer = CoaLive::InPlayersGroup(bot, player);
+    Group* const botGroup = withPlayer ? player->GetGroup() : bot->GetGroup();
     s.name = bot->GetName();
     s.gender = bot->getGender() == GENDER_FEMALE ? (fr ? "femme" : "female") : (fr ? "homme" : "male");
     s.race = RaceName(bot->getRace(), loc);
@@ -982,7 +985,7 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
                                              : "in a battleground, PvP against the other faction");
     else if (map && map->IsDungeon())
         s.doing = fr ? "dans un donjon" : "in a dungeon";
-    else if (Group* group = bot->GetGroup())
+    else if (Group* group = botGroup)
     {
         Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID());
         if (leader && leader != bot)
@@ -1007,7 +1010,7 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     s.playerRace = RaceName(player->getRace(), loc);
     s.playerClass = ClassName(player->getClass(), loc);
     s.playerLevel = player->GetLevel();
-    s.playerGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
+    s.playerGroup = withPlayer;
     s.playerGuild = bot->GetGuildId() && bot->GetGuildId() == player->GetGuildId();
     // The player's guild rank (0 the master, 1 an officer): now and then a "chef", a "boss" (3.5).
     s.playerRank = s.playerGuild ? int(player->GetRank()) : -1;
@@ -1018,7 +1021,7 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
         return PlayerbotAI::IsTank(p) ? "tank" : PlayerbotAI::IsHeal(p) ? "heal" : "dps";
     };
     s.role = roleOf(bot);
-    if (Group* group = bot->GetGroup())
+    if (Group* group = botGroup)
     {
         s.inGroup = true;
         if (PlayerbotAI* ai = GET_PLAYERBOT_AI(bot))
@@ -1602,7 +1605,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (Guild* guild = bot->GetGuildId() ? sGuildMgr->GetGuildById(bot->GetGuildId()) : nullptr)
             if (Guild::Member const* master = guild->GetMember(guild->GetLeaderGUID()))
                 other(guild->GetLeaderGUID(), master->GetName());
-        if (Group* group = bot->GetGroup())
+        if (Group* group = CoaLive::InPlayersGroup(bot, player) ? player->GetGroup() : bot->GetGroup())
             if (Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID()))
                 other(leader->GetGUID(), leader->GetName());
         if (QuotesSomeone(r.say, names))
@@ -2565,7 +2568,7 @@ public:
     // A whisper to a member of the player's group: the group's language too (3.4.2-e); else nothing here.
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Player* receiver) override
     {
-        if (player && receiver && player->GetGroup() && receiver->GetGroup() == player->GetGroup())
+        if (player && receiver && CoaLive::InPlayersGroup(receiver, player))
         {
             int const said = LanguageOrder(Lowered(msg)) >= 0 || lang == LANG_ADDON ? -1 : LineLanguage(msg);
             if (IsRealPlayer(player))

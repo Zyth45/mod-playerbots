@@ -3041,7 +3041,7 @@ public:
         if (!IsRandom(bot))
             return;
         Player* caster = ObjectAccessor::GetPlayer(*bot, casterGuid);
-        if (!caster || !IsRealPlayer(caster) || (bot->GetGroup() && bot->GetGroup() == caster->GetGroup()))
+        if (!caster || !IsRealPlayer(caster) || InPlayersGroup(bot, caster))
             return;
         ReactOptions opt;
         opt.perSubjectCdS = 600;  // one thanks per player and bot in 10 minutes
@@ -3843,14 +3843,23 @@ void SetMindGroupChat(Player* bot, Player* to, uint8 chat)
     mindGroupChatOf[OrderKey(bot, to)] = chat;
 }
 
+bool InPlayersGroup(Player* bot, Player* player)
+{
+    if (!bot || !player)
+        return false;
+    Group* const group = player->GetGroup();
+    return group && group->IsMember(bot->GetGUID());
+}
+
 bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch)
 {
     if (!OnWorldThread() || !Enabled() || !bot || !to || text.empty() || !bot->IsInWorld())
         return false;
-    if (ch == MindChannel::Party && (!bot->GetGroup() || bot->GetGroup() != to->GetGroup()))
+    if (ch == MindChannel::Party && !InPlayersGroup(bot, to))
     {
-        LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: not said, not in the player's group", bot->GetName(),
-                 to->GetName());
+        LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: not said, not in the player's group (bot's group {}, player's {})",
+                 bot->GetName(), to->GetName(), bot->GetGroup() ? bot->GetGroup()->GetGUID().GetCounter() : 0,
+                 to->GetGroup() ? to->GetGroup()->GetGUID().GetCounter() : 0);
         return false;
     }
     uint64 const nowMs = GameTime::GetGameTimeMS().count();
@@ -3975,8 +3984,7 @@ bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool qu
 {
     using namespace CoaLiveMindRules;
     Act const act = OrderOf(normalized, question);
-    if (act == Act::None || !sPlayerbotAIConfig.coaMindActions || !bot->GetGroup() ||
-        bot->GetGroup() != player->GetGroup())
+    if (act == Act::None || !sPlayerbotAIConfig.coaMindActions || !InPlayersGroup(bot, player))
         return false;
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
@@ -3997,7 +4005,7 @@ bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel
     if (!OnWorldThread() || !Enabled() || !bot || !player || !bot->IsInWorld() || !IsRealPlayer(player))
         return false;
     Act const act = ActOf(action);
-    bool const sameGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
+    bool const sameGroup = InPlayersGroup(bot, player);
     bool const free = FreeToGroup(bot->GetGroup(), player->GetGroup(), bot->GetMap()->Instanceable(), bot->IsInCombat(),
                                   bot->GetLevel(), player->GetLevel());
     // Never an action the player's own last line does not ask (29/11: "what's your class?" made a bot stay).
@@ -4727,7 +4735,7 @@ void CrowdTick()
                          BankTalk(bot, player, b.intent, normalized, MindChannel::Guild));
             }
         }
-        else if (mind && current && player && bot && player->GetGroup() && bot->GetGroup() == player->GetGroup() &&
+        else if (mind && current && player && bot && InPlayersGroup(bot, player) &&
                  FreeInGroupChat(bot, player))
         {
             {
@@ -5105,8 +5113,7 @@ public:
         bool mine = false;
         if (botAI && bot != player)
         {
-            Group* group = player->GetGroup();
-            mine = (group && group == bot->GetGroup()) || botAI->GetMaster() == player ||
+            mine = InPlayersGroup(bot, player) || botAI->GetMaster() == player ||
                    (bot->GetSession() && player->GetSession() &&
                     bot->GetSession()->GetAccountId() == player->GetSession()->GetAccountId());
         }

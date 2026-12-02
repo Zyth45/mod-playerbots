@@ -141,6 +141,9 @@ void RegisterMindHandler(MindHandler handler);
 // gives the bot the floor with `to` and holds it by them (AiPlayerbot.CoaMind.FloorSeconds, .HoldSeconds). False
 // when CoA Live is off, its queue is full, or off the world thread.
 bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch);
+// `bot` in `player`'s group, read in that group's own roster (3.4.2-g, a test of 02/12: a bot in the
+// roster, hearing /p, whose GetGroup() was another group, its answer dropped). Never two GetGroup() pointers compared.
+bool InPlayersGroup(Player* bot, Player* player);
 // The group chat (CoaMindCrowd::Chat) of `bot`'s next MindSay to `to` on MindChannel::Party: a raid line said in /raid
 // (CoaMind's raid lines, 3.4.2).
 void SetMindGroupChat(Player* bot, Player* to, uint8 chat);

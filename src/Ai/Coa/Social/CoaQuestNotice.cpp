@@ -80,7 +80,7 @@ void CoaQuestNotice::Refused(Player* bot, Player* player, Quest const* quest, bo
 {
     // The same checks as below, before the quest's state is worked out: a bot of a real player's group only.
     if (!sPlayerbotAIConfig.coaLiveQuestFollowNotice || !bot || !player || !quest || bot == player ||
-        !IsRealPlayer(player) || !player->GetSession() || !bot->GetGroup() || bot->GetGroup() != player->GetGroup())
+        !IsRealPlayer(player) || !player->GetSession() || !player->GetGroup() || !player->GetGroup()->IsMember(bot->GetGUID()))
         return;
     CoaAltAddon::QuestState const state = CoaAltAddon::StateOf(bot, quest);
     Refused(bot, player, quest, state.state, state.detail, turnIn);
