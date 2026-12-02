@@ -188,6 +188,16 @@ inline bool Copy(std::string const& say, std::string const& before)
 
 // Near the same in a burst (3.5, the probe of 01/12: "le paysage est beau aujourd'hui" then "le paysage est sympa
 // aujourd'hui"): 3 words or more each, and 60 % of their words in common (as CoaMind::Repeats for one bot's answers).
+// A line's first two words (Words), the start the next lines should not reuse; empty: a line of one word.
+inline std::string StartOf(std::string const& text)
+{
+    std::string const w = Words(text);
+    size_t const one = w.find(' ');
+    if (one == std::string::npos)
+        return "";
+    return w.substr(0, w.find(' ', one + 1));
+}
+
 inline bool Near(std::string const& say, std::string const& before)
 {
     auto set = [](std::string const& text) {
@@ -432,13 +442,8 @@ public:
         {
             if (h.bot == bot || nowMs >= h.atMs + HEARD_MS)
                 continue;
-            std::string const w = Words(h.text);
-            size_t const one = w.find(' ');
-            if (one == std::string::npos)
-                continue;
-            size_t const two = w.find(' ', one + 1);
-            std::string const start = w.substr(0, two);
-            if (std::find(out.begin(), out.end(), start) == out.end())
+            std::string const start = StartOf(h.text);
+            if (!start.empty() && std::find(out.begin(), out.end(), start) == out.end())
                 out.push_back(start);
         }
         return out;

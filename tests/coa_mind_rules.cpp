@@ -4,6 +4,7 @@
 #include "CoaMindChannelRules.h"
 
 #include <algorithm>
+#include <unordered_map>
 #include <cassert>
 #include <cstdio>
 
@@ -611,6 +612,29 @@ int main()
             Check(OrderHome(-1, LANG_FR, LANG_FR) == -1 && OrderHome(-1, LANG_FR, LANG_EN) == LANG_FR &&
                       ChooseLanguage(LANG_FR, LANG_ES, -1, -1, def, -1) == LANG_FR,
                   "15 no home", "");
+            // 23: "forget me" (or the free phrase) to ONE bot lifts all the player's orders: the group's and every bot's;
+            // another player's stay.
+            {
+                std::unordered_map<uint64_t, int> pairs = {{(uint64_t(9452) << 32) | 16406, LANG_FR},
+                                                           {(uint64_t(77) << 32) | 16406, LANG_EN},
+                                                           {(uint64_t(77) << 32) | 500, LANG_EN}};
+                std::unordered_map<uint32_t, int> players = {{16406, LANG_FR}, {500, LANG_ES}};
+                std::unordered_map<uint64_t, int> ph = pairs;
+                std::unordered_map<uint32_t, int> pl = players;
+                Check(ForgetOrders(pairs, players, ph, pl, 16406) == 3 && pairs.size() == 1 && players.size() == 1 &&
+                          players.count(500) && ph.size() == 1 && pl.size() == 1,
+                      "23 forget orders", "");
+            }
+            // b) "speak any language" lifts the orders, in the three languages; an order is no free line.
+            for (char const* l : {"speak any language", "ok speak whatever language you want", "parle comme tu veux",
+                                  "parlez dans n'importe quelle langue", "habla como quieras"})
+                Check(LanguageFree(l) && LanguageOrder(l) < 0, "free phrase", l);
+            for (char const* l : {"speak english", "je fais comme tu veux", "any language is fine for the guild name"})
+                Check(!LanguageFree(l), "not a free phrase", l);
+            Check(std::string(LanguageFreeAck(LANG_FR)).find("ta langue") != std::string::npos &&
+                      std::string(LanguageFreeAck(LANG_ES)).find("idioma") != std::string::npos &&
+                      std::string(LanguageFreeAck(LANG_EN)).find("language") != std::string::npos,
+                  "free ack", "");
             // 16: "habla español", then "parle français": the next French line is French (home FR, ordered FR).
             Check(ChooseLanguage(LANG_FR, LANG_FR, LANG_ES, LANG_FR, def, LANG_FR) == LANG_FR, "16 back to french", "");
         }
@@ -625,6 +649,12 @@ int main()
             Sheet hs;
             hs.name = "Kael", hs.zone = "Elwynn", hs.raceId = 4, hs.alliance = true;
             Check(SheetText(hs, false).find("You come from Darnassus") != std::string::npos, "17 sheet", "");
+            // The officer's rank (sonde 47): the player's, and asked, theirs not the bot's.
+            hs.playerGuild = true, hs.playerRank = 1, hs.botRank = 3, hs.guild = "Probe Company";
+            std::string const t = SheetText(hs, true);
+            Check(t.find("officier de ta guilde") != std::string::npos && t.find("le sien, pas le tien") != std::string::npos &&
+                      t.find("Tu y es simple membre") != std::string::npos,
+                  "rank asked", t);
         }
         // The group's order (player, 0) holds for every bot, the acknowledging one included; a bot's own order wins.
         Check(OrderedLanguage(-1, LANG_EN, -1) == LANG_EN && OrderedLanguage(LANG_FR, LANG_EN, -1) == LANG_FR &&
@@ -679,6 +709,13 @@ int main()
             {
                 using namespace CoaMindRaidChatter;
                 Facts f;
+                // 18 (the probe of 02/12: "hey tout le monde, ... ou on va ... ?" twice): a drawn form, never a greeting
+                // of everyone; the potions topic no longer always a question.
+                Check(Form(0, true) != Form(1, true) && Form(1, true) != Form(2, true) && Form(3, false) == Form(0, false) &&
+                          Form(2, true).find("hey tout le monde") != std::string::npos &&
+                          Form(0, false).find("hey everyone") != std::string::npos &&
+                          Ask(PREP, f, true).find("si tout le monde a") == std::string::npos,
+                      "18 forms", "");
                 Check(Topics(f).size() == 2 && Topics(f)[0] == PREP && FactText(FREE, f, true).empty() &&
                           Ask(FREE, f, false).find("raid") != std::string::npos,
                       "raid chatter, no fact", "");

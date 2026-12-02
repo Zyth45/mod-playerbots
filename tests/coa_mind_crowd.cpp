@@ -177,6 +177,9 @@ int main()
     assert(Copy("All good here!", "all good here") && Copy("Ready when you are.", "ready, when you are"));
     assert(Copy("ready when you are", "Yep, ready when you are, boss") && !Copy("ready now", "yep ready now boss"));
     assert(!Copy("all good here", "all good there") && !Copy("", "x") && !Copy("...", "!!!"));
+    // StartOf: the first two words, not reused by the next spontaneous lines (18).
+    assert(StartOf("Hey tout le monde, on y va ?") == "hey tout" && StartOf("sup") == "" &&
+           StartOf("ça fait plaisir de te croiser") == StartOf("ça fait du bien"));
     // 3.4.2: the same end with another start (fictional lines).
     assert(Copy("Oh que c'est beau ici, explorons un peu la vall\xc3\xa9" "e, \xc3\xa7" "a te dit ?",
                 "Salut ! Explorons un peu la vall\xc3\xa9" "e, \xc3\xa7" "a te dit ?"));

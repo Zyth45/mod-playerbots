@@ -796,6 +796,10 @@ inline std::string SheetText(Sheet const& b, bool fr)
         else if (b.playerRank >= 2)
             L.push_back(fr ? "Ce joueur est un simple membre de ta guilde, ni chef ni officier."
                            : "This player is a plain member of your guild, neither its master nor an officer.");
+        // 3.4.2, the probe of 02/12: "je suis quel rang ici ?" got the bot's own rank.
+        if (b.playerRank >= 0)
+            L.push_back(fr ? "S'il demande quel est son rang, c'est celui-l\xc3\xa0 (le sien, pas le tien)."
+                           : "If they ask what their rank is, it is this one (theirs, not yours).");
     }
     if (!b.replyIn.empty())
         L.push_back(b.replyIn);
@@ -1769,6 +1773,52 @@ inline int LanguageOrderClause(std::vector<std::string> const& words)
     if (lang < 0 || (!verb && other))
         return -1;
     return lang;
+}
+
+// The player lifts their language orders without "forget me" (3.4.2, the Pilote of 02/12): "speak any language",
+// "parle comme tu veux", "habla como quieras". The bots follow the player's language again. lowered: the line.
+inline bool LanguageFree(std::string const& lowered)
+{
+    static char const* const phrases[] = {"any language", "whatever language", "speak whatever", "talk whatever",
+                                          "speak as you like", "speak as you want", "speak how you want",
+                                          "comme tu veux", "comme vous voulez", "la langue que tu veux",
+                                          "la langue que vous voulez", "n'importe quelle langue",
+                                          "importe quelle langue", "como quieras", "como quier\xc3\xa1is",
+                                          "cualquier idioma", "el idioma que quieras"};
+    bool speak = false;
+    for (char const* v : {"speak", "talk", "parle", "parlez", "cause", "habla", "hablad", "answer", "reponds",
+                          "r\xc3\xa9ponds", "responde", "write", "ecris", "\xc3\xa9" "cris", "escribe"})
+        speak = speak || lowered.find(v) != std::string::npos;
+    if (!speak || lowered.size() > 80)
+        return false;
+    for (char const* p : phrases)
+        if (lowered.find(p) != std::string::npos)
+            return true;
+    return false;
+}
+
+// "forget me" and LanguageFree lift ALL the player's language orders, the group's (bot 0) and every bot's, whatever
+// bot hears it (3.4.2, defect 23: "forget me" to one bot left "/raid parlez français" in force). pairs: by
+// (bot << 32 | player); homes: their OrderHome. Returns the orders erased.
+template <class Pairs, class Players>
+inline size_t ForgetOrders(Pairs& pairs, Players& players, Pairs& pairHomes, Players& playerHomes, uint32_t player)
+{
+    size_t n = players.erase(player);
+    playerHomes.erase(player);
+    for (auto it = pairs.begin(); it != pairs.end();)
+        if (uint32_t(it->first & 0xFFFFFFFF) == player)
+            pairHomes.erase(it->first), it = pairs.erase(it), ++n;
+        else
+            ++it;
+    return n;
+}
+
+// The bot's answer to LanguageFree, in the language of the line (the default when not sure).
+inline char const* LanguageFreeAck(int lang)
+{
+    return lang == LANG_FR   ? "ok, je te r\xc3\xa9ponds dans ta langue"
+           : lang == LANG_ES ? "vale, te contesto en tu idioma"
+                             : "ok, I'll answer in whatever language you use";
 }
 
 // The bot's answer to a LanguageOrder: said at once, in the language asked, no model.

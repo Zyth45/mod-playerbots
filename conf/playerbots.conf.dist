@@ -4609,7 +4609,8 @@ AiPlayerbot.CoaMind.AltPersonality = 1
 #        Description: In a party (a raid: AltChatterRaid) with your own alts, now and then ONE alt says a short line of its own in
 #                     party chat, in its character (AltPersonality), in your language: the zone, its level, what the
 #                     group does. Never in a fight, never within a minute of your own line, never twice in a row the
-#                     same alt; with the model cold or busy, the turn is skipped (no bank line). Needs
+#                     same alt, never a line close to one of the last ones; with the model cold or busy, the turn
+#                     is skipped (no bank line). Needs
 #                     AiPlayerbot.CoaMind.IncludeAlts = 1 and AltPersonality = 1.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.AltChatter = 1
@@ -4617,9 +4618,9 @@ AiPlayerbot.CoaMind.AltChatter = 1
 #    AiPlayerbot.CoaMind.AltChatterMinMinutes
 #    AiPlayerbot.CoaMind.AltChatterMaxMinutes
 #        Description: The wait between two of these lines in one party, drawn each time between Min and Max minutes.
-#        Default:     5 and 10 (Min 1 to 60, Max Min to 120)
-AiPlayerbot.CoaMind.AltChatterMinMinutes = 5
-AiPlayerbot.CoaMind.AltChatterMaxMinutes = 10
+#        Default:     2 and 4 (Min 1 to 60, Max Min to 120; before 3.4.2: 5 and 10)
+AiPlayerbot.CoaMind.AltChatterMinMinutes = 2
+AiPlayerbot.CoaMind.AltChatterMaxMinutes = 4
 
 #    AiPlayerbot.CoaMind.AltChatterRaid
 #    AiPlayerbot.CoaMind.RaidChatter

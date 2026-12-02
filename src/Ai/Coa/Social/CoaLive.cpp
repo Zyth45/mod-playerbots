@@ -4377,6 +4377,7 @@ void HearGuildLine(Player* player, std::string const& msg)
         }
     }
     uint64 holder = 0;
+    bool guildNamed = false;
     {
         std::lock_guard<std::mutex> guard(liveLock);
         holder = mindFloor.Holder(playerKey, nowMs);
@@ -4384,8 +4385,14 @@ void HearGuildLine(Player* player, std::string const& msg)
             holder = mindPace.LastBot(playerKey, nowMs,
                                           std::min<uint32>(sPlayerbotAIConfig.coaMindFloorSeconds, CoaLiveMindRules::PENDING_FLOOR_SECONDS));
         mindCrowd.Stop(playerKey);
+        // A bot named keeps the player's next line (NAMED_FLOOR_SECONDS), as in a raid.
+        if (uint64 const named = mindPace.LastNamed(playerKey, nowMs, CoaLiveMindRules::NAMED_FLOOR_SECONDS))
+            holder = named, guildNamed = true;
     }
-    uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)));
+    // A line to the whole guild draws its first bot each time, as in a raid (3.4.2, the probe of 02/12: the same bot
+    // first 11 times in 16): `crowd`; a line not to everyone keeps the floor's holder.
+    uint64 const target = PartyTarget(lowered, intent, members, holder, uint32(rng.between(0, 1000)), ROLE_NONE, true,
+                                      guildNamed);
     if (!target)
     {
         // A bot named but not free to answer (not a mind bot, muted): said in the log (3.4.2, the probe of 02/12).
