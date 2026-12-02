@@ -786,7 +786,8 @@ void Play(Due isDue)
                     bot->Say(p.text, LANG_UNIVERSAL);
                     break;
                 case CH_PARTY:
-                    if (Group* group = bot->GetGroup())
+                    // The player's group when its roster has the bot (InPlayersGroup, 3.4.2-g), else the bot's own.
+                    if (Group* group = subject && InPlayersGroup(bot, subject) ? subject->GetGroup() : bot->GetGroup())
                     {
                         // The player's chat: raid or battleground to the whole group, else the bot's subgroup.
                         auto const chat = CoaMindCrowd::Chat(p.groupChat);
@@ -3468,6 +3469,9 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             }
             if (mind && AskMind(mind, from, to, msg, "forget", MindChannel::Whisper))
                 return true;
+            // 3.4.2-g, a test of 02/12: a "forget me" to an alt with no answer and no trace.
+            LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: \"forget me\" not taken by IA MIND+ ({})", to->GetName(),
+                     from->GetName(), mind ? "it refused the line" : "no handler");
         }
         // A talk line whispered to a random bot of the player's own group: IA MIND+ answers it by whisper. Anything
         // that could be a playerbots command (a command word, a filter, a link) stays with the commands.
@@ -3882,6 +3886,21 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
                      to->GetName(), liveQueue.size());
             return false;
         }
+        // A party line in a raid reaches the bot's subgroup only: never said by a bot of another subgroup than the
+        // player's (3.4.2-g: InPlayersGroup holds for the whole raid). Before the emote, never an emote alone.
+        if (ch == MindChannel::Party)
+            if (Group* const group = to->GetGroup())
+            {
+                auto const chat = mindGroupChatOf.find(OrderKey(bot, to));
+                if (!CoaMindCrowd::HearsLine(CoaMindCrowd::Chat(chat == mindGroupChatOf.end() ? 0 : chat->second),
+                                             group->isRaidGroup(), group->GetMemberGroup(to->GetGUID()),
+                                             group->GetMemberGroup(bot->GetGUID())))
+                {
+                    LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: not said, a party line in a raid, another subgroup",
+                             bot->GetName(), to->GetName());
+                    return false;
+                }
+            }
         Pending p;
         p.bot = bot->GetGUID();
         p.subject = to->GetGUID();
@@ -4651,8 +4670,12 @@ void HearGuildLine(Player* player, std::string const& msg)
                 {
                     std::string name = word;
                     name[0] = char(name[0] - 'a' + 'A');
-                    if (Guild::Member* const m = guild->GetMember(name);
-                        m && m->GetGUID() != player->GetGUID() && !m->FindPlayer())
+                    // A random bot's name ends with " Bot" (CoaBotNames): "Ruahuun how are you?" names "Ruahuun Bot"
+                    // (3.4.2-g, a test of 02/12: two offline bots of the guild, another bot answered for them).
+                    Guild::Member* m = guild->GetMember(name);
+                    if (!m)
+                        m = guild->GetMember(name + " Bot");
+                    if (m && m->GetGUID() != player->GetGUID() && !m->FindPlayer())
                         text = AwayAnswer(name, TalkLang(bot, player, normalized));
                 }
                 word.clear();

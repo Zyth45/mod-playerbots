@@ -250,11 +250,27 @@ inline bool Near(std::string const& say, std::string const& before)
     return common * 10 >= all * 6 || (fewer >= 5 && common * 10 >= fewer * 7);
 }
 
+// A start that is only a greeting ("hey there", "hi all", "salut tout"): shared by many lines that say different
+// things after it (3.4.2-g, a test of 02/12: "hey there, heading somewhere?" refused after "hey there, what's up?").
+inline bool GreetingStart(std::string const& start)
+{
+    static char const* const greets[] = {"hi",    "hey",  "hello",   "heya",    "hiya",  "yo",    "howdy",
+                                         "sup",   "salut", "coucou", "bonjour", "bonsoir", "hola", "buenas"};
+    std::string const first = start.substr(0, start.find(' '));
+    for (char const* g : greets)
+        if (first == g)
+            return true;
+    return false;
+}
+
 // An answer that repeats one of the bots' recent answers to the player (3.4.2-b, a test of 02/12): a copy,
-// near the same, or the same first two words ("doing alright, just ...", "hey there, ...").
+// near the same, or the same first two words ("doing alright, just ..."), unless they are only a greeting
+// (GreetingStart, 3.4.2-g).
 inline bool RepeatsHeard(std::string const& say, std::vector<std::string> const& heard)
 {
-    std::string const start = StartOf(say);
+    std::string start = StartOf(say);
+    if (GreetingStart(start))
+        start.clear();
     for (std::string const& h : heard)
         if (Copy(say, h) || Near(say, h) || (!start.empty() && StartOf(h) == start))
             return true;

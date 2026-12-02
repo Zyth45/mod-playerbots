@@ -238,6 +238,13 @@ int main()
         assert(heard.size() == 2 && RepeatsHeard("Salut, quoi de neuf ?", heard) &&
                RepeatsHeard("salut, quoi de beau ?", heard) && !RepeatsHeard("salut, tu fais quoi ?", heard) && !RepeatsHeard("on continue la qu\xc3\xaate ?", heard));
         assert(c.HeardTexts(7, 1500 + HEARD_MS).size() == 1);
+        // 3.4.2-g: a shared greeting is no repeat; the same start that says something still is.
+        std::vector<std::string> const greeted = {"hey there, what's up?", "hi there, all good here."};
+        assert(GreetingStart("hey there") && GreetingStart("salut tout") && !GreetingStart("doing alright") &&
+               !GreetingStart(""));
+        assert(!RepeatsHeard("hey there, heading somewhere?", greeted) &&
+               !RepeatsHeard("hi there. exploring northshire valley for now.", greeted) &&
+               RepeatsHeard("hey there, what's up?", greeted));
     }
     // Near the same in a burst (3.5): 60 % of the words, 3 words or more; a follower's near copy is refused.
     assert(Near("le paysage est beau aujourd'hui", "le paysage est sympa aujourd'hui"));
