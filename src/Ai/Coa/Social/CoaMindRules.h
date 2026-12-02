@@ -548,6 +548,8 @@ struct Sheet
     // A line asking who someone is, with no legend cited (CoaMindLegends::AsksAboutSomeone, 3.4.2): the rule "never
     // heard of them", never a made-up person.
     bool unknownAsked = false;
+    int answerLang = -1;  // the answer's language (LANG_*), when another than the sheet's: the last word (3.4.2-b)
+    bool pastAsked = false;  // the player asks the bot's past ("how long", "where are you from"): PastAsked, 3.4.2-b
     // The player's rank in the bot's guild (3.5): 0 the guild master, 1 an officer, more a member; -1 not in it.
     // rankRoll: one answer in three may call them by the rank ("chef", "boss", "lord"...), never every line.
     int playerRank = -1;
@@ -801,6 +803,12 @@ inline std::string SheetText(Sheet const& b, bool fr)
             L.push_back(fr ? "S'il demande quel est son rang, c'est celui-l\xc3\xa0 (le sien, pas le tien)."
                            : "If they ask what their rank is, it is this one (theirs, not yours).");
     }
+    // 3.4.2-b, the Pilote's probe of 02/12: "pretty long actually, since the exodar."
+    if (b.pastAsked)
+        L.push_back(fr ? "N'invente jamais depuis combien de temps tu es quelque part ni d'o\xc3\xb9 tu arrives : sur "
+                         "ton pass\xc3\xa9, reste vague."
+                       : "Never make up how long you have been somewhere or where you came from: about your past, "
+                         "stay vague.");
     if (!b.replyIn.empty())
         L.push_back(b.replyIn);
     return Join(L, "\n");
@@ -1255,7 +1263,13 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
                                        : "The player asks where you are: name your zone (" + at + "), never another place.");
     }
     // The language of the line, last: a long talk in the other language wins over the preamble (29/11).
-    msgs += "," + Msg("system", fr ? "R\xc3\xa9ponds en fran\xc3\xa7" "ais." : "Answer in English.");
+    // A third language (3.4.2-b, the Pilote's probe of 02/12: Spanish lines answered in English one time in two, the
+    // last word being "Answer in English."): that language, said in it, with a short example.
+    if (b.answerLang == 2)
+        msgs += "," + Msg("system", "Responde SOLO en espa\xc3\xb1ol, nunca en ingl\xc3\xa9s (ejemplo: \"todo bien por "
+                                    "aqu\xc3\xad, \xc2\xbfy t\xc3\xba?\").");
+    else
+        msgs += "," + Msg("system", fr ? "R\xc3\xa9ponds en fran\xc3\xa7" "ais." : "Answer in English.");
     msgs += "," + Msg("user", line) + "]";
     return Body(model, msgs, ReplySchema(), o);
 }
@@ -1370,11 +1384,16 @@ inline std::string Unlaugh(std::string const& say, uint32_t roll)
             if (c >= 'A' && c <= 'Z')
                 c = static_cast<char>(c - 'A' + 'a');
         if (low == "mdr" || low == "lol" || low == "mdrr" || low == "mdrrr" || low == "jaja" || low == "jajaja" ||
-            low == "jeje" || low == "xd")
+            low == "jeje" || low == "xd" || low == "haha" || low == "hahaha" || low == "hehe")
         {
             cut = true;
             if (!kept.empty() && core.size() < w.size() && std::strchr(".!", w.back()))
+            {
+                // "the plaguelands, lol." : "the plaguelands." (3.4.2-b, the probe of 02/12: "plaguelands,. you?")
+                while (kept.back().size() > 1 && std::strchr(",;:", kept.back().back()))
+                    kept.back().pop_back();
                 kept.back() += w.back();  // "c'est bon mdr!": "c'est bon!"
+            }
             continue;
         }
         kept.push_back(w);
@@ -1386,6 +1405,168 @@ inline std::string Unlaugh(std::string const& say, uint32_t roll)
     size_t const e = out.find_last_not_of(" ,;:");
     return b == std::string::npos ? say : out.substr(b, e - b + 1);
 }
+
+// The punctuation a cut word leaves (3.4.2-b, the probe of 02/12: "plaguelands,. you?", "from there,."): a comma or
+// semicolon right before a ".", "!" or "?" goes (a French space before "?" or "!" stays), a doubled comma is one, a
+// lone "tu ?" closing the line is "et toi ?" ("tout va bien, tu ?").
+inline std::string Tidy(std::string const& say)
+{
+    std::string out;
+    for (size_t i = 0; i < say.size(); ++i)
+    {
+        char const c = say[i];
+        if (c == '.' || c == '!' || c == '?')
+        {
+            bool spaced = false;
+            while (!out.empty() && (out.back() == ',' || out.back() == ';' || out.back() == ' '))
+            {
+                spaced = spaced || out.back() == ' ';
+                out.pop_back();
+            }
+            if (spaced && c != '.' && i > 0 && say[i - 1] == ' ')
+                out += ' ';
+        }
+        else if (c == ',' && !out.empty() && (out.back() == ',' || (out.back() == ' ' && out.size() > 1 &&
+                                                                     out[out.size() - 2] == ',')))
+            continue;
+        out += c;
+    }
+    size_t const b = out.find_first_not_of(" ,;:");
+    if (b == std::string::npos)
+        return "";
+    out = out.substr(b);
+    for (char const* lone : {", tu ?", ", tu?"})
+        if (out.size() >= std::strlen(lone) && out.compare(out.size() - std::strlen(lone), std::string::npos, lone) == 0)
+            out = out.substr(0, out.size() - std::strlen(lone)) + ", et toi ?";
+    return out;
+}
+
+// Where an answer's closing question back to the player starts ("... you?", "what about you?", "et toi ?", "¿y tú?"),
+// else std::string::npos: the last piece after a ".", "!" or ",", alone a short question back.
+inline size_t BackQuestion(std::string const& say)
+{
+    size_t const end = say.find_last_not_of(" ");
+    if (end == std::string::npos || say[end] != '?')
+        return std::string::npos;
+    size_t const cut = say.find_last_of(".!,", end);
+    size_t const start = cut == std::string::npos ? 0 : cut + 1;
+    std::string piece;
+    for (size_t i = start; i <= end; ++i)
+    {
+        unsigned char const u = static_cast<unsigned char>(say[i]);
+        if (u >= 'A' && u <= 'Z')
+            piece += char(u - 'A' + 'a');
+        else if (u != '?' && u != ' ' && !(u == 0xC2 && i + 1 <= end && static_cast<unsigned char>(say[i + 1]) == 0xBF))
+            piece += char(u);
+        else if (u == 0xC2)
+            ++i;  // "¿"
+        else if (u == ' ' && !piece.empty() && piece.back() != ' ')
+            piece += ' ';
+    }
+    while (!piece.empty() && piece.back() == ' ')
+        piece.pop_back();
+    static char const* const backs[] = {"you", "and you", "u", "and u", "what about you", "how about you", "hbu",
+                                        "wbu", "et toi", "toi", "et vous", "vous", "y t\xc3\xba", "t\xc3\xba",
+                                        "y usted", "y vos"};
+    for (char const* b : backs)
+        if (piece == b)
+            return start;
+    return std::string::npos;
+}
+
+// The answer without its closing question back ("doing alright, just exploring. what about you?": "doing alright,
+// just exploring."), when something is left before it; else the answer as it is.
+inline std::string DropBackQuestion(std::string const& say)
+{
+    size_t const at = BackQuestion(say);
+    if (at == std::string::npos || at == 0)
+        return say;
+    std::string head = say.substr(0, at);
+    while (!head.empty() && (head.back() == ' ' || head.back() == ','))
+        head.pop_back();
+    if (head.empty())
+        return say;
+    if (head.back() != '.' && head.back() != '!')
+        head += '.';
+    return head;
+}
+
+// A line that asks the bot's past ("how long have you been here?", "where are you from?", "tu es là depuis quand ?",
+// "d'où tu viens ?", "¿de dónde eres?"): the sheet tells the bot to stay vague (3.4.2-b).
+inline bool PastAsked(std::string const& line)
+{
+    std::string l = " ";
+    for (char c : line)
+        l += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+    l += " ";
+    static char const* const asks[] = {"how long", "where are you from", "where you from", "where do you come from",
+                                       "since when", "depuis quand", "depuis combien", "d'o\xc3\xb9 tu", "d'o\xc3\xb9 vien",
+                                       "tu viens d'o\xc3\xb9", "de d\xc3\xb3nde", "de donde", "desde cu\xc3\xa1ndo",
+                                       "cu\xc3\xa1nto tiempo"};
+    for (char const* a : asks)
+        if (l.find(a) != std::string::npos)
+            return true;
+    return false;
+}
+
+// The answer to a Spanish line when the model's was refused (3.4.2-b, the Pilote's probe of 02/12: the bank has no
+// Spanish lines and said "yeah?", "sorry?", "hmm?" in English): a short line for a hello, a how are you, a thanks, a
+// bye, a laugh or a compliment, by `roll`; any other line: "" (silence).
+inline std::string SpanishFallback(std::string const& intent, uint32_t roll)
+{
+    static char const* const hello[] = {"\xc2\xa1hola!", "\xc2\xa1" "buenas!", "hola, \xc2\xbfqu\xc3\xa9 tal?"};
+    static char const* const howru[] = {"todo bien, gracias", "tranquilo por aqu\xc3\xad", "bien, \xc2\xbfy t\xc3\xba?"};
+    static char const* const thanks[] = {"\xc2\xa1" "de nada!", "nada, para eso estamos", "a ti"};
+    static char const* const bye[] = {"\xc2\xa1hasta luego!", "nos vemos", "cu\xc3\xad" "date"};
+    static char const* const laugh[] = {"jaja", "jajaja, buena esa", "jeje"};
+    static char const* const compliment[] = {"\xc2\xa1gracias!", "muy amable", "gracias, igualmente"};
+    char const* const* pool = intent == "hello"        ? hello
+                              : intent == "howru"      ? howru
+                              : intent == "thanks"     ? thanks
+                              : intent == "bye"        ? bye
+                              : intent == "laugh"      ? laugh
+                              : intent == "compliment" ? compliment
+                                                       : nullptr;
+    return pool ? pool[roll % 3] : "";
+}
+
+// A closing "what's the plan?" the player's line did not ask for (3.4.2-b, the probe of 02/12: "anyone hungry?" got
+// "not bad, i could eat. what's the plan?"): the answer without it, when something is left before it.
+inline std::string DropPlanTail(std::string const& say, std::string const& line)
+{
+    auto lower = [](std::string s) {
+        for (char& c : s)
+            if (c >= 'A' && c <= 'Z')
+                c = char(c - 'A' + 'a');
+        return s;
+    };
+    std::string const l = lower(line);
+    if (l.find("plan") != std::string::npos || l.find("on fait quoi") != std::string::npos)
+        return say;
+    std::string const s = lower(say);
+    size_t const end = s.find_last_not_of(" ");
+    if (end == std::string::npos || s[end] != '?')
+        return say;
+    size_t const cut = s.find_last_of(".!", end);
+    if (cut == std::string::npos)
+        return say;
+    std::string const piece = s.substr(cut + 1, end - cut);
+    static char const* const tails[] = {"what's the plan", "whats the plan", "what is the plan", "so what's the plan",
+                                        "quel est le plan", "c'est quoi le plan", "on fait quoi", "le plan"};
+    for (char const* t : tails)
+        if (piece.find(t) != std::string::npos)
+        {
+            std::string head = say.substr(0, cut + 1);
+            while (!head.empty() && head.back() == ' ')
+                head.pop_back();
+            return head.empty() ? say : head;
+        }
+    return say;
+}
+
+// The question back once in three answers of a bot at most (3.4.2-b, the probe of 02/12: "you?" closing 4 answers
+// of 5): `recent`, the bot's last answers (1 bit each, newest lowest), had one in the last two: this one goes.
+inline bool BackQuestionTooSoon(uint8_t recent) { return (recent & 0x3) != 0; }
 
 // A newer line of the player while the bot's answer was still being typed (CoaLive::DropMindLine dropped it): that
 // answer leaves the talk too, never said (29/11: "fine fine" answered after "what is your class ?").

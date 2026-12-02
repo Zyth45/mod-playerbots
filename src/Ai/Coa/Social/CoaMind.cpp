@@ -166,6 +166,9 @@ std::unordered_map<uint64, Talk> talks;
 // to one of them is refused (CoaMindCrowd::Copy, Near).
 constexpr size_t CHATTER_LINES = 6;
 std::unordered_map<uint32, std::deque<std::string>> chatterLines;
+// Each bot's last answers, 1 bit each (newest lowest): closed by a question back ("you?"), under stateLock
+// (BackQuestionTooSoon, 3.4.2-b).
+std::unordered_map<uint32, uint8> backQuestions;
 
 // The starts of the last 5 spontaneous lines and greetings to the player: not reused (3.4.2, the probe of 02/12:
 // "hey tout le monde," twice in two raid lines; "ça fait plaisir de te croiser encore" from two bots).
@@ -1401,10 +1404,12 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     }
     Sheet sheet = SheetOf(to, from, fr);
     sheet.replyIn = AnswerInLine(lang, LineLanguage(msg));
+    sheet.answerLang = lang;
     if (c.legends)
         sheet.legends = LegendsOf(line);
     // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
     sheet.unknownAsked = sheet.legends.empty() && CoaMindLegends::AsksAboutSomeone(line);
+    sheet.pastAsked = PastAsked(line);
     sheet.crowdEcho = crowdEcho;
     if (ch == CoaLive::MindChannel::Party || ch == CoaLive::MindChannel::Guild)
         sheet.avoidStarts = CoaLive::CrowdStarts(to, from);
@@ -1507,7 +1512,26 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
-        r.say = Untic(Unlaugh(Rarer(r.say, prev), uint32(NowMs() / 5 + r.say.size())), uint32(NowMs() / 7 + r.say.size()));
+        r.say = Tidy(Untic(Unlaugh(Rarer(r.say, prev), uint32(NowMs() / 5 + r.say.size())),
+                           uint32(NowMs() / 7 + r.say.size())));
+        // The question back to the player once in three answers of the bot at most; no "what's the plan?" the
+        // player's line did not ask for (3.4.2-b).
+        if (!r.say.empty())
+        {
+            if (t != talks.end())
+                for (auto it = t->second.history.rbegin(); it != t->second.history.rend(); ++it)
+                    if (it->player)
+                    {
+                        r.say = DropPlanTail(r.say, it->text);
+                        break;
+                    }
+            if (backQuestions.size() > 4096)
+                backQuestions.clear();
+            uint8& recent = backQuestions[uint32(ask.pair >> 32)];
+            if (BackQuestion(r.say) != std::string::npos && BackQuestionTooSoon(recent))
+                r.say = DropBackQuestion(r.say);
+            recent = uint8((recent << 1) | (BackQuestion(r.say) != std::string::npos ? 1 : 0));
+        }
         // An answer surely in another language than the talk's (3.4.2, the probe of 02/12: "yo Sondeur, what's the
         // plan tonite?" to "salut tout le monde", a small model drifting): refused, the bank answers in the right one.
         if (why.empty() && t != talks.end() && t->second.lang >= 0)
@@ -1609,6 +1633,16 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             auto t = talks.find(ask.pair);
             if (t != talks.end())
                 bankLocale = LocaleOfLanguage(t->second.lang);
+        }
+        // A Spanish talk: the bank has no Spanish lines, so a short Spanish line for a hello, a how are you...,
+        // else silence, never an English "yeah?" (3.4.2-b, the Pilote's probe of 02/12).
+        if (bankLocale == LocaleOfLanguage(LANG_ES))
+        {
+            std::string const es = SpanishFallback(ask.intent, uint32(NowMs() / 3));
+            if (es.empty() || !CoaLive::MindSay(bot, player, es, 0, ask.ch))
+                LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no Spanish answer ({} {})", bot->GetName(),
+                         player->GetName(), why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+            return;
         }
         if (!CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch, bankLocale))
             LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no answer, the bank had none either ({} {})", bot->GetName(),

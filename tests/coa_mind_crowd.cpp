@@ -217,6 +217,25 @@ int main()
         assert(!c.Copies(7, 3, "ready when you are", 4000));  // pushed out of the last HEARD_MAX
         assert(!Crowd().Copies(7, 3, "x", 0));  // no burst: never a copy
     }
+    // 3.4.2-b, the Pilote's probe of 02/12: the same start in a burst, a bank line heard, SayBy.
+    {
+        Crowd c;
+        Burst b;
+        b.firstBot = 2;
+        b.followers = {3};
+        c.Start(7, b, 1000);
+        c.Said(7, 2, "Two", "doing alright, just exploring. what about you?", 1500, 0);
+        c.Heard(7, 2, "doing alright, just exploring. what about you?", 1500);
+        assert(c.Due(7, 1500 + FOLLOW_MAX_MS, nullptr) == 3);
+        assert(c.Copies(7, 3, "doing alright, just exploring the valley. it's pretty peaceful.", 9000));
+        assert(!c.Copies(7, 3, "not bad, the valley is quiet today.", 9000));
+        assert(c.SayBy(7, 3) == 1000 + SAY_LAST_MS && c.SayBy(7, 2) == 0 && c.SayBy(8, 3) == 0);
+        c.Heard(7, 5, "salut, quoi de neuf ?", 9500);  // a bank line (CoaLive::BankTalk)
+        std::vector<std::string> const heard = c.HeardTexts(7, 10000);
+        assert(heard.size() == 2 && RepeatsHeard("Salut, quoi de neuf ?", heard) &&
+               RepeatsHeard("salut, quoi de beau ?", heard) && !RepeatsHeard("salut, tu fais quoi ?", heard) && !RepeatsHeard("on continue la qu\xc3\xaate ?", heard));
+        assert(c.HeardTexts(7, 1500 + HEARD_MS).size() == 1);
+    }
     // Near the same in a burst (3.5): 60 % of the words, 3 words or more; a follower's near copy is refused.
     assert(Near("le paysage est beau aujourd'hui", "le paysage est sympa aujourd'hui"));
     assert(!Near("on part quand ?", "moi je suis pret") && !Near("lol oui", "lol oui ok"));

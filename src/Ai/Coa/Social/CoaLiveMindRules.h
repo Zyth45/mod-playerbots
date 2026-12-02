@@ -201,15 +201,28 @@ struct Member
 // A party line that asks who holds a role ("quelqu'un joue tank ?", "one of you is tank?", "qui heal ?", "on a un
 // soigneur ?", "who tanks?"): the user's rule of 29/11, the one with the right spec answers. normalized: the line as
 // CoaLiveRules::NormalizeWhisper makes it. A question or a "who/anyone" form only ("passe en tank stp" asks nobody).
-inline uint8_t AsksRole(std::string const& normalized, bool question)
+// The Spanish opening marks ("¿", "¡") as spaces: NormalizeWhisper keeps them stuck to the next word (3.4.2-b, the
+// Pilote's probe of 02/12: "¿quién cura?" not read as a question about the healer).
+inline std::string NoOpeningMarks(std::string s)
 {
+    for (char const* mark : {"\xc2\xbf", "\xc2\xa1"})
+        for (size_t at = s.find(mark); at != std::string::npos; at = s.find(mark, at))
+            s.replace(at, 2, " ");
+    return s;
+}
+
+inline uint8_t AsksRole(std::string const& normalizedLine, bool question)
+{
+    std::string const normalized = NoOpeningMarks(normalizedLine);
     static char const* const tank[] = {" tank ", " tanks ", " tanker ", " tanking ", " tankeur ", " tankes ",
-                                       " tankez "};
+                                       " tankez ", " tanque ", " tanquea "};
     static char const* const heal[] = {" heal ", " heals ", " healer ", " healers ", " healeur ", " heals ",
-                                       " soigneur ", " soigneurs ", " soigneuse ", " soin ", " soins ", " healing "};
+                                       " soigneur ", " soigneurs ", " soigneuse ", " soin ", " soins ", " healing ",
+                                       " sanador ", " sanadora ", " cura "};
     static char const* const ask[] = {" qui ", " who ", " quelqu un ", " quelqu ", " anyone ", " anybody ",
                                       " someone ", " somebody ", " one of you ", " any of you ", " on a ",
-                                      " y a ", " ya ", " il y a ", " vous avez ", " any ", " is there "};
+                                      " y a ", " ya ", " il y a ", " vous avez ", " any ", " is there ",
+                                      " quien ", " qui\xc3\xa9n ", " alguien ", " hay "};
     bool asks = question;
     for (char const* w : ask)
         asks = asks || normalized.find(w) != std::string::npos;
@@ -224,35 +237,100 @@ inline uint8_t AsksRole(std::string const& normalized, bool question)
     return ROLE_NONE;
 }
 
+// A guild line that asks the player's own rank ("what is my rank here?", "je suis quel rang ici ?", "c'est quoi mon
+// rang", "cual es mi rango"): the code answers (3.4.2-b, the Pilote's probe of 02/12: the guild master was told "just a
+// plain member, like me" twice, the model mixing the bot's rank in). normalized: as for AsksRole.
+inline bool AsksRank(std::string const& normalizedLine, bool question)
+{
+    std::string const normalized = NoOpeningMarks(normalizedLine);
+    static char const* const mine[] = {" my rank ", " my guild rank ", " rank am i ", " mon rang ", " quel rang ",
+                                       " mi rango ", " que rango ", " qu\xc3\xa9 rango ", " what rank "};
+    bool own = false;
+    for (char const* w : mine)
+        own = own || normalized.find(w) != std::string::npos;
+    if (!own)
+        return false;
+    // "quel rang" / "what rank" ask the player's own only with "je", "suis", "i", "am", "me", "moi".
+    if (normalized.find(" my ") == std::string::npos && normalized.find(" mon ") == std::string::npos &&
+        normalized.find(" mi ") == std::string::npos)
+    {
+        static char const* const self[] = {" je ", " suis ", " i ", " am ", " me ", " moi ", " soy ", " tengo "};
+        bool me = false;
+        for (char const* w : self)
+            me = me || normalized.find(w) != std::string::npos;
+        if (!me)
+            return false;
+    }
+    return question || normalized.find(" what ") != std::string::npos || normalized.find(" quel ") != std::string::npos ||
+           normalized.find(" quoi ") != std::string::npos || normalized.find(" cual ") != std::string::npos ||
+           normalized.find(" cu\xc3\xa1l ") != std::string::npos;
+}
+
+// The answer to AsksRank: rank 0 the guild master, 1 an officer, else a member. lang: 0 English, 1 French, 2 Spanish.
+inline std::string RankAnswer(int rank, int lang)
+{
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    if (rank == 0)
+        return fr ? "tu es le chef de la guilde, bien s\xc3\xbbr" : es ? "eres el l\xc3\xad" "der de la hermandad, claro"
+                                                                   : "you're the guild master, of course";
+    if (rank == 1)
+        return fr ? "tu es officier de la guilde" : es ? "eres oficial de la hermandad" : "you're an officer of the guild";
+    return fr ? "tu es membre de la guilde" : es ? "eres miembro de la hermandad" : "you're a member of the guild";
+}
+
 // The answer to AsksRole, by the code (3.4.2, the Pilote's raid of 01/12: "qui tank ?" got "je vois pas ce que tu veux
 // dire" from the bank): the bot that answers says who holds the role in the whole group. self: the bot holds it;
 // others: the other members that hold it (the asker aside, 4 names at most); asker: the asker holds it.
-inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, bool fr)
+// lang: 0 English, 1 French, 2 Spanish (CoaMind's LANG_*). Nobody holding the role: a careful line, never a flat "no
+// tank" (3.4.2-b, the Pilote's probe of 02/12: a "no healer" in a raid of 26 was not believable), "in the raid" in one.
+inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, int lang,
+                              bool raid)
 {
     if (role != ROLE_TANK && role != ROLE_HEAL)
         return "";
     bool const tank = role == ROLE_TANK;
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    char const* const andWord = fr ? " et " : es ? " y " : " and ";
     std::string names;
     size_t const n = std::min<size_t>(others.size(), 4);
     for (size_t i = 0; i < n; ++i)
-        names += (i == 0 ? "" : i + 1 == n && others.size() == n ? (fr ? " et " : " and ") : ", ") + others[i];
+        names += (i == 0 ? "" : i + 1 == n && others.size() == n ? andWord : ", ") + others[i];
     if (others.size() > n)
-        names += fr ? " et d'autres" : " and more";
+        names += fr ? " et d'autres" : es ? " y m\xc3\xa1s" : " and more";
     if (self && names.empty())
-        return tank ? (fr ? "c'est moi qui tank" : "I'm tanking") : (fr ? "c'est moi qui soigne" : "I'm healing");
+        return tank ? (fr ? "c'est moi qui tank" : es ? "yo hago de tanque" : "I'm tanking")
+                    : (fr ? "c'est moi qui soigne" : es ? "yo curo" : "I'm healing");
     if (self)
-        return fr ? "moi, avec " + names : "me, with " + names;
+        return fr ? "moi, avec " + names : es ? "yo, con " + names : "me, with " + names;
     if (!names.empty())
     {
         bool const many = others.size() > 1;
-        return tank ? (fr ? (many ? "les tanks : " : "le tank, c'est ") + names : (many ? "tanks: " : "tank: ") + names)
-                    : (fr ? (many ? "les soigneurs : " : "le soigneur, c'est ") + names
-                          : (many ? "healers: " : "healer: ") + names);
+        if (fr)
+            return tank ? (many ? "les tanks : " : "le tank, c'est ") + names
+                        : (many ? "les soigneurs : " : "le soigneur, c'est ") + names;
+        if (es)
+            return tank ? (many ? "tanques: " : "el tanque es ") + names
+                        : (many ? "sanadores: " : "el sanador es ") + names;
+        return tank ? (many ? "tanks: " : "tank: ") + names : (many ? "healers: " : "healer: ") + names;
     }
     if (asker)
-        return tank ? (fr ? "c'est toi le tank !" : "you're the tank!") : (fr ? "c'est toi qui soignes !" : "you're the healer!");
-    return tank ? (fr ? "pas de tank dans le groupe" : "no tank in the group")
-                : (fr ? "pas de soigneur dans le groupe" : "no healer in the group");
+        return tank ? (fr ? "c'est toi le tank !" : es ? "\xc2\xa1" "el tanque eres t\xc3\xba!" : "you're the tank!")
+                    : (fr ? "c'est toi qui soignes !" : es ? "\xc2\xa1t\xc3\xba eres quien cura!" : "you're the healer!");
+    if (fr)
+        return std::string("personne n'est en ") + (tank ? "tank" : "soin") + (raid ? " dans le raid" : "") +
+               " pour l'instant";
+    if (es)
+        return std::string("nadie va de ") + (tank ? "tanque" : "sanador") + (raid ? " en la banda" : "") +
+               " por ahora";
+    return std::string(raid ? "nobody in the raid is set as " : "nobody's set as ") + (tank ? "tank" : "healer") +
+           " right now";
+}
+
+inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, bool fr)
+{
+    return RoleAnswer(role, self, others, asker, fr ? 1 : 0, false);
 }
 
 // A line to the bots of a role ("les tanks ça va ?", "the healers, all good?", "dps, on me", "hey heals"), the user's

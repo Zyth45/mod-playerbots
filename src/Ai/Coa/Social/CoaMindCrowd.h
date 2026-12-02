@@ -45,7 +45,7 @@ constexpr uint64_t LAST_ASK_MS = 12000;  // no follower asked later than this af
 constexpr uint64_t SAY_LAST_MS = 17000;  // a follower's answer said later than this after the player's line: dropped
                                          // (3.4.2, the probe of 02/12: one came 19.6 s after, behind the queue)
 constexpr size_t ECHO_MAX = 400;       // the answers said, as the followers' context
-constexpr size_t HEARD_MAX = 8;        // the bots' last answers to a player, to refuse a copy (3.4.2)
+constexpr size_t HEARD_MAX = 10;       // the bots' last answers to a player, to refuse a copy (3.4.2; 10: 3.4.2-b)
 constexpr uint64_t HEARD_MS = 120000;
 
 // The chat a player's group line was said in, from its message type (the core's ChatMsg values: RAID 3,
@@ -250,6 +250,17 @@ inline bool Near(std::string const& say, std::string const& before)
     return common * 10 >= all * 6 || (fewer >= 5 && common * 10 >= fewer * 7);
 }
 
+// An answer that repeats one of the bots' recent answers to the player (3.4.2-b, the Pilote's probe of 02/12): a copy,
+// near the same, or the same first two words ("doing alright, just ...", "hey there, ...").
+inline bool RepeatsHeard(std::string const& say, std::vector<std::string> const& heard)
+{
+    std::string const start = StartOf(say);
+    for (std::string const& h : heard)
+        if (Copy(say, h) || Near(say, h) || (!start.empty() && StartOf(h) == start))
+            return true;
+    return false;
+}
+
 // A follower's answer that talks to a bot of the burst ("salut Feri", 3.5, the probe of 01/12) instead of the
 // player: a name that spoke before it (its first word, 3 letters or more) as a word of the answer.
 inline bool TalksToBot(std::string const& say, std::vector<std::string> const& names)
@@ -446,10 +457,33 @@ public:
         auto it = heard_.find(player);
         if (it == heard_.end())
             return false;
+        // Another bot's recent answer, the bank's too (3.4.2-b, the probe of 02/12: "doing alright, just ..." twice in
+        // a burst, "salut, quoi de neuf ?" twice a minute apart): the same words, near the same, or the same start.
+        std::vector<std::string> others;
         for (Heard_ const& h : it->second)
-            if (h.bot != bot && nowMs < h.atMs + HEARD_MS && Copy(say, h.text))
-                return true;
-        return false;
+            if (h.bot != bot && nowMs < h.atMs + HEARD_MS)
+                others.push_back(h.text);
+        return RepeatsHeard(say, others);
+    }
+
+    // The bots' last answers to the player within HEARD_MS, the model's and the bank's (3.4.2-b: a bank line drawn
+    // again when it repeats one of them, RepeatsHeard).
+    std::vector<std::string> HeardTexts(uint64_t player, uint64_t nowMs) const
+    {
+        std::vector<std::string> out;
+        if (auto it = heard_.find(player); it != heard_.end())
+            for (Heard_ const& h : it->second)
+                if (nowMs < h.atMs + HEARD_MS)
+                    out.push_back(h.text);
+        return out;
+    }
+
+    // The latest time a follower of the player's burst may still be heard (its line + SAY_LAST_MS), 0 without one
+    // (3.4.2-b, the probe of 02/12: a third answer typed on until 20 s after the line).
+    uint64_t SayBy(uint64_t player, uint64_t bot) const
+    {
+        auto it = bursts_.find(player);
+        return it != bursts_.end() && IsFollower(player, bot) ? it->second.startMs + SAY_LAST_MS : 0;
     }
 
     // The first two words of the bots' last answers to the player (HEARD_MS), other bots than `bot`, each once: the
