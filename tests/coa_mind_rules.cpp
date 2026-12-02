@@ -780,6 +780,16 @@ int main()
                       !MaySpeak(false, true, 60000, true, 0) && !MaySpeak(false, false, 59999, true, 0) &&
                       !MaySpeak(false, false, 60000, false, 0) && !MaySpeak(false, false, 60000, true, 1),
                   "chatter guards", "");
+            // 3.4.2-e: a refused line tried again twice at most; the reason of a skipped turn, for the log.
+            Check(RetryAfterRefusal(0) && RetryAfterRefusal(1) && !RetryAfterRefusal(2) && RETRIES_MAX == 2,
+                  "chatter refused retry", "");
+            Check(SkipWhy(true, "Alex", 90000, true, 0, RAID_QUIET_MS) == "fight (Alex)" &&
+                      SkipWhy(true, "", 90000, true, 0, RAID_QUIET_MS) == "fight (someone)" &&
+                      SkipWhy(false, "", 1000, true, 0, RAID_QUIET_MS) == "the player talked" &&
+                      SkipWhy(false, "", 90000, false, 0, RAID_QUIET_MS) == "model not ready" &&
+                      SkipWhy(false, "", 90000, true, 2, RAID_QUIET_MS) == "queue busy" &&
+                      SkipWhy(false, "", 90000, true, 0, RAID_QUIET_MS).empty(),
+                  "chatter skip why", SkipWhy(false, "", 1000, true, 0, RAID_QUIET_MS));
             // 3.4.2: a raid only with AltChatterRaid or RaidChatter, never a battleground; its own minutes, 1 to 3 by
             // default (the user of 02/12), and 25 s of quiet after the player's line (a party: a minute).
             Check(GroupAllowed(false, false, false) && !GroupAllowed(true, false, false) && GroupAllowed(true, false, true) &&

@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace CoaMindAltChatter
@@ -50,6 +51,26 @@ inline bool MaySpeak(bool raid, bool combat, uint64_t sincePlayerMs, bool modelR
                      uint64_t quietMs = QUIET_MS)
 {
     return !raid && !combat && sincePlayerMs >= quietMs && modelReady && waiting == 0;
+}
+
+// A line refused by a filter (a copy, the language): tried again RETRY_MS later, twice at most, rather than after a
+// whole new wait (3.4.2-e, the Pilote's probe of 02/12: one line in 6 minutes in a raid).
+constexpr uint32_t RETRIES_MAX = 2;
+inline bool RetryAfterRefusal(uint32_t retries) { return retries < RETRIES_MAX; }
+
+// Why a due turn is skipped, for the log (MaySpeak false): "" when it may speak. `fighter`: a member in a fight.
+inline std::string SkipWhy(bool combat, std::string const& fighter, uint64_t sincePlayerMs, bool modelReady,
+                           uint32_t waiting, uint64_t quietMs)
+{
+    if (combat)
+        return "fight (" + (fighter.empty() ? std::string("someone") : fighter) + ")";
+    if (sincePlayerMs < quietMs)
+        return "the player talked";
+    if (!modelReady)
+        return "model not ready";
+    if (waiting)
+        return "queue busy";
+    return "";
 }
 
 // The groups AltChatter speaks in: a party; a raid only with AiPlayerbot.CoaMind.AltChatterRaid (3.4.2, off by

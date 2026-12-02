@@ -187,6 +187,7 @@ void AvoidChatterStarts(uint32 player, Sheet& sheet)
         if (std::find(sheet.avoidStarts.begin(), sheet.avoidStarts.end(), w) == sheet.avoidStarts.end())
             sheet.avoidStarts.push_back(w);
 }
+std::unordered_set<uint32> chatterRefused;  // bots whose spontaneous line a filter refused, under stateLock (3.4.2-e)
 std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
 std::unordered_map<uint32, uint64> playerLanguageMs;  // when it was heard (RecentHome, 3.4.2-b), under stateLock
 // The languages the players asked for (LanguageOrder, 3.4.2): whispered to a bot, for that bot (by pair); in a group,
@@ -1622,6 +1623,15 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         }
         LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: the bank answers ({} {})", bot->GetName(), player->GetName(),
                   why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
+        // A spontaneous line refused by a filter (a copy, the language): its group tries again soon (AltChatterTick,
+        // 3.4.2-e) rather than after a whole new wait.
+        if (ask.kind == Kind::Chatter && why == "filter")
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (chatterRefused.size() > 1000)
+                chatterRefused.clear();
+            chatterRefused.insert(uint32(ask.pair >> 32));
+        }
         if (ask.kind == Kind::Greet || ask.kind == Kind::Chatter)
             return;  // a greeting (or an alt's own line) that failed: the bot just walks by (the pace is already counted)
         if (!again.empty())
@@ -1959,6 +1969,10 @@ struct ChatterGroup
     uint64 nextMs = 0;
     uint32 lastAlt = 0;
     uint8 lastTopic = 0;  // a raid's last CoaMindRaidChatter::Topic
+    uint32 asked = 0;     // the bot asked last (its line refused: chatterRefused)
+    uint32 retries = 0;   // tries again after a refusal, CoaMindAltChatter::RETRIES_MAX at most (3.4.2-e)
+    bool retry = false;   // the turn due is such a try
+    std::string skipped;  // the reason the due turn was last skipped, logged once (3.4.2-e)
 };
 // A raid's last rare loot (CoaMindRaidChatter's LOOT), by the group's guid counter, under stateLock.
 struct RaidLoot
@@ -2118,12 +2132,15 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
         if (!raid && !alts)
             continue;
         bool combat = player->IsInCombat();
+        std::string fighter = combat ? player->GetName() : std::string();
         std::vector<Player*> speakers;
         for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
         {
             Player* const m = r->GetSource();
             if (!m || m == player || !m->IsInWorld())
                 continue;
+            if (!combat && m->IsInCombat())
+                fighter = m->GetName();
             combat = combat || m->IsInCombat();
             PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
             if (!ai || !m->IsAlive() || m->GetMapId() != player->GetMapId())
@@ -2150,6 +2167,28 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             cg.nextMs = draw();
             continue;
         }
+        // The last line asked was refused by a filter: tried again RETRY_MS on, twice at most (3.4.2-e).
+        if (cg.asked)
+        {
+            bool refused = false;
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                refused = chatterRefused.erase(cg.asked) != 0;
+            }
+            if (refused)
+            {
+                cg.asked = 0;
+                if (CoaMindAltChatter::RetryAfterRefusal(cg.retries))
+                {
+                    ++cg.retries;
+                    cg.retry = true;
+                    cg.nextMs = std::min(cg.nextMs, nowMs + CoaMindAltChatter::RETRY_MS);
+                    LOG_INFO("playerbots.coa", "CoaMind: chatter in {}'s group refused, tried again in {} s ({}/{})",
+                             player->GetName(), CoaMindAltChatter::RETRY_MS / 1000, cg.retries,
+                             CoaMindAltChatter::RETRIES_MAX);
+                }
+            }
+        }
         if (nowMs < cg.nextMs)
             continue;
         uint64 since = ~uint64(0);
@@ -2167,10 +2206,22 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
                 std::lock_guard<std::mutex> guard(stateLock);
                 ++chatterSkipped;
             }
-            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s group (fight, player talking, or model busy)",
-                      player->GetName());
+            // In the log once per reason (3.4.2-e): not again every 30 s while the reason holds.
+            std::string const why = CoaMindAltChatter::SkipWhy(combat, fighter, since, MindReady(),
+                                                               uint32(queue->Waiting()),
+                                                               raid ? CoaMindAltChatter::RAID_QUIET_MS
+                                                                    : CoaMindAltChatter::QUIET_MS);
+            if (why != cg.skipped)
+                LOG_INFO("playerbots.coa", "CoaMind: chatter in {}'s {} skipped: {}", player->GetName(),
+                         raid ? "raid" : "group", why);
+            cg.skipped = why;
             continue;
         }
+        cg.skipped.clear();
+        // A turn drawn in full (not a try after a refusal): the tries count again from 0.
+        if (!cg.retry)
+            cg.retries = 0;
+        cg.retry = false;
         cg.nextMs = draw();
         CoaMindRaidChatter::Facts facts;
         CoaMindRaidChatter::Topic topic = CoaMindRaidChatter::NONE;
@@ -2191,6 +2242,7 @@ void AltChatterTick(Conf const& c, uint64 nowMs)
             if (a->GetGUID().GetCounter() == pick)
             {
                 cg.lastAlt = pick;
+                cg.asked = pick;
                 {
                     std::lock_guard<std::mutex> guard(stateLock);
                     ++chatterAsked;
