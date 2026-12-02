@@ -153,6 +153,19 @@ bool memoryLoaded = false;  // read at the first update with CoaMind on (no tabl
 std::unordered_map<uint64, Memory> memories;
 std::unordered_map<uint64, Talk> talks;
 std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
+// The languages the players asked for (LanguageOrder, 3.4.2): whispered to a bot, for that bot (by pair); in a group,
+// guild or say line, for every bot. They hold until another order, a "forget me" or a restart.
+std::unordered_map<uint64, int> pairOrders;
+std::unordered_map<uint32, int> playerOrders;
+uint32 languageOrders = 0;  // mind.json's "languageOrders"
+
+// The language a player asked of this bot (OrderedLanguage), else -1. Under stateLock.
+int OrderedLocked(uint64 pair, uint32 player)
+{
+    auto p = pairOrders.find(pair);
+    auto a = playerOrders.find(player);
+    return OrderedLanguage(p != pairOrders.end() ? p->second : -1, a != playerOrders.end() ? a->second : -1);
+}
 std::unordered_map<uint64, int64> lastGreet;  // L4: the last known greeting of a pair (GreetPairSeconds)
 std::unordered_map<uint64, Ask> asks;  // by job token
 std::unordered_map<uint64, std::string> lines;  // the player's line of a chat job, for LogConversations
@@ -646,6 +659,13 @@ size_t Forget(uint32 player, uint32 bot)
             uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
             it = p == player && (!bot || b == bot) ? talks.erase(it) : std::next(it);
         }
+        for (auto it = pairOrders.begin(); it != pairOrders.end();)
+        {
+            uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
+            it = p == player && (!bot || b == bot) ? pairOrders.erase(it) : std::next(it);
+        }
+        if (!bot)
+            playerOrders.erase(player);
         ++stats.forgets;
     }
     if (ready && bot)
@@ -903,6 +923,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
     Conf c;
     Memory mem;
     bool model = false, warm = false, load = false;
+    int ordered = -1;
     {
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
@@ -917,6 +938,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
             return CoaLive::MindGreet::None;
         last = now;
         mem = it->second;
+        ordered = OrderedLocked(pair, player->GetGUID().GetCounter());
         model = !c.model.empty() && reachable && queue;
         if (model)
             warm = WarmOrLoad(c, load);
@@ -925,7 +947,7 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
         SendLoad(c);
     if (!model || !warm)
         return CoaLive::MindGreet::Bank;  // no Ollama, or the model is loading: the bank's greet_known
-    bool const fr = French(player);
+    bool const fr = ordered >= 0 ? ordered == LANG_FR : French(player);
     Sheet const sheet = SheetOf(bot, player, fr);
     std::string body = GreetBody(c.model, sheet, mem, fr, now, c.opts);
     return Push(Kind::Greet, pair, bot, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Say)
@@ -972,6 +994,22 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     }
     if (!c.enable)
         return false;
+    // "speak english": stored before any other check (a line the bank answers, or heard by the group, still orders).
+    int const order = intent == "forget" ? -1 : LanguageOrder(Lowered(msg));
+    if (order >= 0)
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        uint32 const playerKey = from->GetGUID().GetCounter();
+        if (ch == CoaLive::MindChannel::Whisper)
+            pairOrders[PairOf(to->GetGUID().GetCounter(), playerKey)] = order;
+        else
+        {
+            playerOrders[playerKey] = order;
+            for (auto it = pairOrders.begin(); it != pairOrders.end();)  // the newer order for all bots wins
+                it = uint32(it->first & 0xFFFFFFFF) == playerKey ? pairOrders.erase(it) : std::next(it);
+        }
+        ++languageOrders;
+    }
     // A public channel's line (AiPlayerbot.CoaMind.Channels): whispers and party lines first, the bank answers it
     // when jobs already wait.
     if (ch == CoaLive::MindChannel::Channel && !CoaMindChannel::QueueHasRoom(queue->Waiting()))
@@ -995,7 +1033,9 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         if (said >= 0)
             playerLanguage[playerKey] = said;
         auto p = playerLanguage.find(playerKey);
-        fr = AnswerFrench(said, talkFr, p != playerLanguage.end() ? p->second : -1, French(from));
+        // An order ("parle anglais") comes first, even before the line's own language (OrderedLanguage).
+        int const ordered = OrderedLocked(pair, playerKey);
+        fr = AnswerFrench(ordered >= 0 ? ordered : said, talkFr, p != playerLanguage.end() ? p->second : -1, French(from));
     }
 
     // "forget me": the code decides, never the model, and it works with no model set.
@@ -1004,6 +1044,16 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
         CoaLive::MindSay(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
+        return true;
+    }
+    // The order's answer, by the code and in the language asked; a line only heard (intent "note") answers nothing.
+    if (order >= 0)
+    {
+        if (intent == "note")
+            return false;
+        CoaLive::MindSay(to, from, LanguageOrderAck(order), TEXT_EMOTE_NOD, ch);
+        LOG_INFO("playerbots.coa", "CoaMind: {} speaks {} to {} from now on", to->GetName(),
+                 order == LANG_FR ? "French" : "English", from->GetName());
         return true;
     }
     std::string const line = Head(msg, 255);
@@ -1518,7 +1568,7 @@ std::string StatusJson()
                     ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
                     ",\"memories\":" + std::to_string(memories.size()) + ",\"altRp\":{\"rows\":" + std::to_string(altRps.size()) +
-                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"altChatter\":{\"asked\":" +
+                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"languageOrders\":" + std::to_string(languageOrders) + ",\"altChatter\":{\"asked\":" +
                     std::to_string(chatterAsked) + ",\"skipped\":" + std::to_string(chatterSkipped) + "}" + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";
     if (conf.logConversations)
@@ -1593,7 +1643,8 @@ void AltChatterSay(Conf const& c, Player* alt, Player* player)
         auto t = talks.find(pairKey);
         int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
         auto p = playerLanguage.find(player->GetGUID().GetCounter());
-        fr = AnswerFrench(-1, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
+        int const ordered = OrderedLocked(pairKey, player->GetGUID().GetCounter());
+        fr = AnswerFrench(ordered, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
     }
     Sheet sheet = SheetOf(alt, player, fr);
     AltRpFor(alt, sheet);

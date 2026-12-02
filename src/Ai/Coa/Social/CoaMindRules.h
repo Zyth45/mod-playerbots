@@ -1461,6 +1461,112 @@ inline bool ForgetAsked(std::string const& lowered)
            t.find(" oublie moi ") != std::string::npos || t.find(" oubliez moi ") != std::string::npos;
 }
 
+// The languages IA MIND+ speaks, by code (the int of LineLanguage and AnswerFrench: 0 English, 1 French). A third one
+// takes the next code, a row in OrderLanguages and its own texts (CoaMindTexts, the asks); the column `lang` of the
+// alt profiles (3.5) keeps the code's name ("en", "fr").
+constexpr int LANG_EN = 0, LANG_FR = 1;
+
+struct OrderLanguage
+{
+    int code;
+    char const* const* words;  // the language's names, lowered, in any language ("english", "anglais")
+    size_t count;
+};
+inline constexpr char const* OrderWordsEn[] = {"english", "anglais", "anglai", "englais"};
+inline constexpr char const* OrderWordsFr[] = {"french", "francais", "fran\xc3\xa7" "ais", "fr", "francai"};
+inline constexpr OrderLanguage OrderLanguages[] = {{LANG_EN, OrderWordsEn, 4}, {LANG_FR, OrderWordsFr, 5}};
+
+// "parle anglais", "speak english", "en français stp", "can you talk in french ?": the language the player asks the
+// bot to speak from now on, until another order (the user, 01/12: "si je parle francais les alts savent qu'ils
+// doivent parler francais sauf contre ordre"). -1: no order. Decided by the code, never by the model. Not an order: a
+// clause of 8 words and more, a negation ("je parle pas anglais", "i don't speak french"), the player about
+// themselves ("je parle anglais avec mon frère"), a question about the bot ("tu parles anglais ?"), two languages.
+// Each clause (",", ".", "!", "?", ";") is read alone: "parle français, je comprends rien" is an order.
+inline int LanguageOrderClause(std::vector<std::string> const& words);
+inline int LanguageOrder(std::string const& lowered)
+{
+    std::vector<std::string> words;
+    std::string w;
+    int found = -1, total = 0;
+    for (char ch : lowered + ".")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || c >= 0x80)
+            w += ch;
+        else if (c == '\'' && !w.empty())
+            w.clear();  // "don't", "t'as": the part before the apostrophe goes ("t" then says the negation)
+        else
+        {
+            if (!w.empty())
+                words.push_back(w), w.clear(), ++total;
+            if (c == ',' || c == '.' || c == '!' || c == '?' || c == ';')
+            {
+                int const l = words.empty() ? -1 : LanguageOrderClause(words);
+                if (l >= 0 && found >= 0 && l != found)
+                    return -1;
+                if (l >= 0)
+                    found = l;
+                words.clear();
+            }
+        }
+    }
+    return total > 12 ? -1 : found;
+}
+
+inline int LanguageOrderClause(std::vector<std::string> const& words)
+{
+    if (words.size() > 7)
+        return -1;
+    static char const* const verbs[] = {"speak", "talk", "answer", "write", "reply", "parle", "parlez", "parler",
+                                        "reponds", "r\xc3\xa9ponds", "repond", "ecris", "\xc3\xa9" "cris", "causes",
+                                        "cause"};
+    static char const* const soft[] = {"in", "en", "please", "pls", "plz", "stp", "svp", "now", "maintenant", "ok",
+                                       "moi", "me", "to", "with", "avec", "only", "seulement", "from", "on", "desormais",
+                                       "d\xc3\xa9sormais", "can", "you", "u", "tu", "peux", "pourrais", "could", "bot",
+                                       "dorenavant", "plutot", "plut\xc3\xb4t", "instead"};
+    static char const* const no[] = {"pas", "not", "dont", "don", "t", "cant", "can't", "ne", "n", "never", "jamais",
+                                     "je", "j", "i", "im", "parles", "speaks", "do", "does", "comprends", "understand"};
+    int lang = -1;
+    bool verb = false, other = false;
+    for (std::string const& x : words)
+    {
+        bool known = false;
+        for (OrderLanguage const& l : OrderLanguages)
+            for (size_t i = 0; i < l.count; ++i)
+                if (x == l.words[i])
+                {
+                    if (lang >= 0 && lang != l.code)
+                        return -1;
+                    lang = l.code, known = true;
+                }
+        for (char const* k : no)
+            if (x == k)
+                return -1;
+        for (char const* k : verbs)
+            if (x == k)
+                verb = known = true;
+        for (char const* k : soft)
+            if (x == k)
+                known = true;
+        other |= !known;
+    }
+    // "speak english, i'm lost here": a verb with a language. Without a verb ("english please", "en français stp"):
+    // nothing but the language and soft words.
+    if (lang < 0 || (!verb && other))
+        return -1;
+    return lang;
+}
+
+// The bot's answer to a LanguageOrder: said at once, in the language asked, no model.
+inline char const* LanguageOrderAck(int lang)
+{
+    return lang == LANG_FR ? "d'accord, je te parle en fran\xc3\xa7" "ais maintenant" : "ok, English from now on";
+}
+
+// The language asked by the player (LanguageOrder) for this bot, else for all bots, else -1. It comes before even the
+// line's own language: an English order holds when the player goes back to French.
+inline int OrderedLanguage(int pairOrder, int playerOrder) { return pairOrder >= 0 ? pairOrder : playerOrder; }
+
 // squidbot/watch.json: {"at": 1762600000, "topics": ["mind"]}. True when `topic` is asked and the request is less
 // than 90 s old (its own "at", else the file's date): the same reading as CoaWorldFile's.
 inline bool Watched(std::string const& text, char const* topic, int64_t fileTime, int64_t now)

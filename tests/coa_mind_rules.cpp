@@ -448,6 +448,24 @@ int main()
     Check(MindIntent("howru") && MindIntent("fallback") && !MindIntent("group") && !MindIntent("craft"), "intents", "");
     Check(ForgetAsked("pls forget me") && ForgetAsked("oublie-moi stp") && ForgetAsked("oublie moi!") &&
               !ForgetAsked("dont forget meat") && !ForgetAsked("i forget"), "forget", "");
+    // 3.4.2: a language order holds until another one.
+    Check(LanguageOrder("parle anglais") == LANG_EN && LanguageOrder("speak english") == LANG_EN &&
+              LanguageOrder("parle-moi en anglais stp") == LANG_EN && LanguageOrder("english please") == LANG_EN &&
+              LanguageOrder("can you speak english?") == LANG_EN && LanguageOrder("parle fran\xc3\xa7" "ais") == LANG_FR &&
+              LanguageOrder("parlez en francais svp") == LANG_FR && LanguageOrder("speak french") == LANG_FR &&
+              LanguageOrder("en fran\xc3\xa7" "ais stp") == LANG_FR &&
+              LanguageOrder("parle fran\xc3\xa7" "ais, je comprends rien") == LANG_FR,
+          "language order", "");
+    Check(LanguageOrder("je parle pas anglais") < 0 && LanguageOrder("i don't speak french") < 0 &&
+              LanguageOrder("tu parles anglais ?") < 0 && LanguageOrder("je parle anglais avec mon fr\xc3\xa8re") < 0 &&
+              LanguageOrder("the english are coming") < 0 && LanguageOrder("speak english or french") < 0 &&
+              LanguageOrder("salut \xc3\xa7" "a va ?") < 0 && LanguageOrder("parle anglais. speak french") < 0 &&
+              LanguageOrder("on va faire la quete des anglais dans la vallee avec le groupe ce soir") < 0,
+          "language order, not one", "");
+    Check(OrderedLanguage(LANG_EN, LANG_FR) == LANG_EN && OrderedLanguage(-1, LANG_FR) == LANG_FR &&
+              OrderedLanguage(-1, -1) == -1 && !AnswerFrench(OrderedLanguage(-1, LANG_EN), 1, 1, true) &&
+              std::string(LanguageOrderAck(LANG_EN)).find("English") != std::string::npos,
+          "language order holds", "");
     Check(Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1050) &&
               !Watched("{\"at\": 1000, \"topics\": [\"mind\"]}", "mind", 0, 1200) &&
               !Watched("{\"at\": 1000, \"topics\": [\"world\"]}", "mind", 0, 1000) &&
