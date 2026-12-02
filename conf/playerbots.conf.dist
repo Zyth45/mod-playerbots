@@ -3441,7 +3441,8 @@ AiPlayerbot.CoaWorld.BotOnlyBgPace.IntervalMs = 500
 #    AiPlayerbot.CoaWorld.BgSim.Announce           - a word when they go (1)
 #    AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes   - also spend the honor of real battlegrounds: a round of purchases
 #                                                    every N minutes, even with BgSim off, self-found realms included
-#                                                    (20; 0 = after BgSim only). Needs Shop = 1. Random bots only.
+#                                                    (20; 0 = no rounds: still after BgSim and after real battlegrounds).
+#                                                    Needs Shop = 1. Random bots only, alone or in a group of bots.
 #    AiPlayerbot.CoaWorld.BgSim.ShopPieces         - pieces a bot may buy per visit, best upgrade first, worn at once (3)
 #    AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick    - bots that shop per check of 30 s, the round spread over time (4)
 
