@@ -571,7 +571,7 @@ namespace
             if (!run.rolled && RollNow(uint32(back.size()), uint32(run.members.size()), int64(now),
                                        int64(run.until) - int64(RETURN_WAIT_SECONDS)))
             {
-                Roll(run, back.front());
+                Roll(run, back);
                 Record(run, now);
             }
 
@@ -592,14 +592,21 @@ namespace
             if (everyone || now >= run.until)
             {
                 for (ObjectGuid const& guid : run.members)
+                {
                     _cooldown[guid.GetCounter()] = now + settings.botCooldownMinutes * MINUTE;
+                    auto itr = run.rewards.find(guid);
+                    if (sPlayerbotAIConfig.coaSelfFoundRollLog && (itr == run.rewards.end() || !itr->second.given))
+                        LOG_INFO("playerbots.loot", "dungeon sim: not given to {} ({}): not back before the end of the return",
+                                 guid.GetCounter(), run.dungeon->name);
+                }
                 return false;
             }
             return true;
         }
 
-        void Roll(Run& run, Player* holder)
+        void Roll(Run& run, std::vector<Player*> const& back)
         {
+            Player* holder = back.front();
             run.rolled = true;
             ContentLevels content = GetContentLevelsForMapAndZone(run.dungeon->mapId, 0);
             uint32 money = 0;
@@ -653,8 +660,9 @@ namespace
                 uint32 wanting = 0;
                 for (ObjectGuid const& guid : run.members)
                 {
-                    LootCandidate c{ false, false, uint32(run.rewards[guid].items.size()) };
-                    if (Player* member = ObjectAccessor::FindPlayer(guid))
+                    LootCandidate c{ false, false, uint32(run.rewards[guid].items.size()), false };
+                    c.back = std::any_of(back.begin(), back.end(), [&guid](Player* b) { return b->GetGUID() == guid; });
+                    if (Player* member = c.back ? ObjectAccessor::FindPlayer(guid) : nullptr)
                     {
                         if (PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member))
                         {
@@ -671,6 +679,8 @@ namespace
                     candidates.push_back(c);
                 }
                 std::vector<size_t> const winners = LootWinners(candidates);
+                if (winners.empty())
+                    continue;  // nobody back: never, the roll waits for one (RollNow)
                 size_t const pick = winners[urand(0, winners.size() - 1)];
                 ObjectGuid const winner = run.members[pick];
                 run.rewards[winner].items.push_back(item);
@@ -768,22 +778,35 @@ namespace
                 bot->GiveXP(reward.xp, nullptr);
             if (reward.money)
                 bot->ModifyMoney(int32(reward.money));
+            uint32 stored = 0;
             for (auto const& [itemId, count] : reward.items)
             {
                 ItemPosCountVec dest;
                 if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) == EQUIP_ERR_OK)
+                {
                     CoaWorld::NoteItemOrigin(bot->StoreNewItem(dest, itemId, true), "dungeonsim", run.dungeon->mapId);
+                    ++stored;
+                }
             }
+            std::string reputation;
             if (settings.reputation)
-                GiveReputation(run, bot);
+                reputation = GiveReputation(run, bot);
+            // What each member got, as it got it (gear60 bench G6: the reputation of a heroic run seen on one member
+            // of five, the others' pieces not in their bags; this line tells a lost reward from a member not back).
+            if (sPlayerbotAIConfig.coaSelfFoundRollLog)
+                LOG_INFO("playerbots.loot", "dungeon sim: given to {} ({} {}): {} of {} piece(s) stored, reputation{}",
+                         bot->GetName(), run.dungeon->name, SIM_TIER_NAMES[run.tier], stored, reward.items.size(),
+                         reputation.empty() ? std::string(" none") : reputation);
         }
 
         // The reputation the bosses killed give on kill (creature_onkill_reputation of the normal boss), as
         // Player::RewardReputation gives it: the core's gain for the boss's level, up to the row's cap. The Argent
         // Dawn of Stratholme and Scholomance, the factions of the raids later: the way to the reputation vendors'
         // epics. Bosses only: the trash of a real run gives more.
-        void GiveReputation(Run const& run, Player* bot)
+        // Returns what it gave, " faction +gain (before->after)" for each part, for the log.
+        std::string GiveReputation(Run const& run, Player* bot)
         {
+            std::string given;
             bool const alliance = bot->GetTeamId(true) == TEAM_ALLIANCE;
             for (uint32 entry : run.killed)
             {
@@ -808,9 +831,13 @@ namespace
                         continue;
                     float const gain = bot->CalculateReputationGain(REPUTATION_SOURCE_KILL, cInfo->maxlevel, part.value,
                                                                     int32(part.faction));
+                    int32 const before = bot->GetReputationMgr().GetReputation(faction);
                     bot->GetReputationMgr().ModifyReputation(faction, gain, false, static_cast<ReputationRank>(part.cap));
+                    given += Acore::StringFormat(" {} {:+.0f} ({}->{})", part.faction, gain, before,
+                                                 bot->GetReputationMgr().GetReputation(faction));
                 }
             }
+            return given;
         }
 
         // One word on the way out: pleased with a good drop, tired otherwise. To guild chat when the
