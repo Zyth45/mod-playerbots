@@ -568,7 +568,8 @@ namespace
                     if (bot->IsInWorld() && !bot->IsBeingTeleported())
                         back.push_back(bot);
 
-            if (!run.rolled && !back.empty())
+            if (!run.rolled && RollNow(uint32(back.size()), uint32(run.members.size()), int64(now),
+                                       int64(run.until) - int64(RETURN_WAIT_SECONDS)))
             {
                 Roll(run, back.front());
                 Record(run, now);
@@ -642,30 +643,44 @@ namespace
                 reward.xp = perKill * kills * 5 / share * settings.xpPct / 100;
             }
 
-            // Each piece to one member, as the rolls would have done: a member it is an upgrade for when there is one
-            // (3.1.8: it was always a member at random), else any member.
+            // Each piece to one member, as the rolls would have done (LootWinners): a member it is an upgrade for, else
+            // one who can wear it, else any; the fewest pieces of this run first (3.1.8: it was always a member at
+            // random; G3 of 3 December: three heroic epics to the same bot).
             for (auto const& item : items)
             {
-                std::vector<ObjectGuid> wanting;
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.first);
+                std::vector<LootCandidate> candidates;
+                uint32 wanting = 0;
                 for (ObjectGuid const& guid : run.members)
+                {
+                    LootCandidate c{ false, false, uint32(run.rewards[guid].items.size()) };
                     if (Player* member = ObjectAccessor::FindPlayer(guid))
+                    {
                         if (PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member))
                         {
                             ItemUsage const usage = memberAI->GetAiObjectContext()
                                                         ->GetValue<ItemUsage>("item usage", std::to_string(item.first))
                                                         ->Get();
-                            if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
-                                wanting.push_back(guid);
+                            c.wants = usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE;
                         }
-                ObjectGuid const winner = !wanting.empty() ? wanting[urand(0, wanting.size() - 1)]
-                                                           : run.members[urand(0, run.members.size() - 1)];
+                        c.canWear = proto && proto->InventoryType != INVTYPE_NON_EQUIP &&
+                                    (!proto->GetSkill() || member->GetSkillValue(proto->GetSkill())) &&
+                                    member->BotCanUseItem(proto) == EQUIP_ERR_OK;
+                    }
+                    wanting += c.wants ? 1 : 0;
+                    candidates.push_back(c);
+                }
+                std::vector<size_t> const winners = LootWinners(candidates);
+                size_t const pick = winners[urand(0, winners.size() - 1)];
+                ObjectGuid const winner = run.members[pick];
                 run.rewards[winner].items.push_back(item);
                 if (sPlayerbotAIConfig.coaSelfFoundRollLog)
                 {
                     Player* member = ObjectAccessor::FindPlayer(winner);
                     LOG_INFO("playerbots.loot", "dungeon sim: item {} to {} ({}, {} member(s) wanted it)", item.first,
                              member ? member->GetName() : std::to_string(winner.GetCounter()),
-                             wanting.empty() ? "at random" : "an upgrade", wanting.size());
+                             wanting ? "an upgrade" : candidates[pick].canWear ? "at random, can wear it" : "at random",
+                             wanting);
                 }
             }
         }
