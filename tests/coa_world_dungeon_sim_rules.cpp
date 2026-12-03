@@ -49,15 +49,34 @@ int main()
     std::vector<uint32_t> dungeonMax = { 25, 60, 59, 47, 60, 41 };  // shuffled: Deadmines, Strat, BRD, Uldaman, Scholo, RFD
     TierFirst(dungeonMax, [](uint32_t l) { return l; });
     assert((dungeonMax == std::vector<uint32_t>{ 60, 60, 25, 59, 47, 41 }));
-    std::vector<TierMember> byDistance = { { 56, 1 }, { 60, 2 }, { 58, 3 }, { 60, 4 }, { 60, 5 }, { 54, 6 }, { 60, 7 }, { 60, 8 } };
-    TierFirst(byDistance, [](TierMember const& m) { return m.level; });
-    std::vector<uint32_t> order;
-    for (TierMember const& m : byDistance)
-        order.push_back(m.wornItemLevel);
-    assert((order == std::vector<uint32_t>{ 2, 4, 5, 7, 8, 1, 3, 6 }));  // the five 60 first, nearest first
     std::vector<uint32_t> none = { 25, 41 };
     TierFirst(none, [](uint32_t l) { return l; });
     assert((none == std::vector<uint32_t>{ 25, 41 }));
+
+    // The group: level 60 only when they fill it with a tank and a healer, else the usual nearest-first pick.
+    struct B { uint32_t id; uint32_t level; char role; };  // role: 't' tank, 'h' healer, 'd' other
+    auto level = [](B const& b) { return b.level; };
+    auto tank = [](B const& b) { return b.role == 't'; };
+    auto heal = [](B const& b) { return b.role == 'h'; };
+    auto ids = [](std::vector<B> const& g) { std::vector<uint32_t> v; for (B const& b : g) v.push_back(b.id); return v; };
+    // Nearest first: a 56 tank, a 58 healer, then six 60 with their own tank and healer.
+    std::vector<B> const mixed = { { 1, 56, 't' }, { 2, 58, 'h' }, { 3, 60, 'd' }, { 4, 60, 't' }, { 5, 60, 'd' },
+                                   { 6, 60, 'h' }, { 7, 60, 'd' }, { 8, 54, 'd' } };
+    assert((ids(PickTierGroup(mixed, level, tank, heal)) == std::vector<uint32_t>{ 4, 6, 3, 5, 7 }));  // all 60
+    // The 60 have no healer: the usual pick, nearest first, the 60 not moved ahead.
+    std::vector<B> noHealer60 = mixed;
+    noHealer60[5].role = 'd';
+    assert((ids(PickTierGroup(noHealer60, level, tank, heal)) == std::vector<uint32_t>{ 1, 2, 3, 5, 6 }));
+    // Only four 60: the usual pick.
+    std::vector<B> const four60 = { { 1, 55, 'd' }, { 2, 60, 't' }, { 3, 60, 'h' }, { 4, 57, 'd' }, { 5, 60, 'd' },
+                                    { 6, 60, 'd' }, { 7, 59, 'd' } };
+    assert((ids(PickTierGroup(four60, level, tank, heal)) == std::vector<uint32_t>{ 2, 3, 1, 4, 5 }));
+    // Not enough for a group: empty.
+    assert(PickTierGroup(std::vector<B>{ { 1, 60, 't' }, { 2, 60, 'd' }, { 3, 60, 'd' }, { 4, 60, 'd' } }, level, tank, heal).empty());
+    assert(PickRoles(std::vector<B>{ { 1, 60, 't' }, { 2, 60, 'd' }, { 3, 60, 'd' }, { 4, 60, 'd' }, { 5, 60, 'd' } }, tank, heal).empty());
+    // A second tank is never taken as one of the three others.
+    std::vector<B> const twoTanks = { { 1, 60, 't' }, { 2, 60, 't' }, { 3, 60, 'h' }, { 4, 60, 'd' }, { 5, 60, 'd' }, { 6, 60, 'd' } };
+    assert((ids(PickRoles(twoTanks, tank, heal)) == std::vector<uint32_t>{ 1, 3, 4, 5, 6 }));
 
     // Reputation on kill: both factions to everyone, or the first to the Alliance and the second to the Horde.
     assert(OnKillFactionFor(false, false, true) && OnKillFactionFor(false, true, true));

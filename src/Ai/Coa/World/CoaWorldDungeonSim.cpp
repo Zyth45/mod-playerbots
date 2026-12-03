@@ -341,11 +341,11 @@ namespace
                 if (!only || &d == only)
                     order.push_back(&d);
             std::shuffle(order.begin(), order.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
-            uint32 freeAtTier = 0;
+            std::vector<Player*> freeAtTier;
             for (Player* bot : free)
                 if (bot->GetLevel() >= SIM_TIER_LEVEL)
-                    ++freeAtTier;
-            if (TierFirstWanted(freeAtTier))
+                    freeAtTier.push_back(bot);
+            if (TierFirstWanted(uint32(freeAtTier.size())) && !PickRoles(freeAtTier, IsTankBot, IsHealBot).empty())
                 TierFirst(order, [](DungeonDef const* d) { return uint32(d->maxLevel); });
 
             for (DungeonDef const* dungeon : order)
@@ -417,29 +417,11 @@ namespace
                 float db = b->GetMapId() == entrance.GetMapId() ? b->GetExactDist(&entrance) : 1e9f;
                 return da < db;
             });
-            TierFirst(fit, [](Player* bot) { return uint32(bot->GetLevel()); });
-
-            Player* tank = nullptr;
-            Player* healer = nullptr;
-            std::vector<Player*> others;
-            for (Player* bot : fit)
-            {
-                bool isTank = PlayerbotAI::IsTank(bot, true);
-                bool isHeal = PlayerbotAI::IsHeal(bot, true);
-                if (!tank && isTank)
-                    tank = bot;
-                else if (!healer && isHeal)
-                    healer = bot;
-                else if (!isTank && !isHeal && others.size() < 3)
-                    others.push_back(bot);
-            }
-            if (!tank || !healer || others.size() < 3)
-                return {};
-
-            std::vector<Player*> out = { tank, healer };
-            out.insert(out.end(), others.begin(), others.end());
-            return out;
+            return PickTierGroup(fit, [](Player* bot) { return uint32(bot->GetLevel()); }, IsTankBot, IsHealBot);
         }
+
+        static bool IsTankBot(Player* bot) { return PlayerbotAI::IsTank(bot, true); }
+        static bool IsHealBot(Player* bot) { return PlayerbotAI::IsHeal(bot, true); }
 
         // (Lines to move to IA MIND's phrase bank.)
         void Announce(Run const& run, Player* leader)
