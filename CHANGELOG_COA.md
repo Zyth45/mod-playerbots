@@ -1,5 +1,89 @@
 # CoA Bots — changelog
 
+## v3.4.2 (3 December 2026)
+
+- **A world server crash is fixed**: a banned character, or one that failed to load from the database, crashed the
+  world server when it was freed.
+- **Latest CoA core**: 47 merged pull requests of the public CoA core since 3.4.1, up to 2 December (Heroic and Mythic
+  dungeon difficulty settings with boss and per-dungeon values, Mythic+ coin and cache caps that add up week by week,
+  spell output of players lifted in battlegrounds, class passes for the Venomancer, Starcaller and Reaper, dungeon and
+  world boss fixes); 242 SQL files of the core, 26 new core settings, all at their default, no default changes. The
+  dungeon trash spell caps keep their values (`CoA.DungeonDifficulty.Heroic.TrashSpellCap = 460`,
+  `CoA.DungeonDifficulty.Mythic.TrashSpellCap = 600`) and the new battleground output settings start off. An existing
+  server keeps its content stage (`ReleaseStage`).
+- **Level 60 bots spend their honor**: the honor bots earn in real battlegrounds is now spent too, not only after a
+  simulated battleground. Every 20 minutes a round of purchases starts, simulated battlegrounds on or off: the bots
+  with enough honor for the cheapest piece queue up, the highest level first, and four of them shop every 30 seconds,
+  so a round never weighs on the server. A bot back from a real battleground shops within 10 minutes. Each visit buys
+  up to three PvP pieces from a vendor in the world, only upgrades, best first, worn at once
+  (`AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes = 20`, 0: no rounds; `AiPlayerbot.CoaWorld.BgSim.ShopPieces = 3`;
+  `AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4`). Random bots only, alone or in a group of bots: the honor of your
+  characters and alts, or of a bot grouped with you, is never spent.
+- **Reputation vendors' epics**: on the same visits, bots buy the blues and epics the factions' quartermasters sell for
+  gold, from honored, at the vendor's price for their reputation and only when the piece is an upgrade they can wear,
+  paid once worn. A bot keeps at least 100 gold, spends at most half its gold on one piece, buys one such piece a week,
+  and all bots together buy at most 20 a day (`AiPlayerbot.CoaWorld.BgSim.RepShop = 1`,
+  `AiPlayerbot.CoaWorld.BgSim.RepShopGoldFloor = 100`, `AiPlayerbot.CoaWorld.BgSim.RepShopMaxPercent = 50`,
+  `AiPlayerbot.CoaWorld.BgSim.RepShopBotDays = 7`, `AiPlayerbot.CoaWorld.BgSim.RepShopPerDay = 20`). Random bots only:
+  your characters and alts never buy anything.
+- **Heroic and mythic simulated dungeons**: the free level 60 bots go to their own dungeons first, in a group of five
+  level 60 with a tank and a healer. When the least geared of the five wears a mean item level of 52 (15 pieces, an
+  empty slot counts 0), the run goes heroic, and from 61 mythic, with the bosses' heroic or mythic loot (epics of item
+  level 61 and 64) and a run 25 % or 50 % longer. Heroic and mythic only once the realm's release stage has opened
+  them to the players; until then the group runs the highest open difficulty
+  (`AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 52`, `AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 61`,
+  0: never).
+- **Simulated dungeon loot shared out**: the loot is rolled when the five are back from the portal, or five minutes
+  into their return. A piece goes to a member it is an upgrade for, else to one who can wear it, else to anyone; among
+  them, the member with the fewest pieces of the run first, so three epics no longer go to the same bot. A member who
+  has not come back never wins a piece.
+- **Reputation from simulated dungeons**: the bots of a simulated run get the reputation its bosses give on kill, with
+  the game's own gain and cap, each as it comes back: the Argent Dawn of Stratholme and Scholomance, on the way to the
+  reputation vendors' epics. Bosses only (`AiPlayerbot.CoaWorld.DungeonSim.Reputation = 1`).
+
+None of this touches the players' characters: simulated runs and both shops only ever take random bots.
+
+- **IA MIND+ speaks Spanish**: English, French and now Spanish (the first language added through the new language
+  table). A Spanish line gets a Spanish answer; when the model fails, a short Spanish line answers a hello, a "how are
+  you" or a thanks, never an English one.
+- **Language orders that hold** (IA MIND+ on): "speak english", "parle français", "hablad español" in a whisper, /p,
+  /raid, /g or /say is acknowledged at once by a bot in the language asked, in the same chat, and holds for that bot
+  (whisper) or for all your bots (group lines) until another order, across restarts and through a fight. "Answer in
+  my language" lifts it: the bots follow each line's language again. The orders are kept in a new table
+  (`zz_coa_mind_3_4_2_lang.sql`); the dashboard can set an alt's own language.
+- **Which language a bot uses**: an order first, then the language of your line, then the server's bot language
+  (`AiPlayerbot.BotTextLocale`), then your client's.
+- **The raid's little lines** (IA MIND+ on): now and then one bot of your raid says a short line in /raid about a true
+  fact the game reads just before (a member with no weapon, a healer low on mana, a member with no buff from anyone,
+  the next boss in sight, a rare item looted), else a question about raid preparation (potions and flasks, food,
+  repairs, reagents, bandages) or a free line. One bot at a time, never the same bot or the same fact twice in a row,
+  never a line close to a recent one, never in a battleground or an arena (`AiPlayerbot.CoaMind.RaidChatter = 1`,
+  `AiPlayerbot.CoaMind.AltChatterRaid = 1`, `RaidChatterMinMinutes = 1`, `RaidChatterMaxMinutes = 3`).
+- **Alts speak up more often**: in a party, one of your alts now says a line of its own every 2 to 4 minutes (was 5
+  to 10) (`AiPlayerbot.CoaMind.AltChatterMinMinutes = 2`, `AltChatterMaxMinutes = 4`).
+- **Spontaneous lines and your language**: an alt's line or a raid line is in the language you ordered, else the last
+  clear language you wrote in this group, else the server's bot language. Leaving the group forgets it.
+- **Silence in a fight**: no spontaneous line while you fight or are attacked, even if you do not hit back, nor while
+  a third of the group fights; a line the model brings back after a fight started is dropped. A line refused by a
+  filter is tried again 30 seconds later, twice at most, instead of waiting for the next turn. One bot fighting far
+  away no longer silences the whole raid.
+- **"Who tanks?"**: asked in a group or a raid ("who tanks?", "qui heal ?", "¿quién cura?"), the bots with that role
+  answer; your own alts no longer whisper you a reply to such a line.
+- **Guild answers from the roster**: "who is the guild master?" gets the real guild master and rank; a guild member
+  who is offline, named by first name even on realms where the bots carry the family name "Bot" ("Rowan, how are
+  you?"), gets "Rowan's not online right now" instead of a made-up answer.
+- **Group answers fixed**: a bot named in a group or raid line no longer stays silent when the game kept two views of
+  its group; in a raid, a /p answer is said only to your own subgroup, the one that sees your line.
+- **Fewer tics and repeats**: "brb" is no longer a fallback answer (`zz_coa_mind_3_4_2_brb.sql`); a bot that stops on
+  the model's choice no longer also whispers "Staying"; fewer "lol"/"mdr" and "tranquille", with the comma between
+  two sentences kept; two bots no longer open with the same words, a greeting aside; a burst answer that comes later
+  than 12 seconds is not said.
+- **Truer answers**: a bot no longer puts words in the mouth of someone it names (the guild master, the group
+  leader), no longer makes up a shared memory, and a broken line from the model is replaced by a bank line.
+- **4 new bot settings, 2 new defaults**: `AiPlayerbot.CoaMind.AltChatterRaid`, `.RaidChatter`,
+  `.RaidChatterMinMinutes`, `.RaidChatterMaxMinutes`; `AltChatterMinMinutes` 5 → 2 and `AltChatterMaxMinutes` 10 → 4.
+  Two new SQL files: `zz_coa_mind_3_4_2_lang.sql` (a new table) and `zz_coa_mind_3_4_2_brb.sql`.
+
 ## v3.4.1 (1 December 2026)
 
 - **A world server crash is fixed**: a bot conversation in a chat channel with a single speaker read past its list of
