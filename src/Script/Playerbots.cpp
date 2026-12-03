@@ -538,6 +538,14 @@ public:
 
     void OnDestructPlayer(Player* player) override
     {
+        // A Player whose load from the database failed (a banned character, or one of another account:
+        // Player::LoadFromDB returns before Object::_Create) is deleted with no update fields, so GetGUID would read a
+        // null pointer. It never got a botAI nor a PlayerbotMgr either: nothing to free. Its name is still empty:
+        // LoadFromDB sets it right after Object::_Create, and every created Player has one. (Not its packed GUID:
+        // Object's constructor already packs a non-empty value into it.)
+        if (!player || player->GetName().empty())
+            return;
+
         PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
 
         if (botAI != nullptr)
