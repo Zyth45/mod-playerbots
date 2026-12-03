@@ -43,22 +43,24 @@
 
 None of this touches the players' characters: simulated runs and both shops only ever take random bots.
 
-- **IA MIND+ speaks Spanish**: English, French and now Spanish (the first language added through the new language
-  table). A Spanish line gets a Spanish answer; when the model fails, a short Spanish line answers a hello, a "how are
-  you" or a thanks, never an English one.
+- **IA MIND+ speaks Spanish**: English, French and now Spanish. A Spanish line gets a Spanish answer; when the model
+  fails, a short Spanish line answers instead (a hello, a "how are you", a thanks, a goodbye, a laugh, a compliment,
+  else a neutral line), never an English one.
 - **Language orders that hold** (IA MIND+ on): "speak english", "parle français", "hablad español" in a whisper, /p,
   /raid, /g or /say is acknowledged at once by a bot in the language asked, in the same chat, and holds for that bot
-  (whisper) or for all your bots (group lines) until another order, across restarts and through a fight. "Answer in
-  my language" lifts it: the bots follow each line's language again. The orders are kept in a new table
-  (`zz_coa_mind_3_4_2_lang.sql`); the dashboard can set an alt's own language.
-- **Which language a bot uses**: an order first, then the language of your line, then the server's bot language
-  (`AiPlayerbot.BotTextLocale`), then your client's.
+  (whisper) or for all your bots (group lines) until another order, across restarts. "Speak any language", "parle
+  comme tu veux", "habla como quieras" (or "forget me") lifts it: the bots follow the language you write in again.
+  The orders are kept in a new table (`zz_coa_mind_3_4_2_lang.sql`); the dashboard can set an alt's own language.
+- **Which language a bot uses**: an order first (a line clearly in a third language is answered in that language),
+  then the language you write in (the line's, the conversation's, your last clear line's), then the server's bot
+  language (`AiPlayerbot.BotTextLocale`), else English; your client's language no longer counts.
 - **The raid's little lines** (IA MIND+ on): now and then one bot of your raid says a short line in /raid about a true
   fact the game reads just before (a member with no weapon, a healer low on mana, a member with no buff from anyone,
-  the next boss in sight, a rare item looted), else a question about raid preparation (potions and flasks, food,
-  repairs, reagents, bandages) or a free line. One bot at a time, never the same bot or the same fact twice in a row,
-  never a line close to a recent one, never in a battleground or an arena (`AiPlayerbot.CoaMind.RaidChatter = 1`,
-  `AiPlayerbot.CoaMind.AltChatterRaid = 1`, `RaidChatterMinMinutes = 1`, `RaidChatterMaxMinutes = 3`).
+  the next boss in sight, a rare item looted), else a word on the raid's preparation (one subject of five: potions and
+  flasks, food, repairs, reagents, bandages) or a free line. One bot at a time, never the same bot nor the same
+  subject twice in a row (a free line aside), never a line close to a recent one, never in a battleground or an arena
+  (`AiPlayerbot.CoaMind.RaidChatter = 1`, `AiPlayerbot.CoaMind.AltChatterRaid = 1`, `RaidChatterMinMinutes = 1`,
+  `RaidChatterMaxMinutes = 3`).
 - **Alts speak up more often**: in a party, one of your alts now says a line of its own every 2 to 4 minutes (was 5
   to 10) (`AiPlayerbot.CoaMind.AltChatterMinMinutes = 2`, `AltChatterMaxMinutes = 4`).
 - **Spontaneous lines and your language**: an alt's line or a raid line is in the language you ordered, else the last
@@ -67,17 +69,19 @@ None of this touches the players' characters: simulated runs and both shops only
   a third of the group fights; a line the model brings back after a fight started is dropped. A line refused by a
   filter is tried again 30 seconds later, twice at most, instead of waiting for the next turn. One bot fighting far
   away no longer silences the whole raid.
-- **"Who tanks?"**: asked in a group or a raid ("who tanks?", "qui heal ?", "¿quién cura?"), the bots with that role
-  answer; your own alts no longer whisper you a reply to such a line.
-- **Guild answers from the roster**: "who is the guild master?" gets the real guild master and rank; a guild member
-  who is offline, named by first name even on realms where the bots carry the family name "Bot" ("Rowan, how are
-  you?"), gets "Rowan's not online right now" instead of a made-up answer.
+- **"Who tanks?"**: asked in a group, a raid or a battleground ("who tanks?", "qui heal ?", "¿quién cura?"), a bot
+  answers from the game: itself, the other members with that role (up to four names), you, or nobody. Your own alts
+  no longer whisper you a reply to such a line.
+- **Guild answers from the roster**: "who is the guild master?" gets the guild master's name, "what's my rank?" your
+  real rank; a guild member who is offline, named by first name even on realms where the bots carry the family name
+  "Bot" ("Rowan, how are you?"), gets "Rowan's not online right now" instead of a made-up answer.
 - **Group answers fixed**: a bot named in a group or raid line no longer stays silent when the game kept two views of
-  its group; in a raid, a /p answer is said only to your own subgroup, the one that sees your line.
-- **Fewer tics and repeats**: "brb" is no longer a fallback answer (`zz_coa_mind_3_4_2_brb.sql`); a bot that stops on
-  the model's choice no longer also whispers "Staying"; fewer "lol"/"mdr" and "tranquille", with the comma between
-  two sentences kept; two bots no longer open with the same words, a greeting aside; a burst answer that comes later
-  than 12 seconds is not said.
+  its group; in a raid, a /p answer comes only from a bot of your own subgroup, the one that sees your line.
+- **Fewer tics and repeats**: "brb" is no longer a fallback answer to a whisper (`zz_coa_mind_3_4_2_brb.sql`); a bot
+  that stops on the model's choice no longer also whispers "Staying"; fewer "lol"/"mdr" and "tranquille", with the
+  comma between two sentences kept; a bot avoids opening with the same words as the recent answers, a greeting
+  aside; in a burst, no further bot is asked more than 12 seconds after your line, and an answer that would come more
+  than 17 seconds after it is dropped.
 - **Truer answers**: a bot no longer puts words in the mouth of someone it names (the guild master, the group
   leader), no longer makes up a shared memory, and a broken line from the model is replaced by a bank line.
 - **4 new bot settings, 2 new defaults**: `AiPlayerbot.CoaMind.AltChatterRaid`, `.RaidChatter`,
