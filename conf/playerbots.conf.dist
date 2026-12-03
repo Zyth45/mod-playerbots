@@ -4671,8 +4671,10 @@ AiPlayerbot.CoaMind.AltChatterMaxMinutes = 4
 #        Description: The raid's little lines, in /raid, every RaidChatterMin to MaxMinutes: ONE bot of your raid
 #                     (AltChatterRaid: one of your alts; RaidChatter: one of the raid's random bots) speaks of a TRUE
 #                     fact the game reads just before: a member with no weapon, a healer low on mana, a member with
-#                     no buff from anyone, the next boss in sight, a rare item looted; else a question about potions
-#                     and flasks, or a free line. Never in a fight, never within 25 seconds of your own line, one bot
+#                     no buff from anyone, the next boss in sight, a rare item looted; else a word on the raid's
+#                     preparation (one subject drawn of five: potions and flasks, food, repairs, reagents, bandages),
+#                     or a free line. Never in a fight, nor while you are attacked (even if you do not hit back),
+#                     never within 25 seconds of your own line, one bot
 #                     at a time, never the same bot nor the same fact twice in a row, never a line close to one of the
 #                     last ones, never in a battleground or an arena.
 #        Default:     1 and 1 (0: no such lines in a raid)
