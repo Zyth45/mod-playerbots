@@ -134,6 +134,45 @@ std::vector<T> PickTierGroup(std::vector<T> const& byDistance, LevelOf levelOf, 
     return PickRoles(byDistance, isTank, isHeal);
 }
 
+// The loot of a run is rolled once the members are back from the portal (gear60 bench G3 of 3 December: rolled when the
+// first came back, the others still logged out, so a heroic Dire Maul's four epics went "at random, 0 member(s) wanted
+// it", three to the same bot). Rolled when all are back, or ROLL_WAIT_SECONDS after the return began with those back.
+constexpr uint32_t ROLL_WAIT_SECONDS = 5 * 60;
+inline bool RollNow(uint32_t back, uint32_t members, int64_t now, int64_t returnSince)
+{
+    return back > 0 && (back >= members || now >= returnSince + int64_t(ROLL_WAIT_SECONDS));
+}
+
+// Who a piece goes to: a member it is an upgrade for, else a member who can wear it, else any member; among them the
+// one with the fewest pieces of this run so far (ties: the caller draws one). Returns their indexes.
+struct LootCandidate
+{
+    bool wants;
+    bool canWear;
+    uint32_t received;
+};
+inline std::vector<size_t> LootWinners(std::vector<LootCandidate> const& members)
+{
+    auto best = [&members](auto pick)
+    {
+        std::vector<size_t> out;
+        uint32_t fewest = UINT32_MAX;
+        for (size_t i = 0; i < members.size(); ++i)
+            if (pick(members[i]))
+                fewest = std::min(fewest, members[i].received);
+        for (size_t i = 0; i < members.size(); ++i)
+            if (pick(members[i]) && members[i].received == fewest)
+                out.push_back(i);
+        return out;
+    };
+    std::vector<size_t> out = best([](LootCandidate const& m) { return m.wants; });
+    if (out.empty())
+        out = best([](LootCandidate const& m) { return m.canWear; });
+    if (out.empty())
+        out = best([](LootCandidate const&) { return true; });
+    return out;
+}
+
 // Heroic and mythic take longer than the normal clear the median was measured on: 125 % and 150 %.
 inline uint32_t TierDurationPct(SimTier tier) { return tier == SIM_MYTHIC ? 150 : tier == SIM_HEROIC ? 125 : 100; }
 

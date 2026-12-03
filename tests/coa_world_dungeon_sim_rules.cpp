@@ -78,6 +78,31 @@ int main()
     std::vector<B> const twoTanks = { { 1, 60, 't' }, { 2, 60, 't' }, { 3, 60, 'h' }, { 4, 60, 'd' }, { 5, 60, 'd' }, { 6, 60, 'd' } };
     assert((ids(PickRoles(twoTanks, tank, heal)) == std::vector<uint32_t>{ 1, 3, 4, 5, 6 }));
 
+    // The roll waits for the members back from the portal: all of them, or five minutes into the return.
+    assert(!RollNow(0, 5, 1000, 0));                     // nobody back yet
+    assert(!RollNow(1, 5, 100, 0) && !RollNow(4, 5, 299, 0));
+    assert(RollNow(5, 5, 1, 0));                         // all back
+    assert(RollNow(1, 5, 300, 0) && RollNow(3, 5, 1300, 1000));  // late: those back
+
+    // Who gets a piece: an upgrade first, then who can wear it, then anyone; the fewest pieces of the run first.
+    using C = LootCandidate;
+    assert((LootWinners({ { false, true, 0 }, { true, true, 2 }, { false, false, 0 } }) == std::vector<size_t>{ 1 }));
+    assert((LootWinners({ { true, true, 1 }, { true, true, 0 }, { true, true, 0 } }) == std::vector<size_t>{ 1, 2 }));
+    // Nobody wants it: who can wear it, fewest first; three epics no longer go to the same bot.
+    std::vector<C> nobody = { { false, true, 0 }, { false, false, 0 }, { false, true, 0 }, { false, true, 0 } };
+    std::vector<uint32_t> got(nobody.size(), 0);
+    for (int piece = 0; piece < 3; ++piece)
+    {
+        size_t const w = LootWinners(nobody).front();
+        assert(nobody[w].canWear);
+        ++nobody[w].received;
+        ++got[w];
+    }
+    assert((got == std::vector<uint32_t>{ 1, 0, 1, 1 }));
+    // Nobody can wear it (a quest item): anyone, fewest first.
+    assert((LootWinners({ { false, false, 1 }, { false, false, 0 } }) == std::vector<size_t>{ 1 }));
+    assert(LootWinners({}).empty());
+
     // Reputation on kill: both factions to everyone, or the first to the Alliance and the second to the Horde.
     assert(OnKillFactionFor(false, false, true) && OnKillFactionFor(false, true, true));
     assert(OnKillFactionFor(false, false, false) && OnKillFactionFor(false, true, false));
