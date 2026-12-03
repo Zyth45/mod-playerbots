@@ -571,7 +571,7 @@ namespace
             if (!run.rolled && RollNow(uint32(back.size()), uint32(run.members.size()), int64(now),
                                        int64(run.until) - int64(RETURN_WAIT_SECONDS)))
             {
-                Roll(run, back.front());
+                Roll(run, back);
                 Record(run, now);
             }
 
@@ -598,8 +598,9 @@ namespace
             return true;
         }
 
-        void Roll(Run& run, Player* holder)
+        void Roll(Run& run, std::vector<Player*> const& back)
         {
+            Player* holder = back.front();
             run.rolled = true;
             ContentLevels content = GetContentLevelsForMapAndZone(run.dungeon->mapId, 0);
             uint32 money = 0;
@@ -653,8 +654,9 @@ namespace
                 uint32 wanting = 0;
                 for (ObjectGuid const& guid : run.members)
                 {
-                    LootCandidate c{ false, false, uint32(run.rewards[guid].items.size()) };
-                    if (Player* member = ObjectAccessor::FindPlayer(guid))
+                    LootCandidate c{ false, false, uint32(run.rewards[guid].items.size()), false };
+                    c.back = std::any_of(back.begin(), back.end(), [&guid](Player* b) { return b->GetGUID() == guid; });
+                    if (Player* member = c.back ? ObjectAccessor::FindPlayer(guid) : nullptr)
                     {
                         if (PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member))
                         {
@@ -671,6 +673,8 @@ namespace
                     candidates.push_back(c);
                 }
                 std::vector<size_t> const winners = LootWinners(candidates);
+                if (winners.empty())
+                    continue;  // nobody back: never, the roll waits for one (RollNow)
                 size_t const pick = winners[urand(0, winners.size() - 1)];
                 ObjectGuid const winner = run.members[pick];
                 run.rewards[winner].items.push_back(item);

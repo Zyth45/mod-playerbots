@@ -145,11 +145,14 @@ inline bool RollNow(uint32_t back, uint32_t members, int64_t now, int64_t return
 
 // Who a piece goes to: a member it is an upgrade for, else a member who can wear it, else any member; among them the
 // one with the fewest pieces of this run so far (ties: the caller draws one). Returns their indexes.
+// Only the members back from the portal (gear60 bench G6 of 3 December: rolled five minutes into the return without a
+// member who never came back, and five pieces nobody wanted went to him, lost): an absent member never wins.
 struct LootCandidate
 {
     bool wants;
     bool canWear;
     uint32_t received;
+    bool back = true;
 };
 inline std::vector<size_t> LootWinners(std::vector<LootCandidate> const& members)
 {
@@ -158,10 +161,10 @@ inline std::vector<size_t> LootWinners(std::vector<LootCandidate> const& members
         std::vector<size_t> out;
         uint32_t fewest = UINT32_MAX;
         for (size_t i = 0; i < members.size(); ++i)
-            if (pick(members[i]))
+            if (members[i].back && pick(members[i]))
                 fewest = std::min(fewest, members[i].received);
         for (size_t i = 0; i < members.size(); ++i)
-            if (pick(members[i]) && members[i].received == fewest)
+            if (members[i].back && pick(members[i]) && members[i].received == fewest)
                 out.push_back(i);
         return out;
     };

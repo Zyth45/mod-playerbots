@@ -102,6 +102,22 @@ int main()
     // Nobody can wear it (a quest item): anyone, fewest first.
     assert((LootWinners({ { false, false, 1 }, { false, false, 0 } }) == std::vector<size_t>{ 1 }));
     assert(LootWinners({}).empty());
+    // A member who never came back (banned, G6): never a winner, at any rank, even with the fewest pieces.
+    std::vector<C> absent = { { false, false, 0, false }, { false, false, 3, true }, { false, false, 2, true } };
+    assert((LootWinners(absent) == std::vector<size_t>{ 2 }));
+    absent[0].wants = absent[0].canWear = true;  // what the roll could not know about him
+    assert((LootWinners(absent) == std::vector<size_t>{ 2 }));
+    absent[1].canWear = true;
+    assert((LootWinners(absent) == std::vector<size_t>{ 1 }));
+    std::vector<uint32_t> gotBack(absent.size(), 0);
+    for (int piece = 0; piece < 6; ++piece)
+    {
+        size_t const w = LootWinners(absent).front();
+        ++absent[w].received;
+        ++gotBack[w];
+    }
+    assert(gotBack[0] == 0);
+    assert(LootWinners({ { true, true, 0, false } }).empty());  // nobody back: nobody (the roll waits for one)
 
     // Reputation on kill: both factions to everyone, or the first to the Alliance and the second to the Horde.
     assert(OnKillFactionFor(false, false, true) && OnKillFactionFor(false, true, true));
