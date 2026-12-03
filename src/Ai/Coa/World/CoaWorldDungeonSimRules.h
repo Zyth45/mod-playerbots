@@ -79,14 +79,59 @@ inline SimTier ReleasedTier(SimTier tier, bool heroicReleased, bool mythicReleas
 // The level 60 bots first (3.4.2, gear60 bench of 2 December: 14 runs in 70 minutes, none at level 60). A side starts
 // one run at a time, at the first dungeon of a shuffled list that fills a group, so the lower dungeons took the turns;
 // and the level 60 dungeons also take the 54 to 59, nearest first, so a group of five 60 (the heroic's condition)
-// hardly ever formed. Used twice: the dungeons a level 60 can go to before the others when at least five level 60
-// bots are free (levelOf: the dungeon's highest level), then the level 60 bots before the others in the group
-// (levelOf: the bot's level). Stable: the shuffle and the distance order stay within each part.
+// hardly ever formed. The dungeons a level 60 can go to before the others when the free level 60 alone fill a group
+// with a tank and a healer (levelOf: the dungeon's highest level; the group itself: PickTierGroup). Stable: the
+// shuffle stays within each part.
 inline bool TierFirstWanted(uint32_t freeAtTierLevel) { return freeAtTierLevel >= 5; }
 template <class T, class LevelOf>
 void TierFirst(std::vector<T>& list, LevelOf levelOf)
 {
     std::stable_partition(list.begin(), list.end(), [&levelOf](T const& x) { return levelOf(x) >= SIM_TIER_LEVEL; });
+}
+
+// One tank, one healer and three others, taken in the list's order (the nearest to the door first); empty when the
+// list cannot fill the five.
+template <class T, class IsTank, class IsHeal>
+std::vector<T> PickRoles(std::vector<T> const& list, IsTank isTank, IsHeal isHeal)
+{
+    T const* tank = nullptr;
+    T const* healer = nullptr;
+    std::vector<T> others;
+    for (T const& x : list)
+    {
+        bool const t = isTank(x);
+        bool const h = isHeal(x);
+        if (!tank && t)
+            tank = &x;
+        else if (!healer && h)
+            healer = &x;
+        else if (!t && !h && others.size() < 3)
+            others.push_back(x);
+    }
+    if (!tank || !healer || others.size() < 3)
+        return {};
+    std::vector<T> out = { *tank, *healer };
+    out.insert(out.end(), others.begin(), others.end());
+    return out;
+}
+
+// The group of a run (gear60 bench g' of 3 December: the level 60 first, but the tank or the healer taken from the 54
+// to 59, so every forced Dire Maul went normal and only spent the 60's cooldown). When the level 60 alone fill a group
+// with a tank and a healer, a group of level 60 only; otherwise the usual nearest-first pick, the 60 not moved ahead.
+template <class T, class LevelOf, class IsTank, class IsHeal>
+std::vector<T> PickTierGroup(std::vector<T> const& byDistance, LevelOf levelOf, IsTank isTank, IsHeal isHeal)
+{
+    std::vector<T> tier;
+    for (T const& x : byDistance)
+        if (levelOf(x) >= SIM_TIER_LEVEL)
+            tier.push_back(x);
+    if (TierFirstWanted(uint32_t(tier.size())))
+    {
+        std::vector<T> group = PickRoles(tier, isTank, isHeal);
+        if (!group.empty())
+            return group;
+    }
+    return PickRoles(byDistance, isTank, isHeal);
 }
 
 // Heroic and mythic take longer than the normal clear the median was measured on: 125 % and 150 %.
