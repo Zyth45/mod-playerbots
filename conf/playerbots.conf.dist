@@ -991,7 +991,7 @@ AiPlayerbot.EndFishingWithMaster = 30.0
 #
 
 # Enable/Disable randomly generated password for randombot accounts
-AiPlayerbot.RandomBotRandomPassword = 0
+AiPlayerbot.RandomBotRandomPassword = 1
 
 # Minimum and maximum levels for randombots
 AiPlayerbot.RandomBotMinLevel = 1
