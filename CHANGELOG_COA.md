@@ -1,5 +1,17 @@
 # CoA Bots — changelog
 
+## v3.4.3 (5 December 2026)
+
+- **Random bots finish the quests whose objective is reaching a place**: an exploration objective, or a credit for
+  walking into an area (such as "The Carrion Road" or "A Promising Path"). They used to stay stuck on them forever.
+  A random bot that walks into the area of a quest it has gets the credit, as a player does: once per place while the
+  quest is open, the server checks the distance again, never a teleporter, never a bot that follows a real player (it
+  already gets its master's credits) (`AiPlayerbot.CoaLive.QuestAreaTriggers = 1`).
+- **Bots walk to the exact spot of those objectives** instead of dropping the quests: the travel of the bots now leads
+  them into the area (`AiPlayerbot.CoaWorld.QuestTriggers.Enable = 1`, needs the setting above).
+- **New bot accounts get a random password** (`AiPlayerbot.RandomBotRandomPassword = 1`, was 0): their password was
+  their own name. The bots do not log in with a password and are not affected.
+
 ## v3.4.2 (3 December 2026)
 
 - **A world server crash is fixed**: a banned character, or one that failed to load from the database, crashed the
