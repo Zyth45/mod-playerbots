@@ -1,5 +1,11 @@
 # CoA Bots — changelog
 
+## v3.4.4 (in progress)
+
+- **Houndmaster bots get their hound back**: a bot whose pet is dead raises it again (after login, after the pet dies, after
+  the bot is resurrected), at most 3 tries per 10 minutes. A bot without a pet leaves at the first test and pays nothing
+  (`AiPlayerbot.CoaLive.PetRevive = 1`).
+
 ## v3.4.3 (5 December 2026)
 
 - **Random bots finish the quests whose objective is reaching a place**: an exploration objective, or a credit for
