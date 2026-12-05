@@ -30,6 +30,18 @@ int main()
     t.Tried(21000);
     assert(t.Count() == 0 && !t.May(21000 + RETRY_MS) && !t.May(21000 + GIVE_UP_MS - 1) && t.May(21000 + GIVE_UP_MS));
 
+    // No spell to raise the pet: the long pause at once.
+    Tries p;
+    p.Pause(5000);
+    assert(!p.May(5000 + RETRY_MS) && p.May(5000 + GIVE_UP_MS) && p.Count() == 0);
+    // Tries long past no longer count: a pet that died again later gets its three tries.
+    Tries o;
+    o.Tried(0);
+    o.Tried(RETRY_MS);
+    assert(o.Count() == 2);
+    o.Tried(RETRY_MS + RETRY_MS + GIVE_UP_MS + 1);
+    assert(o.Count() == 1);
+
     // Due: every bot once per period, spread by guid.
     for (uint32_t guid : {1u, 7u, 4242u})
     {

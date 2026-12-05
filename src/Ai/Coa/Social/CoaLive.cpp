@@ -2768,6 +2768,7 @@ public:
             std::lock_guard<std::mutex> guard(liveLock);
             fishingUntil.erase(player->GetGUID().GetRawValue());  // a bot gone is no longer at the water
         }
+        CoaPetRevive::Forget(player->GetGUID().GetCounter());  // its pet tries (PetRevive)
         {
             std::lock_guard<std::mutex> guard(joinedLock);  // a bot's logout runs on its map thread
             tradeJoined.erase(player->GetGUID().GetRawValue());

@@ -43,7 +43,7 @@ inline bool Wants(bool petDead, bool knowsRevive, bool alive, bool mounted, bool
 }
 
 // The tries of one bot: never twice within RETRY_MS, and after GIVE_UP_TRIES with the pet still dead, a pause of
-// GIVE_UP_MS (a pet the spell cannot reach, kept out of the current slot). A living pet clears it all.
+// GIVE_UP_MS (a pet the spell cannot reach). Tries older than GIVE_UP_MS no longer count.
 class Tries
 {
 public:
@@ -51,10 +51,21 @@ public:
 
     void Tried(uint64_t nowMs)
     {
+        // An old entry (a pet dead long ago, raised since): its tries no longer count.
+        if (nextMs_ && nowMs > nextMs_ + GIVE_UP_MS)
+            count_ = 0;
         ++count_;
         nextMs_ = nowMs + (count_ >= GIVE_UP_TRIES ? GIVE_UP_MS : RETRY_MS);
         if (count_ >= GIVE_UP_TRIES)
             count_ = 0;
+    }
+
+    // A dead pet and no spell to raise it (a warlock's demon, a tamed pet of a class without one): the long pause at
+    // once, so that the bot's spells are not read again every 2 s.
+    void Pause(uint64_t nowMs)
+    {
+        count_ = 0;
+        nextMs_ = nowMs + GIVE_UP_MS;
     }
 
     uint32_t Count() const { return count_; }

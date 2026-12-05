@@ -17,6 +17,7 @@ class PlayerbotAI;
 namespace CoaPetRevive
 {
 void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff);
+void Forget(uint32_t guidLow);  // the bot logs out: its tries go
 }
 
 #endif

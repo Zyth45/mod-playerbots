@@ -23,7 +23,8 @@ namespace CoaPetRevive
 namespace
 {
 std::mutex triesLock;
-std::unordered_map<uint32, Tries> tries;  // by bot guid (low), only bots that had a dead pet, under triesLock
+std::unordered_map<uint32, Tries> tries;  // by bot guid (low), only bots that had a dead pet, under triesLock;
+                                          // dropped at the bot's logout (Forget)
 
 // The pet is dead: out and dead, or kept at 0 health. With no pet out, the spell loads the current pet, else the
 // first one out of the slots (Spell::EffectResurrectPet, Player::SummonPet, Pet::GetLoadPetInfo): a dead Shadow
@@ -69,13 +70,9 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
     if (!Due(nowMs, guid, diff))
         return;
 
+    // The common case, no dead pet (most bots have no pet at all): no lock, nothing kept. An entry is only made
+    // for a bot with a dead pet, and dropped at its logout (Forget).
     bool const dead = PetDead(bot);
-    if (!dead)
-    {
-        std::lock_guard<std::mutex> guard(triesLock);
-        tries.erase(guid);
-        return;
-    }
     if (!Wants(dead, true, bot->IsAlive(), bot->IsMounted(), bot->IsInFlight(), bot->IsNonMeleeSpellCast(false),
                bot->IsInCombat(), !bot->getAttackers().empty()))
         return;
@@ -94,12 +91,21 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
         bot->learnSpell(CALL_FROM_THE_SHADOWS, true);
         spellId = ReviveSpell(bot);
     }
-    if (!spellId)
-        return;
     {
         std::lock_guard<std::mutex> guard(triesLock);
+        if (!spellId)
+        {
+            tries[guid].Pause(nowMs);
+            return;
+        }
         tries[guid].Tried(nowMs);
     }
     botAI->CastSpell(spellId, bot);
+}
+
+void Forget(uint32_t guidLow)
+{
+    std::lock_guard<std::mutex> guard(triesLock);
+    tries.erase(guidLow);
 }
 }  // namespace CoaPetRevive
