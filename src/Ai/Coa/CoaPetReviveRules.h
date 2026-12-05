@@ -32,6 +32,13 @@ inline bool Due(uint64_t nowMs, uint32_t guidLow, uint32_t diff, uint32_t period
     return shifted % period < std::min<uint64_t>(diff, period);
 }
 
+// A bot with no pet at all (none out, none kept in its stable): the very first test, then nothing (user, 05/12:
+// a class without a pet must not feel the fix).
+inline bool HasAnyPet(bool petOut, bool petKept)
+{
+    return petOut || petKept;
+}
+
 // When the cast fits: alive, on foot, not already casting; in a fight only while nothing hits the bot (a 2 s
 // cast that movement breaks). Never without a dead pet or a spell to raise it.
 inline bool Wants(bool petDead, bool knowsRevive, bool alive, bool mounted, bool inFlight, bool casting,

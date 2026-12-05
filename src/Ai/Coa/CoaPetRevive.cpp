@@ -60,7 +60,14 @@ uint32 ReviveSpell(Player* bot)
 
 void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
 {
-    if (!sPlayerbotAIConfig.coaLivePetRevive || !bot || !botAI || !bot->IsInWorld())
+    if (!sPlayerbotAIConfig.coaLivePetRevive || !bot)
+        return;
+    // A bot without any pet (most classes): out here, before anything else; no lock, no table, no spell read.
+    PetStable const* stable = bot->GetPetStable();
+    if (!HasAnyPet(bot->GetPet() != nullptr,
+                   stable && (stable->CurrentPet || !stable->UnslottedPets.empty())))
+        return;
+    if (!botAI || !bot->IsInWorld())
         return;
     // A hunter has its own Revive Pet in its non-combat strategy, as before.
     if (bot->getClass() == CLASS_HUNTER)

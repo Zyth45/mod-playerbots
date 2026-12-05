@@ -7,6 +7,11 @@ using namespace CoaPetRevive;
 
 int main()
 {
+    // A class without a pet: nothing is done, first test (user, 05/12).
+    assert(!HasAnyPet(false, false));
+    assert(HasAnyPet(true, false) && HasAnyPet(false, true));
+    assert(!Wants(false, false, true, false, false, false, false, false));
+
     // Out of a fight: the dead pet is raised; nothing without a dead pet or a spell for it.
     assert(Wants(true, true, true, false, false, false, false, false));
     assert(!Wants(false, true, true, false, false, false, false, false));
