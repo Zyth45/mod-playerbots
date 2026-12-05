@@ -4614,6 +4614,14 @@ AiPlayerbot.CoaLive.LootNeedRecipe = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.QuestFollowNotice = 1
 
+#    AiPlayerbot.CoaLive.QuestAreaTriggers
+#        Description: A random bot that walks into the area trigger of a quest it has fires it, as a player's client
+#                     does: an exploration objective, or a SmartAI credit ("The Carrion Road", "A Promising Path").
+#                     Once per trigger while the quest is open; the server checks the distance again. Never a
+#                     teleporter, never a bot whose master is a real player (it gets its master's triggers already).
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.QuestAreaTriggers = 1
+
 #    AiPlayerbot.CoaLive.InviteFinderLevel
 #        Description: A random bot you invite by hand that would keep your group out of the Dungeon Finder (under
 #                     level 15 when you are 15 or more, or below your level at the level cap) is brought to your level

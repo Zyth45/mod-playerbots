@@ -8,6 +8,7 @@
 #include "CoaBotMute.h"
 #include "CoaFishingGear.h"
 #include "CoaQuickAsk.h"
+#include "CoaQuestTriggers.h"
 
 #include "CoaSafeMove.h"
 #include "AuctionHouseMgr.h"
@@ -3297,6 +3298,7 @@ void OnBotUpdate(Player* bot, PlayerbotAI* botAI, uint32 diff)
             bot->SetSheath(SheathState(wanted));
     }
     CoaQuickAsk::Tick(bot, botAI);  // "heal please", "cc please", "taunt please" of its group
+    CoaQuestTriggers::Tick(bot, botAI, diff);  // the area trigger of a quest it walks into (QuestAreaTriggers)
     if (!Enabled() && !ImmersionEnabled() && !sPlayerbotAIConfig.coaLiveCleanWorldEnable)
         return;
     // About every SCAN_MS per bot, spread over the bots, with no state: the bot's turn comes when the clock,

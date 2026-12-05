@@ -9,6 +9,7 @@
 #include "CoaStarterWeapon.h"
 #include "CoaMoveAudit.h"
 #include "CoaTrust.h"
+#include "CoaQuestTriggers.h"
 #include "CoaWorldGuilds.h"
 #include "CoaWorldAiBudget.h"
 #include <chrono>
@@ -612,6 +613,7 @@ public:
         if (sPlayerbotAIConfig.coaBossKnowledge)
             CoaBossKnowledge::Load();
         CoaTrust::Load();
+        CoaQuestTriggers::Load();  // AiPlayerbot.CoaLive.QuestAreaTriggers: the quest -> area trigger table
         CoaBotMute::Load();
         CoaStarterWeapon::Load();
         CoaMoveAudit::Load();  // the night bench of the odd moves (off by default)  // the self-found bots that got their starting weapon once  // the players who muted their bots (AiPlayerbot.CoaMute.Enable), table playerbots_coa_mute  // the trust of the players in their bots (AiPlayerbot.CoaTrust.Enable), table playerbots_coa_trust
