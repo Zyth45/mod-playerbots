@@ -16,7 +16,9 @@
 // without its hound for good, a relog included (player report, 05/12). Pure rules, tested alone.
 namespace CoaPetRevive
 {
-constexpr uint32_t PERIOD_MS = 2000;           // a bot is looked at about every 2 s, spread over the bots
+constexpr uint32_t HOUND_WHISTLE = 801343;          // Houndmaster's Whistle: summons the Shadow Hound (50124)
+constexpr uint32_t CALL_FROM_THE_SHADOWS = 578118;  // RESURRECT_PET, 2 s, 5% of base mana, no reagent
+constexpr uint32_t PERIOD_MS = 2000;          // a bot is looked at about every 2 s, spread over the bots
 constexpr uint32_t RETRY_MS = 10000;           // after a try, the next one 10 s later at the soonest
 constexpr uint32_t GIVE_UP_TRIES = 3;          // three tries and the pet still dead...
 constexpr uint32_t GIVE_UP_MS = 10 * 60 * 1000;  // ...nothing more for 10 minutes

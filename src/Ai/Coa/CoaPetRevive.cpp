@@ -25,14 +25,19 @@ namespace
 std::mutex triesLock;
 std::unordered_map<uint32, Tries> tries;  // by bot guid (low), only bots that had a dead pet, under triesLock
 
-// The pet is dead: out and dead, or kept as the current pet at 0 health (it died, then the bot logged out or the
-// pet was put away). The pet of the current slot is the one the spell raises (Spell::EffectResurrectPet).
+// The pet is dead: out and dead, or kept at 0 health. With no pet out, the spell loads the current pet, else the
+// first one out of the slots (Spell::EffectResurrectPet, Player::SummonPet, Pet::GetLoadPetInfo): a dead Shadow
+// Hound is kept out of the slots (slot 100), all 30 Houndmaster bots of a 1 500-bot realm had theirs so (05/12).
 bool PetDead(Player* bot)
 {
     if (Pet* pet = bot->GetPet())
         return !pet->IsAlive();
     PetStable const* stable = bot->GetPetStable();
-    return stable && stable->CurrentPet && !stable->CurrentPet->Health;
+    if (!stable)
+        return false;
+    if (stable->CurrentPet)
+        return !stable->CurrentPet->Health;
+    return !stable->UnslottedPets.empty() && !stable->UnslottedPets.front().Health;
 }
 
 // The spell the bot knows that raises its pet, active in its spec, off cooldown: 0 when none.
@@ -79,7 +84,16 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
         if (!tries[guid].May(nowMs))
             return;
     }
-    uint32 const spellId = ReviveSpell(bot);
+    uint32 spellId = ReviveSpell(bot);
+    // The core teaches Call From The Shadows with the Whistle, for the Houndmaster spec, at each progression sync
+    // (login, level, spec) and only for the session; a bot the sync missed has the Whistle alone: taught here the
+    // same way, for the session.
+    if (!spellId && bot->HasSpell(HOUND_WHISTLE) && !bot->HasSpell(CALL_FROM_THE_SHADOWS) &&
+        sSpellMgr->GetSpellInfo(CALL_FROM_THE_SHADOWS))
+    {
+        bot->learnSpell(CALL_FROM_THE_SHADOWS, true);
+        spellId = ReviveSpell(bot);
+    }
     if (!spellId)
         return;
     {
