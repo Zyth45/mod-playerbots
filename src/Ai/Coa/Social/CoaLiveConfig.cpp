@@ -136,6 +136,7 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveInviteFinderLevel = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.InviteFinderLevel", true, false);
     coaLiveQuestFollowNotice = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestFollowNotice", true, false);
     coaLiveQuestAreaTriggers = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestAreaTriggers", true, false);
+    coaLivePetRevive = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.PetRevive", true, false);
     coaMindGroup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Group", true, false);
     coaMindGuild = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Guild", true, false);
     coaMindIncludeAlts = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.IncludeAlts", true, false);
