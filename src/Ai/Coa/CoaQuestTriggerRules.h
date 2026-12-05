@@ -82,6 +82,23 @@ private:
     std::vector<std::pair<uint32_t, uint32_t>> pairs_;
 };
 
+// A condition on a trigger's SmartAI that a bot walking the open world may never meet: an instance's data (13), a
+// map (22), a phase (26). Such a trigger is no travel goal (TriggerPoint).
+inline bool OpenWorldCondition(uint32_t conditionType)
+{
+    return conditionType != 13 && conditionType != 22 && conditionType != 26;
+}
+
+// How far from a trigger's center a bot is surely inside it: its radius, else half the smallest side of its box.
+inline float SafeRadius(float radius, float length, float width, float height)
+{
+    if (radius > 0.0f)
+        return radius;
+    float side = length < width ? length : width;
+    side = height > 0.0f && height < side ? height : side;
+    return side > 0.0f ? side / 2.0f : 0.0f;
+}
+
 // The bot's turn: when the clock, shifted by its guid, crosses a multiple of the period during this update.
 inline bool Due(uint64_t nowMs, uint32_t guidLow, uint32_t diff, uint32_t period = PERIOD_MS)
 {

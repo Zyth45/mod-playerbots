@@ -52,5 +52,13 @@ int main()
     assert(!Fires(true, true, true, false));   // a real player's group: unchanged
     assert(!Fires(false, false, true, false)); // a player's own bot (not random)
     assert(!Fires(true, false, false, false) && !Fires(true, false, true, true));
+    // The travel planner's places: a radius trigger as it is; a box, half its smallest side; nothing for no size.
+    assert(SafeRadius(30.0f, 0, 0, 0) == 30.0f);    // 6306, Bitter Legacy of the War
+    assert(SafeRadius(0, 17.0f, 5.0f, 8.0f) == 2.5f);  // 6137, A Promising Path: a 17 x 5 box
+    assert(SafeRadius(0, 10.0f, 10.0f, 4.0f) == 2.0f && SafeRadius(0, 10.0f, 10.0f, 0) == 5.0f);
+    assert(SafeRadius(0, 0, 0, 0) == 0.0f);
+    // A trigger whose script needs an instance's data, a map or a phase is no open-world goal; a quest condition is.
+    assert(!OpenWorldCondition(13) && !OpenWorldCondition(22) && !OpenWorldCondition(26));
+    assert(OpenWorldCondition(9) && OpenWorldCondition(48) && OpenWorldCondition(1) && OpenWorldCondition(28));
     return 0;
 }

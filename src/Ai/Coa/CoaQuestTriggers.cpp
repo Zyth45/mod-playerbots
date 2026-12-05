@@ -10,8 +10,10 @@
 #include <chrono>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "CoaQuestTriggerRules.h"
+#include "DBCStores.h"
 #include "DatabaseEnv.h"
 #include "GameTime.h"
 #include "Log.h"
@@ -29,6 +31,9 @@ namespace CoaQuestTriggers
 namespace
 {
 Table table;  // written once at startup, read only after
+std::unordered_set<uint32> closedTriggers;  // SmartAI with an instance, map or phase condition (startup)
+std::unordered_map<uint32, std::vector<TriggerPoint>> points;  // by quest, after the world is loaded
+std::vector<uint32> questsOfTable;  // the quests of the table, for LoadPoints
 
 std::mutex firedLock;
 std::unordered_map<uint32, Fired> fired;  // by bot guid (low), under firedLock
@@ -47,7 +52,10 @@ void AddRows(QueryResult result)
     do
     {
         Field* fields = result->Fetch();
-        table.Add(fields[0].Get<uint32>(), fields[1].Get<uint32>());
+        uint32 const quest = fields[0].Get<uint32>();
+        table.Add(quest, fields[1].Get<uint32>());
+        if (std::find(questsOfTable.begin(), questsOfTable.end(), quest) == questsOfTable.end())
+            questsOfTable.push_back(quest);
     } while (result->NextRow());
 }
 
@@ -83,8 +91,44 @@ void Load()
         "SELECT t.ID, s.entryorguid FROM smart_scripts s JOIN quest_template t ON s.action_param1 IN "
         "(t.RequiredNpcOrGo1, t.RequiredNpcOrGo2, t.RequiredNpcOrGo3, t.RequiredNpcOrGo4) "
         "WHERE s.source_type = 2 AND s.action_type = 33 AND s.action_param1 > 0 AND s.entryorguid > 0"));
+    // The conditions of the triggers' SmartAI (conditions source 22, source_id 2: an area trigger's script).
+    if (QueryResult result = WorldDatabase.Query(
+            "SELECT SourceEntry, ConditionTypeOrReference FROM conditions WHERE SourceTypeOrReferenceId = 22 AND "
+            "SourceId = 2"))
+        do
+        {
+            Field* fields = result->Fetch();
+            if (!OpenWorldCondition(fields[1].Get<uint32>()))
+                closedTriggers.insert(fields[0].Get<uint32>());
+        } while (result->NextRow());
     LOG_INFO("server.loading", ">> CoaQuestTriggers: {} quests with an area trigger objective in {} ms", table.Quests(),
              GetMSTimeDiffToNow(oldMSTime));
+}
+
+void LoadPoints()
+{
+    size_t kept = 0;
+    for (uint32 const questId : questsOfTable)
+        for (uint32 const triggerId : table.Of(questId))
+        {
+            if (closedTriggers.count(triggerId) || sObjectMgr->GetAreaTriggerTeleport(triggerId))
+                continue;
+            AreaTrigger const* at = sObjectMgr->GetAreaTrigger(triggerId);
+            MapEntry const* map = at ? sMapStore.LookupEntry(at->map) : nullptr;
+            if (!map || map->Instanceable())
+                continue;
+            points[questId].push_back(
+                {triggerId, at->map, at->x, at->y, at->z, SafeRadius(at->radius, at->length, at->width, at->height)});
+            ++kept;
+        }
+    LOG_INFO("server.loading", ">> CoaQuestTriggers: {} open-world trigger places for {} quests", kept, points.size());
+}
+
+std::vector<TriggerPoint> const& PointsOfQuest(uint32_t questId)
+{
+    static std::vector<TriggerPoint> const none;
+    auto it = points.find(questId);
+    return it == points.end() ? none : it->second;
 }
 
 std::vector<uint32_t> const& TriggersOfQuest(uint32_t questId) { return table.Of(questId); }

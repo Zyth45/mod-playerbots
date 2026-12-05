@@ -577,6 +577,7 @@ class PlayerbotsWorldScript : public WorldScript
 public:
     PlayerbotsWorldScript() : WorldScript("PlayerbotsWorldScript", {
         WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED,
+        WORLDHOOK_ON_STARTUP,
         WORLDHOOK_ON_UPDATE,
         WORLDHOOK_ON_SHUTDOWN
     }) {}
@@ -620,6 +621,9 @@ public:
 
         LOG_INFO("server.loading", "Playerbots World Thread Processor initialized");
     }
+
+    // The world is loaded (area triggers, maps): the places of the quests' area triggers, for the travel planner.
+    void OnStartup() override { CoaQuestTriggers::LoadPoints(); }
 
     void OnUpdate(uint32 diff) override
     {
