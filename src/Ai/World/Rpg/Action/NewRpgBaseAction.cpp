@@ -989,10 +989,12 @@ bool NewRpgBaseAction::GetQuestPOIPosAndObjectiveIdx(uint32 questId, std::vector
         return false;
 
     QuestPOIVector const* poiVector = sObjectMgr->GetQuestPOIVector(questId);
+    // --- CoA World (CoA Monde session) ---
+    // A quest with no POI may still have its area triggers' places (QuestTriggers, below).
+    static QuestPOIVector const noPoi;
     if (!poiVector)
-    {
-        return false;
-    }
+        poiVector = &noPoi;
+    // --- end CoA World ---
 
     QuestStatusData const* statusData = GetQuestStatusData(questId);
     if (!statusData)
@@ -1065,6 +1067,21 @@ bool NewRpgBaseAction::GetQuestPOIPosAndObjectiveIdx(uint32 questId, std::vector
         if (q_status.ItemCount[i] < quest->RequiredItemCount[i])
             incompleteObjectiveIdx.push_back(QUEST_OBJECTIVES_COUNT + i);
     }
+
+    // --- CoA World (CoA Monde session) ---
+    // An objective given by an area trigger goes to the trigger's own place, not to its POI (QuestTriggers).
+    {
+        std::vector<CoaWorldTriggerPoi> triggers;
+        CoaWorldQuestTriggerPois(bot, quest, q_status, triggers);
+        for (CoaWorldTriggerPoi const& t : triggers)
+        {
+            poiInfo.push_back({ { t.x, t.y }, t.objectiveIdx, t.z, t.within });
+            incompleteObjectiveIdx.erase(
+                std::remove(incompleteObjectiveIdx.begin(), incompleteObjectiveIdx.end(), t.objectiveIdx),
+                incompleteObjectiveIdx.end());
+        }
+    }
+    // --- end CoA World ---
 
     // Get POIs to go
     for (QuestPOI const& qPoi : *poiVector)

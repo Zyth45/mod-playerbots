@@ -1,0 +1,2 @@
+### Bots walk into the area triggers of their quests
+A quest objective given by walking into a place (an exploration, or a credit given when you step in) only had the quest's map area to go by: bots stood somewhere in it, never stepped on the spot and dropped the quest. They now walk to the spot itself and well inside it, so the objective is credited. `AiPlayerbot.CoaWorld.QuestTriggers.Enable` (on by default) switches it off; it needs `AiPlayerbot.CoaLive.QuestAreaTriggers`.

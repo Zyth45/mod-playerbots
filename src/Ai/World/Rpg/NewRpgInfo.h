@@ -57,6 +57,7 @@ struct NewRpgInfo
         int32 objectiveIdx{0};
         WorldPosition pos{};
         uint32 lastReachPOI{0};
+        float within{0.0f};  // CoA World (QuestTriggers): how near pos the bot walks; 0: 10 yards
     };
     // RPG_TRAVEL_FLIGHT
     struct TravelFlight

@@ -3359,6 +3359,18 @@ AiPlayerbot.CoaWorld.Population.TopKeepPct = 10
 AiPlayerbot.CoaWorld.Population.SwapPerMinute = 5
 AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 
+#    AiPlayerbot.CoaWorld.QuestTriggers.Enable
+#        Description: A quest objective given by walking into an area trigger (an exploration, or a kill credit
+#                     given by the trigger's script) sends the bot to the trigger's own place instead of the
+#                     quest's POI, which only shows the area: bots stood in the area, never entered the trigger and
+#                     dropped the quest. Only a trigger on the bot's map, in its zone and within 1500 yards; no
+#                     teleporter, no instance. Needs AiPlayerbot.CoaLive.QuestAreaTriggers = 1, which fires the
+#                     trigger once the bot is inside. A trigger that gives nothing ends as a POI does.
+#        Default:     1 - on
+#                     0 - off
+
+AiPlayerbot.CoaWorld.QuestTriggers.Enable = 1
+
 #    AiPlayerbot.CoaWorld.Events.Enable
 #        Description: events.jsonl for the SquidBots dashboard: one line per invasion, gold rush, server first,
 #                     guild ding or drop, and bot found stuck or sent home. Written by a thread of its own in

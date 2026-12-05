@@ -33,6 +33,7 @@ void AddSC_coa_world_config_reload();
 void AddSC_coa_world_guild_ask();
 void AddSC_coa_world_chatter();
 void AddSC_coa_world_item_origin();
+void AddSC_coa_world_quest_travel();
 
 void AddCoaWorldScripts()
 {
@@ -47,6 +48,7 @@ void AddCoaWorldScripts()
     AddSC_coa_world_guilds();
     AddSC_coa_world_density();
     AddSC_coa_world_population();
+    AddSC_coa_world_quest_travel();
     AddSC_coa_world_events();
     AddSC_coa_world_leveling();
     AddSC_coa_world_addon();

@@ -5,6 +5,7 @@
  */
 
 #include "NewRpgAction.h"
+#include "CoaWorldBots.h"  // CoA World: CoaWorldQuestExploreObjective
 #include "CoaBotAuctions.h"
 #include "CoaCityLife.h"
 #include "CoaRpgTrade.h"
@@ -749,12 +750,18 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
                 quest->RequiredItemCount[currentObjective - QUEST_OBJECTIVES_COUNT])
                 completed = false;
         }
+        // --- CoA World (CoA Monde session) ---
+        // An exploration given by an area trigger (QuestTriggers): done once the quest is explored.
+        else if (CoaWorldQuestExploreObjective(currentObjective))
+            completed = q_status.Explored;
+        // --- end CoA World ---
         // the current objective is completed, clear and find a new objective later
         if (completed)
         {
             data.lastReachPOI = 0;
             data.pos = WorldPosition();
             data.objectiveIdx = 0;
+            data.within = 0.0f;  // CoA World
         }
     }
     if (data.pos == WorldPosition())
@@ -774,6 +781,13 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
 
         // z = MAX_HEIGHT as we do not know accurate z
         float dz = std::max(bot->GetMap()->GetHeight(dx, dy, MAX_HEIGHT), bot->GetMap()->GetWaterLevel(dx, dy));
+        // --- CoA World (CoA Monde session) ---
+        // An area trigger's place (QuestTriggers): its height is known (a cave, a floor), and the bot walks well
+        // inside it.
+        float const within = poiInfo[rndIdx].within;
+        if (within > 0.0f)
+            dz = poiInfo[rndIdx].z;
+        // --- end CoA World ---
 
         // double check for GetQuestPOIPosAndObjectiveIdx
         if (dz == INVALID_HEIGHT || dz == VMAP_INVALID_HEIGHT_VALUE)
@@ -783,9 +797,10 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
         data.lastReachPOI = 0;
         data.pos = pos;
         data.objectiveIdx = objectiveIdx;
+        data.within = within;  // CoA World
     }
 
-    if (bot->GetDistance(data.pos) > 10.0f && !data.lastReachPOI)
+    if (bot->GetDistance(data.pos) > (data.within > 0.0f ? data.within : 10.0f) && !data.lastReachPOI)
     {
         if (MoveFarTo(data.pos))
             return true;
@@ -828,6 +843,8 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
                 quest->RequiredItemCount[currentObjective - QUEST_OBJECTIVES_COUNT])
                 hasProgression = true;
         }
+        else if (CoaWorldQuestExploreObjective(currentObjective))  // CoA World: a trigger's exploration
+            hasProgression = q_status.Explored;
         if (!hasProgression)
         {
             // we has reach the poi for more than 5 mins but no progession
@@ -843,6 +860,7 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
         data.lastReachPOI = 0;
         data.pos = WorldPosition();
         data.objectiveIdx = 0;
+        data.within = 0.0f;  // CoA World
         return true;
     }
 
@@ -850,6 +868,9 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
     // random 20yd hops that look like pacing back and forth. A small
     // ~8yd wander reads as the bot looking around while grind/loot
     // strategies do their work.
+    // CoA World (QuestTriggers): at an area trigger, the bot stays inside it while it fires.
+    if (data.within > 0.0f)
+        return MoveRandomNear(data.within);
     return MoveRandomNear(8.0f);
 }
 
