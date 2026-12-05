@@ -194,6 +194,14 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
     // As the client does when it walks in: the core checks the distance again, then the scripts and the credit.
     for (uint32 const triggerId : toFire)
     {
+        // For the bench: where the bot stood when it fired (debug level only, no behaviour reads it).
+        if (AreaTrigger const* at = sObjectMgr->GetAreaTrigger(triggerId))
+            LOG_DEBUG("playerbots.coa",
+                      "CoaQuestTriggers: bot {} fired trigger {} at {:.1f},{:.1f},{:.1f} map {} (center dist {:.1f}, radius "
+                      "{:.1f}, box {:.1f}x{:.1f}x{:.1f})",
+                      bot->GetGUID().GetCounter(), triggerId, bot->GetPositionX(), bot->GetPositionY(),
+                      bot->GetPositionZ(), bot->GetMapId(), bot->GetExactDist(at->x, at->y, at->z), at->radius,
+                      at->length, at->width, at->height);
         WorldPacket packet(CMSG_AREATRIGGER);
         packet << triggerId;
         packet.rpos(0);
