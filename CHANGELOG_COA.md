@@ -1,10 +1,10 @@
 # CoA Bots — changelog
 
-## v3.4.4 (in progress)
+## v3.4.4 (6 December 2026)
 
-- **Houndmaster bots get their hound back**: a bot whose pet is dead raises it again (after login, after the pet dies, after
-  the bot is resurrected), at most 3 tries per 10 minutes. A bot without a pet leaves at the first test and pays nothing
-  (`AiPlayerbot.CoaLive.PetRevive = 1`).
+- **Bots raise their dead pet again (Houndmasters get their hound back)**: a bot whose pet is dead casts the spell it
+  knows to raise it, the Houndmaster's Call From The Shadows (after login, after the pet dies, after the bot is
+  resurrected), at most 3 tries per 10 minutes; hunters keep their own Revive Pet (`AiPlayerbot.CoaLive.PetRevive = 1`).
 
 ## v3.4.3 (5 December 2026)
 
