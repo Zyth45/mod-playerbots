@@ -1,5 +1,12 @@
 # CoA Bots — changelog
 
+## v3.4.5 (7 December 2026)
+
+- **Updated game clients can log in again**: the latest CoA client adds a hardware ID block to its login packet, which the
+  server of 3.4.4 refused ("disconnected from server"). The core of 3.4.5 reads it, and the settings shipped keep hardware
+  ID bans off (`HWID.Enabled = 0`, `HWID.Required = 0` in `authserver.conf` and `worldserver.conf`): old and updated
+  clients both log in, and no hardware ID is stored. No bot setting changes.
+
 ## v3.4.4 (6 December 2026)
 
 - **Bots raise their dead pet again (Houndmasters get their hound back)**: a bot whose pet is dead casts the spell it
