@@ -6695,6 +6695,22 @@ AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 0
 AiPlayerbot.CoaEconomy.ItemTrail.Enable = 1
 AiPlayerbot.CoaEconomy.ItemTrail.MinQuality = 3
 
+# Bot upkeep (3.4.6, A/B bench; off by default). The module repairs random bots for free (death, maintenance, refresh,
+# new gear, meeting stone). With Paid = 1 a random bot pays for it as at a vendor, but only from FreeBelowLevel on and
+# only when it keeps at least its level x ReserveCopperPerLevel copper afterwards; otherwise the repair stays free, so
+# a bot is never left broke by it. A player's own bots never pay. Read again on reload.
+#    Paid                   1 = random bots pay, 0 = free as before (default).
+#    FreeBelowLevel         Below this level the repair is always free (default 20).
+#    ReserveCopperPerLevel  Copper per level the bot must keep after paying (default 1000 = 10 silver).
+AiPlayerbot.CoaEconomy.BotRepairs.Paid = 0
+AiPlayerbot.CoaEconomy.BotRepairs.FreeBelowLevel = 20
+AiPlayerbot.CoaEconomy.BotRepairs.ReserveCopperPerLevel = 1000
+
+# Factory consumables (3.4.6, A/B bench): the share (%) of the ammunition, potions, food, oils and reagents the factory
+# gives a random bot at each refresh (at least 1 when something is given). A player's own bots always get all of it.
+#    Percent  0-100; 100 = all, as before (default).
+AiPlayerbot.CoaEconomy.FactoryConsumables.Percent = 100
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat

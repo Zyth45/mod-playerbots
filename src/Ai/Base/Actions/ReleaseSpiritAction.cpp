@@ -5,6 +5,7 @@
  */
 
 #include "ReleaseSpiritAction.h"
+#include "CoaBotUpkeep.h"
 #include "Corpse.h"
 #include "Event.h"
 #include "GameGraveyard.h"
@@ -48,7 +49,7 @@ bool ReleaseSpiritAction::Execute(Event event)
     botAI->TellMasterNoFacing(message);
 
     IncrementDeathCount();
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     LogRelease("released");
 
     WorldPacket releasePacket(CMSG_REPOP_REQUEST);
@@ -89,7 +90,7 @@ void ReleaseSpiritAction::LogRelease(std::string const& releaseMsg) const
 bool AutoReleaseSpiritAction::Execute(Event /*event*/)
 {
     IncrementDeathCount();
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     LogRelease("auto released");
 
     WorldPacket packet(CMSG_REPOP_REQUEST);

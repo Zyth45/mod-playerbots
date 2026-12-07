@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotFactory.h"
+#include "CoaBotUpkeep.h"
 
 #include "CoaProfessionRules.h"
 #include "CoaProfessions.h"
@@ -1191,7 +1192,7 @@ void PlayerbotFactory::Refresh()
     }
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         ApplyEnchantAndGemsNew();
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     if (bot->isDead())
         bot->ResurrectPlayer(1.0f, false);
     // --- CoA Economy --- (the upkeep floor, scaled as the starting gold)
@@ -1412,7 +1413,7 @@ void PlayerbotFactory::InitConsumables()
     {
         int count = (int)item.second - (int)bot->GetItemCount(item.first);
         if (count > 0)
-            StoreItem(item.first, count);
+            StoreItem(item.first, CoaEconomy::Upkeep::ConsumableCount(bot, count));  // CoA Economy 3.4.6: FactoryConsumables.Percent
     }
 }
 
@@ -4758,7 +4759,8 @@ void PlayerbotFactory::InitAmmo()
 
     if (count < maxCount)
     {
-        if (Item* newItem = StoreNewItemInInventorySlot(bot, entry, maxCount - count))
+        if (Item* newItem = StoreNewItemInInventorySlot(
+                bot, entry, CoaEconomy::Upkeep::ConsumableCount(bot, maxCount - count)))  // CoA Economy 3.4.6: FactoryConsumables.Percent
             newItem->AddToUpdateQueueOf(bot);
     }
 
@@ -4841,7 +4843,7 @@ void PlayerbotFactory::AutoGear(Player* bot, uint32 itemQuality, uint32 ilvl, bo
 
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         factory.ApplyEnchantAndGemsNew();
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
 }
 
 void PlayerbotFactory::InitMounts()
@@ -5015,7 +5017,8 @@ void PlayerbotFactory::InitPotions()
             continue;
 
         uint32 maxCount = proto->GetMaxStackSize();
-        uint32 count = CoaRefreshMissingCount(urand(maxCount / 2, maxCount), bot->GetItemCount(itemId));
+        uint32 count = CoaEconomy::Upkeep::ConsumableCount(
+            bot, CoaRefreshMissingCount(urand(maxCount / 2, maxCount), bot->GetItemCount(itemId)));  // CoA Economy 3.4.6: FactoryConsumables.Percent
         if (!count)
             continue;
         if (Item* newItem = StoreNewItemInInventorySlot(bot, itemId, count))
@@ -5137,7 +5140,7 @@ void PlayerbotFactory::InitFood()
                 continue;
             }
             target += proto->GetMaxStackSize();
-            uint32 count = CoaRefreshMissingCount(target, have);
+            uint32 count = CoaEconomy::Upkeep::ConsumableCount(bot, CoaRefreshMissingCount(target, have));  // CoA Economy 3.4.6: FactoryConsumables.Percent
             if (!count)
                 continue;
             StoreItem(itemId, count);
@@ -5264,7 +5267,7 @@ void PlayerbotFactory::InitReagents()
     {
         int count = (int)item.second - (int)bot->GetItemCount(item.first);
         if (count > 0)
-            StoreItem(item.first, count);
+            StoreItem(item.first, CoaEconomy::Upkeep::ConsumableCount(bot, count));  // CoA Economy 3.4.6: FactoryConsumables.Percent
     }
 }
 

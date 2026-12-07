@@ -20,6 +20,13 @@ void PlayerbotAIConfig::LoadCoaEconomyConfig()
     coaEconomyRpgSellEnable = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.RpgSell.Enable", true);
     coaEconomyRpgSellBagPercent =
         std::min<uint32>(100, CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.RpgSell.BagPercent", 70));
+    coaEconomyBotRepairsPaid = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotRepairs.Paid", false);
+    coaEconomyBotRepairsFreeBelowLevel =
+        CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotRepairs.FreeBelowLevel", 20);
+    coaEconomyBotRepairsReservePerLevel =
+        CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotRepairs.ReserveCopperPerLevel", 1000);
+    coaEconomyFactoryConsumablePercent =
+        std::min<uint32>(100, CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.FactoryConsumables.Percent", 100));
 }
 
 namespace

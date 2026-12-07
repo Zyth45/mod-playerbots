@@ -5,6 +5,7 @@
  */
 
 #include "TrainerAction.h"
+#include "CoaBotUpkeep.h"
 #include "AiFactory.h"
 #include "BisListMgr.h"
 #include "BudgetValues.h"
@@ -394,7 +395,7 @@ bool MaintenanceAction::Execute(Event /*event*/)
             factory.ApplyEnchantAndGemsNew();
     }
 
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     bot->SendTalentsInfoData(false);
 
     return true;
@@ -653,7 +654,7 @@ bool BisGearAction::Execute(Event event)
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         factory.ApplyEnchantAndGemsNew();
 
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
         "bis_applied_msg", "BiS applied", {}));

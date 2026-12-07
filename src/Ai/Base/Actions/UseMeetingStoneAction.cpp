@@ -5,6 +5,7 @@
  */
 
 #include "UseMeetingStoneAction.h"
+#include "CoaBotUpkeep.h"
 #include "CellImpl.h"
 #include "CoaSpecialization.h"
 #include "Event.h"
@@ -188,7 +189,7 @@ bool SummonAction::Teleport(Player* summoner, Player* player, bool preserveAuras
             if (summoner->IsWithinLOS(x, y, z))
             {
                 if (sPlayerbotAIConfig.botRepairWhenSummon)  // .conf option to repair bot gear when summoned 0 = off, 1 = on
-                    bot->DurabilityRepairAll(false, 1.0f, false);
+                    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
 
                 if (summoner->IsInCombat() && !sPlayerbotAIConfig.allowSummonInCombat)
                 {
