@@ -9,6 +9,10 @@
   consumables it used to (at least one of each). A player's own bots are not affected
   (`AiPlayerbot.CoaEconomy.BotRepairs.Paid = 1`, `AiPlayerbot.CoaEconomy.FactoryConsumables.Percent = 50`; 100 = all,
   as before).
+- **Rich random bots buy a luxury mount**: from level 40, a random bot that holds more than 50 gold + 1 gold per level
+  buys the dearest ground mount it does not know, with at most half of what it holds above that, from a vendor of
+  Kalimdor or the Eastern Kingdoms that is not hostile to it (gold only, no reputation), and rides it from then on.
+  A player's own bots never buy (`AiPlayerbot.CoaEconomy.LuxuryMounts.Enable = 1`).
 
 ## v3.4.5 (7 December 2026)
 

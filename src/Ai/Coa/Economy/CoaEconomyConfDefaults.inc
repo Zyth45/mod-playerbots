@@ -126,7 +126,7 @@
 {"AiPlayerbot.CoaEconomy.LaunchCurve.TopCount", R"coa(3)coa"},
 {"AiPlayerbot.CoaEconomy.LaunchCurve.UnitPriceCapGold", R"coa(0.25)coa"},
 {"AiPlayerbot.CoaEconomy.LaunchCurve.UnitPriceCapUntilLevel", R"coa(60)coa"},
-{"AiPlayerbot.CoaEconomy.LuxuryMounts.Enable", R"coa(0)coa"},
+{"AiPlayerbot.CoaEconomy.LuxuryMounts.Enable", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.MinLevel", R"coa(40)coa"},
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopper", R"coa(500000)coa"},
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel", R"coa(10000)coa"},
