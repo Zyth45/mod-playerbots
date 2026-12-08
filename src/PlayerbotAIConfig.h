@@ -809,12 +809,12 @@ public:
     // New rpg bots sell at vendors (Economy/Rpg/CoaRpgTrade): on/off, and the bag fill (%) that sends them there.
     bool coaEconomyRpgSellEnable = false;
     uint32 coaEconomyRpgSellBagPercent = 70;
-    // 3.4.6 A/B bench (Economy/Upkeep): random bots pay for the module's repairs (with a safety net), and the share
+    // 3.4.6 (Economy/Upkeep): random bots pay for the module's repairs (with a safety net), and the share
     // of consumables the factory gives them (100 = all).
-    bool coaEconomyBotRepairsPaid = false;
+    bool coaEconomyBotRepairsPaid = true;
     uint32 coaEconomyBotRepairsFreeBelowLevel = 20;
     uint32 coaEconomyBotRepairsReservePerLevel = 1000;
-    uint32 coaEconomyFactoryConsumablePercent = 100;
+    uint32 coaEconomyFactoryConsumablePercent = 50;
     // ---- end of CoA Economy ----
 
     // ---- CoA Combat (LoadCoaCombatConfig, CoaCombatConfig.cpp) ----

@@ -11,7 +11,7 @@
 
 class Player;
 
-// CoA Economy 3.4.6 (A/B bench): a bot's upkeep. The module's free repairs and the factory's consumables go through
+// CoA Economy 3.4.6: a bot's upkeep. The module's free repairs and the factory's consumables go through
 // here; both keys off (Paid 0, Percent 100) keep the old behaviour. Random bots only: a player's own bots never pay.
 namespace CoaEconomy::Upkeep
 {

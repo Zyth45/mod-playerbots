@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-// CoA Economy 3.4.6 (A/B bench): what a bot's upkeep costs it, apart from the game objects, so that
+// CoA Economy 3.4.6: what a bot's upkeep costs it, apart from the game objects, so that
 // tests/coa_bot_upkeep_rules.cpp can check it.
 namespace CoaEconomy::UpkeepRules
 {

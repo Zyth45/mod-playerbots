@@ -58,6 +58,9 @@ int main()
     assert(table.at("AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Enable") == "1");
     assert(table.at("AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Stacks") == "2");
     assert(table.at("AiPlayerbot.CoaEconomy.GuildStock.Enable") == "1");
+    // 3.4.6: random bots pay for their repairs and get half the factory consumables (on for every realm).
+    assert(table.at("AiPlayerbot.CoaEconomy.BotRepairs.Paid") == "1");
+    assert(table.at("AiPlayerbot.CoaEconomy.FactoryConsumables.Percent") == "50");
     assert(table.at("AiPlayerbot.CoaEconomy.AHBot.MaterialBuyer.Enable") == "1");
     assert(table.at("AiPlayerbot.CoaEconomy.AHBot.MaterialBuyer.PricePercent") == "90");
     assert(table.at("AiPlayerbot.CoaEconomy.AHBot.MaterialBuyer.PerAccountPerDay") == "10");
