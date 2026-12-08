@@ -8,6 +8,7 @@
 
 #include "CoaArtisans.h"
 #include "CoaBotAuctions.h"
+#include "CoaBotUpkeep.h"
 #include "CoaEconomyRules.h"
 #include "CoaItemTrail.h"
 #include "CoaMaterials.h"
@@ -222,8 +223,11 @@ namespace
             WorldPackets::Item::SellItem sell(std::move(packet));
             sell.Read();
             CoaEconomy::ItemTrail::VendorSale trail(bot, item);
+            ItemTemplate const* soldProto = item->GetTemplate();
+            uint64 const moneyBefore = bot->GetMoney();
             bot->GetSession()->HandleSellItemOpcode(sell);
             trail.Done();
+            CoaEconomy::Upkeep::VendorSaleCut(bot, soldProto, moneyBefore);  // 3.4.6
         }
         return uint32(toSell.size());
     }

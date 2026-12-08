@@ -3449,6 +3449,7 @@ void RandomPlayerbotMgr::Refresh(Player* bot)
     // --- CoA Economy --- (the return-to-town pocket money, scaled as the starting gold)
     bot->SetMoney(money + CoaEconomyRules::ScaleBotGold(uint32(500 * sqrt(urand(1, bot->GetLevel() * 5))),
                                                         CoaBotStartGoldPercent()));
+    CoaEconomy::Upkeep::LuxuryMount(bot);  // 3.4.6: a rich bot buys a vendor mount (LuxuryMounts.Enable)
     // --- end CoA Economy ---
 
     if (bot->GetGroup())

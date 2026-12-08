@@ -8,6 +8,7 @@
 #include "CoaAltBagsRules.h"
 #include "CoaEnchanter.h"
 #include "CoaItemTrail.h"
+#include "CoaBotUpkeep.h"
 #include "CoaMissionMgr.h"
 #include "ChatHelper.h"
 #include "Event.h"
@@ -238,8 +239,10 @@ void SellAction::Sell(Item* item)
         WorldPackets::Item::SellItem nicePacket(std::move(p));
         nicePacket.Read();
         CoaEconomy::ItemTrail::VendorSale trail(bot, item);
+        ItemTemplate const* soldProto = item->GetTemplate();
         bot->GetSession()->HandleSellItemOpcode(nicePacket);
         trail.Done();
+        CoaEconomy::Upkeep::VendorSaleCut(bot, soldProto, botMoney);  // CoA Economy 3.4.6
 
         ++soldCount;
         if (bot->GetMoney() > botMoney)

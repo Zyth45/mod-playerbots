@@ -36,6 +36,17 @@ int main()
     // 0 % gives nothing.
     assert(ConsumableCount(20, 0) == 0);
 
+    // 3.4.6: the vendor's cut on equipment (green or better weapons and armor only).
+    assert(VendorCutApplies(2, 2) && VendorCutApplies(4, 4) && VendorCutApplies(3, 4));
+    assert(!VendorCutApplies(1, 4) && !VendorCutApplies(0, 2) && !VendorCutApplies(2, 7) && !VendorCutApplies(3, 0));
+    assert(VendorCut(1000, 100) == 0 && VendorCut(1000, 150) == 0);
+    assert(VendorCut(1000, 50) == 500 && VendorCut(1001, 50) == 501 && VendorCut(1000, 0) == 1000);
+    // The luxury budget: half of what is above 200 gold + 2 gold per level.
+    assert(LuxuryBudget(0, 60, 2000000, 20000, 50) == 0);
+    assert(LuxuryBudget(3200000, 60, 2000000, 20000, 50) == 0);           // exactly the reserve (320 gold at 60)
+    assert(LuxuryBudget(5200000, 60, 2000000, 20000, 50) == 1000000);     // 200 gold above it: 100 gold
+    assert(LuxuryBudget(5200000, 60, 2000000, 20000, 200) == 2000000);    // capped at all of the surplus
+
     std::puts("coa_bot_upkeep_rules: OK");
     return 0;
 }

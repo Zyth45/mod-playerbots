@@ -6711,6 +6711,27 @@ AiPlayerbot.CoaEconomy.BotRepairs.ReserveCopperPerLevel = 1000
 #    Percent  0-100; 50 = half (default), 100 = all, as before 3.4.6.
 AiPlayerbot.CoaEconomy.FactoryConsumables.Percent = 50
 
+# Vendor sales (3.4.6; off by default): the share (%) of the price a vendor pays a random bot for a weapon or
+# an armor of uncommon quality or better. Grey items, trade goods and consumables are paid in full. A player's own
+# bots are paid in full.
+#    EquipmentPercent  0-100; 100 = in full, as before (default).
+AiPlayerbot.CoaEconomy.VendorSales.EquipmentPercent = 100
+
+# Luxury mounts (3.4.6; off by default). At its refresh, a random bot from MinLevel on that holds more than
+# ReserveCopper + its level x ReserveCopperPerLevel buys the dearest ground mount it does not know, priced at most
+# SurplusPercent of what it holds above that reserve, from a vendor of Kalimdor or the Eastern Kingdoms that is not
+# hostile to it (sold for gold, no reputation asked). It rides that mount from then on. A player's own bots never buy.
+#    Enable                 1 = on, 0 = off (default).
+#    MinLevel               Default 40.
+#    ReserveCopper          Default 500000 (50 gold).
+#    ReserveCopperPerLevel  Default 10000 (1 gold).
+#    SurplusPercent         Default 50.
+AiPlayerbot.CoaEconomy.LuxuryMounts.Enable = 0
+AiPlayerbot.CoaEconomy.LuxuryMounts.MinLevel = 40
+AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopper = 500000
+AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel = 10000
+AiPlayerbot.CoaEconomy.LuxuryMounts.SurplusPercent = 50
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat

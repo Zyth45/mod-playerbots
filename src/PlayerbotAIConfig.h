@@ -815,6 +815,14 @@ public:
     uint32 coaEconomyBotRepairsFreeBelowLevel = 20;
     uint32 coaEconomyBotRepairsReservePerLevel = 1000;
     uint32 coaEconomyFactoryConsumablePercent = 50;
+    // 3.4.6 (Economy/Upkeep): what a vendor pays a random bot for its equipment (100 = all), and the
+    // luxury mounts rich random bots buy.
+    uint32 coaEconomyVendorEquipmentPercent = 100;
+    bool coaEconomyLuxuryMountsEnable = false;
+    uint32 coaEconomyLuxuryMountsMinLevel = 40;
+    uint32 coaEconomyLuxuryMountsReserveCopper = 500000;
+    uint32 coaEconomyLuxuryMountsReservePerLevel = 10000;
+    uint32 coaEconomyLuxuryMountsSurplusPercent = 50;
     // ---- end of CoA Economy ----
 
     // ---- CoA Combat (LoadCoaCombatConfig, CoaCombatConfig.cpp) ----
