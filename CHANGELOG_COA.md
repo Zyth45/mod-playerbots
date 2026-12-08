@@ -1,5 +1,15 @@
 # CoA Bots — changelog
 
+## v3.4.6 (9 December 2026)
+
+- **Random bots pay for their repairs and get half the factory consumables**: random bots used to be repaired for free
+  and handed every potion, food, ammunition, oil and reagent they needed, so their gold only piled up. They now pay for
+  their repairs as a player does at a vendor, except below level 20 and whenever paying would leave them with less than
+  10 silver per level (then the repair stays free, so a bot is never left broke), and the factory gives them half of the
+  consumables it used to (at least one of each). A player's own bots are not affected
+  (`AiPlayerbot.CoaEconomy.BotRepairs.Paid = 1`, `AiPlayerbot.CoaEconomy.FactoryConsumables.Percent = 50`; 100 = all,
+  as before).
+
 ## v3.4.5 (7 December 2026)
 
 - **Updated game clients can log in again**: the latest CoA client adds a hardware ID block to its login packet, which the
