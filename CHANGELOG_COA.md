@@ -1,5 +1,11 @@
 # CoA Bots — changelog
 
+## v3.4.7 (December 2026)
+
+- **Follows the core's module database hooks**: the core now lets each module own its database. The bot database
+  opens, stays alive and closes with the server through the renamed hooks, and `.server debug` lists its revision.
+  No bot setting changes.
+
 ## v3.4.6 (9 December 2026)
 
 - **Random bots pay for their repairs and get half the factory consumables**: random bots used to be repaired for free
