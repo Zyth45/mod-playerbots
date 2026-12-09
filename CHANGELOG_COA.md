@@ -4,7 +4,11 @@
 
 - **Follows the core's module database hooks**: the core now lets each module own its database. The bot database
   opens, stays alive and closes with the server through the renamed hooks, and `.server debug` lists its revision.
-  No bot setting changes.
+- **Gathering missions**: any skinning knife or mining pick now counts, including The Skin-Peeler 9000; with it alone an alt used to farm cloth instead of skinning.
+- **Gathering missions**: ordering Wool Cloth now sends the alt after cloth, not skinning, and leathers found on no node (Rugged Leather) can be ordered again.
+- **Gathering missions**: an alt on a mission now loots and skins its kills itself instead of leaving them to its loot companion (Lootbot 3000, loot appearances), which fell behind and left corpses full.
+- **Economy**: crafting bots now buy a missing reagent at their faction's auction house first (the cheapest offers up to 125% of its market price, a player's offer before a bot's), from a vendor when one sells it, and make it from nothing only as a last resort, at 150% of its usual price (`AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.Enable`, on by default; set it to 0 to go back).
+- **Bot mail**: a random bot's auction house letter is now deleted once the bot has emptied it, instead of staying 30 days (`AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail`, on by default). Never a player's letter, nor a letter with gold, an item or a cash on delivery.
 
 ## v3.4.6 (9 December 2026)
 
