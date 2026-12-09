@@ -9,6 +9,7 @@
 #include "CoaCompanionLootCompat.h"
 #include "CoaAltAddon.h"
 #include "CoaLootCompanionRules.h"
+#include "CoaMissionMgr.h"
 #include "Creature.h"
 #include "DBCStores.h"
 #include "Event.h"
@@ -304,6 +305,10 @@ bool CoaLeavesCorpseToCompanion(Player* bot, Creature* corpse, bool skinning)
         return false;
     Creature* companion = OwnedCritter(bot);
     if (!companion || !companion->IsInMap(corpse))
+        return false;
+    // On a gathering mission the alt loots and skins its kills itself: it moves on to the next one at once, and the
+    // companion, out of reach by then, left them full and unskinned.
+    if (sCoaMissionMgr.IsOnMission(bot))
         return false;
     bool const loots = skinning ? CoaCompanionLoot::CompanionSkins(bot)
                                 : CoaCompanionLoot::CompanionLoots(bot);
