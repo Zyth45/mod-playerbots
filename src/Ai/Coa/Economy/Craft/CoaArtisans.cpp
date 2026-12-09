@@ -14,6 +14,7 @@
 #include "CoaFormulas.h"
 #include "CoaProfessionRules.h"
 #include "CoaProfessions.h"
+#include "CoaReagentMarket.h"
 #include "CoaRareRecipes.h"
 #include "CoaGearScore.h"
 #include "CoaMissionMgr.h"
@@ -473,11 +474,132 @@ bool PickProfitable(Player* bot, Recipe& out)
     return true;
 }
 
+namespace
+{
+    // 3.5 (auction first, Artisans.AuctionFirst.Enable): what a craft misses, bought at the auction house first, then
+    // from a vendor, then made from nothing at FallbackPricePercent of its usual price. Peek quotes, Reserve takes the
+    // auctions (Commit them once paid, else Release), NoAuction skips the house (a reservation fell through).
+    enum class ShopMode { Peek, Reserve, NoAuction };
+    struct Made
+    {
+        uint32 reagent = 0;
+        uint32 units = 0;
+        bool vendor = false;
+    };
+    struct Shopping
+    {
+        uint64 cost = 0;     // all the copper
+        uint64 auction = 0;  // of it, paid to sellers at the house (not gone)
+        uint32 auctionUnits = 0;
+        std::vector<ReagentMarket::Pick> picks;
+        std::vector<Made> made;
+        bool missing = false;
+        bool buyable = true;  // false: a reagent has no price at all
+    };
+
+    // usual(reagent, vendor): the unit price without the house (a vendor's, else the market's); made from nothing it
+    // costs FallbackPricePercent of that, a vendor's stays a vendor's.
+    template <typename UsualPrice>
+    Shopping Shop(Player* bot, SpellInfo const* spell, uint32 times, ShopMode mode, UsualPrice usual)
+    {
+        Shopping out;
+        for (uint8 i = 0; i < MAX_SPELL_REAGENTS; ++i)
+        {
+            if (spell->Reagent[i] <= 0 || !spell->ReagentCount[i])
+                continue;
+            uint32 const reagent = uint32(spell->Reagent[i]);
+            uint32 const need = spell->ReagentCount[i] * times;
+            uint32 const held = std::min(need, bot->GetItemCount(reagent));
+            if (held >= need)
+                continue;
+            uint32 left = need - held;
+            out.missing = true;
+            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(reagent);
+            bool const vendor = proto && proto->BuyPrice && Sellable::IsFreeVendorItem(reagent);
+            if (!vendor && mode != ShopMode::NoAuction)
+            {
+                uint64 const budget = bot->GetMoney() > out.cost ? bot->GetMoney() - out.cost : 0;
+                ReagentMarket::Pick pick = mode == ShopMode::Reserve
+                    ? ReagentMarket::Reserve(bot, reagent, left, budget, MarketPrice(reagent))
+                    : ReagentMarket::Peek(bot, reagent, left, budget, MarketPrice(reagent));
+                if (pick.units)
+                {
+                    out.cost += pick.copper;
+                    out.auction += pick.copper;
+                    out.auctionUnits += pick.units;
+                    left -= std::min(left, pick.units);
+                    out.picks.push_back(std::move(pick));
+                }
+            }
+            if (!left)
+                continue;
+            uint64 const each = usual(reagent, vendor);
+            uint64 const unit = vendor ? each : CoaReagentMarketRules::Percent(each, ReagentMarket::FallbackPercent());
+            if (!unit)
+                out.buyable = false;
+            out.cost += unit * left;
+            out.made.push_back({reagent, left, vendor});
+        }
+        return out;
+    }
+
+    void ReleaseAll(Shopping const& shop)
+    {
+        for (ReagentMarket::Pick const& pick : shop.picks)
+            ReagentMarket::Release(pick);
+    }
+
+    // Paid: the house's sellers are settled on the world thread; the rest is gone (made from nothing or a vendor's).
+    void PayShopping(Player* bot, Shopping const& shop)
+    {
+        if (shop.cost)
+            bot->ModifyMoney(-int32(std::min<uint64>(shop.cost, uint64(INT32_MAX))));
+        if (shop.cost > shop.auction)
+            ReagentMarket::Count::Gone(bot, shop.cost - shop.auction);
+        for (Made const& made : shop.made)
+            if (!made.vendor)
+                ReagentMarket::Count::Made(made.reagent, made.units);
+        for (ReagentMarket::Pick const& pick : shop.picks)
+            ReagentMarket::Commit(bot, pick);
+    }
+
+    // A craft on credit (Artisans.MaterialsOnDelivery, the CoD pays the missing reagents back): the house's offers the
+    // bot can pay are bought now (Shop's budget is what it holds), the rest is made from nothing as before 3.5.
+    void PayOnCredit(Player* bot, Shopping const& shop)
+    {
+        if (shop.auction)
+            bot->ModifyMoney(-int32(std::min<uint64>(shop.auction, uint64(INT32_MAX))));
+        for (Made const& made : shop.made)
+            if (!made.vendor)
+                ReagentMarket::Count::Made(made.reagent, made.units);
+        for (ReagentMarket::Pick const& pick : shop.picks)
+            ReagentMarket::Commit(bot, pick);
+    }
+
+    // The held reagents of a craft, used.
+    void DestroyHeld(Player* bot, SpellInfo const* spell, uint32 times)
+    {
+        for (uint8 i = 0; i < MAX_SPELL_REAGENTS; ++i)
+        {
+            if (spell->Reagent[i] <= 0 || !spell->ReagentCount[i])
+                continue;
+            uint32 const reagent = uint32(spell->Reagent[i]);
+            uint32 const held = std::min<uint32>(spell->ReagentCount[i] * times, bot->GetItemCount(reagent));
+            if (held)
+                bot->DestroyItemCount(reagent, held, true);
+        }
+    }
+
+    uint64 OrderUsualPrice(uint32 reagent, bool /*vendor*/) { return ReagentCost(reagent); }
+}
+
 uint64 MissingCost(Player* bot, Recipe const& recipe, uint32 times)
 {
     uint64 toPay = 0;
     if (!bot || !recipe.spell)
         return toPay;
+    if (ReagentMarket::Enabled())  // 3.5: auction first
+        return Shop(bot, recipe.spell, times, ShopMode::Peek, OrderUsualPrice).cost;
     for (uint8 i = 0; i < MAX_SPELL_REAGENTS; ++i)
     {
         if (recipe.spell->Reagent[i] <= 0 || !recipe.spell->ReagentCount[i])
@@ -494,6 +616,24 @@ bool Consume(Player* bot, Recipe const& recipe, uint32 times, bool payLater)
 {
     if (!enabled || !bot || !recipe.spell || !times)
         return false;
+    // 3.5: auction first.
+    if (ReagentMarket::Enabled())
+    {
+        Shopping const shop = Shop(bot, recipe.spell, times, ShopMode::Reserve, OrderUsualPrice);
+        if (!payLater && shop.cost > bot->GetMoney())
+        {
+            ReleaseAll(shop);
+            return false;
+        }
+        DestroyHeld(bot, recipe.spell, times);
+        if (payLater)
+            PayOnCredit(bot, shop);
+        else
+            PayShopping(bot, shop);
+        Data::RecordCraft(recipe.skillId, recipe.itemId, recipe.count * times,
+                          (int64(recipe.productValue) - int64(recipe.materialCost)) * int64(times));
+        return true;
+    }
     uint64 const toPay = payLater ? 0 : MissingCost(bot, recipe, times);
     if (toPay > bot->GetMoney())
         return false;
@@ -543,9 +683,28 @@ namespace
         bool buyable = true;
     };
 
+    // The self-study's usual price: a vendor's when one sells it, else the market's.
+    uint64 StudyUsualPrice(uint32 reagent, bool vendor)
+    {
+        ItemTemplate const* proto = sObjectMgr->GetItemTemplate(reagent);
+        uint64 const vendorPrice = vendor && proto ? proto->BuyPrice : 0;
+        return CoaSelfStudyRules::UnitPrice(vendorPrice, vendorPrice ? 0 : MarketPrice(reagent));
+    }
+
     ReagentPlan PlanReagents(Player* bot, SpellInfo const* spell)
     {
         ReagentPlan plan;
+        if (ReagentMarket::Enabled())  // 3.5: auction first, quoted
+        {
+            Shopping const shop = Shop(bot, spell, 1, ShopMode::Peek, StudyUsualPrice);
+            plan.cost = shop.cost;
+            plan.missing = shop.missing;
+            plan.buyable = shop.buyable;
+            plan.auctionUnits = shop.auctionUnits;
+            for (Made const& made : shop.made)
+                plan.vendorUnits += made.vendor ? made.units : 0;
+            return plan;
+        }
         for (uint8 i = 0; i < MAX_SPELL_REAGENTS; ++i)
         {
             if (spell->Reagent[i] <= 0 || !spell->ReagentCount[i])
@@ -582,6 +741,23 @@ namespace
     // Uses the reagents: the held ones, and the missing ones paid in gold (the bot shopped for them).
     void TakeReagents(Player* bot, SpellInfo const* spell, ReagentPlan const& plan)
     {
+        if (ReagentMarket::Enabled() && plan.missing)  // 3.5: auction first, bought now
+        {
+            Shopping shop = Shop(bot, spell, 1, ShopMode::Reserve, StudyUsualPrice);
+            if (shop.cost > bot->GetMoney())
+            {
+                // The house's offers moved since the quote: without them (the bot only pays what it has).
+                ReleaseAll(shop);
+                shop = Shop(bot, spell, 1, ShopMode::NoAuction, StudyUsualPrice);
+                shop.cost = std::min<uint64>(shop.cost, bot->GetMoney());
+            }
+            DestroyHeld(bot, spell, 1);
+            PayShopping(bot, shop);
+            studyCounters.vendorUnits += plan.vendorUnits;
+            studyCounters.auctionUnits += shop.auctionUnits;
+            studyCounters.spent += shop.cost;
+            return;
+        }
         for (uint8 i = 0; i < MAX_SPELL_REAGENTS; ++i)
         {
             if (spell->Reagent[i] <= 0 || !spell->ReagentCount[i])
@@ -1169,9 +1345,15 @@ namespace
 
     // The reagents of one cast at their price: a vendor's when one sells it, else the market's; false when one of them
     // has no price.
-    bool ReagentsPrice(SpellInfo const* spell, uint64& price)
+    bool ReagentsPrice(Player* bot, SpellInfo const* spell, uint64& price)
     {
         price = 0;
+        if (ReagentMarket::Enabled())  // 3.5: auction first, quoted
+        {
+            Shopping const shop = Shop(bot, spell, 1, ShopMode::Peek, StudyUsualPrice);
+            price = shop.cost;
+            return shop.buyable;
+        }
         for (uint8 i = 0; i < MAX_SPELL_REAGENTS; ++i)
         {
             if (spell->Reagent[i] <= 0 || !spell->ReagentCount[i])
@@ -1235,7 +1417,7 @@ namespace
                 if (score <= bestScore)
                     continue;
                 uint64 reagents = 0;
-                if (!ReagentsPrice(spell, reagents))
+                if (!ReagentsPrice(bot, spell, reagents))
                     continue;
                 Player* by = OnlineEnchanter(bot, guids);
                 if (!by)
@@ -1256,8 +1438,25 @@ namespace
             if (!bestSpell)
                 continue;  // nothing for this piece: the next one
 
-            uint64 const price = bestReagents + bestFee;
-            bot->ModifyMoney(-int32(std::min<uint64>(price, uint64(INT32_MAX))));
+            uint64 price = bestReagents + bestFee;
+            if (ReagentMarket::Enabled())  // 3.5: auction first, bought now by the customer
+            {
+                Shopping shop = Shop(bot, bestSpell, 1, ShopMode::Reserve, StudyUsualPrice);
+                if (shop.cost + bestFee > bot->GetMoney())
+                {
+                    // The house's offers moved since the quote: without them, or no order this time.
+                    ReleaseAll(shop);
+                    shop = Shop(bot, bestSpell, 1, ShopMode::NoAuction, StudyUsualPrice);
+                    if (shop.cost + bestFee > bot->GetMoney())
+                        return Outcome::NoGold;
+                }
+                DestroyHeld(bot, bestSpell, 1);
+                PayShopping(bot, shop);
+                bot->ModifyMoney(-int32(std::min<uint64>(bestFee, uint64(INT32_MAX))));
+                price = shop.cost + bestFee;
+            }
+            else
+                bot->ModifyMoney(-int32(std::min<uint64>(price, uint64(INT32_MAX))));
             bestBy->ModifyMoney(int32(std::min<uint64>(bestFee, uint64(INT32_MAX))));
             CoaWorld::SetEnchant(bot, item, PERM_ENCHANTMENT_SLOT, bestEnchant, bestBy->GetGUID(), "artisan");
             // 3.3.1 (Events): who served it and what it earned, for the dashboard's enchanters.

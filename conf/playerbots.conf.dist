@@ -6732,6 +6732,23 @@ AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopper = 500000
 AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel = 10000
 AiPlayerbot.CoaEconomy.LuxuryMounts.SurplusPercent = 50
 
+# Artisans buy at the auction house first (3.4.7). An artisan short of a reagent buys it at its
+# faction's auction house: the cheapest offers under MaxPricePercent of the item's market price, never its own, a
+# player's offer before a bot's at the same price. The seller is paid by mail less the house's cut; what the craft does
+# not use of a stack is mailed to the artisan, and a stack that would leave more than MaxStackLeftover is skipped. A
+# reagent sold by a vendor is bought there; one found nowhere is made from nothing at FallbackPricePercent of its usual
+# price (the last resort). The house's offers are read every RefreshSeconds. A craft paid out of a CoD keeps the old way.
+#    Enable                 1 = on (default), 0 = off.
+#    MaxPricePercent        Default 125.
+#    FallbackPricePercent   Default 150.
+#    MaxStackLeftover       Default 20.
+#    RefreshSeconds         Default 60.
+AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.Enable = 1
+AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.MaxPricePercent = 125
+AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.FallbackPricePercent = 150
+AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.MaxStackLeftover = 20
+AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.RefreshSeconds = 60
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat

@@ -15,6 +15,7 @@
 #include "CoaAuctionHouseBot.h"
 #include "CoaEconomyData.h"
 #include "CoaEconomyRules.h"
+#include "CoaReagentMarket.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
 #include "GameTime.h"
@@ -124,6 +125,8 @@ void MarketPrices::OnSale(uint32 itemId, uint32 itemCount, uint64 price, uint32 
         return;
 
     Data::RecordSale(itemId, itemCount, price);
+    if (ReagentMarket::Settling())
+        return;  // 3.5: an artisan's purchase, capped over this very price: not learnt (no ratchet)
 
     uint64 const perItem = std::max<uint64>(1, price / itemCount);
     MarketBand& band = _bands[itemId];
