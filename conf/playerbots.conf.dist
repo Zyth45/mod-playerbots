@@ -6749,6 +6749,20 @@ AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.FallbackPricePercent = 150
 AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.MaxStackLeftover = 20
 AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.RefreshSeconds = 60
 
+# Bot mail (3.4.7). A random bot takes the gold and the items of the auction house's mail at the house, but the empty
+# letter stayed until the core dropped it, 30 days later (800 000 letters on one realm, 99 % of them to random bots).
+# Random bots' letters only: never a player's letter, nor an alt-bot's or an addclass bot's, nor a letter with gold,
+# an item or a cash on delivery left in it.
+#    DeleteEmptyAuctionMail  1 = an auction house's letter left with no gold, no item and no cash on delivery is
+#                            deleted once the bot emptied it (default); 0 = kept.
+#    StartupPurge.Enable     1 = after start-up, the random bots' empty auction letters already stored are deleted
+#                            in the background, one batch every 2 seconds, and their number logged; 0 = off
+#                            (default). The start-up is not longer; about 13 minutes for 800 000 letters.
+#    StartupPurge.BatchSize  Letters deleted per batch (default 2000; 100-10000).
+AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail = 1
+AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable = 0
+AiPlayerbot.CoaEconomy.BotMail.StartupPurge.BatchSize = 2000
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat

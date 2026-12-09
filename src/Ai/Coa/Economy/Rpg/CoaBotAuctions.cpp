@@ -5,6 +5,7 @@
  */
 
 #include "CoaBotAuctions.h"
+#include "CoaBotMailRules.h"
 
 #include "CoaEconomyConf.h"
 
@@ -84,6 +85,7 @@ namespace
         uint32 remoteSellMax = 2;
         uint32 remoteMaxBots = 20;  // RemoteTrade.MaxBotsPerPass: bots served per pass (one pass every 30 s)
         RealPrices::Multipliers multipliers;
+        bool deleteEmptyMail = false;  // 3.4.7: BotMail.DeleteEmptyAuctionMail
     };
     Settings settings;
 
@@ -138,6 +140,7 @@ namespace
         settings.remoteSellMax = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.RemoteSell.MaxItems", 2, false);
         settings.remoteMaxBots = std::max<uint32>(1,
             CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.RemoteTrade.MaxBotsPerPass", 20, false));
+        settings.deleteEmptyMail = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail", true);
     }
 
     // 3.2 (BotAuctions.BuyLog): what the visits bought, self-found and classic bots apart; world thread only.
@@ -371,6 +374,30 @@ namespace
             if (!taken.empty())
             {
                 mail->state = MAIL_STATE_CHANGED;
+                changed = true;
+            }
+        }
+
+        // 3.5 (BotMail.DeleteEmptyAuctionMail): the house's letters now empty go (the core would keep them 30 days).
+        // A random bot only (a random account's character the bot manager runs, not a player's addclass bot); never a
+        // player's character or alt-bot. The save below deletes them (and their rows) with the rest.
+        if (settings.deleteEmptyMail && bot->GetSession() &&
+            sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
+            sRandomPlayerbotMgr.IsRandomBot(bot) && !sRandomPlayerbotMgr.IsAddclassBot(bot))
+        {
+            for (Mail* mail : bot->GetMails())
+            {
+                if (!mail || mail->state == MAIL_STATE_DELETED)
+                    continue;
+                CoaBotMailRules::MailView view;
+                view.messageType = mail->messageType;
+                view.money = mail->money;
+                view.cod = mail->COD;
+                view.hasItems = mail->HasItems();
+                view.deliverTime = uint32(mail->deliver_time);
+                if (!CoaBotMailRules::EmptyAuctionMail(view, now, true))
+                    continue;
+                mail->state = MAIL_STATE_DELETED;
                 changed = true;
             }
         }
