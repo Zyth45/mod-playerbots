@@ -4,7 +4,7 @@
  * or (at your option) any later version.
  */
 
-// CoA Economy 3.4.7 (BotMail.StartupPurge, off by default until proven on a large stock): after start-up, the auction
+// CoA Economy 3.4.7 (BotMail.StartupPurge, on by default, user's decision 09/12): after start-up, the auction
 // house's empty letters to the random bots go (CoaBotMailRules), one batch of BatchSize every 2 seconds, from the world
 // update and through the characters' database's asynchronous queue: the world thread never waits on it (OnStartup runs
 // once the network is open and the freeze detector armed). No thread of its own: the query's answer comes back on the
@@ -114,7 +114,7 @@ namespace
 
         void OnStartup() override
         {
-            if (!CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable", false))
+            if (!CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable", true))
                 return;
             purge.batch = std::clamp<uint32>(
                 CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotMail.StartupPurge.BatchSize", 2000), 100, 10000);

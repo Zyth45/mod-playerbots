@@ -6756,11 +6756,11 @@ AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.RefreshSeconds = 60
 #    DeleteEmptyAuctionMail  1 = an auction house's letter left with no gold, no item and no cash on delivery is
 #                            deleted once the bot emptied it (default); 0 = kept.
 #    StartupPurge.Enable     1 = after start-up, the random bots' empty auction letters already stored are deleted
-#                            in the background, one batch every 2 seconds, and their number logged; 0 = off
-#                            (default). The start-up is not longer; about 13 minutes for 800 000 letters.
+#                            in the background, one batch every 2 seconds, and their number logged (default);
+#                            0 = off. The start-up is not longer; about 13 minutes for 800 000 letters.
 #    StartupPurge.BatchSize  Letters deleted per batch (default 2000; 100-10000).
 AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail = 1
-AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable = 0
+AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable = 1
 AiPlayerbot.CoaEconomy.BotMail.StartupPurge.BatchSize = 2000
 
 ###################################################################################################

@@ -49,7 +49,7 @@
 {"AiPlayerbot.CoaEconomy.BotLevelGold", R"coa(10:5000,15:10000,20:20000,25:30000,30:50000,35:70000,40:100000,45:120000,50:150000,55:200000,60:250000,65:300000,70:350000,75:400000,80:500000)coa"},
 {"AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.BotMail.StartupPurge.BatchSize", R"coa(2000)coa"},
-{"AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable", R"coa(0)coa"},
+{"AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.BotRepairs.FreeBelowLevel", R"coa(20)coa"},
 {"AiPlayerbot.CoaEconomy.BotRepairs.Paid", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.BotRepairs.ReserveCopperPerLevel", R"coa(1000)coa"},
