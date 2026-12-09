@@ -9,6 +9,7 @@
 - **Gathering missions**: an alt on a mission now loots and skins its kills itself instead of leaving them to its loot companion (Lootbot 3000, loot appearances), which fell behind and left corpses full.
 - **Economy**: crafting bots now buy a missing reagent at their faction's auction house first (the cheapest offers up to 125% of its market price, a player's offer before a bot's), from a vendor when one sells it, and make it from nothing only as a last resort, at 150% of its usual price (`AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.Enable`, on by default; set it to 0 to go back).
 - **Bot mail**: a random bot's auction house letter is now deleted once the bot has emptied it, instead of staying 30 days (`AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail`, on by default). Never a player's letter, nor a letter with gold, an item or a cash on delivery.
+- **Bot mail**: after start-up, the empty auction letters already stored for random bots are deleted in the background, one batch every 2 seconds (`AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable`, on by default). About 13 minutes for 800 000 letters; the start-up is not longer.
 
 ## v3.4.6 (9 December 2026)
 
