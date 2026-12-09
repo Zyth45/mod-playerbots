@@ -9,6 +9,7 @@
 #include "CellImpl.h"
 #include "ChatHelper.h"
 #include "CoaFarMapRules.h"
+#include "CoaMissionGatherRules.h"
 #include "Corpse.h"
 #include "Creature.h"
 #include "Log.h"
@@ -5297,15 +5298,21 @@ struct NodesOfItem
     uint32 reqSkill = 0;
 };
 std::mutex nodesOfItemLock;
-std::unordered_map<uint32, NodesOfItem> nodesOfItem;
+// By item and profession asked (0: any).
+std::unordered_map<uint64, NodesOfItem> nodesOfItem;
 }  // namespace
 
-// Read once per item: the loot tables do not change while the server runs.
+static_assert(CoaMissionGather::SKILL_HERBALISM == SKILL_HERBALISM && CoaMissionGather::SKILL_MINING == SKILL_MINING &&
+              CoaMissionGather::SKILL_SKINNING == SKILL_SKINNING && CoaMissionGather::SKILL_FISHING == SKILL_FISHING &&
+              CoaMissionGather::GATHER_CLOTH == TravelMgr::GATHER_CLOTH);
+
+// Read once per item and profession asked: the loot tables do not change while the server runs.
 std::set<uint32> TravelMgr::NodesYielding(uint32 itemId, uint32& skillId, uint32& reqSkill)
 {
+    uint64 const key = (uint64(skillId) << 32) | itemId;
     {
         std::lock_guard<std::mutex> guard(nodesOfItemLock);
-        auto const it = nodesOfItem.find(itemId);
+        auto const it = nodesOfItem.find(key);
         if (it != nodesOfItem.end())
         {
             skillId = it->second.skillId;
@@ -5314,53 +5321,21 @@ std::set<uint32> TravelMgr::NodesYielding(uint32 itemId, uint32& skillId, uint32
         }
     }
     NodesOfItem read;
+    read.skillId = skillId;
     read.nodes = ReadNodesYielding(itemId, read.skillId, read.reqSkill);
     skillId = read.skillId;
     reqSkill = read.reqSkill;
     std::lock_guard<std::mutex> guard(nodesOfItemLock);
-    nodesOfItem.emplace(itemId, read);
+    nodesOfItem.emplace(key, read);
     return read.nodes;
 }
 
 std::set<uint32> TravelMgr::ReadNodesYielding(uint32 itemId, uint32& skillId, uint32& reqSkill)
 {
+    uint32 const asked = skillId;
     std::set<uint32> nodes;
     skillId = 0;
     reqSkill = 0;
-
-    std::set<uint32> lootIds;
-    if (QueryResult result = WorldDatabase.Query("SELECT Entry FROM gameobject_loot_template WHERE Item = {}", itemId))
-        do
-            lootIds.insert(result->Fetch()[0].Get<uint32>());
-        while (result->NextRow());
-    if (lootIds.empty())
-        return nodes;
-
-    for (auto const& [entry, goInfo] : *sObjectMgr->GetGameObjectTemplates())
-    {
-        if (goInfo.type != GAMEOBJECT_TYPE_CHEST || !lootIds.count(goInfo.GetLootId()))
-            continue;
-        LockEntry const* lock = sLockStore.LookupEntry(goInfo.GetLockId());
-        if (!lock)
-            continue;
-        for (uint8 i = 0; i < MAX_LOCK_CASE; ++i)
-        {
-            if (lock->Type[i] != LOCK_KEY_SKILL)
-                continue;
-            SkillType const skill = SkillByLockType(LockType(lock->Index[i]));
-            if (skill != SKILL_HERBALISM && skill != SKILL_MINING)
-                continue;
-            if (skillId && skill != skillId)
-                break;
-            skillId = skill;
-            uint32 const req = std::max<uint32>(1, lock->Skill[i]);
-            reqSkill = reqSkill ? std::min(reqSkill, req) : req;
-            nodes.insert(entry);
-            break;
-        }
-    }
-    if (!nodes.empty())
-        return nodes;
 
     // The loot entries of a table that hold the item, directly or through a reference table.
     auto lootEntries = [itemId](char const* table)
@@ -5376,9 +5351,48 @@ std::set<uint32> TravelMgr::ReadNodesYielding(uint32 itemId, uint32& skillId, ui
         return entries;
     };
 
-    // Skinning: the beasts whose skin gives it.
-    if (std::set<uint32> const skins = lootEntries("skinning_loot_template"); !skins.empty())
+    // Herb and ore nodes. An item no gameobject gives (Rugged Leather) goes on to the other sources: it was refused
+    // as coming from nowhere.
+    auto readNodes = [&]()
     {
+        std::set<uint32> lootIds;
+        if (QueryResult result = WorldDatabase.Query("SELECT Entry FROM gameobject_loot_template WHERE Item = {}", itemId))
+            do
+                lootIds.insert(result->Fetch()[0].Get<uint32>());
+            while (result->NextRow());
+        if (lootIds.empty())
+            return;
+        for (auto const& [entry, goInfo] : *sObjectMgr->GetGameObjectTemplates())
+        {
+            if (goInfo.type != GAMEOBJECT_TYPE_CHEST || !lootIds.count(goInfo.GetLootId()))
+                continue;
+            LockEntry const* lock = sLockStore.LookupEntry(goInfo.GetLockId());
+            if (!lock)
+                continue;
+            for (uint8 i = 0; i < MAX_LOCK_CASE; ++i)
+            {
+                if (lock->Type[i] != LOCK_KEY_SKILL)
+                    continue;
+                SkillType const skill = SkillByLockType(LockType(lock->Index[i]));
+                if (skill != SKILL_HERBALISM && skill != SKILL_MINING)
+                    continue;
+                if (!CoaMissionGather::NodeFits(asked, skill) || (skillId && skill != skillId))
+                    break;
+                skillId = skill;
+                uint32 const req = std::max<uint32>(1, lock->Skill[i]);
+                reqSkill = reqSkill ? std::min(reqSkill, req) : req;
+                nodes.insert(entry);
+                break;
+            }
+        }
+    };
+
+    // Skinning: the beasts whose skin gives it.
+    auto readSkins = [&]()
+    {
+        std::set<uint32> const skins = lootEntries("skinning_loot_template");
+        if (skins.empty())
+            return;
         for (auto const& [entry, creature] : *sObjectMgr->GetCreatureTemplates())
         {
             if (!creature.SkinLootId || !skins.count(creature.SkinLootId) ||
@@ -5389,17 +5403,16 @@ std::set<uint32> TravelMgr::ReadNodesYielding(uint32 itemId, uint32& skillId, ui
             nodes.insert(entry);
         }
         if (!nodes.empty())
-        {
             skillId = SKILL_SKINNING;
-            return nodes;
-        }
-        reqSkill = 0;
-    }
+    };
 
     // Cloth: the humanoids whose loot has it.
-    if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
-        proto && proto->Class == ITEM_CLASS_TRADE_GOODS && proto->SubClass == ITEM_SUBCLASS_CLOTH)
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+    bool const clothItem = proto && proto->Class == ITEM_CLASS_TRADE_GOODS && proto->SubClass == ITEM_SUBCLASS_CLOTH;
+    auto readCloth = [&]()
     {
+        if (!clothItem)
+            return;
         std::set<uint32> const loot = lootEntries("creature_loot_template");
         for (uint32 entry : sTravelMgr.clothCreatures)
             if (CreatureTemplate const* creature = sObjectMgr->GetCreatureTemplate(entry); creature && loot.count(creature->lootid))
@@ -5411,29 +5424,54 @@ std::set<uint32> TravelMgr::ReadNodesYielding(uint32 itemId, uint32& skillId, ui
         {
             skillId = GATHER_CLOTH;
             reqSkill = 1;
-            return nodes;
         }
-    }
+    };
 
     // Fishing: the areas whose catch has it, and the pools that give it. Area ids and the gameobject entries of the
     // pools do not meet (a few thousand against 180000 and more), one set holds both.
-    std::set<uint32> const areas = lootEntries("fishing_loot_template");
-    std::set<uint32> const pools = lootEntries("gameobject_loot_template");
-    for (uint32 area : areas)
+    auto readFish = [&]()
     {
-        nodes.insert(area);
-        int32 const skill = std::max<int32>(1, sObjectMgr->GetFishingBaseSkillLevel(area));
-        reqSkill = reqSkill ? std::min<uint32>(reqSkill, uint32(skill)) : uint32(skill);
+        std::set<uint32> const areas = lootEntries("fishing_loot_template");
+        std::set<uint32> const pools = lootEntries("gameobject_loot_template");
+        for (uint32 area : areas)
+        {
+            nodes.insert(area);
+            int32 const skill = std::max<int32>(1, sObjectMgr->GetFishingBaseSkillLevel(area));
+            reqSkill = reqSkill ? std::min<uint32>(reqSkill, uint32(skill)) : uint32(skill);
+        }
+        if (!pools.empty())
+            for (auto const& [entry, goInfo] : *sObjectMgr->GetGameObjectTemplates())
+                if (goInfo.type == GAMEOBJECT_TYPE_FISHINGHOLE && pools.count(goInfo.GetLootId()))
+                {
+                    nodes.insert(entry);
+                    reqSkill = reqSkill ? reqSkill : 1;
+                }
+        if (!nodes.empty())
+            skillId = SKILL_FISHING;
+    };
+
+    for (CoaMissionGather::Source const source : CoaMissionGather::OrderSources(asked, clothItem))
+    {
+        switch (source)
+        {
+            case CoaMissionGather::Source::Node:
+                readNodes();
+                break;
+            case CoaMissionGather::Source::Skin:
+                readSkins();
+                break;
+            case CoaMissionGather::Source::Cloth:
+                readCloth();
+                break;
+            case CoaMissionGather::Source::Fish:
+                readFish();
+                break;
+        }
+        if (!nodes.empty())
+            return nodes;
+        skillId = 0;
+        reqSkill = 0;
     }
-    if (!pools.empty())
-        for (auto const& [entry, goInfo] : *sObjectMgr->GetGameObjectTemplates())
-            if (goInfo.type == GAMEOBJECT_TYPE_FISHINGHOLE && pools.count(goInfo.GetLootId()))
-            {
-                nodes.insert(entry);
-                reqSkill = reqSkill ? reqSkill : 1;
-            }
-    if (!nodes.empty())
-        skillId = SKILL_FISHING;
     return nodes;
 }
 

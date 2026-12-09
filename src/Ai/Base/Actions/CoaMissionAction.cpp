@@ -304,11 +304,13 @@ bool CoaMissionAction::Start(Player* requester, uint32 minutes, uint32 skillId, 
     std::set<uint32> orderNodes;
     if (orderItem)
     {
+        uint32 const asked = skillId;
         uint32 reqSkill = 0;
         orderNodes = TravelMgr::NodesYielding(orderItem, skillId, reqSkill);
         if (orderNodes.empty())
         {
-            error = "that item does not come from an ore, a herb, a beast to skin, fishing or cloth";
+            error = asked ? "that item does not come from " + CoaMissionMgr::SkillName(asked)
+                          : "that item does not come from an ore, a herb, a beast to skin, fishing or cloth";
             return false;
         }
         if (SkillOf(bot, skillId) && SkillOf(bot, skillId) < reqSkill)

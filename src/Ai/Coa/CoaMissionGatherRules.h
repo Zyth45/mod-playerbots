@@ -8,9 +8,10 @@
 #define _PLAYERBOT_COA_MISSION_GATHER_RULES_H
 
 #include <cstdint>
+#include <vector>
 
-// The rules of a gathering mission that need no server: the tool each profession asks for. Kept apart so that
-// tests can check them.
+// The rules of a gathering mission that need no server: what an ordered item is gathered from, and the tool each
+// profession asks for. Kept apart so that tests can check them.
 namespace CoaMissionGather
 {
 constexpr uint32_t SKILL_HERBALISM = 182;
@@ -28,6 +29,41 @@ constexpr uint32_t ToolCategoryFor(uint32_t skillId)
 {
     return skillId == SKILL_MINING ? TOTEM_MINING_PICK : skillId == SKILL_SKINNING ? TOTEM_SKINNING_KNIFE : 0;
 }
+
+enum class Source : uint8_t
+{
+    Node,   // herb and ore nodes
+    Skin,   // beasts to skin
+    Cloth,  // humanoids that drop cloth
+    Fish    // waters and pools
+};
+
+// The sources an ordered item is looked for in, in turn; the first that has it wins. A profession asked for keeps
+// to its own source. Cloth is looked for on humanoids before skins: Wool Cloth also comes from skinning a Sheep, and
+// an alt without Skinning was told "I don't know skinning" for wool.
+inline std::vector<Source> OrderSources(uint32_t askedSkill, bool clothItem)
+{
+    switch (askedSkill)
+    {
+        case SKILL_HERBALISM:
+        case SKILL_MINING:
+            return {Source::Node};
+        case SKILL_SKINNING:
+            return {Source::Skin};
+        case GATHER_CLOTH:
+            return {Source::Cloth};
+        case SKILL_FISHING:
+            return {Source::Fish};
+        default:
+            break;
+    }
+    if (clothItem)
+        return {Source::Node, Source::Cloth, Source::Skin, Source::Fish};
+    return {Source::Node, Source::Skin, Source::Cloth, Source::Fish};
+}
+
+// A herb or ore node serves the order when no profession was asked, or when it is the one asked.
+constexpr bool NodeFits(uint32_t askedSkill, uint32_t nodeSkill) { return !askedSkill || askedSkill == nodeSkill; }
 }  // namespace CoaMissionGather
 
 #endif

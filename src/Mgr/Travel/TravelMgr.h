@@ -935,7 +935,9 @@ public:
                                        GatherCell const* exclude = nullptr,
                                        std::set<uint32> const* nodes = nullptr) const;
     // The herb and ore nodes whose loot has this item, with their profession and the lowest skill they need; else the
-    // beasts whose skin gives it (creature entries), else the waters where it is fished (fishing pools and area ids).
+    // beasts whose skin gives it (creature entries), the humanoids that drop it (cloth, looked for before skins) or the
+    // waters where it is fished (fishing pools and area ids). skillId in: the profession asked, 0 for any; out: the
+    // profession of the nodes (CoaMissionGather::OrderSources).
     static std::set<uint32> NodesYielding(uint32 itemId, uint32& skillId, uint32& reqSkill);
     // NodesYielding read from the database (world database queries), cached by NodesYielding.
     static std::set<uint32> ReadNodesYielding(uint32 itemId, uint32& skillId, uint32& reqSkill);

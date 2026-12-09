@@ -735,7 +735,7 @@ void CoaMissionMgr::OnBotLogin(Player* bot)
         {
             mission.orderItem = std::stoul(fields[15]);
             mission.orderCount = std::stoul(fields[16]);
-            uint32 skill = 0;
+            uint32 skill = mission.skillId;
             uint32 req = 0;
             if (mission.orderItem)
                 mission.orderNodes = TravelMgr::NodesYielding(mission.orderItem, skill, req);
