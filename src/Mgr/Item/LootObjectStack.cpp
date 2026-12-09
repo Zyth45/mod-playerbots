@@ -7,6 +7,7 @@
 #include "LootObjectStack.h"
 #include "CoaLootPetAction.h"
 #include "CoaLootRules.h"
+#include "CoaMissionGatherRules.h"
 #include "CoaMissionMgr.h"
 #include "GameObjectAI.h"
 #include "LootMgr.h"
@@ -335,6 +336,24 @@ LootObject::LootObject(LootObject const& other)
     reqItem = other.reqItem;
 }
 
+bool LootObject::HasGatherTool(Player* bot, uint32 skillId)
+{
+    uint32 const category = CoaMissionGather::ToolCategoryFor(skillId);
+    if (!category || bot->HasItemTotemCategory(category))
+        return true;
+    if (skillId == SKILL_MINING)
+    {
+        for (uint32 pick : {756u, 778u, 1819u, 1893u, 1959u, 2901u, 9465u, 20723u, 40772u, 40892u, 40893u})
+            if (bot->HasItemCount(pick, 1))
+                return true;
+        return false;
+    }
+    for (uint32 knife : {7005u, 12709u, 19901u, 40772u, 40893u})
+        if (bot->HasItemCount(knife, 1))
+            return true;
+    return false;
+}
+
 bool LootObject::IsLootPossible(Player* bot)
 {
     if (IsEmpty() || !bot)
@@ -467,19 +486,8 @@ bool LootObject::IsLootPossible(Player* bot)
         !botAI->HasStrategy("gather all", BOT_STATE_NON_COMBAT))
         return false;
 
-    if (skillId == SKILL_MINING && !bot->HasItemCount(756, 1) && !bot->HasItemCount(778, 1) &&
-        !bot->HasItemCount(1819, 1) && !bot->HasItemCount(1893, 1) && !bot->HasItemCount(1959, 1) &&
-        !bot->HasItemCount(2901, 1) && !bot->HasItemCount(9465, 1) && !bot->HasItemCount(20723, 1) &&
-        !bot->HasItemCount(40772, 1) && !bot->HasItemCount(40892, 1) && !bot->HasItemCount(40893, 1))
-    {
-        return false;  // Bot is missing a mining pick
-    }
-
-    if (skillId == SKILL_SKINNING && !bot->HasItemCount(7005, 1) && !bot->HasItemCount(40772, 1) &&
-        !bot->HasItemCount(40893, 1) && !bot->HasItemCount(12709, 1) && !bot->HasItemCount(19901, 1))
-    {
-        return false;  // Bot is missing a skinning knife
-    }
+    if (!HasGatherTool(bot, skillId))
+        return false;  // Bot is missing a mining pick or a skinning knife
 
     return true;
 }

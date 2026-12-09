@@ -35,6 +35,9 @@ public:
 
     bool IsEmpty() { return !guid; }
     bool IsLootPossible(Player* bot);
+    // The pick or knife a gathering profession asks for, carried or equipped: any item of the tool's category (The
+    // Skin-Peeler 9000 is a skinning knife), or one of the old picks and knives. True for a profession that asks for none.
+    static bool HasGatherTool(Player* bot, uint32 skillId);
     void Refresh(Player* bot, ObjectGuid guid);
     WorldObject* GetWorldObject(Player* bot);
     ObjectGuid guid;

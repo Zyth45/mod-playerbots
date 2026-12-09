@@ -37,23 +37,9 @@ constexpr uint32 MISSION_HIGH_RISK_AURA = 1004019;
 // leaves the map or logs out.
 constexpr uint32 MISSION_WATCH_SPELL = 2096;
 
-// The picks LootObject::IsLootPossible accepts for a mining node.
-bool HasMiningPick(Player* bot)
-{
-    for (uint32 pick : {756u, 778u, 1819u, 1893u, 1959u, 2901u, 9465u, 20723u, 40772u, 40892u, 40893u})
-        if (bot->HasItemCount(pick, 1))
-            return true;
-    return false;
-}
-
-// The knives LootObject::IsLootPossible accepts for a corpse to skin.
-bool HasSkinningKnife(Player* bot)
-{
-    for (uint32 knife : {7005u, 12709u, 19901u, 40772u, 40893u})
-        if (bot->HasItemCount(knife, 1))
-            return true;
-    return false;
-}
+// The picks and knives LootObject::IsLootPossible accepts: any carried item of the tool's category.
+bool HasMiningPick(Player* bot) { return LootObject::HasGatherTool(bot, SKILL_MINING); }
+bool HasSkinningKnife(Player* bot) { return LootObject::HasGatherTool(bot, SKILL_SKINNING); }
 
 bool IsFishingPole(Item* item)
 {
