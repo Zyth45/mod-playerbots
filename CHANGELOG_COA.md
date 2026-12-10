@@ -1,5 +1,14 @@
 # CoA Bots — changelog
 
+## v3.4.8 (Unreleased)
+
+- **CoA Live**: night LFG lines now give the speaker's own level and class.
+- **Gathering missions**: an alt on a gathering mission takes all the loot, and a cloth order may send it to zones far below its level.
+- **Loot companion**: the mission rule is now a tested rule.
+- **Quests**: bots hand in and take the Wondrous Wisdomball's dungeon quests.
+- **World**: bots set aside a quest whose place they cannot get nearer to.
+- **Economy**: luxury mounts keep 200 gold at level 60.
+
 ## v3.4.7 (December 2026)
 
 - **Follows the core's module database hooks**: the core now lets each module own its database. The bot database
