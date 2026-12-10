@@ -3371,6 +3371,15 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 
 AiPlayerbot.CoaWorld.QuestTriggers.Enable = 1
 
+#    AiPlayerbot.CoaWorld.QuestNoProgressSeconds
+#        Description: A bot walking to a quest's place that comes no nearer (20 yards better than its best) for this
+#                     many seconds sets the quest aside, as it does with a POI that gives no progress: a path cut
+#                     short (water, a broken bridge, a cliff) no longer holds it for the whole quest status.
+#        Default:     360
+#                     0 - off
+
+AiPlayerbot.CoaWorld.QuestNoProgressSeconds = 360
+
 #    AiPlayerbot.CoaWorld.Events.Enable
 #        Description: events.jsonl for the SquidBots dashboard: one line per invasion, gold rush, server first,
 #                     guild ding or drop, and bot found stuck or sent home. Written by a thread of its own in

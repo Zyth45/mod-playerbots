@@ -27,6 +27,7 @@ int main()
 
     // Well inside the trigger, at most the 10 yards of a POI, at least one yard.
     assert(ArriveWithin(5.0f) == 3.0f && ArriveWithin(100.0f) == 10.0f && ArriveWithin(0.5f) == 1.0f);
+    assert(CameNearer(70.0f, 100.0f) && !CameNearer(85.0f, 100.0f) && !CameNearer(100.0f, 100.0f));
     std::printf("coa_world_quest_travel_rules: ok\n");
     return 0;
 }

@@ -6,6 +6,7 @@
 
 #include "NewRpgAction.h"
 #include "CoaWorldBots.h"  // CoA World: CoaWorldQuestExploreObjective
+#include "CoaWorldQuestTravelRules.h"  // CoA World: CameNearer
 #include "CoaBotAuctions.h"
 #include "CoaCityLife.h"
 #include "CoaRpgTrade.h"
@@ -798,10 +799,33 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
         data.pos = pos;
         data.objectiveIdx = objectiveIdx;
         data.within = within;  // CoA World
+        data.travelSince = 0;  // CoA World
     }
 
     if (bot->GetDistance(data.pos) > (data.within > 0.0f ? data.within : 10.0f) && !data.lastReachPOI)
     {
+        // --- CoA World (CoA Monde session) ---
+        // A quest place the bot comes no nearer to (a path cut short, a place across water or a broken bridge) is
+        // set aside like a POI with no progress, instead of walking at it until the status runs out.
+        if (uint32 const limitMs = CoaWorldQuestNoProgressMs())
+        {
+            float const distance = bot->GetDistance(data.pos);
+            if (!data.travelSince || CoaWorldQuestTravelRules::CameNearer(distance, data.travelBest))
+            {
+                data.travelBest = distance;
+                data.travelSince = getMSTime();
+            }
+            else if (GetMSTimeDiffToNow(data.travelSince) >= limitMs)
+            {
+                botAI->lowPriorityQuest.insert(questId);
+                botAI->rpgStatistic.questAbandoned++;
+                LOG_DEBUG("playerbots.coa", "[New RPG] {} sets aside quest {}: its place came no nearer", bot->GetName(),
+                          questId);
+                botAI->rpgInfo.ChangeToIdle();
+                return true;
+            }
+        }
+        // --- end CoA World ---
         if (MoveFarTo(data.pos))
             return true;
         // Long-range sampler couldn't land a candidate — nudge the

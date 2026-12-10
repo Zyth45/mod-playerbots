@@ -40,6 +40,7 @@ namespace
 namespace Rules = CoaWorldQuestTravelRules;
 
 bool enabled = true;
+uint32 noProgressMs = 360 * 1000;
 
 // Trigger -> the creatures whose kill credit its SmartAI gives (action 33), read once.
 std::once_flag creditsOnce;
@@ -60,6 +61,7 @@ void LoadCredits()
 void LoadSettings()
 {
     enabled = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.QuestTriggers.Enable", true, false);
+    noProgressMs = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaWorld.QuestNoProgressSeconds", 360, false) * 1000;
 }
 }  // namespace
 
@@ -104,6 +106,8 @@ void CoaWorldQuestTriggerPois(Player* bot, Quest const* quest, QuestStatusData c
 }
 
 bool CoaWorldQuestExploreObjective(int32 objectiveIdx) { return objectiveIdx == Rules::ExploreObjective; }
+
+uint32 CoaWorldQuestNoProgressMs() { return noProgressMs; }
 
 class CoaWorldQuestTravelWorldScript : public WorldScript
 {

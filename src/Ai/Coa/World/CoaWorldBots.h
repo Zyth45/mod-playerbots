@@ -172,6 +172,8 @@ void CoaWorldQuestTriggerPois(Player* bot, Quest const* quest, QuestStatusData c
                               std::vector<CoaWorldTriggerPoi>& out);
 // The objective index of an exploration given by a trigger (done when the quest is explored).
 bool CoaWorldQuestExploreObjective(int32 objectiveIdx);
+// AiPlayerbot.CoaWorld.QuestNoProgressSeconds in ms; 0: off.
+uint32 CoaWorldQuestNoProgressMs();
 
 // For RandomPlayerbotMgr::AddRandomBots: the accounts with a character in a real player's zone go first
 // (AiPlayerbot.CoaWorld.Density). Off: returns at once.
