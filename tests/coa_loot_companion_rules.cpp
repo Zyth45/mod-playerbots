@@ -74,6 +74,10 @@ int main()
 
     // The corpse left to the companion: within reach of both, in sight.
     assert(CoaLeaveCorpseToCompanion(true, true, 40.0f, 30.0f, 32.0f, 3.0f, true));
+    // An alt on a gathering mission loots and skins its kills itself, Lootbot 3000 out or not (366714a6).
+    assert(CoaCompanionMayTakeCorpses(true, false));
+    assert(!CoaCompanionMayTakeCorpses(true, true));
+    assert(!CoaCompanionMayTakeCorpses(false, false));
     assert(!CoaLeaveCorpseToCompanion(false, true, 40.0f, 30.0f, 32.0f, 3.0f, true));
     assert(!CoaLeaveCorpseToCompanion(true, false, 40.0f, 30.0f, 32.0f, 3.0f, true));
     assert(!CoaLeaveCorpseToCompanion(true, true, 0.0f, 0.0f, 0.0f, 0.0f, true));

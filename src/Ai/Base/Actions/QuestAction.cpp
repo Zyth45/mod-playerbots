@@ -199,6 +199,16 @@ bool QuestAction::ProcessQuests(WorldObject* questGiver)
         bot->SetFacingToObject(questGiver);
 
     bot->SetTarget(guid);
+    bool isBall = false;
+    std::vector<uint32> const ballQuests = CoaWisdomballQuests(bot, questGiver, isBall);
+    if (isBall)
+    {
+        bool processed = false;
+        for (uint32 questId : ballQuests)
+            if (Quest const* quest = sObjectMgr->GetQuestTemplate(questId))
+                processed |= ProcessQuest(quest, questGiver);
+        return processed;
+    }
     if (!CoaQuestMenuFits(bot, guid))
     {
         // A Call Board or mission board: an alt follows its player there without a quest menu; random bots skip it.

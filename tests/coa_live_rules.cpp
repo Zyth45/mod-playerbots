@@ -464,5 +464,15 @@ int main()
     assert(SaidOn(CH_PARTY, false, false, true) == CH_WHISPER);
     assert(SaidOn(CH_TRADE, false, false, false) == CH_TRADE);
     assert(SaidOn(CH_NEAR, true, true, false) == CH_PARTY);
+    // Night bank LFG lines: the level and class named are the speaker's own (a level 34 Necromancer said "33 paladin").
+    assert(NightSelfLfg("idle_lfg", "lfg razorfen kraul, 33 paladin, 2 heals") == "lfg razorfen kraul, %level %class, 2 heals");
+    assert(NightSelfLfg("idle_lfg", "lfg stockade, 35 mage lvl, ty") == "lfg stockade, %level %class, ty");
+    assert(NightSelfLfg("idle_lfg", "zul'farrak lfg, anyone need a lvl 48 druid") ==
+           "zul'farrak lfg, anyone need a %level %class");
+    assert(NightSelfLfg("idle_lfg", "53 warr lfg 40+ group") == "%level %class lfg 40+ group");
+    // Counts and other events stay: "3 dps", "2 heals", someone else's level and class.
+    assert(NightSelfLfg("idle_lfg", "lfg deadmines, need 3 dps") == "lfg deadmines, need 3 dps");
+    assert(NightSelfLfg("idle_server", "just lost a duel to a level 5 rogue") == "just lost a duel to a level 5 rogue");
+    assert(NightSelfLfg("idle_lfg", "lfg any, 30 mages wanted") == "lfg any, 30 mages wanted");
     return 0;
 }

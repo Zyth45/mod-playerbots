@@ -6,6 +6,7 @@
 
 #include "TalkToQuestGiverAction.h"
 #include "CoaAutoNextQuest.h"
+#include "CoaQuestMenu.h"
 #include "BroadcastHelper.h"
 #include "ChatHelper.h"
 #include "CoaAltAddon.h"
@@ -272,7 +273,10 @@ bool TurnInQueryQuestAction::Execute(Event event)
     pakcet >> guid >> questId;
     Object* object =
         ObjectAccessor::GetObjectByTypeMask(*bot, guid, TYPEMASK_UNIT | TYPEMASK_GAMEOBJECT | TYPEMASK_ITEM);
-    if (!object || (!object->hasQuest(questId) && !object->hasInvolvedQuest(questId)))
+    bool isBall = false;
+    std::vector<uint32> const ballQuests = CoaWisdomballQuests(bot, object, isBall);
+    if (!object || (!object->hasQuest(questId) && !object->hasInvolvedQuest(questId) &&
+                    std::find(ballQuests.begin(), ballQuests.end(), questId) == ballQuests.end()))
     {
         return false;
     }

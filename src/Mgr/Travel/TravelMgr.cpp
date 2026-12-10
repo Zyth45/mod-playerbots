@@ -5259,7 +5259,7 @@ TravelMgr::GatherCell const* TravelMgr::SelectGatherCell(Player* bot, uint32 ski
             // Skinning and cloth: only the creatures it can fight; cloth, not those far below it either (poorer cloth).
             if (p.level && p.level > level + 1)
                 continue;
-            if (skillId == GATHER_CLOTH && p.level + 8 < level)
+            if (skillId == GATHER_CLOTH && CoaMissionGather::ClothSpotTooLow(p.level, level, nodes != nullptr))
                 continue;
             // Fishing: a catch raises the skill wherever it is made, any water of its skill does.
             if (nodes)

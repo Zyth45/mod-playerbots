@@ -110,6 +110,10 @@ inline bool CoaLootCompanionNeedsSummon(std::uint32_t chosenEntry, bool chosenIs
     return !outEntry || !outLoots || chosenIsFavourite;
 }
 
+// Whether an alt with its companion out may leave corpses to it at all: never on a gathering mission, where the alt
+// moves on to the next kill at once and the companion, out of reach by then, left them full and unskinned.
+inline bool CoaCompanionMayTakeCorpses(bool altLootCompanion, bool onMission) { return altLootCompanion && !onMission; }
+
 // Whether the alt leaves this corpse to its companion instead of walking to it: the companion loots (or skins) here
 // and reaches both the alt and the corpse (the core's condition in Player::LootCreatureWithCompanion), the corpse
 // within the radius of the alt too. Farther corpses, and everything else, stay the alt's.
