@@ -13,6 +13,12 @@
 #include "Player.h"
 #include "QuestDef.h"
 
+#if __has_include("AscensionWisdomball.h")
+#include "AscensionWisdomball.h"
+#define COA_HAS_WISDOMBALL 1
+#endif
+
+#include <algorithm>
 #include <iterator>
 #include <vector>
 
@@ -98,6 +104,30 @@ inline std::vector<Quest const*> CoaBigBoardQuests(Player* bot, Player* master, 
         if (followed && bot->GetQuestStatus(questId) == QUEST_STATUS_NONE)
             quests.push_back(quest);
     }
+    return quests;
+}
+
+// The Wondrous Wisdomball (a companion, creature 79025) gives and takes back dungeon quests from a script, not from
+// the quest tables: PrepareQuestMenu lists nothing there and hasInvolvedQuest is false, so bots never handed in or
+// took its quests next to their player. Its quests for this bot, as the core's script lists them (turn-ins first);
+// isBall: whether the giver is a Wisdomball at all.
+inline std::vector<uint32> CoaWisdomballQuests(Player* bot, Object* giver, bool& isBall)
+{
+    std::vector<uint32> quests;
+    isBall = false;
+#ifdef COA_HAS_WISDOMBALL
+    Creature* ball = giver ? giver->ToCreature() : nullptr;
+    if (!ball || !AscensionWisdomball::IsWisdomball(ball))
+        return quests;
+    isBall = true;
+    quests = AscensionWisdomball::TurnInQuests(bot);
+    for (uint32 questId : AscensionWisdomball::OfferedQuests(bot))
+        if (std::find(quests.begin(), quests.end(), questId) == quests.end())
+            quests.push_back(questId);
+#else
+    (void)bot;
+    (void)giver;
+#endif
     return quests;
 }
 
