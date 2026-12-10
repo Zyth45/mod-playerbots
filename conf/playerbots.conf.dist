@@ -6733,12 +6733,13 @@ AiPlayerbot.CoaEconomy.VendorSales.EquipmentPercent = 100
 #    Enable                 1 = on (default), 0 = off.
 #    MinLevel               Default 40.
 #    ReserveCopper          Default 500000 (50 gold).
-#    ReserveCopperPerLevel  Default 10000 (1 gold).
+#    ReserveCopperPerLevel  Default 25000 (2.5 gold): 200 gold kept at 60, so a bot that bought a mount can still
+#                           pay for an epic at the auction house (3.4.8; was 10000).
 #    SurplusPercent         Default 50.
 AiPlayerbot.CoaEconomy.LuxuryMounts.Enable = 1
 AiPlayerbot.CoaEconomy.LuxuryMounts.MinLevel = 40
 AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopper = 500000
-AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel = 10000
+AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel = 25000
 AiPlayerbot.CoaEconomy.LuxuryMounts.SurplusPercent = 50
 
 # Artisans buy at the auction house first (3.4.7). An artisan short of a reagent buys it at its

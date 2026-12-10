@@ -137,7 +137,7 @@
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.Enable", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.MinLevel", R"coa(40)coa"},
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopper", R"coa(500000)coa"},
-{"AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel", R"coa(10000)coa"},
+{"AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel", R"coa(25000)coa"},
 {"AiPlayerbot.CoaEconomy.LuxuryMounts.SurplusPercent", R"coa(50)coa"},
 {"AiPlayerbot.CoaEconomy.Market.BandMaxPercent", R"coa(300)coa"},
 {"AiPlayerbot.CoaEconomy.Market.BandMinPercent", R"coa(50)coa"},

@@ -34,7 +34,7 @@ void PlayerbotAIConfig::LoadCoaEconomyConfig()
     coaEconomyLuxuryMountsReserveCopper =
         CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopper", 500000);
     coaEconomyLuxuryMountsReservePerLevel =
-        CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel", 10000);
+        CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.LuxuryMounts.ReserveCopperPerLevel", 25000);
     coaEconomyLuxuryMountsSurplusPercent = std::min<uint32>(
         100, CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.LuxuryMounts.SurplusPercent", 50));
 }
