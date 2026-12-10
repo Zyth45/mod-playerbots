@@ -29,6 +29,12 @@ int main()
     assert(NodeFits(SKILL_MINING, SKILL_MINING));
     assert(!NodeFits(SKILL_HERBALISM, SKILL_MINING));
 
+    // Cloth spots far below the alt: left on a free mission, kept for an order (wool for a level 60 alt).
+    assert(ClothSpotTooLow(20, 60, false));
+    assert(!ClothSpotTooLow(20, 60, true));
+    assert(!ClothSpotTooLow(52, 60, false));
+    assert(!ClothSpotTooLow(55, 60, true));
+
     // Tools by TotemCategory: 165 for a pick, 166 for a knife (The Skin-Peeler 9000, item 190191, is 166).
     assert(ToolCategoryFor(SKILL_MINING) == 165);
     assert(ToolCategoryFor(SKILL_SKINNING) == 166);

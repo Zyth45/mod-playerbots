@@ -64,6 +64,11 @@ inline std::vector<Source> OrderSources(uint32_t askedSkill, bool clothItem)
 
 // A herb or ore node serves the order when no profession was asked, or when it is the one asked.
 constexpr bool NodeFits(uint32_t askedSkill, uint32_t nodeSkill) { return !askedSkill || askedSkill == nodeSkill; }
+
+// Cloth: a free mission leaves the humanoids more than 8 levels below the alt (poorer cloth). An order keeps them: Wool
+// Cloth drops at levels 15 to 30, and a level 60 alt ordered wool answered "I know no spot for that" (user, 10/12:
+// "Oui, commandes seules").
+constexpr bool ClothSpotTooLow(uint32_t spotLevel, uint32_t level, bool order) { return !order && spotLevel + 8 < level; }
 }  // namespace CoaMissionGather
 
 #endif
