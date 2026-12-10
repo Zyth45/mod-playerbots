@@ -9,6 +9,7 @@
 #include <vector>
 #include "BroadcastHelper.h"
 #include "ChatHelper.h"
+#include "CoaMissionMgr.h"
 #include "Event.h"
 #include "GuildMgr.h"
 #include "GuildTaskMgr.h"
@@ -583,6 +584,11 @@ bool StoreLootAction::IsLootAllowed(uint32 itemid, PlayerbotAI* botAI)
     if (proto->Class == ITEM_CLASS_CONSUMABLE && proto->SubClass == ITEM_SUBCLASS_CONSUMABLE_OTHER &&
         proto->Quality <= ITEM_QUALITY_NORMAL)
         return false;
+
+    // On a gathering mission the alt empties every corpse, as with "ll all": a corpse becomes skinnable only once its
+    // loot is all taken, and the "normal" strategy left there the items of no use to the alt (kills, no skinning).
+    if (sCoaMissionMgr.IsOnMission(botAI->GetBot()))
+        return true;
 
     bool canLoot = lootStrategy->CanLoot(proto, context);
     // if (canLoot && proto->Bonding == BIND_WHEN_PICKED_UP && IsRealPlayer(botAI->GetMaster()))
