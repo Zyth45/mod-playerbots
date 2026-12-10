@@ -306,9 +306,7 @@ bool CoaLeavesCorpseToCompanion(Player* bot, Creature* corpse, bool skinning)
     Creature* companion = OwnedCritter(bot);
     if (!companion || !companion->IsInMap(corpse))
         return false;
-    // On a gathering mission the alt loots and skins its kills itself: it moves on to the next one at once, and the
-    // companion, out of reach by then, left them full and unskinned.
-    if (sCoaMissionMgr.IsOnMission(bot))
+    if (!CoaCompanionMayTakeCorpses(true, sCoaMissionMgr.IsOnMission(bot)))
         return false;
     bool const loots = skinning ? CoaCompanionLoot::CompanionSkins(bot)
                                 : CoaCompanionLoot::CompanionLoots(bot);
