@@ -12,6 +12,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <regex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -1011,6 +1012,20 @@ inline std::string NightSituation(uint8_t channel, std::string const& event)
     if (channel == CH_PARTY && event.rfind("dgn_", 0) == 0)
         return "night_" + event;
     return "";
+}
+
+// A night-bank LFG line that names its speaker's level and class ("lfg razorfen kraul, 33 paladin, 2 heals") was said
+// word for word by a level 34 Necromancer: the level and class become the speaker's own (%level %class). Only the
+// "idle_lfg" lines: elsewhere a level and a class are as often someone else's ("lost a duel to a level 5 rogue").
+inline std::string NightSelfLfg(std::string const& event, std::string const& text)
+{
+    if (event != "idle_lfg")
+        return text;
+    static std::regex const self(
+        R"(\b(?:(?:lvl|level|lv)\s*)?\d{1,2}\s+(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|mage|warlock|)"
+        R"(lock|druid|shaman|death knight|dk)\b(?:\s+lvl\b)?)",
+        std::regex::icase);
+    return std::regex_replace(text, self, "%level %class");
 }
 
 // The pace of the night situations: the bank's rule when it has one, else the zone chatter's ("general_chat") for

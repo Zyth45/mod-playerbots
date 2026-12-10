@@ -2647,7 +2647,7 @@ void Load()
                 line.cls = f[5].Get<uint8>();
                 line.levelBand = f[6].Get<uint8>();
                 line.zone = f[7].Get<uint32>();
-                line.text = f[12].Get<std::string>();
+                line.text = NightSelfLfg(event, f[12].Get<std::string>());
                 uint8 const weight = f[11].Get<uint8>();
                 for (uint8 i = 0; i < ARCH_COUNT; ++i)
                     line.weight[i] = weight;
