@@ -4719,6 +4719,18 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         return false;
     }
 
+    // A spell with a cast time waits until the bot stands still, tested before the Spell is built: Spell::GetCastTime is
+    // only set by prepare(), so the test made after it never held, and cancel() on a spell never prepared is not safe.
+    // The core's own condition (Spell::prepare): CoA lets some spells be cast on the move.
+    if (bot->isMoving() && (spellInfo->InterruptFlags & SPELL_INTERRUPT_FLAG_MOVEMENT) && spellInfo->CalcCastTime(bot) &&
+        !bot->HasManastormMovementGrace() && !bot->CanCastSpellWhileMoving(spellInfo))
+    {
+        if (HasStrategy("debug spell", BOT_STATE_NON_COMBAT))
+            TellMasterNoFacing("Cannot cast " + ChatHelper::FormatSpell(spellInfo) + " while moving");
+        SetNextCheckDelay(sPlayerbotAIConfig.reactDelay);
+        return false;
+    }
+
     Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
 
     SpellCastTargets targets;
@@ -4788,15 +4800,6 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
                 faceTo = creature;
             }
         }
-    }
-
-    if (bot->isMoving() && spell->GetCastTime())
-    {
-        // bot->StopMoving();
-        SetNextCheckDelay(sPlayerbotAIConfig.reactDelay);
-        spell->cancel();
-        delete spell;
-        return false;
     }
 
     // spell->m_targets.SetUnitTarget(target);
