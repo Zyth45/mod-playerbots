@@ -3440,6 +3440,15 @@ AiPlayerbot.CoaWorld.SlowIdleTriggers = 1
 
 AiPlayerbot.CoaWorld.RpgTargetSearchDistance = 150
 
+#    AiPlayerbot.CoaWorld.SmartScalePercentile
+#        Description: SmartScale (AiPlayerbot.botActiveAloneSmartScale) slows lone bots from the world's tick time. It
+#                     read the slowest of the last 500 ticks, so one isolated spike (a save, a map loading) slowed
+#                     them all; a percentile needs the slowness to last (95: 25 slow ticks of the 500). Kept between
+#                     50 and 100.
+#        Default:     100 - the slowest tick, as before
+
+AiPlayerbot.CoaWorld.SmartScalePercentile = 100
+
 #    AiPlayerbot.CoaWorld.AiBudgetMs
 #        Description: Performance. A time budget for the bots' AI per map tick, in milliseconds. Once the bots of a
 #                     map have spent it in a tick, the next ones skip their AI for that tick (they think on the next
