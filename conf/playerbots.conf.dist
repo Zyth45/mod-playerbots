@@ -3432,6 +3432,14 @@ AiPlayerbot.CoaWorld.DpsTargetCache = 0
 
 AiPlayerbot.CoaWorld.SlowIdleTriggers = 1
 
+#    AiPlayerbot.CoaWorld.RpgTargetSearchDistance
+#        Description: How far (yards) the new RPG looks for NPCs and objects to visit. The scan is one of the dearest
+#                     parts of a bot's tick; a shorter reach is cheaper but leaves fewer places to go. Kept between
+#                     30 and 300. Sparse starting areas still look 200 yards.
+#        Default:     150
+
+AiPlayerbot.CoaWorld.RpgTargetSearchDistance = 150
+
 #    AiPlayerbot.CoaWorld.AiBudgetMs
 #        Description: Performance. A time budget for the bots' AI per map tick, in milliseconds. Once the bots of a
 #                     map have spent it in a tick, the next ones skip their AI for that tick (they think on the next
