@@ -23,6 +23,7 @@
 #include "RangeTriggers.h"
 #include "RpgTriggers.h"
 #include "RtiTriggers.h"
+#include "CoaGroupDrinkTrigger.h"
 #include "StuckTriggers.h"
 #include "TravelTriggers.h"
 #include "WaitForAttackTriggers.h"
@@ -57,6 +58,7 @@ public:
         creators["almost full health"] = &TriggerContext::AlmostFullHealth;
 
         creators["low mana"] = &TriggerContext::LowMana;
+        creators["group drinks"] = &TriggerContext::GroupDrinks;
         creators["medium mana"] = &TriggerContext::MediumMana;
         creators["low energy"] = &TriggerContext::LowEnergy;
         creators["high mana"] = &TriggerContext::HighMana;
@@ -329,6 +331,7 @@ static Trigger* lfg_role_wanted(PlayerbotAI* botAI) { return new LfgRoleWantedTr
     static Trigger* CriticalHealth(PlayerbotAI* botAI) { return new CriticalHealthTrigger(botAI); }
     static Trigger* TargetCriticalHealth(PlayerbotAI* botAI) { return new TargetCriticalHealthTrigger(botAI); }
     static Trigger* LowMana(PlayerbotAI* botAI) { return new LowManaTrigger(botAI); }
+    static Trigger* GroupDrinks(PlayerbotAI* botAI) { return new CoaGroupDrinksTrigger(botAI); }
     static Trigger* MediumMana(PlayerbotAI* botAI) { return new MediumManaTrigger(botAI); }
     static Trigger* LowEnergy(PlayerbotAI* botAI) { return new LowEnergyTrigger(botAI); }
     static Trigger* HighMana(PlayerbotAI* botAI) { return new HighManaTrigger(botAI); }

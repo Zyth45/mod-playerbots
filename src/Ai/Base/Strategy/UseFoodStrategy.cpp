@@ -21,4 +21,6 @@ void UseFoodStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         triggers.push_back(new TriggerNode("low health", { NextAction("food", 3.0f) }));
         triggers.push_back(new TriggerNode("low mana", { NextAction("drink", 3.0f) }));
     }
+    // In a dungeon a healer drinks while the group drinks (AiPlayerbot.CoaLive.HealerDrinksWithGroup).
+    triggers.push_back(new TriggerNode("group drinks", { NextAction("drink", 3.0f) }));
 }
