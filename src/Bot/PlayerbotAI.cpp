@@ -4719,6 +4719,18 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         return false;
     }
 
+    // A spell with a cast time waits until the bot stands still, tested before the Spell is built: Spell::GetCastTime is
+    // only set by prepare(), so the test made after it never held, and cancel() on a spell never prepared is not safe.
+    // The core's own condition (Spell::prepare): CoA lets some spells be cast on the move.
+    if (bot->isMoving() && (spellInfo->InterruptFlags & SPELL_INTERRUPT_FLAG_MOVEMENT) && spellInfo->CalcCastTime(bot) &&
+        !bot->HasManastormMovementGrace() && !bot->CanCastSpellWhileMoving(spellInfo))
+    {
+        if (HasStrategy("debug spell", BOT_STATE_NON_COMBAT))
+            TellMasterNoFacing("Cannot cast " + ChatHelper::FormatSpell(spellInfo) + " while moving");
+        SetNextCheckDelay(sPlayerbotAIConfig.reactDelay);
+        return false;
+    }
+
     Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
 
     SpellCastTargets targets;
@@ -4788,15 +4800,6 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
                 faceTo = creature;
             }
         }
-    }
-
-    if (bot->isMoving() && spell->GetCastTime())
-    {
-        // bot->StopMoving();
-        SetNextCheckDelay(sPlayerbotAIConfig.reactDelay);
-        spell->cancel();
-        delete spell;
-        return false;
     }
 
     // spell->m_targets.SetUnitTarget(target);
@@ -5000,11 +5003,13 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
     }
     else
     {
+        delete spell;  // never prepared: still ours
         return false;
     }
 
     if (spellInfo->Effects[0].Effect == SPELL_EFFECT_OPEN_LOCK || spellInfo->Effects[0].Effect == SPELL_EFFECT_SKINNING)
     {
+        delete spell;  // never prepared: still ours
         return false;
     }
 
@@ -5015,18 +5020,10 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
         return false;
     }
 
+    // From prepare() on, the Spell belongs to the caster's SpellEvent, which deletes it: never delete it here. (A test
+    // after this point for opening and skinning cancelled and deleted it; it could not be reached, the same effects
+    // return above, but it was a double delete waiting.)
     spell->prepare(&targets);
-
-    if (spellInfo->Effects[0].Effect == SPELL_EFFECT_OPEN_LOCK || spellInfo->Effects[0].Effect == SPELL_EFFECT_SKINNING)
-    {
-        LootObject loot = *aiObjectContext->GetValue<LootObject>("loot target");
-        if (!loot.IsLootPossible(bot))
-        {
-            spell->cancel();
-            delete spell;
-            return false;
-        }
-    }
 
     // WaitForSpellCast(spell);
     aiObjectContext->GetValue<LastSpellCast&>("last spell cast")->Get().Set(spellId, bot->GetGUID(), time(nullptr));

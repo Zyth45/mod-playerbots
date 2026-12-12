@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <ctime>
+#include <optional>
 
 namespace CoaWorldLfgLevelRules
 {
@@ -29,6 +30,21 @@ inline bool NearPlayers(uint32_t botLevel, uint32_t minLevel, uint32_t maxLevel,
 {
     uint32_t const spread = Spread(waited);
     return botLevel + spread >= minLevel && botLevel <= maxLevel + spread;
+}
+
+// Whether a bot's level lets it queue for one dungeon finder entry. dungeonMin, dungeonMax: the entry's range (0: no
+// range). specificDungeon: a named dungeon, not a random one. nearPlayers: NearPlayers for the real players waiting for
+// that entry, empty when none of their levels is known. When the players' levels are known they decide alone:
+// Conquest of Azeroth lists its classic dungeons as 15-59, and the stock cap of 10 levels above a named dungeon's
+// minimum kept every bot above level 25 out of them, whatever the players' levels.
+inline bool BotLevelFits(uint32_t botLevel, uint32_t dungeonMin, uint32_t dungeonMax, bool specificDungeon,
+                         std::optional<bool> nearPlayers)
+{
+    if (dungeonMin && (botLevel < dungeonMin || botLevel > dungeonMax))
+        return false;
+    if (nearPlayers)
+        return *nearPlayers;
+    return !specificDungeon || botLevel <= dungeonMin + 10;
 }
 }  // namespace CoaWorldLfgLevelRules
 
