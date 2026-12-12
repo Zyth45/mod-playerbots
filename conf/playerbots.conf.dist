@@ -3436,9 +3436,9 @@ AiPlayerbot.CoaWorld.SlowIdleTriggers = 1
 #        Description: How far (yards) the new RPG looks for NPCs and objects to visit. The scan is one of the dearest
 #                     parts of a bot's tick; a shorter reach is cheaper but leaves fewer places to go. Kept between
 #                     30 and 300. Sparse starting areas still look 200 yards.
-#        Default:     150
+#        Default:     75 (3.5 bench: tick -17 %, P99 -28 %, about 7 % fewer quests taken)
 
-AiPlayerbot.CoaWorld.RpgTargetSearchDistance = 150
+AiPlayerbot.CoaWorld.RpgTargetSearchDistance = 75
 
 #    AiPlayerbot.CoaWorld.SmartScalePercentile
 #        Description: SmartScale (AiPlayerbot.botActiveAloneSmartScale) slows lone bots from the world's tick time. It
