@@ -146,6 +146,7 @@ struct NewRpgStatistic
     uint32 questAbandoned{0};
     uint32 questRewarded{0};
     uint32 questDropped{0};
+    uint32 questSetAside{0};  // CoA World: quests set aside on a walk without progress (QuestNoProgressSeconds)
     NewRpgStatistic operator+(NewRpgStatistic const& other) const
     {
         NewRpgStatistic result;
@@ -154,6 +155,7 @@ struct NewRpgStatistic
         result.questAbandoned = this->questAbandoned + other.questAbandoned;
         result.questRewarded = this->questRewarded + other.questRewarded;
         result.questDropped = this->questDropped + other.questDropped;
+        result.questSetAside = this->questSetAside + other.questSetAside;
         return result;
     }
     NewRpgStatistic& operator+=(NewRpgStatistic const& other)
@@ -163,6 +165,7 @@ struct NewRpgStatistic
         this->questAbandoned += other.questAbandoned;
         this->questRewarded += other.questRewarded;
         this->questDropped += other.questDropped;
+        this->questSetAside += other.questSetAside;
         return *this;
     }
 };

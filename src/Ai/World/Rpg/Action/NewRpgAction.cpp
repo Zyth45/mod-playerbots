@@ -827,7 +827,7 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
             else if (GetMSTimeDiffToNow(data.travelSince) >= limitMs)
             {
                 botAI->lowPriorityQuest.insert(questId);
-                botAI->rpgStatistic.questAbandoned++;
+                botAI->rpgStatistic.questSetAside++;  // apart from questAbandoned, to be measured alone
                 LOG_DEBUG("playerbots.coa", "[New RPG] {} sets aside quest {}: its place came no nearer", bot->GetName(),
                           questId);
                 botAI->rpgInfo.ChangeToIdle();
