@@ -803,6 +803,10 @@ public:
     bool coaDpsTargetCache = false;
     // AiPlayerbot.CoaWorld.SlowIdleTriggers: out of combat, an unforced bot checks its low-relevance triggers once a second.
     bool coaSlowIdleTriggers = false;
+    // AiPlayerbot.CoaWorld.RpgTargetSearchDistance: the reach of the new RPG's scan for NPCs and objects (yards).
+    float coaRpgTargetSearchDistance = 150.0f;
+    // AiPlayerbot.CoaWorld.SmartScalePercentile: SmartScale reads this percentile of the last ticks (100: the slowest).
+    uint8 coaSmartScalePercentile = 100;
     // ---- end of CoA World ----
 
     // ---- CoA Economy (LoadCoaEconomyConfig, CoaEconomyConfig.cpp) ----

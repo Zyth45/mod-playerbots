@@ -4834,8 +4834,9 @@ void RandomPlayerbotMgr::PrintStats()
                  rpgStatusCount[RPG_GO_CITY], botsInCity);
 
         LOG_INFO("playerbots", "Bots total quests:");
-        LOG_INFO("playerbots", "    Accepted: {}, Rewarded: {}, Dropped: {}", rpgStasticTotal.questAccepted,
-                 rpgStasticTotal.questRewarded, rpgStasticTotal.questDropped);
+        // CoA World: Abandoned (quests set aside by the new RPG) is counted for the bench.
+        LOG_INFO("playerbots", "    Accepted: {}, Rewarded: {}, Dropped: {}, Abandoned: {}", rpgStasticTotal.questAccepted,
+                 rpgStasticTotal.questRewarded, rpgStasticTotal.questDropped, rpgStasticTotal.questAbandoned);
     }
 
     LOG_INFO("playerbots", "Bots engine:", dead);

@@ -12,10 +12,16 @@
 #include "PlayerbotAIConfig.h"
 #include "ScriptMgr.h"
 
+#include <algorithm>
+
 void PlayerbotAIConfig::LoadCoaWorldConfig()
 {
     coaDpsTargetCache = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.DpsTargetCache", false, false);
     coaSlowIdleTriggers = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.SlowIdleTriggers", true, false);
+    coaRpgTargetSearchDistance = std::clamp(
+        sConfigMgr->GetOption<float>("AiPlayerbot.CoaWorld.RpgTargetSearchDistance", 150.0f, false), 30.0f, 300.0f);
+    coaSmartScalePercentile =
+        uint8(std::clamp(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaWorld.SmartScalePercentile", 100, false), 50u, 100u));
 }
 
 // ".reload config" re-reads these keys too (PlayerbotAIConfig::Initialize runs only at start-up and on the

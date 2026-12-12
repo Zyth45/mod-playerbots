@@ -174,6 +174,8 @@ void CoaWorldQuestTriggerPois(Player* bot, Quest const* quest, QuestStatusData c
 bool CoaWorldQuestExploreObjective(int32 objectiveIdx);
 // AiPlayerbot.CoaWorld.QuestNoProgressSeconds in ms; 0: off.
 uint32 CoaWorldQuestNoProgressMs();
+// SmartScale's tick time: the AiPlayerbot.CoaWorld.SmartScalePercentile of the core's last ticks (100: the slowest).
+uint32 CoaWorldSmartScaleDiff();
 
 // For RandomPlayerbotMgr::AddRandomBots: the accounts with a character in a real player's zone go first
 // (AiPlayerbot.CoaWorld.Density). Off: returns at once.
