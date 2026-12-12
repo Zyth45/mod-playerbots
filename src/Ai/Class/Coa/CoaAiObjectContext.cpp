@@ -5191,7 +5191,12 @@ public:
 
         // A step refused while the last one runs is still the walk: returning false let loot, follow and three catch-up
         // teleports undo it until the corpse was out of sight, and a healer stayed dead 12 minutes (ladiabale, TK 22/10).
-        if (bot->GetDistance(dead) > ResurrectReach || !bot->IsWithinLOSInMap(dead))
+        // Out of sight: walk the navmesh path to the body itself. MoveNear picked a point 20 yards from it that the
+        // healer could see, not one that sees the body, so behind a wall it went back and forth (Stockade, 12/12).
+        if (!bot->IsWithinLOSInMap(dead))
+            return MoveTo(dead->GetMapId(), dead->GetPositionX(), dead->GetPositionY(), dead->GetPositionZ()) ||
+                   bot->isMoving();
+        if (bot->GetDistance(dead) > ResurrectReach)
             return MoveNear(dead, ResurrectReach - 5.0f) || bot->isMoving();
 
         std::vector<Usable> const resurrections =
