@@ -64,6 +64,11 @@ bool TalkToQuestGiverAction::ProcessQuest(Quest const* quest, Object* questGiver
         return isCompleted;
     }
 
+    // The Wisdomball offers some fifteen dungeon quests at once: the bot whispered each one "Available", twice
+    // (Wisdomball of the player, 12/12). There it speaks only of the quests it hands in.
+    if (status != QUEST_STATUS_COMPLETE && CoaIsWisdomball(questGiver))
+        return isCompleted;
+
     switch (status)
     {
     case QUEST_STATUS_COMPLETE:
