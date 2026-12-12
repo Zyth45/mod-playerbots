@@ -107,6 +107,18 @@ inline std::vector<Quest const*> CoaBigBoardQuests(Player* bot, Player* master, 
     return quests;
 }
 
+// Whether the quest giver is a Wondrous Wisdomball (see CoaWisdomballQuests below).
+inline bool CoaIsWisdomball(Object* giver)
+{
+#ifdef COA_HAS_WISDOMBALL
+    Creature* ball = giver ? giver->ToCreature() : nullptr;
+    return ball && AscensionWisdomball::IsWisdomball(ball);
+#else
+    (void)giver;
+    return false;
+#endif
+}
+
 // The Wondrous Wisdomball (a companion, creature 79025) gives and takes back dungeon quests from a script, not from
 // the quest tables: PrepareQuestMenu lists nothing there and hasInvolvedQuest is false, so bots never handed in or
 // took its quests next to their player. Its quests for this bot, as the core's script lists them (turn-ins first);
