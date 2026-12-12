@@ -6,6 +6,7 @@
 
 #include "CoaAiObjectContext.h"
 #include "CoaBuffRivalRule.h"
+#include "CoaResurrectRules.h"
 #include "CoaSocial.h"
 #include "CoaPlayerMainTank.h"
 #include "CoaTinkerModule.h"
@@ -5193,11 +5194,20 @@ public:
         if (bot->GetDistance(dead) > ResurrectReach || !bot->IsWithinLOSInMap(dead))
             return MoveNear(dead, ResurrectReach - 5.0f) || bot->isMoving();
 
+        std::vector<Usable> const resurrections =
+            KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_RESURRECT) != 0; });
+        // Out of mana for all of them: stay seated and let "drink" run. Standing up ended the drink every tick and the
+        // healer stayed at 6 % beside the corpse (ZG after Hakkar, 181 s).
+        std::vector<int32> costs;
+        for (Usable const& r : resurrections)
+            costs.push_back(r.info->PowerType == POWER_MANA ? r.info->CalcPowerCost(bot, r.info->GetSchoolMask()) : 0);
+        if (!CoaResurrect::AffordsOne(costs, bot->GetPower(POWER_MANA)))
+            return false;
+
         if (!bot->IsStandState())
             bot->SetStandState(UNIT_STAND_STATE_STAND);
 
-        SpellInfo const* cast = CastFirst(botAI, bot,
-            KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_RESURRECT) != 0; }), dead);
+        SpellInfo const* cast = CastFirst(botAI, bot, resurrections, dead);
         if (cast)
             botAI->SayToParty("Resurrecting " + dead->GetName() + ".");
         return cast != nullptr;
