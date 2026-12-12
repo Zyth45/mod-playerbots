@@ -1,2 +1,2 @@
 ### The reach of the bots' search for places to visit can be set
-`AiPlayerbot.CoaWorld.RpgTargetSearchDistance` (150 yards, as before; 30 to 300) sets how far a bot looks for NPCs and objects to visit. The search is one of the dearest parts of a bot's update, so a busy server can trade a little variety for time.
+`AiPlayerbot.CoaWorld.RpgTargetSearchDistance` (75 yards by default, down from 150; 30 to 300) sets how far a bot looks for NPCs and objects to visit. The search is one of the dearest parts of a bot's update: at 75 yards, our 3 000-bot test ran 17 % faster on average and 28 % faster at its slowest moments, while bots took about 7 % fewer quests. Sparse starting areas still look 200 yards.

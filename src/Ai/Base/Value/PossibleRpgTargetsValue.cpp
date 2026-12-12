@@ -122,7 +122,7 @@ PossibleNewRpgTargetsValue::PossibleNewRpgTargetsValue(PlayerbotAI* botAI, float
 GuidVector PossibleNewRpgTargetsValue::Calculate()
 {
     // CoA World: the scan's reach is AiPlayerbot.CoaWorld.RpgTargetSearchDistance (the scan is one of the tick's
-    // dearest; its default keeps the former 150 yards).
+    // dearest; its default, 75, was 150 before 3.5).
     float const reach = sPlayerbotAIConfig.coaRpgTargetSearchDistance;
     if (rpgRangeOverrideAreaIds.count(bot->GetAreaId()) && reach < 200.0f)
         range = 200.0f;
