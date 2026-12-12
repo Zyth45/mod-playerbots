@@ -60,6 +60,7 @@ struct NewRpgInfo
         float within{0.0f};  // CoA World (QuestTriggers): how near pos the bot walks; 0: 10 yards
         float travelBest{0.0f};    // CoA World: the nearest the bot came to pos on its walk
         uint32 travelSince{0};     // CoA World: when it last came nearer; 0: walk not started
+        uint32 travelLastMs{0};    // CoA World: the walk's last step (a longer gap: a fight, not walking)
     };
     // RPG_TRAVEL_FLIGHT
     struct TravelFlight

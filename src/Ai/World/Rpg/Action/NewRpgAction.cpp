@@ -810,10 +810,19 @@ bool NewRpgDoQuestAction::DoIncompleteQuest(NewRpgInfo::DoQuest& data)
         if (uint32 const limitMs = CoaWorldQuestNoProgressMs())
         {
             float const distance = bot->GetDistance(data.pos);
+            // The time the bot spent fighting (or doing anything but this walk) is not time without progress.
+            uint32 const now = getMSTime();
+            if (data.travelSince && data.travelLastMs)
+            {
+                uint32 const gap = getMSTimeDiff(data.travelLastMs, now);
+                if (gap > CoaWorldQuestTravelRules::WalkGapMs)
+                    data.travelSince += gap;
+            }
+            data.travelLastMs = now;
             if (!data.travelSince || CoaWorldQuestTravelRules::CameNearer(distance, data.travelBest))
             {
                 data.travelBest = distance;
-                data.travelSince = getMSTime();
+                data.travelSince = now;
             }
             else if (GetMSTimeDiffToNow(data.travelSince) >= limitMs)
             {

@@ -53,6 +53,9 @@ constexpr float MaxDistance = 1500.0f;
 // AiPlayerbot.CoaWorld.QuestNoProgressSeconds, the quest is set aside.
 constexpr float ProgressYards = 20.0f;
 inline bool CameNearer(float distance, float best) { return distance + ProgressYards < best; }
+// A gap longer than this between two steps of the walk is time spent on something else (a fight, loot, rest), and
+// does not count toward QuestNoProgressSeconds.
+constexpr unsigned WalkGapMs = 5000;
 }  // namespace CoaWorldQuestTravelRules
 
 #endif
