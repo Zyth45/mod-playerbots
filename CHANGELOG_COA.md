@@ -1,6 +1,6 @@
 # CoA Bots — changelog
 
-## v3.4.8 (Unreleased)
+## v3.5.0 (Unreleased)
 
 - **CoA Live**: night LFG lines now give the speaker's own level and class.
 - **Gathering missions**: an alt on a gathering mission takes all the loot, and a cloth order may send it to zones far below its level.
