@@ -9,6 +9,7 @@
 #include "AttackAction.h"
 #include "Bag.h"
 #include "CoaMissionMgr.h"
+#include "CoaMissionRestRules.h"
 #include "Creature.h"
 #include "DBCStores.h"
 #include "Event.h"
@@ -107,9 +108,6 @@ constexpr uint32 MAX_FAILS = 3;
 constexpr float TELEPORT_MIN_DIST = 400.0f;
 // Nothing gathered for this long, from any spot: the mission ends.
 constexpr uint32 NO_LOOT_END_MS = 20 * MINUTE * IN_MILLISECONDS;
-// Skinning: rest before the next fight below this much health or mana.
-constexpr float REST_HEALTH_PCT = 60.0f;
-constexpr float REST_MANA_PCT = 40.0f;
 // Fishing: casts with no catch before another water; time to reach the shore.
 constexpr uint32 MAX_CASTS = 6;
 constexpr uint32 SHORE_GIVE_UP_MS = 2 * MINUTE * IN_MILLISECONDS;
@@ -929,10 +927,23 @@ Unit* CoaMissionUpdateAction::FindPrey(CoaMission const& mission)
 
 bool CoaMissionUpdateAction::Hunt(CoaMission& mission, Unit* prey, uint32 now)
 {
-    // Rested first: the next fight starts with enough health and mana; eating and drinking are the bot's own.
-    if (bot->GetHealthPct() < REST_HEALTH_PCT ||
-        (bot->getPowerType() == POWER_MANA && bot->GetMaxPower(POWER_MANA) && bot->GetPowerPct(POWER_MANA) < REST_MANA_PCT))
-        return false;
+    // Rested first: the next fight starts with enough health and mana; eating and drinking are the bot's own. Not
+    // forever: the food strategy of an alt eats under 45 % and drinks under 15 % only, and one with nothing to eat
+    // stood for minutes on its regeneration (CoaMissionRestRules.h).
+    float const manaPct = bot->getPowerType() == POWER_MANA && bot->GetMaxPower(POWER_MANA) ? bot->GetPowerPct(POWER_MANA)
+                                                                                             : -1.0f;
+    bool const eating = bot->HasAuraType(SPELL_AURA_MOD_REGEN) || bot->HasAuraType(SPELL_AURA_MOD_POWER_REGEN);
+    bool const tired = bot->GetHealthPct() < CoaMissionRest::RESTED_HEALTH_PCT ||
+                       (manaPct >= 0.0f && manaPct < CoaMissionRest::RESTED_MANA_PCT);
+    if (!tired)
+        mission.restSinceMs = 0;
+    else
+    {
+        if (!mission.restSinceMs)
+            mission.restSinceMs = now;
+        if (CoaMissionRest::Waits(bot->GetHealthPct(), manaPct, eating, getMSTimeDiff(mission.restSinceMs, now)))
+            return false;
+    }
 
     // A beast it cannot get to fight in two minutes (evading, out of reach) is left for good.
     if (prey->GetGUID() != mission.node)

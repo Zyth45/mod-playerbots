@@ -71,6 +71,7 @@ struct CoaMission
     uint32 workSinceMs = 0;
     ObjectGuid node;
     uint32 nodeSinceMs = 0;
+    uint32 restSinceMs = 0;         // since when it rests before the next fight (CoaMissionRestRules.h)
     uint32 emptyPoints = 0;
     CoaMissionPoint::Progress pointWalk;  // the walk to the current spawn point (CoaMissionPointRules.h)
     uint32 travelFails = 0;         // trips to a spot that made no progress
