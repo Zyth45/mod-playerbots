@@ -733,7 +733,14 @@ bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
             AI_VALUE(LootObjectStack*, "available loot")->Remove(busy);
             context->GetValue<LootObject>("loot target")->Set(LootObject());
             mission.node.Clear();
+            return false;
         }
+        // Behind a cave wall the loot strategy never moves: its MoveNear takes only the points the bot can see. The
+        // alt walks the path to the node itself (Redridge cave, still a minute at every node, 12/12).
+        if (!looting && !bot->isMoving())
+            if (WorldObject* wo = target.GetWorldObject(bot);
+                wo && !bot->IsWithinLOSInMap(wo) && bot->GetExactDist(wo) > INTERACTION_DISTANCE - 2.0f)
+                return MoveTo(wo->GetMapId(), wo->GetPositionX(), wo->GetPositionY(), wo->GetPositionZ());
         return false;
     }
 
@@ -752,6 +759,7 @@ bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
         // The nearest node of the mission's profession in sight.
         GameObject* best = nullptr;
         float bestDist = 0.0f;
+        bool bestSeen = false;
         for (ObjectGuid const& guid : AI_VALUE(GuidVector, "nearest game objects no los"))
         {
             if (!guid.IsGameObject() || mission.skippedNodes.count(guid) ||
@@ -772,10 +780,13 @@ bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
                 continue;
             }
             float const dist = bot->GetExactDist(go);
-            if (!best || dist < bestDist)
+            // A node in sight before one behind a wall: the nearest was often on the other side of the rock.
+            bool const seen = bot->IsWithinLOSInMap(go);
+            if (!best || (seen && !bestSeen) || (seen == bestSeen && dist < bestDist))
             {
                 best = go;
                 bestDist = dist;
+                bestSeen = seen;
             }
         }
 
@@ -801,7 +812,12 @@ bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
             if (bestDist <= sPlayerbotAIConfig.lootDistance)
                 AI_VALUE(LootObjectStack*, "available loot")->Add(best->GetGUID());
             if (bestDist > INTERACTION_DISTANCE - 2.0f)
-                return MoveNear(best, 2.0f);
+            {
+                // MoveNear takes only points the bot can see: out of sight it walks the path to the node itself.
+                if (bestSeen && MoveNear(best, 2.0f))
+                    return true;
+                return MoveTo(best->GetMapId(), best->GetPositionX(), best->GetPositionY(), best->GetPositionZ());
+            }
             return false;
         }
     }
