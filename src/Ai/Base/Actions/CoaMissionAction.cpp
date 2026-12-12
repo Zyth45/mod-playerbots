@@ -691,6 +691,37 @@ bool CoaMissionUpdateAction::DoTravel(CoaMission& mission, uint32 now)
     return MoveFarTo(WorldPosition(mission.mapId, mission.x, mission.y, mission.z));
 }
 
+bool CoaMissionUpdateAction::WalkToNode(CoaMission& mission, WorldObject* node, bool seen, uint32 now)
+{
+    // A failed path search leaves no "last movement": a node behind a wall nothing leads to was searched again at
+    // every tick (13/12).
+    uint64 const key = node->GetGUID().GetRawValue();
+    if (bot->isMoving() && nodeWalk.Heading(key))
+        return true;
+    if (!nodeWalk.MayTry(key, now) || IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL) ||
+        (!seen && IsDuplicateMove(node->GetPositionX(), node->GetPositionY(), node->GetPositionZ())))
+        return bot->isMoving();
+    // MoveNear takes only points the bot can see: out of sight it walks the path to the node itself.
+    bool const moved = (seen && MoveNear(node, 2.0f)) ||
+                       MoveTo(node->GetMapId(), node->GetPositionX(), node->GetPositionY(), node->GetPositionZ());
+    nodeWalk.Note(key, now, moved, 0);
+    if (moved)
+        return true;
+
+    ObjectGuid const guid = node->GetGUID();
+    if (mission.skippedNodes.size() >= 50)
+        mission.skippedNodes.clear();
+    mission.skippedNodes.insert(guid);
+    LOG_INFO("playerbots.coa", "Mission {}: node {} (entry {}) left, no path to it", bot->GetName(), guid.GetCounter(),
+             guid.GetEntry());
+    AI_VALUE(LootObjectStack*, "available loot")->Remove(guid);
+    if (AI_VALUE(LootObject, "loot target").guid == guid)
+        context->GetValue<LootObject>("loot target")->Set(LootObject());
+    if (mission.node == guid)
+        mission.node.Clear();
+    return false;
+}
+
 bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
 {
     TravelMgr::GatherCell const* cell = mission.cell;
@@ -740,7 +771,7 @@ bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
         if (!looting && !bot->isMoving())
             if (WorldObject* wo = target.GetWorldObject(bot);
                 wo && !bot->IsWithinLOSInMap(wo) && bot->GetExactDist(wo) > INTERACTION_DISTANCE - 2.0f)
-                return MoveTo(wo->GetMapId(), wo->GetPositionX(), wo->GetPositionY(), wo->GetPositionZ());
+                return WalkToNode(mission, wo, false, now);
         return false;
     }
 
@@ -812,12 +843,7 @@ bool CoaMissionUpdateAction::DoWork(CoaMission& mission, uint32 now)
             if (bestDist <= sPlayerbotAIConfig.lootDistance)
                 AI_VALUE(LootObjectStack*, "available loot")->Add(best->GetGUID());
             if (bestDist > INTERACTION_DISTANCE - 2.0f)
-            {
-                // MoveNear takes only points the bot can see: out of sight it walks the path to the node itself.
-                if (bestSeen && MoveNear(best, 2.0f))
-                    return true;
-                return MoveTo(best->GetMapId(), best->GetPositionX(), best->GetPositionY(), best->GetPositionZ());
-            }
+                return WalkToNode(mission, best, bestSeen, now);
             return false;
         }
     }

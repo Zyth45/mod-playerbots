@@ -8,10 +8,12 @@
 #define PLAYERBOTS_COAMISSIONACTION_H
 
 #include "Action.h"
+#include "CoaPathRetryRules.h"
 #include "NewRpgBaseAction.h"
 
 class PlayerbotAI;
 class Unit;
+class WorldObject;
 struct CoaMission;
 
 // "mission gather [minutes] [mining|herbalism|skinning|fishing]", "mission status", "mission stop", whispered to an
@@ -52,6 +54,11 @@ private:
     // The spot is done (gathered out, or nothing for long): another one, or the end. true when it decided.
     bool LeaveSpot(CoaMission& mission, uint32 now);
     void TeleportToSpot(CoaMission const& mission);
+    // The walk to a node: one path search every 2 seconds, none while it walks there, and a node no path leads to is
+    // left for good. true while it walks.
+    bool WalkToNode(CoaMission& mission, WorldObject* node, bool seen, uint32 now);
+
+    CoaPathRetry::State nodeWalk;  // the last path searched to a node
 };
 
 #endif

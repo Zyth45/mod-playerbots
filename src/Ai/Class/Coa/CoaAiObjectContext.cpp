@@ -6,6 +6,7 @@
 
 #include "CoaAiObjectContext.h"
 #include "CoaBuffRivalRule.h"
+#include "CoaPathRetryRules.h"
 #include "CoaResurrectRules.h"
 #include "CoaSocial.h"
 #include "CoaPlayerMainTank.h"
@@ -5092,6 +5093,8 @@ constexpr float ResurrectStrangersWithin = 30.0f;
 // A corpse one bot goes to raise is left to it for a while: the tank of a Sunken Temple wipe got four
 // resurrection casts from three bots while a dead damage dealer stayed down 18 seconds longer (headless runs, 12/10).
 constexpr uint32 ResurrectClaimMs = 12 * IN_MILLISECONDS;
+// A body no path leads to is not searched for again before this: its claim runs out and another healer may try.
+constexpr uint32 ResurrectUnreachableMs = 20 * IN_MILLISECONDS;
 std::mutex ResurrectClaimsLock;
 std::unordered_map<ObjectGuid, std::pair<ObjectGuid, uint32>> ResurrectClaims;  // dead -> (bot, until)
 
@@ -5187,17 +5190,33 @@ public:
         Player* dead = DeadGroupMember(bot);
         if (!dead)
             return false;
-        ClaimCorpse(bot, dead);
 
-        // A step refused while the last one runs is still the walk: returning false let loot, follow and three catch-up
-        // teleports undo it until the corpse was out of sight, and a healer stayed dead 12 minutes (ladiabale, TK 22/10).
-        // Out of sight: walk the navmesh path to the body itself. MoveNear picked a point 20 yards from it that the
-        // healer could see, not one that sees the body, so behind a wall it went back and forth (Stockade, 12/12).
-        if (!bot->IsWithinLOSInMap(dead))
-            return MoveTo(dead->GetMapId(), dead->GetPositionX(), dead->GetPositionY(), dead->GetPositionZ()) ||
-                   bot->isMoving();
-        if (bot->GetDistance(dead) > ResurrectReach)
-            return MoveNear(dead, ResurrectReach - 5.0f) || bot->isMoving();
+        bool const seen = bot->IsWithinLOSInMap(dead);
+        if (!seen || bot->GetDistance(dead) > ResurrectReach)
+        {
+            uint64 const key = dead->GetGUID().GetRawValue();
+            uint32 const now = getMSTime();
+            // No way to the body a moment ago: left to the others, not searched again at every tick.
+            if (walk.Unreachable(key, now))
+                return false;
+            ClaimCorpse(bot, dead);
+            // A step refused while the last one runs is still the walk: returning false let loot, follow and three
+            // catch-up teleports undo it until the corpse was out of sight, and a healer stayed dead 12 minutes
+            // (ladiabale, TK 22/10).
+            if (bot->isMoving() && walk.Heading(key))
+                return true;
+            if (!walk.MayTry(key, now) || IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL) ||
+                (!seen && IsDuplicateMove(dead->GetPositionX(), dead->GetPositionY(), dead->GetPositionZ())))
+                return bot->isMoving();
+            // Out of sight: walk the navmesh path to the body itself. MoveNear picked a point 20 yards from it that the
+            // healer could see, not one that sees the body, so behind a wall it went back and forth (Stockade, 12/12).
+            bool const moved =
+                seen ? MoveNear(dead, ResurrectReach - 5.0f)
+                     : MoveTo(dead->GetMapId(), dead->GetPositionX(), dead->GetPositionY(), dead->GetPositionZ());
+            walk.Note(key, now, moved, ResurrectUnreachableMs);
+            return moved || bot->isMoving();
+        }
+        ClaimCorpse(bot, dead);
 
         std::vector<Usable> const resurrections =
             KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_RESURRECT) != 0; });
@@ -5219,6 +5238,9 @@ public:
     }
 
     bool isUseful() override { return !bot->IsNonMeleeSpellCast(false, true, true); }
+
+private:
+    CoaPathRetry::State walk;  // the last path searched to a body
 };
 
 /*

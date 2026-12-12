@@ -1,0 +1,2 @@
+### Fewer path searches to a corpse or an ore vein out of reach
+A healer walking to a body, or a gatherer to an ore vein, now searches the path at most every 2 seconds and not again while it walks there. A body no path leads to is left for 20 seconds, so another healer may try; a vein with no path to it is skipped. Before, an unreachable target was searched again at every update, by every bot that wanted it.
