@@ -1,6 +1,6 @@
 # CoA Bots — changelog
 
-## v3.5.0 (Unreleased)
+## v3.5.0 (13 December 2026)
 
 - **CoA Live**: night LFG lines now give the speaker's own level and class.
 - **Gathering missions**: an alt on a gathering mission takes all the loot, and a cloth order may send it to zones far below its level.
@@ -8,6 +8,8 @@
 - **Quests**: bots hand in and take the Wondrous Wisdomball's dungeon quests.
 - **World**: bots set aside a quest whose place they cannot get nearer to.
 - **Economy**: luxury mounts keep 200 gold at level 60.
+- **Gathering missions**: alts on a mission no longer wait forever without food: they rest up to 2 minutes, then hunt again.
+- **Gathering missions**: mining alts reach ore veins behind a cave wall instead of standing still beside them; they go first to the veins they can see.
 
 ## v3.4.7 (December 2026)
 
