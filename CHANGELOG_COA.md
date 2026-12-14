@@ -1,5 +1,10 @@
 # CoA Bots — changelog
 
+## v3.5.1 (14 December 2026)
+
+- **Latest CoA core**: the 70 pull requests merged into the public CoA core since 3.5.0, up to 13 December 2026, among them action bar spells that stay on the bar.
+- **Fewer path searches to a corpse or an ore vein out of reach**: a healer walking to a body, or a gatherer to an ore vein, searches the path at most every 2 seconds and not again while it walks there; a body no path leads to is left for 20 seconds, a vein with no path to it is skipped.
+
 ## v3.5.0 (13 December 2026)
 
 - **CoA Live**: night LFG lines now give the speaker's own level and class.
