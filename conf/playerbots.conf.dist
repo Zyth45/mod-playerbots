@@ -4668,6 +4668,14 @@ AiPlayerbot.CoaLive.QuestAreaTriggers = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.PetRevive = 1
 
+#    AiPlayerbot.CoaLive.DungeonSellGrey
+#        Description: A random bot entering a dungeon (Dungeon Finder, a player's group, or on its own) sells its grey
+#                     items from afar: their vendor price is paid to it and they are gone, so it has room to loot there
+#                     instead of saying its bags are full. Quest items, items that start a quest and bags that hold
+#                     something stay. The bags of a real player's own bots (alts) are never touched.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.DungeonSellGrey = 1
+
 #    AiPlayerbot.CoaLive.HealerDrinksWithGroup
 #        Description: In a dungeon, out of a fight, a healer bot (CoA classes included) below 90 % mana drinks while
 #                     a group member within 40 yards drinks or eats, instead of stopping the group alone afterwards.

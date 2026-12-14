@@ -1,0 +1,2 @@
+### Bots enter a dungeon with room in their bags
+A random bot entering a dungeon, through the Dungeon Finder or with your group, now sells its grey items from afar: it gets their vendor price and has room to loot, instead of telling you its inventory is full. Quest items, items that start a quest and bags that hold something stay. The bags of your own bots (alts) are never touched. Option `AiPlayerbot.CoaLive.DungeonSellGrey` (on by default). Reported by a player.

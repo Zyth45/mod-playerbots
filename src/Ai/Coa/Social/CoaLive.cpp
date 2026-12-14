@@ -6,6 +6,7 @@
 
 #include "CoaLive.h"
 #include "CoaBotMute.h"
+#include "CoaDungeonBags.h"
 #include "CoaFishingGear.h"
 #include "CoaQuickAsk.h"
 #include "CoaPetRevive.h"
@@ -2991,6 +2992,8 @@ public:
     // goodbye). One line per group, the pace of the scope keeps the others quiet.
     void OnPlayerMapChanged(Player* player) override
     {
+        // AiPlayerbot.CoaLive.DungeonSellGrey: a random bot entering a dungeon makes room in its bags to loot there.
+        CoaDungeonBags::OnMapChanged(player);
         // AiPlayerbot.CoaLive.DungeonChat.Enable: a real player in or out of a dungeon with its group's bots.
         if (DungeonChatOn() && player && IsRealPlayer(player))
             DungeonChatMapChanged(player);
