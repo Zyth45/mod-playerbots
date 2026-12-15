@@ -1,2 +1,0 @@
-### Flameweaving Pyromancers shield their allies
-A Flameweaving Pyromancer bot now puts Inferno Barrier on the group member taking damage, the tank most of the time, and sends Phoenix Dive to the member in danger. Before, it kept the shield on itself: a filler line cast it on the bot each time it was ready, and the shield lines took the first member without it, the healer itself first. Volcanic Shell stays on the Pyromancer, as the spell only shields its caster. Reported by a player.
