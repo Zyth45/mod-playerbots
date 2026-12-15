@@ -12,10 +12,12 @@
 #include "AuctionHouseMgr.h"
 #include "CoaArtisans.h"
 #include "CoaAuctionHouseBot.h"
+#include "CoaBotUpkeep.h"
 #include "CoaCraftOrders.h"
 #include "CoaEconomyRules.h"
 #include "CoaFormulaRules.h"
 #include "CoaGearScore.h"
+#include "CoaItemTrail.h"
 #include "CoaMarketPrices.h"
 #include "CoaMaterials.h"
 #include "CoaMissionMgr.h"
@@ -72,6 +74,7 @@ namespace
         uint32 maxScan = 300;
         uint32 maxPerItem = 10;
         uint32 maxPerUpgradeKit = 3;
+        uint32 unsoldGreenTries = 2;  // BotAuctions.UnsoldGreenTries
         bool realHousePrices = false;
         bool buyLog = false;  // 3.2: BotAuctions.BuyLog
         bool shopEnable = true;           // 3.2: BotAuctions.Shop.Enable
@@ -123,6 +126,7 @@ namespace
         settings.maxScan = std::max<uint32>(10, CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxScan", 300));
         settings.maxPerItem = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerItem", 10);
         settings.maxPerUpgradeKit = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerUpgradeKit", 3);
+        settings.unsoldGreenTries = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries", 2);
         settings.realHousePrices = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotAuctions.RealHousePrices", true);
         settings.multipliers = RealPrices::LoadMultipliers("AiPlayerbot.CoaEconomy.BotAuctions.RealPriceMultiplier");
         settings.buyLog = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotAuctions.BuyLog", false, false);
@@ -336,10 +340,48 @@ namespace
             ? std::max(price, RealPrices::Scaled(RealPrices::Floor(proto), proto, settings.multipliers)) : price;
     }
 
+    // A random account's character the bot manager runs: not a player's character, alt-bot or addclass bot.
+    bool OwnRandomBot(Player* bot)
+    {
+        return bot->GetSession() && sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
+               sRandomPlayerbotMgr.IsRandomBot(bot) && !sRandomPlayerbotMgr.IsAddclassBot(bot);
+    }
+
+    // BotAuctions.UnsoldGreenTries: a green weapon or armour just back from the house unsold, given up for what a
+    // vendor pays (the house kept a deposit at every turn). Never a rare or an epic, nor what the bot would now wear,
+    // nor what it can disenchant itself.
+    void GiveUpUnsold(Player* bot, Item* item, uint32 mailId)
+    {
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        ItemTemplate const* proto = item->GetTemplate();
+        if (!botAI || !proto || !proto->SellPrice || item->IsNotEmptyBag() ||
+            (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR) ||
+            !CoaEconomyRules::GreenBoe(proto->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(), proto->Quality) ||
+            !CoaEconomyRules::GivesUpUnsold(item->GetGUID().GetCounter(), mailId, settings.unsoldGreenTries))
+            return;
+        if (proto->DisenchantID && bot->HasSkill(SKILL_ENCHANTING) &&
+            bot->GetSkillValue(SKILL_ENCHANTING) >= proto->RequiredDisenchantSkill)
+            return;
+        if (botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", item->GetEntry())->Get() != ITEM_USAGE_AH)
+            return;
+        uint64 const copper = uint64(proto->SellPrice) * item->GetCount();
+        uint64 const moneyBefore = bot->GetMoney();
+        if (!bot->ModifyMoney(int32(std::min<uint64>(copper, INT32_MAX)), false))
+            return;
+        ItemTrail::Note(bot, item, CoaItemTrailRules::Step::Vendor, copper, "unsold at the house");
+        // Out of the mail, the item counts as new to the bags, though its row is in the database: destroyed as new, it
+        // would leave that row behind. Back to a saved item first, so the save deletes it.
+        item->RemoveFromUpdateQueueOf(bot);
+        item->SetState(ITEM_UNCHANGED);
+        bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
+        Upkeep::VendorSaleCut(bot, proto, moneyBefore);
+    }
+
     // Gold of its sales and items it won: the auction mail a bot never opens otherwise.
     void CollectAuctionMail(Player* bot)
     {
         uint32 const now = uint32(GameTime::GetGameTime().count());
+        bool const randomBot = OwnRandomBot(bot);
         bool changed = false;
         for (Mail* mail : bot->GetMails())
         {
@@ -353,6 +395,8 @@ namespace
                 changed = true;
             }
 
+            bool const unsold = randomBot && settings.unsoldGreenTries &&
+                                CoaBotMailRules::ReturnedUnsold(mail->messageType, mail->subject);
             std::vector<ObjectGuid::LowType> taken;
             for (MailItemInfo const& info : mail->items)
             {
@@ -364,7 +408,12 @@ namespace
                     break; // bags full: the rest waits for the next visit
                 taken.push_back(info.item_guid);
                 bot->RemoveMItem(info.item_guid);
+                ObjectGuid const itemGuid = item->GetGUID();
                 bot->MoveItemToInventory(dest, item, true);
+                // A stackable item has joined a stack of the bags and no longer exists: looked up again, never reused.
+                if (unsold)
+                    if (Item* stored = bot->GetItemByGuid(itemGuid))
+                        GiveUpUnsold(bot, stored, mail->messageID);
             }
             for (ObjectGuid::LowType guid : taken)
             {
@@ -381,9 +430,7 @@ namespace
         // 3.5 (BotMail.DeleteEmptyAuctionMail): the house's letters now empty go (the core would keep them 30 days).
         // A random bot only (a random account's character the bot manager runs, not a player's addclass bot); never a
         // player's character or alt-bot. The save below deletes them (and their rows) with the rest.
-        if (settings.deleteEmptyMail && bot->GetSession() &&
-            sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
-            sRandomPlayerbotMgr.IsRandomBot(bot) && !sRandomPlayerbotMgr.IsAddclassBot(bot))
+        if (settings.deleteEmptyMail && randomBot)
         {
             for (Mail* mail : bot->GetMails())
             {

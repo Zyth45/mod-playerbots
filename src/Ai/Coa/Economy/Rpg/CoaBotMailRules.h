@@ -29,6 +29,17 @@ struct MailView
     std::uint32_t deliverTime = 0;
 };
 
+// The house's letter that brings back an auction ended without a sale: its subject is "item:random:answer:id:count",
+// answer 3 (AUCTION_EXPIRED). A cancelled auction (5) is not one.
+inline bool ReturnedUnsold(std::uint8_t messageType, std::string const& subject)
+{
+    if (messageType != MailAuction)
+        return false;
+    std::size_t const first = subject.find(':');
+    std::size_t const second = first == std::string::npos ? first : subject.find(':', first + 1);
+    return second != std::string::npos && subject.compare(second, 3, ":3:") == 0;
+}
+
 // An auction house's letter to a random bot, delivered, with no gold, no item and no cash on delivery left in it.
 inline bool EmptyAuctionMail(MailView const& mail, std::uint32_t now, bool receiverIsRandomBot)
 {

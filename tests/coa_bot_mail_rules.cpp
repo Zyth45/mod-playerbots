@@ -34,6 +34,12 @@ int main()
         assert(!EmptyAuctionMail(other, 100, true));
     }
 
+    // Back unsold: answer 3 of the house's subject, nothing else.
+    assert(ReturnedUnsold(MailAuction, "2589:0:3:4711:20") && ReturnedUnsold(MailAuction, "10132:-41:3:9:1"));
+    assert(!ReturnedUnsold(MailAuction, "2589:0:2:4711:20") && !ReturnedUnsold(MailAuction, "2589:0:5:4711:20"));
+    assert(!ReturnedUnsold(MailAuction, "3:0:1:3:3") && !ReturnedUnsold(0, "2589:0:3:4711:20"));
+    assert(!ReturnedUnsold(MailAuction, "") && !ReturnedUnsold(MailAuction, "2589") && !ReturnedUnsold(MailAuction, "1:0"));
+
     // The start-up purge asks the same in SQL, bounded.
     std::string const sql = EmptyAuctionMailIds({7, 9}, 40, 2000, 500);
     assert(sql == "SELECT id FROM mail WHERE messageType = 2 AND money = 0 AND cod = 0 AND has_items = 0 AND "

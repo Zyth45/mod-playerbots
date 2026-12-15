@@ -433,6 +433,20 @@ inline std::uint32_t ItemCap(std::uint32_t itemClass, std::uint32_t subClass, st
     return IsUpgradeKit(itemClass, subClass) ? capKit : capItem;
 }
 
+// BotAuctions.UnsoldGreenTries: a green piece back from the house unsold is listed again, or given up for what a
+// vendor pays. It leaves one time in `tries`, so it is listed `tries` times on average, and nothing has to be
+// remembered across restarts: the draw is the same for the same letter. 0: listed again for ever, as before.
+inline bool GivesUpUnsold(std::uint32_t itemGuid, std::uint32_t mailId, std::uint32_t tries)
+{
+    if (!tries)
+        return false;
+    std::uint64_t x = (std::uint64_t(itemGuid) << 32 | mailId) * 0x9E3779B97F4A7C15ull;
+    x ^= x >> 31;
+    x *= 0x94D049BB133111EBull;
+    x ^= x >> 29;
+    return x % tries == 0;
+}
+
 // A new auction of an item only under its cap, so that one craft or one loot does not fill the house.
 inline bool UnderItemCap(std::uint32_t listed, std::uint32_t cap)
 {
