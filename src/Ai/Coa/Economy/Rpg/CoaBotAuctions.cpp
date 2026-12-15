@@ -74,6 +74,7 @@ namespace
         uint32 maxScan = 300;
         uint32 maxPerItem = 10;
         uint32 maxPerUpgradeKit = 3;
+        uint32 maxPerMaterial = 30;   // BotAuctions.MaxPerMaterial
         uint32 unsoldGreenTries = 2;  // BotAuctions.UnsoldGreenTries
         bool realHousePrices = false;
         bool buyLog = false;  // 3.2: BotAuctions.BuyLog
@@ -126,6 +127,7 @@ namespace
         settings.maxScan = std::max<uint32>(10, CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxScan", 300));
         settings.maxPerItem = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerItem", 10);
         settings.maxPerUpgradeKit = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerUpgradeKit", 3);
+        settings.maxPerMaterial = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerMaterial", 30);
         settings.unsoldGreenTries = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries", 2);
         settings.realHousePrices = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotAuctions.RealHousePrices", true);
         settings.multipliers = RealPrices::LoadMultipliers("AiPlayerbot.CoaEconomy.BotAuctions.RealPriceMultiplier");
@@ -552,7 +554,7 @@ namespace
         {
             ItemTemplate const* proto = item->GetTemplate();
             uint32 const cap = CoaEconomyRules::ItemCap(proto->Class, proto->SubClass, settings.maxPerItem,
-                                                        settings.maxPerUpgradeKit);
+                                                        settings.maxPerUpgradeKit, settings.maxPerMaterial);
             if (!CoaEconomyRules::UnderItemCap(listed[proto->ItemId], cap))
                 return false;
             ++listed[proto->ItemId];

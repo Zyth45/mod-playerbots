@@ -137,6 +137,11 @@ int main()
     assert(!BotMayList(0, true, false, true));     // Netherweave Bandage, crafted
     assert(BotMayList(4, false, false, false));    // looted armor
     assert(BotMayList(7, false, false, false));    // looted cloth
+
+    // A vendor with a few Silk Cloth does not make it a vendor good; one that sells a reagent at will does.
+    assert(!VendorGood(7, false, true, false) && VendorGood(7, false, true, true) && !VendorGood(7, false, false, false));
+    assert(VendorGood(4, false, true, false));     // looted armor some vendor sells: as before
+    assert(!VendorGood(0, true, true, false) && VendorGood(0, true, true, true));  // a craft: as before
     assert(IsLaterExpansion(21990, 58, 64, false));
     assert(!IsLaterExpansion(21990, 58, 64, true));
     assert(!IsLaterExpansion(20000, 60, 70, false)); // out of the later expansions' id range

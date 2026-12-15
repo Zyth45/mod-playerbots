@@ -174,7 +174,7 @@ int main()
     }
     // Bots' auctions per item and house: an upgrade kit at most 3 ("2-3 OK, not 50"), anything else at most 10.
     assert(IsUpgradeKit(0, 6) && !IsUpgradeKit(0, 5) && !IsUpgradeKit(7, 6) && !IsUpgradeKit(4, 6));
-    assert(ItemCap(0, 6, 10, 3) == 3 && ItemCap(7, 5, 10, 3) == 10 && ItemCap(2, 7, 10, 3) == 10);
+    assert(ItemCap(0, 6, 10, 3, 30) == 3 && ItemCap(7, 5, 10, 3, 30) == 30 && ItemCap(2, 7, 10, 3, 30) == 10);
 
     // An unsold green: never given up at 0, always at 1, about one time in two at 2, the same draw for the same letter.
     std::uint32_t givenUp = 0;

@@ -418,6 +418,14 @@ inline bool BotMayList(std::uint32_t itemClass, bool crafted, bool soldByVendor,
     return itemClass != 0 || crafted;
 }
 
+// Which vendors make an item a vendor good. Anything loot brings: any vendor at all. A crafted item or a trade good:
+// only one that sells it at will (unlimited stock, standing in the world). One vendor with three Silk Cloth kept every
+// bot from listing its own: linen, wool, silk, mageweave, leathers and herbs piled up in the bags by the 100,000.
+inline bool VendorGood(std::uint32_t itemClass, bool crafted, bool soldSomewhere, bool soldAtWill)
+{
+    return crafted || itemClass == 7 ? soldAtWill : soldSomewhere;
+}
+
 // An upgrade kit (consumable, item enhancement: "Essence of Fire Upgrade Kit"). Every enchanter made it for the
 // house (1,530 in bots' bags, 50 at a time at the top of it): two or three of a kit are fine, fifty are not.
 inline bool IsUpgradeKit(std::uint32_t itemClass, std::uint32_t subClass)
@@ -426,11 +434,11 @@ inline bool IsUpgradeKit(std::uint32_t itemClass, std::uint32_t subClass)
 }
 
 // The most auctions of one item the bots keep in one house: BotAuctions.MaxPerUpgradeKit for a kit,
-// BotAuctions.MaxPerItem for anything else (0 = no cap).
+// BotAuctions.MaxPerMaterial for a trade good, BotAuctions.MaxPerItem for anything else (0 = no cap).
 inline std::uint32_t ItemCap(std::uint32_t itemClass, std::uint32_t subClass, std::uint32_t capItem,
-                             std::uint32_t capKit)
+                             std::uint32_t capKit, std::uint32_t capMaterial)
 {
-    return IsUpgradeKit(itemClass, subClass) ? capKit : capItem;
+    return IsUpgradeKit(itemClass, subClass) ? capKit : itemClass == 7 ? capMaterial : capItem;
 }
 
 // BotAuctions.UnsoldGreenTries: a green piece back from the house unsold is listed again, or given up for what a
