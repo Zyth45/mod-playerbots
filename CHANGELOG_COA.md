@@ -5,6 +5,7 @@
 - **Latest CoA core**: the 90 pull requests merged into the public CoA core since 3.5.0, up to 14 December 2026, among them action bar spells that stay on the bar.
 - **Flameweaving Pyromancers shield their allies**: a Flameweaving Pyromancer bot puts Inferno Barrier on the group member taking damage, the tank most of the time, and sends Phoenix Dive to the member in danger, instead of keeping the shield on itself. Reported by a player.
 - **Bots enter a dungeon with room in their bags**: a random bot entering a dungeon sells its grey items from afar, so it has room to loot. Quest items and bags that hold something stay; your own bots' bags are never touched. Option `AiPlayerbot.CoaLive.DungeonSellGrey` (on by default). Reported by a player.
+- **PvE Mode bots leave players alone**: in the open world, a bot in PvE Mode no longer picks a player it is not allowed to attack. It goes on to a creature instead of trying the same target again. Enemy towns, free-for-all areas, duels, battlegrounds and arenas keep their own rules.
 - **Fewer path searches to a corpse or an ore vein out of reach** (already in the 3.5.0 server, described here for the first time): a healer walking to a body, or a gatherer to an ore vein, searches the path at most every 2 seconds and not again while it walks there; a body no path leads to is left for 20 seconds, a vein with no path to it is skipped.
 
 ## v3.5.0 (13 December 2026)
