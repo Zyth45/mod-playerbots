@@ -87,7 +87,8 @@ namespace
                 if (effect.Effect != SPELL_EFFECT_CREATE_ITEM || !effect.ItemType)
                     continue;
                 CoaEconomyRules::CraftPath path;
-                path.made = uint32(std::max(1, effect.CalcValue()));
+                // The average of a recipe that makes 1 to 3: CalcValue would roll the dice, for one price at each start.
+                path.made = CoaEconomyRules::AverageMade(effect.BasePoints, effect.DieSides);
                 for (uint8 r = 0; r < MAX_SPELL_REAGENTS; ++r)
                     if (spell->Reagent[r] > 0 && spell->ReagentCount[r])
                         path.reagents.emplace_back(uint32(spell->Reagent[r]), spell->ReagentCount[r]);

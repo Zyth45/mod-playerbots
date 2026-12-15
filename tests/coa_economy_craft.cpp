@@ -7,6 +7,12 @@ using namespace CoaEconomyRules;
 
 int main()
 {
+    // Made per cast: a fixed yield stays, a rolled one counts for its average (Small Bronze Bomb, 1 to 3).
+    assert(CoaEconomyRules::AverageMade(0, 1) == 1 && CoaEconomyRules::AverageMade(4, 1) == 5);
+    assert(CoaEconomyRules::AverageMade(0, 3) == 2 && CoaEconomyRules::AverageMade(1, 3) == 3);
+    assert(CoaEconomyRules::AverageMade(0, 0) == 1 && CoaEconomyRules::AverageMade(-5, 0) == 1);
+    assert(CoaEconomyRules::AverageMade(7, 0) == 7);
+
     // Under half the real price: taken back at start-up.
     assert(CoaEconomyRules::UnderHalf(49, 100) && !CoaEconomyRules::UnderHalf(50, 100) && !CoaEconomyRules::UnderHalf(1, 0));
     assert(CoaEconomyRules::OutOfFairRange(49, 100) && CoaEconomyRules::OutOfFairRange(201, 100) &&

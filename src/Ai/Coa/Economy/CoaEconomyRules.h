@@ -751,6 +751,13 @@ std::vector<House*> DistinctHouses(std::vector<House*> const& houses)
     return distinct;
 }
 
+// How many one cast makes on average, from the create effect's base points and die (1 to 3: 2), never under 1.
+inline std::uint32_t AverageMade(std::int32_t basePoints, std::int32_t dieSides)
+{
+    std::int64_t const made = std::int64_t(basePoints) + (dieSides > 0 ? (std::int64_t(dieSides) + 1) / 2 : 0);
+    return made > 1 ? std::uint32_t(made) : 1;
+}
+
 // One way to make an item: how many one cast makes, and its reagents (item, count).
 struct CraftPath
 {
