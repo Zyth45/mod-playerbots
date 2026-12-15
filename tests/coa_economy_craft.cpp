@@ -165,6 +165,15 @@ int main()
     assert(AuctionPause(5000, 1000, 300, 30 * 86400) == 0);
     assert(AuctionPause(1, 1 + 60 * 86400, 300, 30 * 86400) == 30 * 86400);
 
+    // Separate houses are all walked, a shared one only once, and no house is no work.
+    int alliance = 0, horde = 0, neutral = 0;
+    assert((DistinctHouses<int>({&alliance, &horde, &neutral}) == std::vector<int*>{&alliance, &horde, &neutral}));
+    assert((DistinctHouses<int>({&neutral, &neutral, &neutral}) == std::vector<int*>{&neutral}));
+    assert((DistinctHouses<int>({nullptr, &horde, nullptr}) == std::vector<int*>{&horde}));
+    for (int* house : DistinctHouses<int>({&neutral, &neutral, &neutral}))
+        *house += 33178;
+    assert(neutral == 33178);
+
     // House-wide price scale: kept within 50-150, exact at 100, no overflow on large prices.
     assert(ClampPriceScale(10) == 50 && ClampPriceScale(100) == 100 && ClampPriceScale(400) == 150);
     assert(ScalePrice(12345, 100) == 12345 && ScalePrice(1000, 50) == 500 && ScalePrice(1000, 150) == 1500);

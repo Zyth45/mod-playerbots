@@ -717,6 +717,18 @@ inline std::uint32_t AuctionPause(std::uint32_t lastAlive, std::uint32_t now, st
     return gap < minSeconds ? 0 : std::min(gap, maxSeconds);
 }
 
+// Each house once, in order: with a shared auction house the core gives the same one for every faction, and walking it
+// once per faction would move (or count) each of its auctions three times. Empty ones are left out.
+template <typename House>
+std::vector<House*> DistinctHouses(std::vector<House*> const& houses)
+{
+    std::vector<House*> distinct;
+    for (House* house : houses)
+        if (house && std::find(distinct.begin(), distinct.end(), house) == distinct.end())
+            distinct.push_back(house);
+    return distinct;
+}
+
 // One way to make an item: how many one cast makes, and its reagents (item, count).
 struct CraftPath
 {

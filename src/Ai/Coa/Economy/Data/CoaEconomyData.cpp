@@ -13,6 +13,7 @@
 #include "CoaBotAuctions.h"
 #include "CoaCraftOrders.h"
 #include "AuctionHouseMgr.h"
+#include "CoaEconomyRules.h"
 #include "CoaMarketPrices.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
@@ -317,14 +318,14 @@ namespace
             Forget(expired, now);
             Forget(sold, now);
 
-            // One pass over the three auction houses.
+            // One pass over the auction houses (a single one when the factions share it).
             std::map<std::pair<uint32, uint32>, CategoryStats> categories;
             uint32 auctions = 0;
-            for (AuctionHouseId house : {AuctionHouseId::Alliance, AuctionHouseId::Horde, AuctionHouseId::Neutral})
+            for (AuctionHouseObject* object : CoaEconomyRules::DistinctHouses<AuctionHouseObject>(
+                     {sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Alliance),
+                      sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Horde),
+                      sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Neutral)}))
             {
-                AuctionHouseObject* object = sAuctionMgr->GetAuctionsMapByHouseId(house);
-                if (!object)
-                    continue;
                 for (auto const& entry : object->GetAuctions())
                 {
                     AuctionEntry const* auction = entry.second;

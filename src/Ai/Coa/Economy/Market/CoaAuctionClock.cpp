@@ -62,14 +62,17 @@ namespace
         uint32 moved = 0;
         if (pause)
         {
-            for (AuctionHouseId house : {AuctionHouseId::Alliance, AuctionHouseId::Horde, AuctionHouseId::Neutral})
-                if (AuctionHouseObject* auctions = sAuctionMgr->GetAuctionsMapByHouseId(house))
-                    for (auto const& [id, auction] : auctions->GetAuctions())
-                        if (auction)
-                        {
-                            auction->expire_time += pause;
-                            ++moved;
-                        }
+            // One house for both factions (AllowTwoSide.Interaction.Auction): moved once, as in the database.
+            for (AuctionHouseObject* auctions : CoaEconomyRules::DistinctHouses<AuctionHouseObject>(
+                     {sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Alliance),
+                      sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Horde),
+                      sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Neutral)}))
+                for (auto const& [id, auction] : auctions->GetAuctions())
+                    if (auction)
+                    {
+                        auction->expire_time += pause;
+                        ++moved;
+                    }
             CharacterDatabase.DirectExecute("UPDATE auctionhouse SET time = time + {}", pause);
             LOG_INFO("server.loading", "CoA Economy: the server was off {} min; {} auctions resume where they stopped",
                      pause / MINUTE, moved);
@@ -77,6 +80,20 @@ namespace
         Data::RecordClock(pause, moved);
         Beat();
     }
+
+    // Turned off: the last sign of life is forgotten. Kept, it would make the whole time spent off look like a pause
+    // the day the clock is turned on again.
+    class CoaAuctionClockOffWorld : public WorldScript
+    {
+    public:
+        CoaAuctionClockOffWorld() : WorldScript("CoaAuctionClockOffWorld", {WORLDHOOK_ON_STARTUP}) { }
+
+        void OnStartup() override
+        {
+            if (Db::HasTable(TableName, {"name", "value"}))
+                PlayerbotsDatabase.Execute("DELETE FROM {} WHERE name = 'last_alive'", TableName);
+        }
+    };
 
     class CoaAuctionClockWorld : public WorldScript
     {
@@ -106,6 +123,9 @@ void AddSC_coa_economy_auction_clock()
 {
     // Off by default; read at start-up only (restart to change it).
     if (!CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.AuctionClock.Enable", true, false))
+    {
+        new CoaEconomy::AuctionClock::CoaAuctionClockOffWorld();
         return;
+    }
     new CoaEconomy::AuctionClock::CoaAuctionClockWorld();
 }
