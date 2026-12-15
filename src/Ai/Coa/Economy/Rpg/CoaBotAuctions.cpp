@@ -411,6 +411,8 @@ namespace
                 taken.push_back(info.item_guid);
                 bot->RemoveMItem(info.item_guid);
                 ObjectGuid const itemGuid = item->GetGUID();
+                // As the core does for a mail item: else one that joins a stack of the bags leaves its row in the database.
+                item->SetState(ITEM_UNCHANGED);
                 bot->MoveItemToInventory(dest, item, true);
                 // A stackable item has joined a stack of the bags and no longer exists: looked up again, never reused.
                 if (unsold)
