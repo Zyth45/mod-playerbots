@@ -21,6 +21,8 @@ public:
     AttackersValue(PlayerbotAI* botAI) : ObjectGuidListCalculatedValue(botAI, "attackers", 1 * 1000) {}
 
     GuidVector Calculate();
+    // Whether the core lets the bot attack this player, or this player's pet, outside battlegrounds and arenas.
+    static bool IsAllowedByRuleset(Unit* target, Player* bot);
     static bool IsPossibleTarget(Unit* attacker, Player* bot, float range = sPlayerbotAIConfig.sightDistance);
     static bool IsValidTarget(Unit* attacker, Player* bot);
     static bool IsMarkedTargetAllowed(Unit* target, Player* bot);

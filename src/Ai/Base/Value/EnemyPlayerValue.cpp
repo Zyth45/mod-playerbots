@@ -5,6 +5,7 @@
  */
 
 #include "EnemyPlayerValue.h"
+#include "AttackersValue.h"
 #include "CombatManager.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -49,8 +50,8 @@ bool NearestEnemyPlayersValue::AcceptUnit(Unit* unit)
             return false;
 
         // With AiPlayerbot.CoaRulesetForBots, a bot on its own only starts an open world fight with a character of
-        // a PvP ruleset, whatever its own: as on Ascension, High Risk and War Mode characters may be attacked by
-        // anyone, PvE characters by no one. Defending itself and helping its group (below) are not affected.
+        // a PvP ruleset. Whether its own ruleset lets it attack is asked to the core (AttackersValue::IsPossibleTarget,
+        // above): a PvE Mode bot attacks no player in the open world, outside enemy towns and free-for-all areas.
         // Bots with a real player keep following the rule above.
         if (sPlayerbotAIConfig.coaRulesetForBots && !bot->InBattleground() && !bot->InArena() &&
             !IsRealPlayer(master) && !CoaPvpRuleset(enemy))
@@ -88,7 +89,8 @@ Unit* EnemyPlayerValue::Calculate()
         Unit* pTarget = combatRef->GetOther(bot);
         if (!pTarget || pTarget == pVictim || !pTarget->IsPlayer() || CoaTeammate(bot, pTarget) ||
             !(bot->InBattleground() ? bot->CanSeeOrDetect(pTarget) : pTarget->CanSeeOrDetect(bot)) ||
-            !bot->IsWithinDist(pTarget, VISIBILITY_DISTANCE_NORMAL))
+            !bot->IsWithinDist(pTarget, VISIBILITY_DISTANCE_NORMAL) ||
+            !AttackersValue::IsAllowedByRuleset(pTarget, bot))
             continue;
 
         if ((bot->GetTeamId() == TEAM_HORDE && pTarget->HasAura(23333)) ||
@@ -167,7 +169,8 @@ Unit* EnemyPlayerValue::Calculate()
                     if (pAttacker->IsPlayer() && !CoaTeammate(bot, pAttacker) &&
                         bot->IsWithinDist(pAttacker, maxAggroDistance * 2.0f) && bot->IsWithinLOSInMap(pAttacker) &&
                         pAttacker != pVictim &&
-                        (bot->InBattleground() ? bot->CanSeeOrDetect(pAttacker) : pAttacker->CanSeeOrDetect(bot)))
+                        (bot->InBattleground() ? bot->CanSeeOrDetect(pAttacker) : pAttacker->CanSeeOrDetect(bot)) &&
+                        AttackersValue::IsAllowedByRuleset(pAttacker, bot))
                         return pAttacker;
             }
         }

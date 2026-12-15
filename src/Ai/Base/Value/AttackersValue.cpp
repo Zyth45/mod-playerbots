@@ -155,6 +155,19 @@ bool AttackersValue::hasRealThreat(Unit* attacker)
            !attacker->IsFriendlyTo(bot);
 }
 
+// CoA rulesets (core: coa/AscensionPveProtection.cpp): in the open world a PvE Mode character neither attacks
+// players nor is attacked by them, outside enemy towns and free-for-all areas. Picked all the same, such a player was
+// refused at the attack itself and picked again, in place of a creature the bot could fight. The core is asked, so that
+// its exceptions hold here too. A duel opponent is left to the duel.
+bool AttackersValue::IsAllowedByRuleset(Unit* target, Player* bot)
+{
+    if (!target->IsControlledByPlayer() || bot->InBattleground() || bot->InArena() ||
+        (bot->duel && bot->duel->Opponent == target->GetCharmerOrOwnerPlayerOrPlayerItself()))
+        return true;
+
+    return bot->IsValidAttackTarget(target);
+}
+
 bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range*/)
 {
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
@@ -242,6 +255,10 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
     // Unflagged player check
     if (attacker->IsPlayer() && !attacker->IsPvP() && !attacker->IsFFAPvP() &&
         (!bot->duel || bot->duel->Opponent != attacker))
+        return false;
+
+    // A player, or a player's pet, that the core does not let the bot attack
+    if (!IsAllowedByRuleset(attacker, bot))
         return false;
 
     // Creature-specific checks
