@@ -5,12 +5,20 @@
  */
 
 #include "ReviveFromCorpseAction.h"
+
+#include <algorithm>
+#include <list>
+
+#include "CellImpl.h"
 #include "CoaCleanWorld.h"
+#include "CoaWorldGhostRules.h"
 #include "Corpse.h"
 #include "DBCStores.h"
 #include "Event.h"
 #include "FleeManager.h"
 #include "GameGraveyard.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
 #include "MapMgr.h"
 #include "ObjectMgr.h"
 #include "PlayerbotTextMgr.h"
@@ -40,6 +48,24 @@ static bool EnterCorpseDungeon(Player* bot)
     bot->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_TELEPORTED | AURA_INTERRUPT_FLAG_CHANGE_MAP);
     return bot->TeleportTo(entrance->target_mapId, entrance->target_X, entrance->target_Y, entrance->target_Z,
                            entrance->target_Orientation);
+}
+
+// A ghost with no corpse on its map has nothing to walk back to: it rises at the graveyard (CoaWorldGhostRules.h).
+static bool RisesWithoutCorpse(Player* bot)
+{
+    return bot->HasPlayerFlag(PLAYER_FLAGS_GHOST) && !bot->GetCorpse() && !bot->IsBeingTeleported() &&
+           sRandomPlayerbotMgr.IsRandomBot(bot);
+}
+
+// A spirit healer within reach of the ghost, in sight or not: at some graveyards a statue or a fountain hides it.
+static bool SpiritHealerNear(Player* bot)
+{
+    std::list<Unit*> units;
+    Acore::AnyUnitInObjectRangeCheck check(bot, sPlayerbotAIConfig.sightDistance);
+    Acore::UnitListSearcher<Acore::AnyUnitInObjectRangeCheck> searcher(bot, units, check);
+    Cell::VisitObjects(bot, searcher, sPlayerbotAIConfig.sightDistance);
+    return std::any_of(units.begin(), units.end(),
+                       [](Unit* unit) { return unit->IsCreature() && unit->HasNpcFlag(UNIT_NPC_FLAG_SPIRITHEALER); });
 }
 
 // Top of the default start-zone brackets (AiPlayerbot.ZoneBracket.*).
@@ -119,7 +145,12 @@ bool FindCorpseAction::Execute(Event /*event*/)
     Player* groupLeader = botAI->GetGroupLeader();
     Corpse* corpse = bot->GetCorpse();
     if (!corpse)
-        return EnterCorpseDungeon(bot);
+    {
+        if (EnterCorpseDungeon(bot))
+            return true;
+        // A random bot whose corpse is gone (the core removes it after three days) or lies on another continent.
+        return RisesWithoutCorpse(bot) && botAI->DoSpecificAction("spirit healer", Event(), true);
+    }
 
     // if (groupLeader)
     // {
@@ -244,7 +275,7 @@ bool FindCorpseAction::isUseful()
         return false;
 
     return bot->GetCorpse() || (bot->HasPlayerFlag(PLAYER_FLAGS_GHOST) &&
-                                bot->GetCorpseLocation().GetMapId() != bot->GetMapId());
+                                (bot->GetCorpseLocation().GetMapId() != bot->GetMapId() || RisesWithoutCorpse(bot)));
 }
 
 GraveyardStruct const* SpiritHealerAction::GetGrave(bool startZone)
@@ -346,42 +377,38 @@ bool SpiritHealerAction::Execute(Event /*event*/)
         return false;
 
     Corpse* corpse = bot->GetCorpse();
-    if (!corpse)
+    if (!corpse && !RisesWithoutCorpse(bot))
     {
         botAI->TellError("I am not a spirit");
         return false;
     }
 
     uint32 dCount = AI_VALUE(uint32, "death count");
-    int64 deadTime = time(nullptr) - corpse->GetGhostTime();
+    int64 deadTime = corpse ? time(nullptr) - corpse->GetGhostTime() : 0;
 
     GraveyardStruct const* ClosestGrave =
         GetGrave(dCount > 10 || deadTime > 15 * MINUTE || AI_VALUE(uint8, "durability") < 10);
     if (!ClosestGrave)
         return false;
 
-    if (bot->GetDistance2d(ClosestGrave->x, ClosestGrave->y) < sPlayerbotAIConfig.sightDistance)
+    if (bot->GetMapId() == ClosestGrave->Map &&
+        bot->GetDistance2d(ClosestGrave->x, ClosestGrave->y) < sPlayerbotAIConfig.sightDistance)
     {
-        GuidVector npcs = AI_VALUE(GuidVector, "nearest npcs");
-        for (GuidVector::iterator i = npcs.begin(); i != npcs.end(); i++)
+        if (CoaWorldGhost::RisesAtGraveyard(SpiritHealerNear(bot), corpse != nullptr, sRandomPlayerbotMgr.IsRandomBot(bot),
+                                            deadTime))
         {
-            Unit* unit = botAI->GetUnit(*i);
-            if (unit && unit->HasNpcFlag(UNIT_NPC_FLAG_SPIRITHEALER))
-            {
-                LOG_DEBUG("playerbots", "Bot {} {}:{} <{}> revives at spirit healer", bot->GetGUID().ToString().c_str(),
-                          bot->GetTeamId() == TEAM_ALLIANCE ? "A" : "H", bot->GetLevel(), bot->GetName());
-                PlayerbotChatHandler ch(bot);
-                bot->ResurrectPlayer(0.5f);
-                bot->SpawnCorpseBones();
-                context->GetValue<Unit*>("current target")->Set(nullptr);
-                bot->SetTarget();
-                botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "Hello", {}));
+            LOG_DEBUG("playerbots", "Bot {} {}:{} <{}> revives at spirit healer", bot->GetGUID().ToString().c_str(),
+                      bot->GetTeamId() == TEAM_ALLIANCE ? "A" : "H", bot->GetLevel(), bot->GetName());
+            bot->ResurrectPlayer(0.5f);
+            bot->SpawnCorpseBones();
+            context->GetValue<Unit*>("current target")->Set(nullptr);
+            bot->SetTarget();
+            botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "Hello", {}));
 
-                if (dCount > 20)
-                    context->GetValue<uint32>("death count")->Set(0);
+            if (dCount > 20)
+                context->GetValue<uint32>("death count")->Set(0);
 
-                return true;
-            }
+            return true;
         }
     }
 

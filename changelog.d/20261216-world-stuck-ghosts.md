@@ -1,0 +1,2 @@
+### Dead bots no longer pile up at three graveyards
+At Auberdine, Aldrassil and Kargathia (Ashenvale) a statue or a fountain stands between the graveyard and its spirit healer. Bots looked for the healer in line of sight only, so the ones sent there stayed ghosts for good and piled up on the same spot. They now find it. Random bots already stuck, with a corpse long gone, or with a corpse on another continent rise by themselves within a few minutes of the update.
