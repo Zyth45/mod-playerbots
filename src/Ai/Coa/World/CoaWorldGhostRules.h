@@ -19,6 +19,14 @@ namespace CoaWorldGhost
     // A ghost still at a graveyard without a spirit healer in reach this long after its death rises anyway.
     constexpr int64_t NO_HEALER_SECONDS = 15 * 60;
 
+    // A ghost with no corpse on its own map: nothing to walk back to there. Released out of a dungeon with its group, it
+    // waits to go back in, even when the entrance refuses it for now (a boss fight): risen outside, it would be lost to
+    // its group.
+    inline bool NothingToWalkBackTo(bool corpseHere, bool corpseInDungeon, bool grouped)
+    {
+        return !corpseHere && !(corpseInDungeon && grouped);
+    }
+
     // healer: a spirit healer within reach, seen or not. hasCorpse: its corpse is on this map. The two last resorts (no
     // corpse, no healer) are for random bots only: a player's alt without a corpse rises at its next login (the core).
     inline bool RisesAtGraveyard(bool healer, bool hasCorpse, bool randomBot, int64_t deadSeconds)

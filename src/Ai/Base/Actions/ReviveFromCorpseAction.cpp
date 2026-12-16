@@ -53,8 +53,12 @@ static bool EnterCorpseDungeon(Player* bot)
 // A ghost with no corpse on its map has nothing to walk back to: it rises at the graveyard (CoaWorldGhostRules.h).
 static bool RisesWithoutCorpse(Player* bot)
 {
-    return bot->HasPlayerFlag(PLAYER_FLAGS_GHOST) && !bot->GetCorpse() && !bot->IsBeingTeleported() &&
-           sRandomPlayerbotMgr.IsRandomBot(bot);
+    if (!bot->HasPlayerFlag(PLAYER_FLAGS_GHOST) || bot->IsBeingTeleported() || !sRandomPlayerbotMgr.IsRandomBot(bot))
+        return false;
+
+    MapEntry const* corpseMap = sMapStore.LookupEntry(bot->GetCorpseLocation().GetMapId());
+    return CoaWorldGhost::NothingToWalkBackTo(bot->GetCorpse() != nullptr, corpseMap && corpseMap->IsDungeon(),
+                                              bot->GetGroup() != nullptr);
 }
 
 // A spirit healer within reach of the ghost, in sight or not: at some graveyards a statue or a fountain hides it.

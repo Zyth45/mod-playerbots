@@ -21,5 +21,12 @@ int main()
     assert(!RisesAtGraveyard(false, true, true, NO_HEALER_SECONDS - 1));
     assert(RisesAtGraveyard(false, true, true, NO_HEALER_SECONDS));
     assert(!RisesAtGraveyard(false, true, false, 999999));
+
+    // Corpse removed or on another continent: nothing to walk back to. In a dungeon: only once out of the group.
+    assert(NothingToWalkBackTo(false, false, false));
+    assert(NothingToWalkBackTo(false, false, true));
+    assert(!NothingToWalkBackTo(false, true, true));
+    assert(NothingToWalkBackTo(false, true, false));
+    assert(!NothingToWalkBackTo(true, false, false));
     return 0;
 }
