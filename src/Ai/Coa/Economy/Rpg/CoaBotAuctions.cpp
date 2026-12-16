@@ -75,7 +75,7 @@ namespace
         uint32 maxPerItem = 10;
         uint32 maxPerUpgradeKit = 3;
         uint32 maxPerMaterial = 30;   // BotAuctions.MaxPerMaterial
-        uint32 unsoldGreenTries = 2;  // BotAuctions.UnsoldGreenTries
+        uint32 unsoldGreenTries = 0;  // BotAuctions.UnsoldGreenTries
         bool realHousePrices = false;
         bool buyLog = false;  // 3.2: BotAuctions.BuyLog
         bool shopEnable = true;           // 3.2: BotAuctions.Shop.Enable
@@ -128,7 +128,7 @@ namespace
         settings.maxPerItem = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerItem", 10);
         settings.maxPerUpgradeKit = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerUpgradeKit", 3);
         settings.maxPerMaterial = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerMaterial", 30);
-        settings.unsoldGreenTries = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries", 2);
+        settings.unsoldGreenTries = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries", 0);
         settings.realHousePrices = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotAuctions.RealHousePrices", true);
         settings.multipliers = RealPrices::LoadMultipliers("AiPlayerbot.CoaEconomy.BotAuctions.RealPriceMultiplier");
         settings.buyLog = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotAuctions.BuyLog", false, false);

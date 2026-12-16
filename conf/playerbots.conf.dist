@@ -6376,8 +6376,8 @@ AiPlayerbot.CoaEconomy.RpgSell.BagPercent = 70
 #    MaxPerUpgradeKit      The same for an upgrade kit ("Essence of Fire Upgrade Kit": 50 at a time seen; default 3).
 #    MaxPerMaterial        The same for a trade good (cloth, leather, ore, herbs...; default 30; 0 = no cap).
 #    UnsoldGreenTries      How many times, on average, a random bot lists a green bind-on-equip weapon or armor that
-#                          does not sell before it takes a vendor's price for it (default 2; 0 = lists it for ever, as
-#                          before: each turn costs it the deposit). Never a rare or an epic.
+#                          does not sell before it takes a vendor's price for it (default 0 = lists it for ever, as before:
+#                          each turn costs it the deposit; 2 = about two turns). Never a rare or an epic.
 AiPlayerbot.CoaEconomy.BotAuctions.Enable = 1
 AiPlayerbot.CoaEconomy.BotAuctions.VisitCooldownMinutes = 45
 AiPlayerbot.CoaEconomy.BotAuctions.ListPerVisit = 3
@@ -6421,7 +6421,7 @@ AiPlayerbot.CoaEconomy.RemoteTrade.MaxBotsPerPass = 20
 AiPlayerbot.CoaEconomy.BotAuctions.MaxPerItem = 10
 AiPlayerbot.CoaEconomy.BotAuctions.MaxPerUpgradeKit = 3
 AiPlayerbot.CoaEconomy.BotAuctions.MaxPerMaterial = 30
-AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries = 2
+AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries = 0
 
 # Random bots' gold, in percent of their usual gold: what a bot gets when it is created (10 to 50 gold per level),
 # the floor its upkeep keeps (10 to 50 silver per level) and its pocket money on returning to town. 100 = the usual
