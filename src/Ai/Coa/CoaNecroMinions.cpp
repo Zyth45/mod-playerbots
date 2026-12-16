@@ -15,6 +15,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
+#include "RandomPlayerbotMgr.h"
 #include "SpellAuras.h"
 
 namespace CoaNecroMinions
@@ -52,6 +53,11 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
     state.inCombat = bot->IsInCombat();
     state.busy = bot->isMoving() || !bot->IsStandState() || bot->IsMounted() || bot->IsInFlight() || bot->GetVehicle() ||
                  bot->IsNonMeleeSpellCast(false);
+    // Nobody needs them there, and thousands of bots would keep hundreds of creatures standing in the cities.
+    state.idleInTown = (bot->IsInSanctuary() || bot->HasRestFlag(REST_FLAG_IN_TAVERN) ||
+                        bot->HasRestFlag(REST_FLAG_IN_CITY) || bot->HasRestFlag(REST_FLAG_IN_FACTION_AREA)) &&
+                       sRandomPlayerbotMgr.IsRandomBot(bot) &&
+                       !(bot->GetGroup() && RandomPlayerbotMgr::CoaGroupHasRealPlayer(bot->GetGroup()));
     state.maximum = Stacks(bot, LIFE_FORCE);  // 0 on a core without the Life Force auras: nothing is done
     state.free = Stacks(bot, FREE_LIFE_FORCE);
     state.manaPct = bot->GetPowerPct(POWER_MANA);

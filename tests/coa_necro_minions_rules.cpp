@@ -29,6 +29,9 @@ int main()
     s.busy = true;
     assert(!Wants(s));
     s.busy = false;
+    s.idleInTown = true;
+    assert(!Wants(s));
+    s.idleInTown = false;
     s.alive = false;
     assert(!Wants(s));
     s.alive = true;

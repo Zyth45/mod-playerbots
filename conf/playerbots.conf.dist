@@ -4679,7 +4679,8 @@ AiPlayerbot.CoaLive.PetRevive = 1
 #    AiPlayerbot.CoaLive.NecromancerMinions
 #        Description: A Necromancer bot (random bot or alt) raises the Skeletal Warrior of its level between fights until
 #                     its Life Force is full: the first from half its mana, the others from 90 %. Not while it moves,
-#                     drinks, rides or casts. In a fight its rotation still raises one when none stands.
+#                     drinks, rides or casts, nor in a rest area or a sanctuary for a random bot
+#                     without a player in its group. In a fight its rotation still raises one when none stands.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.NecromancerMinions = 1
 

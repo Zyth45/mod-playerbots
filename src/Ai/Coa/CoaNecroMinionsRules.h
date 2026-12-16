@@ -26,6 +26,7 @@ struct State
     bool alive = false;
     bool inCombat = false;
     bool busy = false;  // moving, sitting (it drinks), mounted, in flight, in a vehicle or casting
+    bool idleInTown = false;  // a random bot without a player in its group, in a rest area or a sanctuary
     uint32_t maximum = 0;
     uint32_t free = 0;
     float manaPct = 0.0f;
@@ -33,7 +34,7 @@ struct State
 
 inline bool Wants(State const& s)
 {
-    if (!s.alive || s.inCombat || s.busy || !s.maximum || !s.free)
+    if (!s.alive || s.inCombat || s.busy || s.idleInTown || !s.maximum || !s.free)
         return false;
     return s.manaPct >= (s.free >= s.maximum ? FIRST_MANA_PCT : MORE_MANA_PCT);
 }
