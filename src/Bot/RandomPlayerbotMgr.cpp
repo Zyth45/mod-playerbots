@@ -740,6 +740,8 @@ void RandomPlayerbotMgr::AssignAccountTypes()
         }
     }
 
+    _coaAccountTypes.Store(currentAssignments);  // CoA 3.5.2: IsAccountType no longer queries the database
+
     // Populate filtered account lists with ALL accounts of each type
     for (auto const& [accountId, accountType] : currentAssignments)
     {
@@ -755,6 +757,10 @@ void RandomPlayerbotMgr::AssignAccountTypes()
 
 bool RandomPlayerbotMgr::IsAccountType(uint32 accountId, uint8 accountType)
 {
+    // CoA 3.5.2: asked at every experience gain of a bot, on the map threads: from memory once the types are assigned.
+    if (std::optional<bool> const known = _coaAccountTypes.Is(accountId, accountType))
+        return *known;
+
     QueryResult result = PlayerbotsDatabase.Query("SELECT 1 FROM playerbots_account_type WHERE account_id = {} AND account_type = {}", accountId, accountType);
     return result != nullptr;
 }
