@@ -6,6 +6,7 @@
 
 #include "BattleGroundTactics.h"
 #include "CoaPvpTactics.h"
+#include "CoaSeasonalBg.h"
 #include "GameGraveyard.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
@@ -1307,9 +1308,7 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
     Battleground* bg = player->GetBattleground();
     if (!bg)
         return "Command can only be used within a battleground";
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
     char* cmd = strtok((char*)args, " ");
     // char* charname = strtok(nullptr, " ");
 
@@ -1606,9 +1605,7 @@ bool BGTactics::Execute(Event /*event*/)
 
     std::vector<BattleBotPath*> const* vPaths;
     std::vector<uint32> const* vFlagIds;
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bot->GetBattleground()->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     switch (bgType)
     {
@@ -1751,9 +1748,7 @@ bool BGTactics::moveToStart(bool force)
     if (!force && bg->GetStatus() != STATUS_WAIT_JOIN)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     if (bgType == BATTLEGROUND_WS)
     {
@@ -1880,9 +1875,7 @@ bool BGTactics::selectObjective(bool reset)
 
     WorldObject* BgObjective = nullptr;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
     switch (bgType)
     {
         case BATTLEGROUND_AV:
@@ -3198,9 +3191,7 @@ bool BGTactics::moveToObjective(bool ignoreDist)
     if (!bg)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     PositionInfo pos = context->GetValue<PositionMap&>("position")->Get()["bg objective"];
     if (!pos.isSet())
@@ -3244,9 +3235,7 @@ bool BGTactics::selectObjectiveWp(std::vector<BattleBotPath*> const& vPaths)
     if (!bg)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     PositionInfo pos = context->GetValue<PositionMap&>("position")->Get()["bg objective"];
     if (!pos.isSet())
@@ -3453,7 +3442,7 @@ bool BGTactics::resetObjective()
 
     // Adjust role-change chance based on battleground type
     uint32 oddsToChangeRole = 1;  // default low
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
+    BattlegroundTypeId bgType = CoaBaseBgType(bg->GetBgTypeID());
 
     if (bgType == BATTLEGROUND_WS)
         oddsToChangeRole = 2;
@@ -3516,7 +3505,15 @@ bool BGTactics::moveToObjectiveWp(BattleBotPath* const& currentPath, uint32 curr
     // out << ", " << nextPoint.x << ", " << nextPoint.y << " Path Size: " << currentPath->size() << ", Dist: " <<
     // ServerFacade::instance().GetDistance2d(bot, nextPoint.x, nextPoint.y); bot->Say(out.str(), LANG_UNIVERSAL);
 
-    return MoveTo(bot->GetMapId(), nextPoint.x + frand(-2, 2), nextPoint.y + frand(-2, 2), nextPoint.z);
+    float const x = nextPoint.x + frand(-2, 2);
+    float const y = nextPoint.y + frand(-2, 2);
+    float z = nextPoint.z;
+    if (Battleground* bg = bot->GetBattleground(); bg && CoaOnSeasonalBgMap(bg))
+        z = CoaSeasonalBgRules::LiftToGround(
+            z, [&](float from) { return bot->GetMapHeight(x, y, from); },
+            [](float ground) { return ground > INVALID_HEIGHT; });
+
+    return MoveTo(bot->GetMapId(), x, y, z);
 }
 
 bool BGTactics::startNewPathBegin(std::vector<BattleBotPath*> const& vPaths)
@@ -3525,9 +3522,7 @@ bool BGTactics::startNewPathBegin(std::vector<BattleBotPath*> const& vPaths)
     if (!bg)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     if (bgType == BATTLEGROUND_IC)
         return false;
@@ -3586,9 +3581,7 @@ bool BGTactics::startNewPathFree(std::vector<BattleBotPath*> const& vPaths)
     if (!bg)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     if (bgType == BATTLEGROUND_IC)
         return false;
@@ -3653,9 +3646,7 @@ bool BGTactics::atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<ui
         return false;
 
     // Get the actual BG type (in case of random BG)
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     // Initialize vectors for nearby objects and players
     GuidVector closeObjects;
@@ -3963,6 +3954,11 @@ bool BGTactics::atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<ui
                     // Handle flag capture at base
                     if (isWsBaseFlag)
                     {
+                        // The seasonal map has no area trigger at the flags: the core captures within 5 yards of
+                        // the stand, closer than the bot may have stopped.
+                        if (CoaOnSeasonalBgMap(bg) && bot->GetExactDist(go) > 3.0f)
+                            return MoveTo(bot->GetMapId(), go->GetPositionX(), go->GetPositionY(), go->GetPositionZ());
+
                         if (bot->GetTeamId() == TEAM_HORDE)
                         {
                             WorldPacket data(CMSG_AREATRIGGER);
@@ -4119,9 +4115,7 @@ bool BGTactics::useBuff()
     if (!bg)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     GuidVector closeObjects = AI_VALUE(GuidVector, "nearest game objects no los");
     if (closeObjects.empty())
@@ -4210,9 +4204,7 @@ bool BGTactics::IsLockedInsideKeep()
     if (!bg)
         return false;
 
-    BattlegroundTypeId bgType = bg->GetBgTypeID();
-    if (bgType == BATTLEGROUND_RB)
-        bgType = bg->GetBgTypeID(true);
+    BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
     if (bgType != BATTLEGROUND_IC)
         return false;

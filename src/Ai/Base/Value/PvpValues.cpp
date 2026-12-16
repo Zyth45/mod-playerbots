@@ -8,18 +8,20 @@
 #include "BattlegroundEY.h"
 #include "BattlegroundMgr.h"
 #include "BattlegroundWS.h"
+#include "CoaSeasonalBg.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
 namespace
 {
-// a game from the random queue records BATTLEGROUND_RB as the player's type: use the rolled map
+// a game from the random queue records BATTLEGROUND_RB as the player's type: use the rolled map, and for a seasonal
+// map the battleground it stands for
 BattlegroundTypeId RealBgType(Player* bot)
 {
     BattlegroundTypeId bgType = bot->GetBattlegroundTypeId();
     if (bgType == BATTLEGROUND_RB && bot->GetBattleground())
         bgType = bot->GetBattleground()->GetBgTypeID(true);
-    return bgType;
+    return CoaBaseBgType(bgType);
 }
 }  // namespace
 

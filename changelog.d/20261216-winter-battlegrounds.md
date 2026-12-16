@@ -1,0 +1,2 @@
+### Bots play the Winter Veil battlegrounds
+During Winter Veil the core puts the winter Warsong Gulch and Arathi Basin in the random battleground. The bots did not know them and stayed at the start. They now play them like the original battlegrounds: flags, bases, buffs and paths, with the paths raised to the snow of the winter Arathi Basin and the flag carrier walking up to its stand. The original battlegrounds are unchanged, and so are cores without the winter versions.

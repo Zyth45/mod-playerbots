@@ -12,6 +12,7 @@
 #include "CoaWildcard.h"
 #include "CoaReborn.h"
 #include "BattlegroundMgr.h"
+#include "CoaSeasonalBg.h"
 #include "DKAiObjectContext.h"
 #include "DruidAiObjectContext.h"
 #include "Engine.h"
@@ -569,6 +570,7 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
         BattlegroundTypeId bgType = player->GetBattlegroundTypeId();
         if (bgType == BATTLEGROUND_RB)
             bgType = player->GetBattleground()->GetBgTypeID(true);
+        bgType = CoaBaseBgType(bgType);
 
         if (bgType == BATTLEGROUND_WS)
             engine->addStrategy("warsong", false);
@@ -812,6 +814,7 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
         BattlegroundTypeId bgType = player->GetBattlegroundTypeId();
         if (bgType == BATTLEGROUND_RB)
             bgType = player->GetBattleground()->GetBgTypeID(true);
+        bgType = CoaBaseBgType(bgType);
 
         if ((bgType <= BATTLEGROUND_EY || bgType == BATTLEGROUND_IC) &&
             !player->InArena())  // do not add for not supported bg or arena

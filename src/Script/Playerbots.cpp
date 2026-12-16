@@ -10,6 +10,7 @@
 #include "CoaMoveAudit.h"
 #include "CoaTrust.h"
 #include "CoaQuestTriggers.h"
+#include "CoaSeasonalBg.h"
 #include "CoaWorldGuilds.h"
 #include "CoaWorldAiBudget.h"
 #include <chrono>
@@ -757,7 +758,7 @@ public:
     {
         BGStrategyData data;
 
-        switch (bg->GetBgTypeID())
+        switch (CoaBaseBgType(bg->GetBgTypeID()))
         {
             case BATTLEGROUND_WS:
                 data.allianceStrategy = urand(0, WS_STRATEGY_MAX - 1);
