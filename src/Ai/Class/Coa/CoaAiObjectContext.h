@@ -54,6 +54,10 @@ public:
     // touched by the bot's own AI update, so no locking.
     std::unordered_map<uint32, time_t> benchedSpells;
 
+    // getMSTime() of the last time a rotation line really tried each summon (CoaCastAction), so that a line which
+    // only waits behind others is not taken for a summon that never comes (CoaCanCastTrigger).
+    std::unordered_map<uint32, uint32> summonTries;
+
     // The spells this bot's rotation lines name (spell name, priority), highest priority first: in a
     // "buff missing" or "can cast" trigger, or in a cast action. Of a family the world database makes
     // exclusive (spell_group_stack_rules), the member the highest of them names is the one kept (see

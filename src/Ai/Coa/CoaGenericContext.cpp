@@ -7,6 +7,7 @@
 #include "CoaGenericContext.h"
 
 #include "AscensionSpecialization.h"
+#include "CoaAiObjectContext.h"
 
 #include "CellImpl.h"
 #include "GridNotifiers.h"
@@ -160,6 +161,20 @@ Unit* CoaCastMeleeAction::GetTarget()
     if (Unit* self = CoaSelfTargetFor(botAI, bot, spell))
         return self;
     return CastMeleeSpellAction::GetTarget();
+}
+
+static bool CoaSummons(SpellInfo const* info)
+{
+    return info && (info->HasEffect(SPELL_EFFECT_SUMMON) || info->HasEffect(SPELL_EFFECT_SUMMON_PET));
+}
+
+bool CoaCastAction::Execute(Event event)
+{
+    uint32 const id = AI_VALUE2(uint32, "spell id", spell);
+    if (id && CoaSummons(sSpellMgr->GetSpellInfo(id)))
+        if (auto* coa = dynamic_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext()))
+            coa->summonTries[id] = getMSTime();
+    return CastSpellAction::Execute(event);
 }
 
 bool CoaCastAction::isUseful()
@@ -621,15 +636,23 @@ float CoaMissingAround(Player* bot)
 
 // A summon line that stays true does not bring the summon: a Knight of Xoroth stood 170 s in an Arathi Basin
 // on "can cast::Call: Hellfire Imp", recast without end and never in combat (CoA test realm, 06/10). Ten
-// seconds without the summon standing, the line is set aside 30 s, as rotation buff lines are.
+// seconds without the summon standing, the line is set aside 30 s, as rotation buff lines are. Counted from a try:
+// a raise waiting under attacks that were always ready was set aside without ever having been cast.
 bool CoaCanCastTrigger::IsActive()
 {
     bool const active = CanCastNow();
     uint32 const id = AI_VALUE2(uint32, "spell id", spell);
     SpellInfo const* info = id ? sSpellMgr->GetSpellInfo(id) : nullptr;
-    if (!info || (!info->HasEffect(SPELL_EFFECT_SUMMON) && !info->HasEffect(SPELL_EFFECT_SUMMON_PET)))
+    if (!CoaSummons(info))
         return active;
-    return summonBackoff.Allow(active);
+    bool tried = true;
+    if (auto* coa = dynamic_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext()))
+    {
+        auto const last = coa->summonTries.find(id);
+        tried = last != coa->summonTries.end() &&
+                getMSTimeDiff(last->second, getMSTime()) < summonBackoff.window;
+    }
+    return summonBackoff.Allow(active, false, tried);
 }
 
 bool CoaCanCastTrigger::CanCastNow()

@@ -72,6 +72,7 @@ public:
         spell = qual;
     }
     std::string const getName() override { return "cast::" + qualifier; }
+    bool Execute(Event event) override;
     bool isUseful() override;
     Unit* GetTarget() override;
 };
@@ -443,7 +444,8 @@ struct CoaLineBackoff
 
     // cooling: the spell is on its cooldown. A buff shorter than its cooldown is missing all that time, which
     // is no sign the line never lands (Unbridled Rage, Light's Hope waited 15-30 s per cycle once ready).
-    bool Allow(bool active, bool cooling = false)
+    // tried: the line's action ran. One that only waits behind others has not failed, and its window does not start.
+    bool Allow(bool active, bool cooling = false, bool tried = true)
     {
         uint32 const now = getMSTime();
         if (asideUntil && getMSTimeDiff(now, asideUntil) > 0 && getMSTimeDiff(now, asideUntil) < 60 * IN_MILLISECONDS)
@@ -455,7 +457,7 @@ struct CoaLineBackoff
             return false;
         }
         if (!activeSince)
-            activeSince = now;
+            activeSince = tried ? now : 0;
         else if (getMSTimeDiff(activeSince, now) > window)
         {
             activeSince = 0;

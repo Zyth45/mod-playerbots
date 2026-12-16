@@ -4668,6 +4668,13 @@ AiPlayerbot.CoaLive.QuestAreaTriggers = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.PetRevive = 1
 
+#    AiPlayerbot.CoaLive.NecromancerMinions
+#        Description: A Necromancer bot (random bot or alt) raises the Skeletal Warrior of its level between fights until
+#                     its Life Force is full: the first from half its mana, the others from 90 %. Not while it moves,
+#                     drinks, rides or casts. In a fight its rotation still raises one when none stands.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.NecromancerMinions = 1
+
 #    AiPlayerbot.CoaLive.DungeonSellGrey
 #        Description: A random bot entering a dungeon (Dungeon Finder, a player's group, or on its own) sells its grey
 #                     items from afar: their vendor price is paid to it and they are gone, so it has room to loot there

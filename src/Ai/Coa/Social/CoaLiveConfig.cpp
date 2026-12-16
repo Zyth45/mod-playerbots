@@ -137,6 +137,7 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveQuestFollowNotice = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestFollowNotice", true, false);
     coaLiveQuestAreaTriggers = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestAreaTriggers", true, false);
     coaLivePetRevive = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.PetRevive", true, false);
+    coaLiveNecromancerMinions = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.NecromancerMinions", true, false);
     coaLiveDungeonSellGrey = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.DungeonSellGrey", true, false);
     coaLiveHealerDrinksWithGroup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.HealerDrinksWithGroup", true, false);
     coaMindGroup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Group", true, false);
