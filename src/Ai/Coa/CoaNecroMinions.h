@@ -16,6 +16,8 @@ class PlayerbotAI;
 namespace CoaNecroMinions
 {
 void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff);
+// Whether a raise of its rotation finds its Life Force free: no minion is dismissed for it. True for any other spell.
+bool RaiseFits(Player* bot, uint32_t firstRankSpell);
 void Forget(uint32_t guidLow);  // the bot logs out: its tries go
 }
 

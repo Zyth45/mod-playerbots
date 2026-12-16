@@ -4681,6 +4681,7 @@ AiPlayerbot.CoaLive.PetRevive = 1
 #                     its Life Force is full: the first from half its mana, the others from 90 %. Not while it moves,
 #                     drinks, rides or casts, nor in a rest area or a sanctuary for a random bot
 #                     without a player in its group. In a fight its rotation still raises one when none stands.
+#                     0: off. 1: Skeletal Warriors. 2: an Abomination first when it knows it and has 3 Life Force.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.NecromancerMinions = 1
 

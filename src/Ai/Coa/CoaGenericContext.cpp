@@ -8,6 +8,7 @@
 
 #include "AscensionSpecialization.h"
 #include "CoaAiObjectContext.h"
+#include "CoaNecroMinions.h"
 
 #include "CellImpl.h"
 #include "GridNotifiers.h"
@@ -190,6 +191,8 @@ bool CoaCastAction::isUseful()
     if (!info)
         return true;
     if (!CoaHasPowerFor(bot, info))
+        return false;
+    if (bot->getClass() == CLASS_NECROMANCER && !CoaNecroMinions::RaiseFits(bot, info->GetFirstRankSpell()->Id))
         return false;
     Unit* target = GetTarget();
     // Gaze of C'Thun heals an ally or hurts an enemy: on an enemy it is damage, and so is a tentacle.

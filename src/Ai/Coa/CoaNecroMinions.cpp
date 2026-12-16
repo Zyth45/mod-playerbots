@@ -64,9 +64,9 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
     if (!Wants(state))
         return;
 
-    uint32 const spellId = bot->HasActiveSpell(GREATER_WARRIOR)  ? GREATER_WARRIOR
-                           : bot->HasActiveSpell(LESSER_WARRIOR) ? LESSER_WARRIOR
-                                                                 : 0;
+    uint32 const spellId = PickRaise(sPlayerbotAIConfig.coaLiveNecromancerMinions, state,
+                                     bot->HasActiveSpell(ABOMINATION), bot->HasActiveSpell(GREATER_WARRIOR),
+                                     bot->HasActiveSpell(LESSER_WARRIOR));
     if (!spellId)
         return;
     {
@@ -81,6 +81,14 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
         entry.freeBefore = state.free;
     }
     botAI->CastSpell(spellId, bot);
+}
+
+bool RaiseFits(Player* bot, uint32_t firstRankSpell)
+{
+    if (!sPlayerbotAIConfig.coaLiveNecromancerMinions)
+        return true;
+    uint32 const cost = LifeForceCost(firstRankSpell, bot->HasAura(807937));
+    return !cost || RaiseFits(cost, Stacks(bot, LIFE_FORCE), Stacks(bot, FREE_LIFE_FORCE));
 }
 
 void Forget(uint32_t guidLow)

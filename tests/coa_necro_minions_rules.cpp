@@ -37,5 +37,27 @@ int main()
     s.alive = true;
     s.maximum = 0;  // a core without the Life Force auras
     assert(!Wants(s));
+
+    // The loop of a level 35 Death: an Abomination (3) and Rogues (1) that dismissed each other.
+    assert(!RaiseFits(LifeForceCost(500335), 3, 1));
+    assert(RaiseFits(LifeForceCost(500335), 3, 3));
+    assert(!RaiseFits(LifeForceCost(500335), 2, 2));  // can never stand: only its mana would go
+    assert(!RaiseFits(LifeForceCost(500969), 3, 0));
+    assert(RaiseFits(LifeForceCost(500969), 3, 1));
+    assert(RaiseFits(LifeForceCost(12345), 2, 0));  // not a raise
+    assert(RaiseFits(LifeForceCost(500335), 0, 0)); // a core without the Life Force auras
+
+    State p;
+    p.maximum = p.free = 3;
+    p.manaPct = 80.0f;
+    assert(PickRaise(WARRIORS, p, true, true, true) == GREATER_WARRIOR);
+    assert(PickRaise(ABOMINATION_FIRST, p, true, true, true) == ABOMINATION);
+    assert(PickRaise(ABOMINATION_FIRST, p, false, true, true) == GREATER_WARRIOR);
+    p.manaPct = 60.0f;
+    assert(PickRaise(ABOMINATION_FIRST, p, true, true, true) == 0);
+    p.free = 1;
+    assert(PickRaise(ABOMINATION_FIRST, p, true, false, true) == LESSER_WARRIOR);
+    p.maximum = p.free = 2;
+    assert(PickRaise(ABOMINATION_FIRST, p, true, true, true) == GREATER_WARRIOR);
     return 0;
 }
