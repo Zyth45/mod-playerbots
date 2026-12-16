@@ -3956,7 +3956,7 @@ bool BGTactics::atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<ui
                     {
                         // The seasonal map has no area trigger at the flags: the core captures within 5 yards of
                         // the stand, closer than the bot may have stopped.
-                        if (CoaOnSeasonalBgMap(bg) && bot->GetExactDist(go) > 3.0f)
+                        if (CoaOnSeasonalBgMap(bg) && bot->GetExactDist(go) > 4.0f)
                             return MoveTo(bot->GetMapId(), go->GetPositionX(), go->GetPositionY(), go->GetPositionZ());
 
                         if (bot->GetTeamId() == TEAM_HORDE)
