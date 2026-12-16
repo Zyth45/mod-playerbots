@@ -2536,6 +2536,14 @@ AiPlayerbot.CoaExcludedSpecializations =
 
 AiPlayerbot.CoaOffensiveHealerSpecs = 40,43
 
+#    AiPlayerbot.CoaHereticDungeonManaReserve
+#        Description: In a dungeon (not a raid), a Cultist Heretic below this share of its mana stops spending it on
+#                     damage (Gaze of C'Thun on an enemy, Tentacle of C'Thun) unless the ally bound by its Abyssal
+#                     Covenant is hurt: its damage heals that ally and nobody else. Its heals are not concerned.
+#                     0 turns it off. Read again by .reload config.
+#        Default:     50
+AiPlayerbot.CoaHereticDungeonManaReserve = 50
+
 #    AiPlayerbot.CoaMeleeHealerSpecs
 #        Description: Healer specializations played in melee: they fight on the tank's target, within reach of
 #                     their melee heals, instead of from range like the other healers.

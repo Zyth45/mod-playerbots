@@ -1,0 +1,2 @@
+### Cultist Heretic healers keep mana for their heals
+A Heretic bot spent its mana on damage whatever was left, although its damage only heals the ally bound by Abyssal Covenant. In dungeons, below half its mana it now stops paying for damage that would heal nobody (`AiPlayerbot.CoaHereticDungeonManaReserve`, 50 by default, 0 turns it off), and it uses Sanity Tap, which gives mana back, below 65% mana instead of 15%. Its heals come first as before. Other healers and raids are unchanged.

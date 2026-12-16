@@ -964,6 +964,7 @@ bool PlayerbotAIConfig::Initialize()
     coaOffensiveHealerSpecs.clear();
     LoadSet<std::set<uint32>>(sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaOffensiveHealerSpecs", "40,43"),
                               coaOffensiveHealerSpecs);
+    coaHereticDungeonManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHereticDungeonManaReserve", 50);
     coaMeleeHealerSpecs.clear();
     LoadSet<std::set<uint32>>(sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaMeleeHealerSpecs", "40"),
                               coaMeleeHealerSpecs);

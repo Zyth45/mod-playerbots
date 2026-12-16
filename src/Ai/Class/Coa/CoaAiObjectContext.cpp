@@ -5,6 +5,7 @@
  */
 
 #include "CoaAiObjectContext.h"
+#include "CoaHereticManaRules.h"
 #include "CoaBuffRivalRule.h"
 #include "CoaPathRetryRules.h"
 #include "CoaResurrectRules.h"
@@ -1522,7 +1523,7 @@ bool SavingManaForHeals(Player* bot)
 // which heal it picks still follows SavingManaForHeals.
 bool SavingManaFromDamage(Player* bot)
 {
-    if (SavingManaForHeals(bot))
+    if (SavingManaForHeals(bot) || CoaHereticKeepsMana(bot))
         return true;
 
     if (bot->getPowerType() != POWER_MANA || GetCoaRole(bot) != CoaRole::Heal ||
@@ -5548,6 +5549,24 @@ bool CoaHealerSavesManaFrom(Player* bot, SpellInfo const* info)
     // healer lost Gaze of C'Thun, its main heal: 18 healing a second, the tank 44 s under half).
     return info && GetCoaRole(bot) == CoaRole::Heal && info->PowerType == POWER_MANA &&
            info->CalcPowerCost(bot, info->GetSchoolMask()) > 0 && SavingManaFromDamage(bot) && !HealsOrShields(bot, info);
+}
+
+bool CoaHereticKeepsMana(Player* bot)
+{
+    uint32 const reserve = sPlayerbotAIConfig.coaHereticDungeonManaReserve;
+    if (!reserve || bot->getClass() != CLASS_CULTIST || bot->getPowerType() != POWER_MANA || !bot->GetMap() ||
+        !bot->GetMap()->IsDungeon() || bot->GetPowerPct(POWER_MANA) >= float(reserve))
+        return false;
+
+    bool covenantHurt = false;
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref && !covenantHurt; ref = ref->next())
+            if (Player* member = ref->GetSource())
+                covenantHurt = member->IsInWorld() && member->IsAlive() && member->IsInMap(bot) &&
+                               member->GetHealthPct() < sPlayerbotAIConfig.almostFullHealth &&
+                               member->HasAura(CoaHereticMana::ABYSSAL_COVENANT, bot->GetGUID());
+    return CoaHereticMana::KeepsManaFromDamage(GetAscensionActiveSpecialization(bot), true, bot->GetMap()->IsRaid(),
+                                               bot->IsInCombat(), bot->GetPowerPct(POWER_MANA), reserve, covenantHurt);
 }
 
 bool CoaHealerAvoidsForm(Player* bot, SpellInfo const* info)

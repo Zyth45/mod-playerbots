@@ -73,6 +73,8 @@ bool IsCoaMeleeHealer(Player const* player);
 // otherwise spend on damage and buffs every mana the heal logic keeps (healer trial, 22/09/2026:
 // 43 to 58% of a healer's mana went into one such spell).
 bool CoaHealerSavesManaFrom(Player* bot, SpellInfo const* info);
+// A Heretic under its dungeon reserve whose damage would heal nobody (CoaHereticManaRules.h).
+bool CoaHereticKeepsMana(Player* bot);
 
 // Whether this is a form a CoA healer must not take: its heals cannot be cast in it (a Venomancer
 // healer's rotation put Spider Form back 10 times in one fight, each time the healer left it to heal).
