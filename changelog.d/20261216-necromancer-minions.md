@@ -1,0 +1,2 @@
+### Necromancer bots raise their skeleton
+Necromancer bots and alts could fight a whole dungeon without a minion: no rotation asked for the first skeleton of the class, and the other raises came after attacks that were always ready. In the three specializations the Skeletal Warrior of their level now comes before those attacks, once, and again only when it dies. A rotation written by a player is not changed.
