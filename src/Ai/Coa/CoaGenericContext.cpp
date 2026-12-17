@@ -172,7 +172,7 @@ static bool CoaSummons(SpellInfo const* info)
 bool CoaCastAction::Execute(Event event)
 {
     uint32 const id = AI_VALUE2(uint32, "spell id", spell);
-    if (id && CoaSummons(sSpellMgr->GetSpellInfo(id)))
+    if (id && bot->getClass() == CLASS_NECROMANCER && CoaSummons(sSpellMgr->GetSpellInfo(id)))
         if (auto* coa = dynamic_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext()))
             coa->summonTries[id] = getMSTime();
     return CastSpellAction::Execute(event);
@@ -643,8 +643,9 @@ float CoaMissingAround(Player* bot)
 
 // A summon line that stays true does not bring the summon: a Knight of Xoroth stood 170 s in an Arathi Basin
 // on "can cast::Call: Hellfire Imp", recast without end and never in combat (CoA test realm, 06/10). Ten
-// seconds without the summon standing, the line is set aside 30 s, as rotation buff lines are. Counted from a try:
-// a raise waiting under attacks that were always ready was set aside without ever having been cast.
+// seconds without the summon standing, the line is set aside 30 s, as rotation buff lines are. For a Necromancer it
+// is counted from a try: a raise waiting under attacks that were always ready was set aside without ever having
+// been cast. The other classes keep the plain count.
 bool CoaCanCastTrigger::IsActive()
 {
     bool const active = CanCastNow();
@@ -652,6 +653,8 @@ bool CoaCanCastTrigger::IsActive()
     SpellInfo const* info = id ? sSpellMgr->GetSpellInfo(id) : nullptr;
     if (!CoaSummons(info))
         return active;
+    if (bot->getClass() != CLASS_NECROMANCER)
+        return summonBackoff.Allow(active);
     bool tried = true;
     if (auto* coa = dynamic_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext()))
     {
