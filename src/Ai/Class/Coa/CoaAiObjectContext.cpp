@@ -669,10 +669,36 @@ bool WornAtLeastAsStrong(Aura const* worn, SpellInfo const* spell, Unit* caster)
     return true;
 }
 
+// The same for EXCLUSIVE_STRONGEST (CoA class buff categories), which weighs only effects of the same form: agility
+// against agility, armor against armor (Unit::IsHighestExclusiveAuraEffect).
+CoaBuffRivalRule::Weighing WeighWorn(Aura const* worn, SpellInfo const* spell, Unit* caster)
+{
+    CoaBuffRivalRule::Weighing weighing;
+    for (SpellEffectInfo const& effect : spell->Effects)
+    {
+        if (!effect.IsAura())
+            continue;
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (AuraEffect const* wornEffect = worn->GetEffect(i))
+                if (CoaBuffRivalRule::SameForm(wornEffect->GetAuraType(), wornEffect->GetMiscValue(),
+                                               effect.ApplyAuraName, effect.MiscValue))
+                    weighing.Add(wornEffect->GetAmount(), effect.CalcValue(caster));
+    }
+    return weighing;
+}
+
+// Whether the server keeps the worn buff and refuses this one, whoever cast the worn one.
+bool ServerKeepsStronger(Aura const* worn, SpellInfo const* spell, Unit* caster)
+{
+    return uint8(sSpellMgr->CheckSpellGroupStackRules(spell, worn->GetSpellInfo())) ==
+               CoaBuffRivalRule::STACK_EXCLUSIVE_STRONGEST &&
+           WeighWorn(worn, spell, caster).wornStronger;
+}
+
 // A buff the unit wears that the world database makes exclusive with this spell
-// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE, and for EXCLUSIVE_HIGHEST when
-// at least as strong (Rites, Honors, Bloodthorns: the newest replaces an equal one, see CoaBuffRivalRule), the
-// caster's own for
+// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE, and for EXCLUSIVE_HIGHEST and
+// EXCLUSIVE_STRONGEST when at least as strong (Rites, Honors, Bloodthorns, the class buff categories: the newest
+// replaces an equal one, see CoaBuffRivalRule), the caster's own for
 // SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER (Stormbringer Aegis 111010 and Pressures 1170,
 // Barbarian shouts 1210, Starcaller Aspects 1127). Casting the spell would remove it. nullptr if none.
 Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spell)
@@ -684,7 +710,15 @@ Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spel
         SpellInfo const* worn = aura->GetSpellInfo();
         if (worn->IsPassive() || worn->GetFirstRankSpell()->Id == first)
             continue;
-        switch (sSpellMgr->CheckSpellGroupStackRules(spell, worn))
+        SpellGroupStackRule const rule = sSpellMgr->CheckSpellGroupStackRules(spell, worn);
+        // Apart from the switch: the enum of an older core does not name it.
+        if (uint8(rule) == CoaBuffRivalRule::STACK_EXCLUSIVE_STRONGEST)
+        {
+            if (CoaBuffRivalRule::BlocksCast(uint8(rule), WeighWorn(aura, spell, caster).WornAtLeastAsStrong()))
+                return aura;
+            continue;
+        }
+        switch (rule)
         {
             case SPELL_GROUP_STACK_RULE_EXCLUSIVE:
                 return aura;
@@ -5839,9 +5873,9 @@ bool CoaRotationMayCast(PlayerbotAI* botAI, Player* bot, SpellInfo const* info)
     // The member the rotation keeps replaces a sibling the bot wears from itself (one "coa buff" put on, or
     // one cast while the kept one was on cooldown), never one of another caster: two Reapers keeping two
     // Rites would take each other's off for ever. Any other member waits until the bot wears none of the
-    // family.
+    // family. Nor over a stronger one of its own when the server would refuse it.
     Aura const* const worn = WornExclusiveSibling(bot, bot, info);
-    return !worn || (worn->GetCasterGUID() == bot->GetGUID() &&
+    return !worn || (worn->GetCasterGUID() == bot->GetGUID() && !ServerKeepsStronger(worn, info, bot) &&
                      RotationKeptMember(botAI, info) == info->GetFirstRankSpell()->Id);
 }
 
