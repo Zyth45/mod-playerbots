@@ -194,12 +194,8 @@ bool CoaCastAction::isUseful()
         return false;
     if (bot->getClass() == CLASS_NECROMANCER && !CoaNecroMinions::RaiseFits(bot, info->GetFirstRankSpell()->Id))
         return false;
-    Unit* target = GetTarget();
-    // Gaze of C'Thun heals an ally or hurts an enemy: on an enemy it is damage, and so is a tentacle.
-    if (info->PowerType == POWER_MANA && (CoaSummons(info) || (target && target != bot && bot->IsValidAttackTarget(target))) &&
-        info->CalcPowerCost(bot, info->GetSchoolMask()) > 0 && CoaHereticKeepsMana(bot))
-        return false;
     // Celestial Cleave cast 20 yd from its target hit nothing and logged OK
+    Unit* target = GetTarget();
     if (target && target != bot)
         if (float const reach = CoaCasterCentredReach(bot, info))
             return bot->IsWithinDistInMap(target, reach + target->GetCombatReach());

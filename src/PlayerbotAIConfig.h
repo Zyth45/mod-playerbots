@@ -516,7 +516,6 @@ public:
     bool coaStatusEnabled;
     std::set<uint32> coaExcludedSpecializations;
     std::set<uint32> coaOffensiveHealerSpecs;
-    uint32 coaHereticDungeonManaReserve = 50;  // AiPlayerbot.CoaHereticDungeonManaReserve
     std::set<uint32> coaMeleeHealerSpecs;
     // Percent of their damage bots of a class or specialization deal (AiPlayerbot.CoaBotDamageByClass / BySpec).
     std::unordered_map<uint32, uint32> coaBotDamagePctByClass;

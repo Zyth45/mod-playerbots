@@ -696,8 +696,6 @@ public:
         for (std::string id; std::getline(ids, id, ',');)
             if (!id.empty())
                 sPlayerbotAIConfig.coaExcludedSpecializations.insert(uint32(std::stoul(id)));
-        sPlayerbotAIConfig.coaHereticDungeonManaReserve =
-            sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHereticDungeonManaReserve", 50);
         sPlayerbotAIConfig.coaOffensiveHealerSpecs.clear();
         std::istringstream offensive(sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaOffensiveHealerSpecs", "40,43"));
         for (std::string id; std::getline(offensive, id, ',');)
