@@ -917,6 +917,7 @@ bool PlayerbotAIConfig::Initialize()
     altDisenchant = sConfigMgr->GetOption<bool>("AiPlayerbot.AltDisenchant", true, false);
     altLootCompanion = sConfigMgr->GetOption<bool>("AiPlayerbot.AltLootCompanion", true, false);
     coaTotemRecall = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaTotemRecall", true, false);
+    coaSummonRecheck = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSummonRecheck", true, false);
     guildBankDepositEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.GuildBankDeposit.Enable", true, false);
     LoadGuildBankDepositItems(sConfigMgr->GetOption<std::string>("AiPlayerbot.GuildBankDeposit.Items", "ore,herb,leather,cloth,boe", false));
     guildBankDepositKeepGold = sConfigMgr->GetOption<uint32>("AiPlayerbot.GuildBankDeposit.KeepGold", 100, false);

@@ -473,6 +473,7 @@ public:
     bool altLootCompanion;
     // AiPlayerbot.CoaTotemRecall: bots of any class put their totems away after the fight (CoaTotemRecall).
     bool coaTotemRecall;
+    bool coaSummonRecheck;
     // AiPlayerbot.GuildBankDeposit.*: bots of a real player's guild fill the guild bank near a guild vault.
     bool guildBankDepositEnable;
     std::vector<std::pair<int32, int32>> guildBankDepositItems;  // item class, subclass (-1 = all)

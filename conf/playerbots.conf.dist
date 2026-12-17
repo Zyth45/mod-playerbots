@@ -2123,6 +2123,12 @@ AiPlayerbot.AltLootCompanion = 1
 # Default: 1 (enabled; 0: the totems stay out as before)
 AiPlayerbot.CoaTotemRecall = 1
 
+# After a bot casts a summon from its rotation, it looks for the creature again before casting another, instead of
+# trusting for 3 seconds that none stands: a Tinker took its own Sentry Turret down just after building it, then built
+# it again, all fight long. Necromancers are not concerned.
+# Default: 1 (enabled; 0: as before)
+AiPlayerbot.CoaSummonRecheck = 1
+
 # Automatic guild bank deposits: a bot in the guild of a real player (your alts, the bots you invited)
 # standing near a guild vault puts there the items of the classes below and the gold above KeepGold.
 # Never in a guild of random bots, never during a mission, never bound, quest or equipped items.

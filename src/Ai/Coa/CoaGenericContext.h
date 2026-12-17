@@ -487,6 +487,8 @@ public:
 private:
     bool CanCastNow();
     // The last search for a summon of this spell still standing: a grid search, not every tick.
+    bool CoaSummonAnswerUsable(uint32 spellId);
+
     uint32 summonCheckedAt = 0;
     bool summonStanding = false;
     // A summon line still true 10 s on: the summon never came (see IsActive).

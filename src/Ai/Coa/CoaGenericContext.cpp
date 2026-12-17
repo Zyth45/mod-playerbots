@@ -9,6 +9,7 @@
 #include "AscensionSpecialization.h"
 #include "CoaAiObjectContext.h"
 #include "CoaNecroMinions.h"
+#include "CoaSummonMemoryRules.h"
 
 #include "CellImpl.h"
 #include "GridNotifiers.h"
@@ -172,7 +173,8 @@ static bool CoaSummons(SpellInfo const* info)
 bool CoaCastAction::Execute(Event event)
 {
     uint32 const id = AI_VALUE2(uint32, "spell id", spell);
-    if (id && bot->getClass() == CLASS_NECROMANCER && CoaSummons(sSpellMgr->GetSpellInfo(id)))
+    if (id && (bot->getClass() == CLASS_NECROMANCER || sPlayerbotAIConfig.coaSummonRecheck) &&
+        CoaSummons(sSpellMgr->GetSpellInfo(id)))
         if (auto* coa = dynamic_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext()))
             coa->summonTries[id] = getMSTime();
     return CastSpellAction::Execute(event);
@@ -755,7 +757,7 @@ bool CoaCanCastTrigger::CanCastNow()
     // (jealous-sound/azerothcore-wotlk-coa#6093, after #5739).
     auto const sameSummon = [&summoned](Unit const* unit)
     { return std::find(summoned.begin(), summoned.end(), unit->GetEntry()) != summoned.end(); };
-    if (summons && getMSTimeDiff(summonCheckedAt, getMSTime()) < 3 * IN_MILLISECONDS && summonCheckedAt)
+    if (summons && CoaSummonAnswerUsable(id))
     {
         if (summonStanding)
             return false;
@@ -780,6 +782,31 @@ bool CoaCanCastTrigger::CanCastNow()
 
     return !CoaHealerSavesManaFrom(bot, info) && !CoaHealerAvoidsForm(bot, info) &&
            CoaRotationMayCast(botAI, bot, info);
+}
+
+// Whether the last search for the bot's own summon still holds (CoaSummonMemoryRules.h). A Tinker whose turret landed
+// after the search took it down 1.4 to 2.9 s later, then built it again, all fight long. A Necromancer keeps the plain
+// 3 seconds: its Life Force decides, and two raises in a row are wanted.
+bool CoaCanCastTrigger::CoaSummonAnswerUsable(uint32 spellId)
+{
+    constexpr uint32 DECONSTRUCT_SENTRY_TURRET = 500470;
+
+    uint32 const now = getMSTime();
+    CoaSummonMemory::Answer answer;
+    answer.known = summonCheckedAt != 0;
+    answer.ageMs = getMSTimeDiff(summonCheckedAt, now);
+    answer.standing = summonStanding;
+    if (sPlayerbotAIConfig.coaSummonRecheck && bot->getClass() != CLASS_NECROMANCER)
+    {
+        answer.undoes = bot->GetTemporarySpellReplacement(spellId) == DECONSTRUCT_SENTRY_TURRET;
+        if (auto* coa = dynamic_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext()))
+        {
+            auto const last = coa->summonTries.find(spellId);
+            answer.tried = last != coa->summonTries.end();
+            answer.sinceTryMs = answer.tried ? getMSTimeDiff(last->second, now) : 0;
+        }
+    }
+    return CoaSummonMemory::Usable(answer);
 }
 
 void CoaSummonMissingTrigger::Qualify(std::string const qual)
