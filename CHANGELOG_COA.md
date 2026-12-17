@@ -1,5 +1,21 @@
 # CoA Bots — changelog
 
+## v3.5.2 (December 2026)
+
+- **Latest CoA core**: the 55 pull requests merged into the public CoA core since 3.5.1, up to 16 December 2026, among them fixes for Primalist, Pyromancer, Ranger, Runemaster and Venomancer, a batch of dungeon fixes and the world bosses at the Mythic stage.
+- **Bots play the Winter Veil battlegrounds**: during Winter Veil the random battleground can be the winter Warsong Gulch or Arathi Basin. Bots did not know them and stayed at the start. They now play them like the original ones: flags, bases, buffs and paths.
+- **Akhen City Ruins leaves the random battleground**: bots do not know this battleground yet, so the random draw no longer picks it.
+- **Necromancer bots raise their skeletons**: a Necromancer bot could fight a whole dungeon without a minion. The Skeletal Warrior of its level now comes before its attacks when none stands, and between fights it raises more until its Life Force is full. A raise no longer dismisses a minion that stands. A rotation written by a player is not changed. Option `AiPlayerbot.CoaLive.NecromancerMinions` (on by default).
+- **Cultist Heretic healers keep mana for their heals**: in dungeons, below half its mana, a Heretic bot stops paying for damage that would heal nobody, and it uses Sanity Tap below 65% mana instead of 15%. Option `AiPlayerbot.CoaHereticDungeonManaReserve` (50 by default, 0 turns it off).
+- **Class buffs follow the core's new rule**: the stronger of two class buffs of the same kind now stays. Bots follow it: they replace another caster's buff only with a stronger one, and two bots with equal buffs no longer take turns.
+- **Dead bots no longer pile up at three graveyards**: at Auberdine, Aldrassil and Kargathia (Ashenvale), bots could not find the spirit healer and stayed ghosts. They now find it, and random bots already stuck rise by themselves. This mostly shows on servers with many bots online (more than about 500).
+- **Auction clock**: on servers where both factions share one auction house, a restart added the downtime to every auction three times, so auctions ended late. It is now added once.
+- **More materials at the auction house**: random bots can sell more of the cloth, leather, herbs and other materials they gather, up to a set number of auctions per material. Option `AiPlayerbot.CoaEconomy.BotAuctions.MaxPerMaterial` (30 by default).
+- **Unsold greens**: new option `AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries` (0 = off by default): with 2, a green weapon or armor that comes back unsold to a random bot has a one in two chance of going to a vendor instead of being listed again.
+- **Auction mail**: a stackable item that a bot took from its auction mail could leave an unused row in the characters database. It no longer does; rows already there are not removed.
+- **Steady recipe prices**: the bots' price for items whose recipe makes a random number, such as Small Bronze Bomb, no longer changes at each server start.
+- **Fewer database queries**: the server keeps the type of every bot account in memory instead of asking the database each time a bot gains experience.
+
 ## v3.5.1 (15 December 2026)
 
 - **Latest CoA core**: the 90 pull requests merged into the public CoA core since 3.5.0, up to 14 December 2026, among them action bar spells that stay on the bar.
