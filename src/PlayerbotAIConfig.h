@@ -795,6 +795,7 @@ public:
     bool coaLiveQuestAreaTriggers = true;  // AiPlayerbot.CoaLive.QuestAreaTriggers: a random bot fires its quest's area trigger
     bool coaLiveHealerDrinksWithGroup = true;  // AiPlayerbot.CoaLive.HealerDrinksWithGroup: a healer drinks with its group in a dungeon
     bool coaLivePetRevive = true;          // AiPlayerbot.CoaLive.PetRevive: a bot raises its dead pet (Call From The Shadows)
+    bool coaLiveNecromancerMinionsNeedPlayer = true;  // AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer
     uint32 coaLiveNecromancerMinions = 1;  // AiPlayerbot.CoaLive.NecromancerMinions: Skeletal Warriors raised between fights
     bool coaLiveDungeonSellGrey = true;    // AiPlayerbot.CoaLive.DungeonSellGrey: a random bot sells its greys entering a dungeon (3.5.1)
     // ---- end of CoA Live ----

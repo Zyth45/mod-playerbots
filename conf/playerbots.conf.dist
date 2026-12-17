@@ -4677,6 +4677,14 @@ AiPlayerbot.CoaLive.PetRevive = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.NecromancerMinions = 1
 
+#    AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer
+#        Description: A random Necromancer bot in the open world raises no minion between fights while no player is in
+#                     its group nor within 150 yards: thousands of bots would keep hundreds of creatures nobody sees.
+#                     It raises them when a player comes near. In a fight its rotation is unchanged. Players' own bots,
+#                     dungeons, raids and battlegrounds are never concerned.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer = 1
+
 #    AiPlayerbot.CoaLive.DungeonSellGrey
 #        Description: A random bot entering a dungeon (Dungeon Finder, a player's group, or on its own) sells its grey
 #                     items from afar: their vendor price is paid to it and they are gone, so it has room to loot there

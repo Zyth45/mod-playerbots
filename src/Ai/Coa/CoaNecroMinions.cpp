@@ -12,6 +12,7 @@
 #include "CoaNecroMinionsRules.h"
 #include "CoaPetReviveRules.h"
 #include "GameTime.h"
+#include "Map.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
@@ -68,6 +69,12 @@ void Tick(Player* bot, PlayerbotAI* botAI, uint32_t diff)
                                      bot->HasActiveSpell(ABOMINATION), bot->HasActiveSpell(GREATER_WARRIOR),
                                      bot->HasActiveSpell(LESSER_WARRIOR));
     if (!spellId)
+        return;
+    if (HoldsBackAlone(
+            sPlayerbotAIConfig.coaLiveNecromancerMinionsNeedPlayer, sRandomPlayerbotMgr.IsRandomBot(bot),
+            !bot->GetMap()->Instanceable(),
+            [bot] { return bot->GetGroup() && RandomPlayerbotMgr::CoaGroupHasRealPlayer(bot->GetGroup()); },
+            [botAI] { return botAI->HasPlayerNearby(PLAYER_NEAR_RANGE); }))
         return;
     {
         std::lock_guard<std::mutex> guard(entriesLock);

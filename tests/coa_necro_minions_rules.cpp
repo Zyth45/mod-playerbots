@@ -59,5 +59,19 @@ int main()
     assert(PickRaise(ABOMINATION_FIRST, p, true, false, true) == LESSER_WARRIOR);
     p.maximum = p.free = 2;
     assert(PickRaise(ABOMINATION_FIRST, p, true, true, true) == GREATER_WARRIOR);
+
+    // Alone in the open world: every one of the conditions is needed, and no player is looked for without a reason.
+    int group = 0, near = 0;
+    auto inGroup = [&](bool yes) { return [&group, yes] { ++group; return yes; }; };
+    auto isNear = [&](bool yes) { return [&near, yes] { ++near; return yes; }; };
+    assert(HoldsBackAlone(true, true, true, inGroup(false), isNear(false)));
+    assert(group == 1 && near == 1);
+    assert(!HoldsBackAlone(false, true, true, inGroup(false), isNear(false)));  // key off: 3.5.2 as it was
+    assert(!HoldsBackAlone(true, false, true, inGroup(false), isNear(false)));  // a player's own bot
+    assert(!HoldsBackAlone(true, true, false, inGroup(false), isNear(false)));  // dungeon, raid, battleground
+    assert(group == 1 && near == 1);
+    assert(!HoldsBackAlone(true, true, true, inGroup(true), isNear(false)));
+    assert(group == 2 && near == 1);
+    assert(!HoldsBackAlone(true, true, true, inGroup(false), isNear(true)));
     return 0;
 }
