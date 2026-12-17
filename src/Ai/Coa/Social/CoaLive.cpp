@@ -2496,6 +2496,7 @@ struct GuildEvent
     uint32 guildId = 0;
     ObjectGuid who;
     uint32 itemId = 0;
+    uint32 level = 0;  // guild_levelup: the round level reached, not the one above it
 };
 std::vector<GuildEvent> guildEvents;
 
@@ -2521,6 +2522,8 @@ void PlayGuildEvents()
         ReactOptions opt;
         if (ItemTemplate const* proto = e.itemId ? sObjectMgr->GetItemTemplate(e.itemId) : nullptr)
             opt.extra["item"] = ChatHelper::FormatItem(proto);
+        if (e.level)
+            opt.extra["level"] = std::to_string(e.level);
         std::string const scope = "g" + std::to_string(e.guildId);
         if (e.situation == "guild_self_loot")
             React(who, e.situation, nullptr, scope, opt);
@@ -2699,7 +2702,9 @@ public:
 
         std::string const scope = "l" + std::to_string(player->GetGUID().GetCounter());
         if (uint32 guildId = player->GetGuildId())
-            NoteGuildEvent({"guild_levelup", guildId, player->GetGUID(), 0});
+            if (uint32 const milestone =
+                    GuildMilestone(oldLevel, player->GetLevel(), sPlayerbotAIConfig.coaLiveGuildLevelUpStep))
+                NoteGuildEvent({"guild_levelup", guildId, player->GetGUID(), 0, milestone});
         if (IsRandom(player))
         {
             // Night bank: a ding in a dungeon group with a real player is said to the group.

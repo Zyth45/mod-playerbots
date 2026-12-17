@@ -4118,6 +4118,16 @@ AiPlayerbot.CoaLive.CleanWorld.Enable = 1
 
 AiPlayerbot.CoaLive.NightBank.Enable = 1
 
+#    AiPlayerbot.CoaLive.GuildLevelUpStep
+#        Description: The guild congratulates a member on a level only at the multiples of this number (10: levels
+#                     10, 20, 30...). Bots next to the player still congratulate every level.
+#                     Read again by ".reload config".
+#        Default:     10
+#                     1 - every level
+#                     0 - never
+
+AiPlayerbot.CoaLive.GuildLevelUpStep = 10
+
 #    AiPlayerbot.CoaLive.NoAwayFlag
 #        Description: A random bot resting its turn of the active rotation (BotActiveAlone) is no
 #                     longer flagged away: no <Away> before its lines in the chat. It does not

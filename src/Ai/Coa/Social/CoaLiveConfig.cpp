@@ -138,6 +138,7 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveQuestAreaTriggers = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.QuestAreaTriggers", true, false);
     coaLivePetRevive = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.PetRevive", true, false);
     coaLiveNecromancerMinions = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.NecromancerMinions", 1, false);
+    coaLiveGuildLevelUpStep = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.GuildLevelUpStep", 10, false);
     coaLiveNecromancerMinionsNeedPlayer =
         sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer", true, false);
     coaLiveDungeonSellGrey = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.DungeonSellGrey", true, false);

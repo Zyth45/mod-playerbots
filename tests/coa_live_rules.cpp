@@ -474,5 +474,15 @@ int main()
     assert(NightSelfLfg("idle_lfg", "lfg deadmines, need 3 dps") == "lfg deadmines, need 3 dps");
     assert(NightSelfLfg("idle_server", "just lost a duel to a level 5 rogue") == "just lost a duel to a level 5 rogue");
     assert(NightSelfLfg("idle_lfg", "lfg any, 30 mages wanted") == "lfg any, 30 mages wanted");
+    // The guild congratulates at the round levels only, even when several levels come at once.
+    assert(GuildMilestone(9, 10, 10) == 10);
+    assert(GuildMilestone(9, 11, 10) == 10);
+    assert(GuildMilestone(8, 31, 10) == 30);
+    assert(GuildMilestone(10, 11, 10) == 0);
+    assert(GuildMilestone(11, 19, 10) == 0);
+    assert(GuildMilestone(1, 2, 10) == 0);
+    assert(GuildMilestone(20, 19, 10) == 0);
+    assert(GuildMilestone(11, 12, 1) == 12);
+    assert(GuildMilestone(9, 10, 0) == 0);
     return 0;
 }

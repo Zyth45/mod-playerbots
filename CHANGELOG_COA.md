@@ -14,6 +14,7 @@
 - **Unsold greens**: new option `AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries` (0 = off by default): with 2, a green weapon or armor that comes back unsold to a random bot has a one in two chance of going to a vendor instead of being listed again.
 - **Auction mail**: a stackable item that a bot took from its auction mail could leave an unused row in the characters database. It no longer does; rows already there are not removed.
 - **Steady recipe prices**: the bots' price for items whose recipe makes a random number, such as Small Bronze Bomb, no longer changes at each server start.
+- **Guild congratulations at round levels**: the guild now congratulates a member at levels 10, 20, 30 and so on, no longer at every level. Bots next to you still do it every time. Option `AiPlayerbot.CoaLive.GuildLevelUpStep` (10 by default, 1: every level, 0: never).
 - **Fewer database queries**: the server keeps the type of every bot account in memory instead of asking the database each time a bot gains experience.
 
 ## v3.5.1 (15 December 2026)

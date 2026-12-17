@@ -108,6 +108,16 @@ inline uint8_t LevelBand(uint32_t level)
     return 4;
 }
 
+// AiPlayerbot.CoaLive.GuildLevelUpStep: the last round level passed between two levels, 0 for none. Several levels gained
+// at once count: from 9 to 11 is level 10.
+inline uint32_t GuildMilestone(uint32_t oldLevel, uint32_t newLevel, uint32_t step)
+{
+    if (!step || newLevel <= oldLevel)
+        return 0;
+    uint32_t const last = newLevel / step * step;
+    return last > oldLevel ? last : 0;
+}
+
 // A small deterministic random source (the game side seeds it from urand), so that the rules can be tested.
 struct Rng
 {
