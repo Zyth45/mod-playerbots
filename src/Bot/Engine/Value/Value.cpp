@@ -131,8 +131,8 @@ Unit* UnitCalculatedValue::Get()
     }
     else
     {
-        time_t now = getMSTime();
-        if (!lastCheckTime || now - lastCheckTime >= checkInterval)
+        uint32 const now = getMSTime();
+        if (!lastCheckTime || getMSTimeDiff(lastCheckTime, now) >= checkInterval)
         {
             lastCheckTime = now;
             PerfMonitorOperation* pmo = sPerfMonitor.start(
