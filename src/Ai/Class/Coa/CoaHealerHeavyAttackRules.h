@@ -1,0 +1,36 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
+#ifndef PLAYERBOTS_COAHEALERHEAVYATTACKRULES_H
+#define PLAYERBOTS_COAHEALERHEAVYATTACKRULES_H
+
+#include <cstdint>
+
+// A healer's attack that costs a large share of its maximum mana, held back once the healer is no longer above
+// AiPlayerbot.HighMana, without the game objects, for the unit test.
+//
+// Starcaller Moon Priest, Road to De Other Side (18/12): Huntress Shot drains 20% of maximum mana per 2 s shot. The
+// Moon Priest is an offensive healer (AiPlayerbot.CoaOffensiveHealerSpecs), so it keeps no reserve outside a raid,
+// and the runtime classifier fired the shot 40 to 48 times in a run whether or not its rotation line waited for
+// "enough mana": about ten full mana bars, the group waiting for it to drink.
+namespace CoaHealerHeavyAttack
+{
+// Share of maximum mana from which an attack counts as heavy: Huntress Shot (20%) is; a 10% spell is not.
+constexpr uint32_t HeavyCostPct = 15;
+
+inline bool IsHeavy(uint32_t cost, uint32_t maxMana)
+{
+    return maxMana && uint64_t(cost) * 100 >= uint64_t(maxMana) * HeavyCostPct;
+}
+
+// healer: the bot's specialization heals. manaPct: its mana now, 0 to 100. highMana: AiPlayerbot.HighMana.
+inline bool HoldBack(bool healer, uint32_t cost, uint32_t maxMana, float manaPct, uint32_t highMana)
+{
+    return healer && IsHeavy(cost, maxMana) && manaPct <= float(highMana);
+}
+}
+
+#endif

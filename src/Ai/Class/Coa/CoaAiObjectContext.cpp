@@ -16,6 +16,7 @@
 #include "AttackAction.h"
 #include "CoaDungeonPriorities.h"
 #include "CoaReborn.h"
+#include "CoaHealerHeavyAttackRules.h"
 #include "CoaSpecialization.h"
 #include "CoaWildcard.h"
 #include "AscensionWildcard.h"
@@ -3011,8 +3012,21 @@ public:
         // its taunt then on cooldown when an add ran to a healer (bench, 10/10).
         bool const noTaunt = tank && HeldByOtherTank(bot, target);
         bool const onMe = tank && target->GetVictim() == bot;
-        std::vector<Usable> const usable = KnownAbilities(bot, [tank, noTaunt, onMe](uint16 kind)
+        std::vector<Usable> usable = KnownAbilities(bot, [tank, noTaunt, onMe](uint16 kind)
             { return IsAttack(kind, tank) && !((noTaunt || (onMe && !(kind & KIND_DAMAGE))) && (kind & KIND_TAUNT)); });
+
+        // A healer's attack that costs a large share of its maximum mana waits until it is above
+        // AiPlayerbot.HighMana again, the reserve or not (CoaHealerHeavyAttackRules.h: a Moon Priest's Huntress Shot).
+        if (GetCoaRole(bot) == CoaRole::Heal && bot->getPowerType() == POWER_MANA)
+        {
+            uint32 const maxMana = bot->GetMaxPower(POWER_MANA);
+            float const manaPct = bot->GetPowerPct(POWER_MANA);
+            usable.erase(std::remove_if(usable.begin(), usable.end(), [&](Usable const& spell)
+                { return spell.info->PowerType == POWER_MANA &&
+                         CoaHealerHeavyAttack::HoldBack(true, spell.info->CalcPowerCost(bot, spell.info->GetSchoolMask()),
+                                                        maxMana, manaPct, sPlayerbotAIConfig.highMana); }),
+                usable.end());
+        }
         if (usable.empty())
             return false;
 
