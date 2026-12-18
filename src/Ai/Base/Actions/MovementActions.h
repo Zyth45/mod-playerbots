@@ -15,6 +15,7 @@
 class Player;
 class PlayerbotAI;
 class Unit;
+class DynamicObject;
 class WorldObject;
 
 struct Position;
@@ -81,6 +82,9 @@ protected:
     bool FleePosition(Position pos, float radius, uint32 minInterval = 1000,
                       MovementPriority priority = MovementPriority::MOVEMENT_COMBAT);
     bool CheckLastFlee(float curAngle, std::list<FleeInfo>& infoList);
+    // Out of a ground cloud onto a spot really outside it (CoaStepOutRule.h), clear of the other clouds, the telegraph
+    // markers and the ground hazards registry; false when none is clear (the caller keeps FleePosition).
+    bool StepOutOfCloud(DynamicObject* cloud, float radius);
 
 protected:
     struct CheckAngle

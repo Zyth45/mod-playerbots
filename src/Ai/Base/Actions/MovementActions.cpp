@@ -21,6 +21,9 @@
 #include "CoaBotWhy.h"
 #include "CoaMoveAudit.h"
 #include "CoaSafeMoveRules.h"
+#include "CoaHazard.h"
+#include "Ai/Base/Actions/CoaStepOutRule.h"
+#include "Ai/Coa/Combat/Telegraph/CoaTelegraphRule.h"
 #include "DBCStores.h"
 #include "RandomPlayerbotMgr.h"
 #include "LastMovementValue.h"
@@ -2112,8 +2115,10 @@ bool AvoidAoeAction::AvoidAuraWithDynamicObj()
     }
     std::ostringstream name;
     name << spellInfo->SpellName[LOCALE_enUS];  // << "] (aura)";
+    // Out onto a spot really outside the cloud first (StepOutOfCloud); the old flee only when none is clear.
     // Forced: a running combat move (a 30 yd reach melee) held the flee back for its estimated time (ladiabale, ZG).
-    if (FleePosition(dynOwner->GetPosition(), radius, 1000, MovementPriority::MOVEMENT_FORCED))
+    if (StepOutOfCloud(dynOwner, radius) ||
+        FleePosition(dynOwner->GetPosition(), radius, 1000, MovementPriority::MOVEMENT_FORCED))
     {
         if (sPlayerbotAIConfig.tellWhenAvoidAoe && lastTellTimer < time(NULL) - 10)
         {
@@ -2486,6 +2491,135 @@ bool MovementAction::CheckLastFlee(float curAngle, std::list<FleeInfo>& infoList
         }
     }
     return true;
+}
+
+// The telegraph markers (CoaTelegraphRule) around the bot, as keep-out circles. "avoid aoe" ignores them (a dummy
+// aura, not a periodic one) and "coa combat telegraph" ignores the clouds: a step out of a cloud into a marker was
+// answered by a step out of the marker back into the cloud, every tick. Kept out of the step-out spots here, the bot
+// lands outside both and neither fires again.
+static void CoaTelegraphCircles(Player* bot, std::vector<CoaStepOutRule::Circle>& circles)
+{
+    constexpr float searchRadius = 30.0f;
+    std::list<WorldObject*> objs;
+    Acore::AllWorldObjectsInRange check(bot, searchRadius);
+    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(bot, objs, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
+    Cell::VisitObjects(bot, searcher, searchRadius);
+    for (WorldObject* obj : objs)
+    {
+        DynamicObject* marker = obj->ToDynObject();
+        if (!marker || !marker->IsInWorld())
+            continue;
+        CoaTelegraphRule::Telegraph const* telegraph = CoaTelegraphRule::Find(marker->GetSpellId());
+        if (!telegraph || marker->GetRadius() <= 0.0f)
+            continue;
+        // MustLeave measures GetDistance2d, which takes off both object sizes: put them back for a centre distance.
+        circles.push_back({marker->GetPositionX(), marker->GetPositionY(),
+                           CoaTelegraphRule::SafeDistance(*telegraph, marker->GetRadius()) + bot->GetObjectSize() +
+                               marker->GetObjectSize()});
+    }
+}
+
+bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
+{
+    // Adapted from mod-playerbots #3090 (StepOutOfArea): FleePosition walks a fixed step from the bot, left or right
+    // of its target, and never checks the spot against the cloud, so from near the centre it ended inside it.
+    std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
+    if (!infoList.empty() && infoList.back().timestamp + 1000 > getMSTime())
+        return false;
+
+    namespace Rule = CoaStepOutRule;
+    // The reach of the in-cloud test of "avoid aoe" (GetDistance takes off both object sizes).
+    Rule::Circle const area{cloud->GetPositionX(), cloud->GetPositionY(),
+                            radius + bot->GetObjectSize() + cloud->GetObjectSize()};
+    std::vector<Rule::Circle> others;
+    for (CoaGround const& ground : CoaHostileGround(bot))
+        others.push_back({ground.x, ground.y, ground.radius + 1.5f + 0.5f});  // CoaInGround's reach and margin
+    CoaTelegraphCircles(bot, others);
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    Rule::Role role = Rule::Role::None;
+    Rule::Target aim;
+    if (target)
+    {
+        aim.present = true;
+        aim.x = target->GetPositionX();
+        aim.y = target->GetPositionY();
+        if (botAI->IsMelee(bot))
+        {
+            // A tank counts even while it lost aggro for a moment (a taunt swap): it never steps toward its target.
+            bool const tanking = PlayerbotAI::IsTank(bot) ||
+                                 (target->GetVictim() == bot && !target->isFrozen() && !target->HasRootAura());
+            role = tanking ? Rule::Role::Tank : Rule::Role::Melee;
+            aim.meleeReach = bot->GetMeleeRange(target);
+        }
+        else
+        {
+            role = Rule::Role::Ranged;
+            aim.minRange = target->GetCombatReach() + sPlayerbotAIConfig.tooCloseDistance;
+            aim.maxRange = target->GetCombatReach() + sPlayerbotAIConfig.spellDistance;
+        }
+    }
+    // On the centre every way out is the same walk: away from the target, else behind the bot.
+    float const fallback = target ? target->GetAngle(bot) : bot->GetOrientation() + float(M_PI);
+    std::vector<Rule::Spot> const spots =
+        Rule::StepOutSpots(area, others, bot->GetPositionX(), bot->GetPositionY(), fallback, role, aim);
+    if (spots.empty())
+        return false;
+
+    // The ground hazards guard (CoaHazardVacate) leaves a registered pulse at rung 55, below "avoid aoe": a spot in
+    // one of its keep-outs or danger bands would have it walk the bot off again on arrival. Same test as its own.
+    CoaHazard::LiveSet const live = CoaHazard::Sample(bot);
+
+    auto const stepTo = [&](float x, float y, float z)
+    {
+        // Forced, as the flee it replaces: MoveTo then skips the body pull guard, which is weighed below instead.
+        if (!MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_FORCED))
+            return false;
+        uint32 const now = getMSTime();
+        while (!infoList.empty() && (infoList.size() > 10 || infoList.front().timestamp + 5000 < now))
+            infoList.pop_front();
+        infoList.push_back({cloud->GetPosition(), radius, bot->GetAngle(x, y), now});
+        return true;
+    };
+
+    bool haveRisky = false;
+    float riskyX = 0.0f, riskyY = 0.0f, riskyZ = 0.0f;
+    for (Rule::Spot const& spot : spots)
+    {
+        float x = spot.x;
+        float y = spot.y;
+        float z = bot->GetPositionZ();
+        if (!CheckLastFlee(bot->GetAngle(x, y), infoList))
+            continue;
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                            bot->GetPositionZ(), x, y, z))
+            continue;
+        // The collision check follows the mesh, which can run down a steep side: a step out stays on the same
+        // ground, nothing steeper than 45 degrees from the bot.
+        if (std::fabs(z - bot->GetPositionZ()) > bot->GetExactDist2d(x, y))
+            continue;
+        // A wall can cut the step short: check again where it ended.
+        if (!Rule::Clear(area, others, x, y))
+            continue;
+        if (!live.empty() && (CoaHazard::PointIsHot(live, x, y, z) || CoaHazard::PointIsInVacateBand(live, x, y, z)))
+            continue;
+        // A spot by an idle pack (IsBodyPullRisk) is taken only when no other is clear: out of the cloud by a pack
+        // still beats the old flee, which never asked.
+        if (IsBodyPullRisk(x, y, z))
+        {
+            if (!haveRisky)
+            {
+                haveRisky = true;
+                riskyX = x;
+                riskyY = y;
+                riskyZ = z;
+            }
+            continue;
+        }
+        if (stepTo(x, y, z))
+            return true;
+    }
+    return haveRisky && stepTo(riskyX, riskyY, riskyZ);
 }
 
 bool CombatFormationMoveAction::isUseful()
