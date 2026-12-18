@@ -874,6 +874,7 @@ bool PlayerbotAIConfig::Initialize()
     coaSpecRotations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSpecRotations", true);
     coaHealerManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHealerManaReserve", 35);
     coaCasterManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaCasterManaReserve", 15);
+    coaHealerHeavyAttackPct = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHealerHeavyAttackPct", 15);
     coaGroupTelemetry = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaGroupTelemetry", false);
     coaGroupTelemetryRaids = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaGroupTelemetryRaids", false);
     coaLogTargets = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLogTargets", 0);

@@ -1523,6 +1523,17 @@ constexpr uint32 GroupHealerManaReserve = 60;
 // boss fights of a Kara 10 run and died to a Holy Fire her own dispel could not pay for (24/10).
 constexpr uint32 OffensiveHealerRaidManaFloor = 25;
 
+// Another living member of the bot's group on its map: someone a healer may have to heal.
+bool HasLivingAlly(Player* bot)
+{
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource())
+                if (member != bot && member->IsAlive() && member->IsInWorld() && member->GetMap() == bot->GetMap())
+                    return true;
+    return false;
+}
+
 bool KnowsAHeal(Player* bot)
 {
     return !KnownAbilities(bot, [](uint16 kind)
@@ -3017,14 +3028,17 @@ public:
 
         // A healer's attack that costs a large share of its maximum mana waits until it is above
         // AiPlayerbot.HighMana again, the reserve or not (CoaHealerHeavyAttackRules.h: a Moon Priest's Huntress Shot).
-        if (GetCoaRole(bot) == CoaRole::Heal && bot->getPowerType() == POWER_MANA)
+        // Only in a group with another living member: alone the healer keeps every attack.
+        if (sPlayerbotAIConfig.coaHealerHeavyAttackPct && GetCoaRole(bot) == CoaRole::Heal &&
+            bot->getPowerType() == POWER_MANA && HasLivingAlly(bot))
         {
             uint32 const maxMana = bot->GetMaxPower(POWER_MANA);
             float const manaPct = bot->GetPowerPct(POWER_MANA);
             usable.erase(std::remove_if(usable.begin(), usable.end(), [&](Usable const& spell)
                 { return spell.info->PowerType == POWER_MANA &&
-                         CoaHealerHeavyAttack::HoldBack(true, spell.info->CalcPowerCost(bot, spell.info->GetSchoolMask()),
-                                                        maxMana, manaPct, sPlayerbotAIConfig.highMana); }),
+                         CoaHealerHeavyAttack::HoldBack(true, true, spell.info->CalcPowerCost(bot, spell.info->GetSchoolMask()),
+                                                        maxMana, sPlayerbotAIConfig.coaHealerHeavyAttackPct, manaPct,
+                                                        sPlayerbotAIConfig.highMana); }),
                 usable.end());
         }
         if (usable.empty())

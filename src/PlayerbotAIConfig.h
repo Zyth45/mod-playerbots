@@ -426,6 +426,7 @@ public:
     bool coaSpecRotations;
     uint32 coaHealerManaReserve;
     uint32 coaCasterManaReserve;
+    uint32 coaHealerHeavyAttackPct;
     bool coaGroupTelemetry;
     bool coaGroupTelemetryRaids;
     uint32 coaLogTargets;

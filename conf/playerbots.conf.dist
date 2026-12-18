@@ -1755,6 +1755,13 @@ AiPlayerbot.CoaHealerManaReserve = 35
 # Default: 15
 AiPlayerbot.CoaCasterManaReserve = 15
 
+# In a group with at least one other living member, a healer's attack that costs this share of its
+# maximum mana or more waits until the healer is above AiPlayerbot.HighMana again, whatever the
+# reserve above. A Moon Priest fired Huntress Shot (20% a shot) about ten full mana bars a run and the
+# group waited for it to drink. Alone, the healer keeps attacking as before. 0 disables.
+# Default: 15
+AiPlayerbot.CoaHealerHeavyAttackPct = 15
+
 # How a group of a player and bots fares in each fight, written to CoaBots.log when the fight
 # ends: time each member spent under 50% and under 25% health, deaths, who received the healing
 # and how much was overheal, the healers' mana from the pull to the end, and how long something

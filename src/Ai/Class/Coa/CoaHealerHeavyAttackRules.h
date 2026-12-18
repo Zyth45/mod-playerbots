@@ -18,18 +18,22 @@
 // "enough mana": about ten full mana bars, the group waiting for it to drink.
 namespace CoaHealerHeavyAttack
 {
-// Share of maximum mana from which an attack counts as heavy: Huntress Shot (20%) is; a 10% spell is not.
-constexpr uint32_t HeavyCostPct = 15;
-
-inline bool IsHeavy(uint32_t cost, uint32_t maxMana)
+// heavyPct: AiPlayerbot.CoaHealerHeavyAttackPct, the share of maximum mana from which an attack counts as heavy
+// (15: Huntress Shot, 20%, is; a 10% spell is not). 0 turns the rule off.
+inline bool IsHeavy(uint32_t cost, uint32_t maxMana, uint32_t heavyPct)
 {
-    return maxMana && uint64_t(cost) * 100 >= uint64_t(maxMana) * HeavyCostPct;
+    return heavyPct && maxMana && uint64_t(cost) * 100 >= uint64_t(maxMana) * heavyPct;
 }
 
-// healer: the bot's specialization heals. manaPct: its mana now, 0 to 100. highMana: AiPlayerbot.HighMana.
-inline bool HoldBack(bool healer, uint32_t cost, uint32_t maxMana, float manaPct, uint32_t highMana)
+// healer: the bot's specialization heals. withAllies: it is in a group with at least one other living member on
+// its map; alone it keeps every attack, or a healer levelling alone whose attacks are all heavy would stop killing.
+// manaPct: its mana now, 0 to 100. highMana: AiPlayerbot.HighMana. The rule does not look at the target's health
+// nor at who is hurt: the Moon Priest drained itself while nobody needed a heal, and out of combat it does not
+// attack, so its mana comes back there anyway.
+inline bool HoldBack(bool healer, bool withAllies, uint32_t cost, uint32_t maxMana, uint32_t heavyPct, float manaPct,
+                     uint32_t highMana)
 {
-    return healer && IsHeavy(cost, maxMana) && manaPct <= float(highMana);
+    return healer && withAllies && IsHeavy(cost, maxMana, heavyPct) && manaPct <= float(highMana);
 }
 }
 
