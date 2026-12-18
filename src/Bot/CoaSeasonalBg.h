@@ -22,6 +22,7 @@
 #if __has_include("CtfBattlegroundData.h")
 #include "CtfBattlegroundData.h"
 #include "GameGraveyard.h"
+#include "Log.h"
 #define COA_CTF_BG 1
 #endif
 
@@ -92,6 +93,14 @@ inline bool CoaCtfOwnField(Battleground const* bg, CoaCtfBgRules::Field& field)
     Ctf::MapData const* data = Ctf::Find(bg->GetBgTypeID(true));
     if (!data)
         return false;
+
+    // Once per process. Its text is also the build probe: it is in worldserver only when this block is compiled.
+    static bool announced = false;
+    if (!announced)
+    {
+        announced = true;
+        LOG_INFO("playerbots", "CoaCtfFieldsFromCoreData: bots play capture-the-flag fields of the core's data");
+    }
 
     auto const pt = [](Position const& p) { return CoaCtfBgRules::Pt{p.GetPositionX(), p.GetPositionY(), p.GetPositionZ()}; };
     field = CoaCtfBgRules::Field();
