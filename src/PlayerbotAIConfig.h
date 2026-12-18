@@ -801,6 +801,7 @@ public:
     bool coaLiveNecromancerMinionsNeedPlayer = true;  // AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer
     uint32 coaLiveNecromancerMinions = 1;  // AiPlayerbot.CoaLive.NecromancerMinions: Skeletal Warriors raised between fights
     bool coaLiveDungeonSellGrey = true;    // AiPlayerbot.CoaLive.DungeonSellGrey: a random bot sells its greys entering a dungeon (3.5.1)
+    bool coaLiveRetreatPullGuard = true;   // AiPlayerbot.CoaLive.RetreatPullGuard: a grouped non-tank backs away without crossing an idle pack (3.5.3)
     // ---- end of CoA Live ----
 
     // ---- CoA World (LoadCoaWorldConfig, CoaWorldConfig.cpp) ----

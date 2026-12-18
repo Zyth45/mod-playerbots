@@ -4883,6 +4883,15 @@ AiPlayerbot.CoaMind.Actions = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Events = 1
 
+#    AiPlayerbot.CoaLive.RetreatPullGuard
+#        Description: In a group, a healer or damage dealer backing away from its target (flee) no longer takes a step
+#                     whose path crosses the aggro radius of an idle hostile mob, so it stops pulling a second pack
+#                     while kiting the first. If every step would cross one, it takes the one that reaches least deep.
+#                     Tanks, bots out of a group and the other moves are not affected. Independent of
+#                     AiPlayerbot.CoaBodyPullGuard.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.RetreatPullGuard = 1
+
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
 #

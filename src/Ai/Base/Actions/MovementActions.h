@@ -8,9 +8,12 @@
 #define PLAYERBOTS_MOVEMENTACTIONS_H
 
 #include "Action.h"
+#include "Ai/Coa/Combat/PullGuard/CoaRetreatPullGuardRule.h"
 #include "LastMovementValue.h"
+#include "ObjectGuid.h"
 #include "PlayerbotAIConfig.h"
 #include <cmath>
+#include <vector>
 
 class Player;
 class PlayerbotAI;
@@ -71,7 +74,10 @@ protected:
     bool Flee(Unit* target);
     void ClearIdleState();
     void UpdateMovementState();
-    bool MoveAway(Unit* target, float distance = sPlayerbotAIConfig.fleeDistance, bool backwards = false);
+    // hazards (CoA retreat pull guard): idle hostile mobs whose aggro sphere a step must not cross; when every step
+    // crosses one, the least deep step is taken. nullptr: the moves as before.
+    bool MoveAway(Unit* target, float distance = sPlayerbotAIConfig.fleeDistance, bool backwards = false,
+                  std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards = nullptr);
     bool MoveFromGroup(float distance);
     bool Move(float angle, float distance);
     bool MoveInside(uint32 mapId, float x, float y, float z, float distance = sPlayerbotAIConfig.followDistance,
@@ -111,6 +117,18 @@ public:
 
     bool Execute(Event event) override;
     bool isUseful() override;
+
+private:
+    // CoA retreat pull guard: the idle hostile mobs around, searched once per CACHE_MS for this bot.
+    std::vector<CoaRetreatPullGuardRule::Hazard> const& RetreatHazards(Unit* target);
+
+    std::vector<CoaRetreatPullGuardRule::Hazard> retreatHazards;
+    ObjectGuid retreatHazardsTarget;
+    uint32 retreatHazardsMs = 0;
+    uint32 retreatHazardsMap = 0;
+    float retreatHazardsX = 0.0f;
+    float retreatHazardsY = 0.0f;
+    bool retreatHazardsValid = false;
 };
 
 class FleeWithPetAction : public MovementAction

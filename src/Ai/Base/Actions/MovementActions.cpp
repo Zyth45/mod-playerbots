@@ -54,6 +54,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iomanip>
+#include <list>
 #include <string>
 
 MovementAction::MovementAction(PlayerbotAI* botAI, std::string const name) : Action(botAI, name)
@@ -1721,16 +1722,27 @@ void MovementAction::ClearIdleState()
     context->GetValue<PositionMap&>("position")->Get()["random"].Reset();
 }
 
-bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
+bool MovementAction::MoveAway(Unit* target, float distance, bool backwards,
+                              std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards)
 {
     if (!target)
     {
         return false;
     }
-    float init_angle = target->GetAngle(bot);
-    for (float delta = 0; delta <= M_PI / 2; delta += M_PI / 8)
+
+    // CoA retreat pull guard: a step whose path crosses an idle pack's aggro sphere is put aside; if every step is,
+    // the least deep one is taken rather than none (a ranged bot left standing in melee is worse).
+    bool const guard = hazards && !hazards->empty();
+    struct AsideStep
     {
-        float angle = init_angle + delta;
+        float x, y, z;
+        bool exact;
+    };
+    std::vector<AsideStep> aside;
+    std::vector<float> asidePenalty;
+
+    auto tryAngle = [&](float angle) -> bool
+    {
         float dx = bot->GetPositionX() + cos(angle) * distance;
         float dy = bot->GetPositionY() + sin(angle) * distance;
         float dz = bot->GetPositionZ();
@@ -1744,8 +1756,25 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
             dz = bot->GetPositionZ();
             exact = false;
         }
-        if (MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
-                   backwards))
+        if (guard)
+        {
+            float const penalty = CoaRetreatPullGuardRule::StepPenalty(
+                *hazards, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), dx, dy, dz);
+            if (penalty > 0.0f)
+            {
+                aside.push_back({dx, dy, dz, exact});
+                asidePenalty.push_back(penalty);
+                return false;
+            }
+        }
+        return MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT,
+                      false, backwards);
+    };
+
+    float init_angle = target->GetAngle(bot);
+    for (float delta = 0; delta <= M_PI / 2; delta += M_PI / 8)
+    {
+        if (tryAngle(init_angle + delta))
         {
             return true;
         }
@@ -1753,25 +1782,23 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
         {
             continue;
         }
-        exact = true;
-        angle = init_angle - delta;
-        dx = bot->GetPositionX() + cos(angle) * distance;
-        dy = bot->GetPositionY() + sin(angle) * distance;
-        dz = bot->GetPositionZ();
-        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                            bot->GetPositionZ(), dx, dy, dz))
-        {
-            // disable prediction if position is invalid
-            dx = bot->GetPositionX() + cos(angle) * distance;
-            dy = bot->GetPositionY() + sin(angle) * distance;
-            dz = bot->GetPositionZ();
-            exact = false;
-        }
-        if (MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
-                   backwards))
+        if (tryAngle(init_angle - delta))
         {
             return true;
         }
+    }
+
+    while (!aside.empty())
+    {
+        std::size_t const i = CoaRetreatPullGuardRule::LeastBadStep(asidePenalty);
+        AsideStep const step = aside[i];
+        if (MoveTo(target->GetMapId(), step.x, step.y, step.z, false, false, true, step.exact,
+                   MovementPriority::MOVEMENT_COMBAT, false, backwards))
+        {
+            return true;
+        }
+        aside.erase(aside.begin() + i);
+        asidePenalty.erase(asidePenalty.begin() + i);
     }
     return false;
 }
@@ -2021,9 +2048,67 @@ void MovementAction::DoMovePoint(Unit* unit, float x, float y, float z, bool gen
     }
 }
 
+namespace
+{
+    // An idle hostile mob that a retreat step could pull: alive, not fighting, not passive, hostile to the bot, not
+    // a player's pet or totem, not the bot's own target, within the search radius.
+    struct CoaRetreatIdleHostileCheck
+    {
+        Player* bot;
+        Unit* target;
+        float range;
+
+        bool operator()(Creature* creature) const
+        {
+            return creature != target && creature->IsAlive() && !creature->IsInCombat() &&
+                   bot->IsWithinDistInMap(creature, range) && !creature->HasReactState(REACT_PASSIVE) &&
+                   !creature->IsImmuneToPC() && !creature->IsCharmedOwnedByPlayerOrPlayer() &&
+                   creature->IsHostileTo(bot);
+        }
+    };
+}
+
+std::vector<CoaRetreatPullGuardRule::Hazard> const& FleeAction::RetreatHazards(Unit* target)
+{
+    uint32 const now = getMSTime();
+    if (retreatHazardsValid && retreatHazardsTarget == target->GetGUID() && retreatHazardsMap == bot->GetMapId() &&
+        getMSTimeDiff(retreatHazardsMs, now) < CoaRetreatPullGuardRule::CACHE_MS &&
+        bot->GetExactDist2d(retreatHazardsX, retreatHazardsY) < CoaRetreatPullGuardRule::CACHE_MOVED_YARDS)
+        return retreatHazards;
+
+    retreatHazards.clear();
+    retreatHazardsValid = true;
+    retreatHazardsTarget = target->GetGUID();
+    retreatHazardsMs = now;
+    retreatHazardsMap = bot->GetMapId();
+    retreatHazardsX = bot->GetPositionX();
+    retreatHazardsY = bot->GetPositionY();
+
+    // Bounded search: the flee step plus the largest aggro radius (45 yd), not the visibility range.
+    float const range = CoaRetreatPullGuardRule::SearchRadius(sPlayerbotAIConfig.fleeDistance);
+    std::list<Creature*> mobs;
+    CoaRetreatIdleHostileCheck check{bot, target, range};
+    Acore::CreatureListSearcher<CoaRetreatIdleHostileCheck> searcher(bot, mobs, check);
+    Cell::VisitObjects(bot, searcher, range);
+
+    for (Creature* mob : mobs)
+    {
+        // The core starts the fight within GetAggroRange + m_CombatDistance (Creature::CanStartAttack).
+        float const radius = mob->GetAggroRange(bot) + mob->m_CombatDistance;
+        if (radius > 0.0f)
+            retreatHazards.push_back({mob->GetPositionX(), mob->GetPositionY(), mob->GetPositionZ(), radius});
+    }
+    return retreatHazards;
+}
+
 bool FleeAction::Execute(Event /*event*/)
 {
-    return MoveAway(AI_VALUE(Unit*, "current target"), sPlayerbotAIConfig.fleeDistance, true);
+    Unit* target = AI_VALUE(Unit*, "current target");
+    std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards = nullptr;
+    // CoA retreat pull guard: grouped healers and damage dealers only; the tank chooses what it pulls.
+    if (target && sPlayerbotAIConfig.coaLiveRetreatPullGuard && bot->GetGroup() && !PlayerbotAI::IsTank(bot))
+        hazards = &RetreatHazards(target);
+    return MoveAway(target, sPlayerbotAIConfig.fleeDistance, true, hazards);
 }
 
 bool FleeAction::isUseful()

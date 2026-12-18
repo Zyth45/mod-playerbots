@@ -143,6 +143,7 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
         sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer", true, false);
     coaLiveDungeonSellGrey = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.DungeonSellGrey", true, false);
     coaLiveHealerDrinksWithGroup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.HealerDrinksWithGroup", true, false);
+    coaLiveRetreatPullGuard = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.RetreatPullGuard", true, false);
     coaMindGroup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Group", true, false);
     coaMindGuild = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Guild", true, false);
     coaMindIncludeAlts = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.IncludeAlts", true, false);
