@@ -9,6 +9,8 @@
 #include "ArenaTeam.h"
 #include "CoaLive.h"
 #include "Event.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 
 bool PetitionSignAction::Execute(Event event)
@@ -84,7 +86,13 @@ bool PetitionSignAction::Execute(Event event)
     {
         WorldPacket data(MSG_PETITION_DECLINE);
         data << petitionGuid;
-        bot->GetSession()->HandlePetitionDeclineOpcode(data);
+        // A world thread opcode (PROCESS_THREADUNSAFE): never from the bot's map thread.
+        PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<WorldThreadCallOperation>(
+            bot->GetGUID(), "DeclinePetition", [data](Player* self) mutable
+            {
+                self->GetSession()->HandlePetitionDeclineOpcode(data);
+                return true;
+            }));
         LOG_INFO("playerbots", "Bot {} <{}> declines {} invite", bot->GetGUID().ToString().c_str(),
                  bot->GetName().c_str(), isArena ? "Arena" : "Guild");
         return false;
@@ -94,7 +102,13 @@ bool PetitionSignAction::Execute(Event event)
     {
         WorldPacket data(CMSG_PETITION_SIGN, 20);
         data << petitionGuid << unk;
-        bot->GetSession()->HandlePetitionSignOpcode(data);
+        // A world thread opcode (PROCESS_THREADUNSAFE): never from the bot's map thread.
+        PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<WorldThreadCallOperation>(
+            bot->GetGUID(), "SignPetition", [data](Player* self) mutable
+            {
+                self->GetSession()->HandlePetitionSignOpcode(data);
+                return true;
+            }));
         // CoA Live bank first ("charter_signed" said aloud when the holder stands near, else "charter_signed_w" whispered
         // to the holder; chance and delay in the bank's rules), for a guild charter. The older line only where the
         // older chat speaks.

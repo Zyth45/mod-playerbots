@@ -9,10 +9,21 @@
 #include "BudgetValues.h"
 #include "Event.h"
 #include "GuildMgr.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotFactory.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
+
+// The petition opcodes are world thread opcodes (PROCESS_THREADUNSAFE): they create guilds and arena teams and write
+// the guild store, so a bot never calls their handler from its map thread. They run in the world thread, a few
+// milliseconds later, like the group acceptance (AcceptInvitationAction).
+static bool QueuePetitionOpcode(Player* bot, char const* name, std::function<bool(Player*)> call)
+{
+    return PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<WorldThreadCallOperation>(bot->GetGUID(), name, std::move(call)));
+}
 
 bool BuyPetitionAction::Execute(Event /*event*/)
 {
@@ -140,7 +151,11 @@ bool PetitionOfferAction::Execute(Event event)
         return false;
     }
 
-    bot->GetSession()->HandleOfferPetitionOpcode(data);
+    QueuePetitionOpcode(bot, "OfferPetition", [data](Player* self) mutable
+    {
+        self->GetSession()->HandleOfferPetitionOpcode(data);
+        return true;
+    });
 
     result = CharacterDatabase.Query(
         "SELECT ps.playerguid FROM petition_sign ps JOIN petition p ON p.petition_id = ps.petition_id "
@@ -236,20 +251,27 @@ bool PetitionTurnInAction::Execute(Event /*event*/)
 
         data << petition->GetGUID();
 
-        bot->GetSession()->HandleTurnInPetitionOpcode(data);
-
-        if (bot->GetGuildId())
+        // Turned in once: the charter may still be in the bags for the few milliseconds before the world thread runs.
+        return QueuePetitionOpcode(bot, "TurnInPetition", [data](Player* self) mutable
         {
+            if (self->GetGuildId())
+                return false;
+
+            self->GetSession()->HandleTurnInPetitionOpcode(data);
+
+            if (!self->GetGuildId())
+                return false;
+
             // Ensure that bot has at least 10g for HandleSetEmblem can be managed core side
             // (EMBLEM_PRICE = 10 * GOLD in core)
             static constexpr uint32 REQUIRED = 10 * GOLD;
-            uint32 have = bot->GetMoney();               // actual money earned by bot in copper
+            uint32 have = self->GetMoney();               // actual money earned by bot in copper
             if (have < REQUIRED)
-            {
-                bot->ModifyMoney(int32(REQUIRED - have)); // add only the missing amount to bot to reach 10g
-            }
+                self->ModifyMoney(int32(REQUIRED - have)); // add only the missing amount to bot to reach 10g
 
-            Guild* guild = sGuildMgr->GetGuildById(bot->GetGuildId());
+            Guild* guild = sGuildMgr->GetGuildById(self->GetGuildId());
+            if (!guild)
+                return false;
 
             uint32 st, cl, br, bc, bg;
             bg = urand(0, 51);
@@ -263,9 +285,8 @@ bool PetitionTurnInAction::Execute(Event /*event*/)
 
             // LANG_GUILD_VETERAN -> can invite
             guild->HandleSetRankInfo(2, GR_RIGHT_GCHATLISTEN | GR_RIGHT_GCHATSPEAK | GR_RIGHT_INVITE);
-        }
-
-        return true;
+            return true;
+        });
     }
 
     TravelTarget* oldTarget = context->GetValue<TravelTarget*>("travel target")->Get();
