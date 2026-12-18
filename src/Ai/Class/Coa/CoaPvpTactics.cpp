@@ -11,6 +11,7 @@
 // switch on, the role); the actions then look at the fight and decline when there is nothing to do, so that
 // outside an arena, a duel or a battleground nothing changes.
 
+#include "CoaMsTimeRules.h"
 #include "CoaPvpTactics.h"
 
 #include "AscensionSpecialization.h"
@@ -443,7 +444,7 @@ namespace
             return true;
         }
 
-        bool Busy() const { return getMSTime() < busyUntil && bot->isMoving(); }
+        bool Busy() const { return CoaMsTime::Before(getMSTime(), busyUntil) && bot->isMoving(); }
 
         uint32 busyUntil = 0;
     };
@@ -684,7 +685,7 @@ namespace
 
         bool isUseful() override
         {
-            if (Busy() || getMSTime() < restUntil || !On("AiPlayerbot.CoaArenaKite") || !bot->IsAlive() ||
+            if (Busy() || CoaMsTime::Before(getMSTime(), restUntil) || !On("AiPlayerbot.CoaArenaKite") || !bot->IsAlive() ||
                 !Squishy(bot) || Held(bot))
                 return false;
             Battleground* bg = ArenaFight(bot);
@@ -882,7 +883,7 @@ namespace
             if (!threat)
                 return false;
             return threat != bot->GetVictim() ||
-                   (getMSTime() >= nextControl && bot->IsWithinDist(threat, 20.0f) && CoaHasReadyControl(botAI, bot));
+                   (!CoaMsTime::Before(getMSTime(), nextControl) && bot->IsWithinDist(threat, 20.0f) && CoaHasReadyControl(botAI, bot));
         }
 
         bool Execute(Event /*event*/) override
@@ -894,7 +895,7 @@ namespace
             if (threat != bot->GetVictim())
                 return Attack(threat);
             uint32 const now = getMSTime();
-            if (now < nextControl || !CoaCastControl(botAI, bot, threat))
+            if (CoaMsTime::Before(now, nextControl) || !CoaCastControl(botAI, bot, threat))
                 return false;
             nextControl = now + 12000;
             return true;
@@ -934,7 +935,7 @@ namespace
 
         bool isUseful() override
         {
-            if (Busy() || getMSTime() < restUntil || !On("AiPlayerbot.CoaArenaPressure") || !bot->IsAlive() ||
+            if (Busy() || CoaMsTime::Before(getMSTime(), restUntil) || !On("AiPlayerbot.CoaArenaPressure") || !bot->IsAlive() ||
                 !Squishy(bot) || bot->GetHealthPct() >= 45.0f || Held(bot))
                 return false;
             Battleground* bg = ArenaFight(bot);
@@ -1190,7 +1191,7 @@ namespace
             uint32 const now = getMSTime();
             if (now < escapeUntil && HeldFoe())
                 return true;
-            return bot->GetHealthPct() < 40.0f && now >= nextControl && Attacker() && CoaHasReadyControl(botAI, bot);
+            return bot->GetHealthPct() < 40.0f && !CoaMsTime::Before(now, nextControl) && Attacker() && CoaHasReadyControl(botAI, bot);
         }
 
         bool Execute(Event /*event*/) override
@@ -1275,7 +1276,7 @@ namespace
 
         bool isUseful() override
         {
-            if (getMSTime() < noBandageUntil || !On("AiPlayerbot.CoaPvpBandage") || !IsCoaBot(bot) || !bot->IsAlive() ||
+            if (CoaMsTime::Before(getMSTime(), noBandageUntil) || !On("AiPlayerbot.CoaPvpBandage") || !IsCoaBot(bot) || !bot->IsAlive() ||
                 !InPvp(bot) || bot->GetHealthPct() >= 65.0f || bot->HasAura(RecentlyBandaged) || bot->isMoving() ||
                 bot->IsNonMeleeSpellCast(false) || bot->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE) ||
                 bot->HasAuraType(SPELL_AURA_MOD_REGEN) || bot->HasAuraType(SPELL_AURA_MOD_POWER_REGEN) || Held(bot))

@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaMsTimeRules.h"
 #include "TravelMgr.h"
 #include "AreaDefines.h"
 #include "CellImpl.h"
@@ -1587,7 +1588,7 @@ bool TravelTarget::isActive()
     if (forced && isTraveling())
         return true;
 
-    if ((statusTime > 0 && startTime + statusTime < getMSTime()))
+    if ((statusTime > 0 && CoaMsTime::Elapsed(startTime, getMSTime()) > statusTime))
     {
         setStatus(TRAVEL_STATUS_EXPIRED);
         return false;

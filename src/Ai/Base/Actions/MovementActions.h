@@ -155,7 +155,7 @@ protected:
     bool AvoidGameObjectWithDamage();
     bool AvoidUnitWithDamageAura();
     time_t lastTellTimer = 0;
-    int lastMoveTimer = 0;
+    uint32 lastMoveTimer = 0;
     int moveInterval;
 };
 
@@ -175,7 +175,7 @@ protected:
     Player* NearestGroupMember(float dis = sPlayerbotAIConfig.sightDistance);
     float AverageGroupAngle(Unit* from, bool ranged = false, bool self = false);
     Position GetNearestPosition(std::vector<Position> const& positions);
-    int lastMoveTimer = 0;
+    uint32 lastMoveTimer = 0;
     int moveInterval;
 };
 

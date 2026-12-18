@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaMsTimeRules.h"
 #include "MovementActions.h"
 #include "Ai/Coa/Combat/PullGuard/CoaPullGuardSightRule.h"
 #include <algorithm>
@@ -1077,7 +1078,7 @@ bool MovementAction::IsDuplicateMove(float x, float y, float z)
     LastMovement& lastMove = *context->GetValue<LastMovement&>("last movement");
 
     // heuristic 5s
-    if (lastMove.msTime + sPlayerbotAIConfig.maxWaitForMove < getMSTime() ||
+    if (CoaMsTime::Elapsed(lastMove.msTime, getMSTime()) > uint32(sPlayerbotAIConfig.maxWaitForMove) ||
         lastMove.lastMoveShort.GetExactDist(x, y, z) > 0.01f)
         return false;
 
@@ -1092,7 +1093,8 @@ bool MovementAction::IsWaitingForLastMove(MovementPriority priority)
         return false;
 
     // heuristic 5s
-    if (lastMove.lastdelayTime + lastMove.msTime > getMSTime())
+    if (lastMove.lastdelayTime > 0.0f &&
+        CoaMsTime::Elapsed(lastMove.msTime, getMSTime()) < uint32(lastMove.lastdelayTime))
         return true;
 
     return false;
@@ -2133,7 +2135,7 @@ bool FleeWithPetAction::Execute(Event /*event*/)
 
 bool AvoidAoeAction::isUseful()
 {
-    if (getMSTime() - moveInterval < uint32(lastMoveTimer))
+    if (CoaMsTime::Elapsed(lastMoveTimer, getMSTime()) < uint32(moveInterval))
         return false;
 
     GuidVector traps = AI_VALUE(GuidVector, "nearest trap with damage");
@@ -2510,7 +2512,7 @@ bool MovementAction::FleePosition(Position pos, float radius, uint32 minInterval
 {
     std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
 
-    if (!infoList.empty() && infoList.back().timestamp + minInterval > getMSTime())
+    if (!infoList.empty() && CoaMsTime::Elapsed(infoList.back().timestamp, getMSTime()) < uint32(minInterval))
         return false;
 
     Position bestPos;
@@ -2530,7 +2532,7 @@ bool MovementAction::FleePosition(Position pos, float radius, uint32 minInterval
             uint32 curTS = getMSTime();
             while (!infoList.empty())
             {
-                if (infoList.size() > 10 || infoList.front().timestamp + 5000 < curTS)
+                if (infoList.size() > 10 || CoaMsTime::Elapsed(infoList.front().timestamp, curTS) > 5000)
                 {
                     infoList.pop_front();
                 }
@@ -2552,7 +2554,7 @@ bool MovementAction::CheckLastFlee(float curAngle, std::list<FleeInfo>& infoList
     curAngle = Position::NormalizeOrientation(curAngle);
     while (!infoList.empty())
     {
-        if (infoList.size() > 10 || infoList.front().timestamp + 5000 < curTS)
+        if (infoList.size() > 10 || CoaMsTime::Elapsed(infoList.front().timestamp, curTS) > 5000)
         {
             infoList.pop_front();
         }
@@ -2564,7 +2566,7 @@ bool MovementAction::CheckLastFlee(float curAngle, std::list<FleeInfo>& infoList
     for (FleeInfo& info : infoList)
     {
         // more than 5 sec
-        if (info.timestamp + 5000 < curTS)
+        if (CoaMsTime::Elapsed(info.timestamp, curTS) > 5000)
         {
             continue;
         }
@@ -2609,7 +2611,7 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
     // Adapted from mod-playerbots #3090 (StepOutOfArea): FleePosition walks a fixed step from the bot, left or right
     // of its target, and never checks the spot against the cloud, so from near the centre it ended inside it.
     std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
-    if (!infoList.empty() && infoList.back().timestamp + 1000 > getMSTime())
+    if (!infoList.empty() && CoaMsTime::Elapsed(infoList.back().timestamp, getMSTime()) < 1000)
         return false;
 
     namespace Rule = CoaStepOutRule;
@@ -2661,7 +2663,7 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
         if (!MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_FORCED))
             return false;
         uint32 const now = getMSTime();
-        while (!infoList.empty() && (infoList.size() > 10 || infoList.front().timestamp + 5000 < now))
+        while (!infoList.empty() && (infoList.size() > 10 || CoaMsTime::Elapsed(infoList.front().timestamp, now) > 5000))
             infoList.pop_front();
         infoList.push_back({cloud->GetPosition(), radius, bot->GetAngle(x, y), now});
         return true;
@@ -2709,7 +2711,7 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
 
 bool CombatFormationMoveAction::isUseful()
 {
-    if (getMSTime() - moveInterval < uint32(lastMoveTimer))
+    if (CoaMsTime::Elapsed(lastMoveTimer, getMSTime()) < uint32(moveInterval))
         return false;
 
     if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) != nullptr)
