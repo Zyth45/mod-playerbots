@@ -210,15 +210,17 @@ bool AutoReleaseSpiritAction::ShouldAutoRelease() const
     if (!bot->GetGroup())
         return true;
 
+    // A selfbot is a person's own character played by the AI, with that person at the client: a group it leads, or
+    // whose master it is, waits for a resurrection in an instance like one led by a player who plays by hand.
     Player* groupLeader = botAI->GetGroupLeader();
-    if (!groupLeader || groupLeader == bot)
+    if (!groupLeader || (groupLeader == bot && !IsSelfBot(bot)))
         return true;
 
-    if (!IsRealPlayer(botAI->GetMaster()))
+    Player* master = botAI->GetMaster();
+    if (!IsRealPlayer(master) && !IsSelfBot(master))
         return true;
 
-    if (IsRealPlayer(botAI->GetMaster()) &&
-        groupLeader->GetMapId() == bot->GetMapId() &&
+    if (groupLeader->GetMapId() == bot->GetMapId() &&
         bot->GetMap() &&
         (bot->GetMap()->IsRaid() || bot->GetMap()->IsDungeon()))
     {
