@@ -8,6 +8,7 @@
 #define PLAYERBOTS_BATTLEGROUNDTACTICS_H
 
 #include "BattlegroundAV.h"
+#include "CoaCtfBgRules.h"
 #include "MovementActions.h"
 
 class ChatHandler;
@@ -118,6 +119,7 @@ private:
     static std::string const HandleConsoleCommandPrivate(WorldSession* session, char const* args);
     bool moveToStart(bool force = false);
     bool selectObjective(bool reset = false);
+    bool selectCtfObjective(CoaCtfBgRules::Field const& field);
     bool moveToObjective(bool ignoreDist);
     bool selectObjectiveWp(std::vector<BattleBotPath*> const& vPaths);
     bool moveToObjectiveWp(BattleBotPath* const& currentPath, uint32 currentPoint, bool reverse = false);

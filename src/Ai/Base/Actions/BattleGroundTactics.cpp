@@ -139,6 +139,10 @@ std::vector<uint32> const vFlagsAB = {
 std::vector<uint32> const vFlagsWS = {BG_OBJECT_A_FLAG_WS_ENTRY, BG_OBJECT_H_FLAG_WS_ENTRY,
                                       BG_OBJECT_A_FLAG_GROUND_WS_ENTRY, BG_OBJECT_H_FLAG_GROUND_WS_ENTRY};
 
+// A capture-the-flag field of its own (Akhen City Ruins, CoaCtfOwnField) has no recorded path: the bots walk to the
+// places of the core's data by the navmesh.
+std::vector<BattleBotPath*> const vPaths_None = {};
+
 std::vector<uint32> const vFlagsEY = {BG_OBJECT_FLAG2_EY_ENTRY, BG_OBJECT_FLAG3_EY_ENTRY};
 
 std::vector<uint32> const vFlagsIC = {GO_HORDE_BANNER,
@@ -1324,6 +1328,8 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
             if (sscanf(cmd, "showpath=%d", &num) == -1 || num < 0)
                 return "Bad showpath parameter";
         }
+        if (CoaHasCtfOwnField(bg))
+            return "This battleground has no recorded paths: bots walk by the navmesh to the places of the core's data";
         std::vector<BattleBotPath*> const* vPaths;
         switch (bgType)
         {
@@ -1645,6 +1651,11 @@ bool BGTactics::Execute(Event /*event*/)
             return false;
     }
 
+    // Akhen City Ruins: Warsong Gulch's flags on a field of its own, whose places come from the core's data. Warsong
+    // Gulch's recorded paths do not fit it: the navmesh leads the bots.
+    if (bgType == BATTLEGROUND_WS && CoaHasCtfOwnField(bg))
+        vPaths = &vPaths_None;
+
     if (getName() == "move to start")
         return moveToStart();
 
@@ -1750,7 +1761,14 @@ bool BGTactics::moveToStart(bool force)
 
     BattlegroundTypeId bgType = CoaPlayedBgType(bg);
 
-    if (bgType == BATTLEGROUND_WS)
+    CoaCtfBgRules::Field ctfField;
+    if (bgType == BATTLEGROUND_WS && CoaCtfOwnField(bg, ctfField))
+    {
+        // Akhen City Ruins: wait 6 yards behind the own gate of the core's data, on the way to the start location.
+        CoaCtfBgRules::Pt const spot = CoaCtfBgRules::WaitPlace(ctfField, bot->GetTeamId() == TEAM_HORDE ? 1 : 0, 6.0f);
+        MoveTo(bg->GetMapId(), spot.x + frand(-3.0f, 3.0f), spot.y + frand(-3.0f, 3.0f), spot.z);
+    }
+    else if (bgType == BATTLEGROUND_WS)
     {
         uint32 role = context->GetValue<uint32>("bg role")->Get();
 
@@ -2142,6 +2160,11 @@ bool BGTactics::selectObjective(bool reset)
         }
         case BATTLEGROUND_WS:
         {
+            // Akhen City Ruins: the same flags, the places of its own field.
+            CoaCtfBgRules::Field ctfField;
+            if (CoaCtfOwnField(bg, ctfField))
+                return selectCtfObjective(ctfField);
+
             Position target;
             TeamId team = bot->GetTeamId();
 
@@ -3185,6 +3208,58 @@ bool BGTactics::selectObjective(bool reset)
     return false;
 }
 
+// Akhen City Ruins (and any capture-the-flag field of its own in the core's data): Warsong Gulch's roles and shares
+// (CoaCtfBgRules::PickGoal), the places of the field: flag stands, rez points and buffs of the core's data, carriers.
+bool BGTactics::selectCtfObjective(CoaCtfBgRules::Field const& field)
+{
+    Battleground* bg = bot->GetBattleground();
+    if (!bg)
+        return false;
+
+    TeamId const team = bot->GetTeamId();
+    TeamId const enemy = team == TEAM_ALLIANCE ? TEAM_HORDE : TEAM_ALLIANCE;
+    Unit* enemyFC = AI_VALUE(Unit*, "enemy flag carrier");
+    Unit* teamFC = AI_VALUE(Unit*, "team flag carrier");
+    if (teamFC == bot)
+        teamFC = nullptr;
+
+    CoaCtfBgRules::State state;
+    state.hasFlag = bot->HasAura(BG_WS_SPELL_WARSONG_FLAG) || bot->HasAura(BG_WS_SPELL_SILVERWING_FLAG);
+    state.ownCarrier = teamFC != nullptr;
+    state.enemyCarrier = enemyFC != nullptr;
+    state.role = uint8(context->GetValue<uint32>("bg role")->Get());
+    state.defenders = CoaCtfBgRules::DefenderThreshold(GetBotStrategyForTeam(bg, team),
+                                                       GetBotStrategyForTeam(bg, enemy), WS_STRATEGY_DEFENSIVE);
+    state.ownScore = bg->GetTeamScore(team);
+    state.enemyScore = bg->GetTeamScore(enemy);
+    state.capturesToWin = field.capturesToWin;
+
+    CoaCtfBgRules::Goal const goal = CoaCtfBgRules::PickGoal(state, urand(0, 99));
+
+    Unit* carrier = nullptr;
+    if (goal == CoaCtfBgRules::Goal::EscortOwnCarrier)
+        carrier = teamFC;
+    else if (goal == CoaCtfBgRules::Goal::ChaseEnemyCarrier)
+        carrier = enemyFC;
+    CoaCtfBgRules::Pt const carrierAt =
+        carrier ? CoaCtfBgRules::Pt{carrier->GetPositionX(), carrier->GetPositionY(), carrier->GetPositionZ()}
+                : CoaCtfBgRules::Pt{};
+
+    CoaCtfBgRules::Pt const place =
+        CoaCtfBgRules::GoalPlace(field, goal, team == TEAM_HORDE ? 1 : 0, urand(0, 1023), carrierAt);
+
+    // Escorting, as in Warsong Gulch: follow the carrier once close.
+    if (goal == CoaCtfBgRules::Goal::EscortOwnCarrier && teamFC &&
+        ServerFacade::instance().GetDistance2d(bot, teamFC) < 33.0f)
+        Follow(teamFC);
+
+    PositionMap& posMap = context->GetValue<PositionMap&>("position")->Get();
+    PositionInfo pos = posMap["bg objective"];
+    pos.Set(place.x, place.y, place.z, bot->GetMapId());
+    posMap["bg objective"] = pos;
+    return true;
+}
+
 bool BGTactics::moveToObjective(bool ignoreDist)
 {
     Battleground* bg = bot->GetBattleground();
@@ -3243,7 +3318,7 @@ bool BGTactics::selectObjectiveWp(std::vector<BattleBotPath*> const& vPaths)
 
     if (bgType == BATTLEGROUND_WS)
     {
-        if (wsJumpDown())
+        if (!CoaHasCtfOwnField(bg) && wsJumpDown())
             return true;
     }
     else if (bgType == BATTLEGROUND_AV)
@@ -3955,9 +4030,17 @@ bool BGTactics::atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<ui
                     if (isWsBaseFlag)
                     {
                         // The seasonal map has no area trigger at the flags: the core captures within 5 yards of
-                        // the stand, closer than the bot may have stopped.
-                        if (CoaOnSeasonalBgMap(bg) && bot->GetExactDist(go) > 4.0f)
+                        // the stand, closer than the bot may have stopped. Akhen City Ruins neither: a yard inside
+                        // the capture radius of the core's data.
+                        CoaCtfBgRules::Field ctfField;
+                        bool const ownField = CoaCtfOwnField(bg, ctfField);
+                        float const reach = ownField ? CoaCtfBgRules::CaptureReach(ctfField.captureRadius) : 4.0f;
+                        if (CoaOnSeasonalBgMap(bg) && bot->GetExactDist(go) > reach)
                             return MoveTo(bot->GetMapId(), go->GetPositionX(), go->GetPositionY(), go->GetPositionZ());
+
+                        // In reach the core captures by distance at its next update: no area trigger to send.
+                        if (ownField)
+                            return true;
 
                         if (bot->GetTeamId() == TEAM_HORDE)
                         {
