@@ -7,9 +7,9 @@
 #ifndef PLAYERBOTS_PARTYMEMBERTOHEAL_H
 #define PLAYERBOTS_PARTYMEMBERTOHEAL_H
 
+#include "CoaUnhealableTargetRules.h"
 #include "PartyMemberValue.h"
 
-class MinValueCalculator;
 class Pet;
 class PlayerbotAI;
 class Unit;
@@ -27,7 +27,7 @@ protected:
     bool Check(Unit* player) override;
 
 private:
-    void Probe(MinValueCalculator& calc, Unit* unit, float probeValue);
+    void Probe(CoaUnhealable::TargetPick<Unit*>& pick, Unit* unit, float probeValue);
 };
 
 class PartyMemberToProtect : public PartyMemberValue

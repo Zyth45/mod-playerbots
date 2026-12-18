@@ -38,7 +38,9 @@ Unit* PartyMemberToHeal::Calculate()
         return bot;
 
     bool isRaid = bot->GetGroup()->isRaidGroup();
-    MinValueCalculator calc(100);
+    // A member who cannot be healed is picked only when nobody else qualifies: a shield still helps it, and the
+    // raid strategies keep the plain heals off it with their multipliers (mod-playerbots #3106).
+    CoaUnhealable::TargetPick<Unit*> pick(100.0f);
 
     // If focus heal targets strategy is active, only heal those targets
     if (botAI->HasStrategy("focus heal targets", BOT_STATE_COMBAT))
@@ -62,11 +64,11 @@ Unit* PartyMemberToHeal::Calculate()
                 else
                     probeValue = health + player->GetDistance2d(bot) / 10.0f;
 
-                Probe(calc, player, probeValue);
+                Probe(pick, player, probeValue);
             }
         }
 
-        return (Unit*)calc.param;
+        return pick.Get(true, nullptr);
     }
 
     for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
@@ -88,7 +90,7 @@ Unit* PartyMemberToHeal::Calculate()
                 {
                     probeValue = health + player->GetDistance2d(bot) / 10.0f;
                 }
-                Probe(calc, player, probeValue);
+                Probe(pick, player, probeValue);
             }
         }
 
@@ -99,7 +101,7 @@ Unit* PartyMemberToHeal::Calculate()
             float probeValue = 100.0f;
             if (isRaid || health < sPlayerbotAIConfig.mediumHealth)
                 probeValue = health + 30.0f;
-            Probe(calc, pet, probeValue);
+            Probe(pick, pet, probeValue);
         }
 
         Unit* charm = player->GetCharm();
@@ -109,10 +111,10 @@ Unit* PartyMemberToHeal::Calculate()
             float probeValue = 100.0f;
             if (isRaid || health < sPlayerbotAIConfig.mediumHealth)
                 probeValue = health + 30.0f;
-            Probe(calc, charm, probeValue);
+            Probe(pick, charm, probeValue);
         }
     }
-    return (Unit*)calc.param;
+    return pick.Get(true, nullptr);
 }
 
 bool PartyMemberToHeal::Check(Unit* player)
@@ -125,9 +127,11 @@ bool PartyMemberToHeal::Check(Unit* player)
 }
 
 // Line of sight is the costly test, so it runs last and only for candidates that would win
-void PartyMemberToHeal::Probe(MinValueCalculator& calc, Unit* unit, float probeValue)
+void PartyMemberToHeal::Probe(CoaUnhealable::TargetPick<Unit*>& pick, Unit* unit, float probeValue)
 {
-    if (probeValue >= calc.minValue || !Check(unit))
+    bool const unhealable =
+        CoaUnhealable::CannotBeHealed(unit->GetTotalAuraMultiplier(SPELL_AURA_MOD_HEALING_PCT));
+    if (!pick.Worth(probeValue, unhealable) || !Check(unit))
         return;
 
     if (!bot->IsWithinLOSInMap(unit))
@@ -136,11 +140,11 @@ void PartyMemberToHeal::Probe(MinValueCalculator& calc, Unit* unit, float probeV
             return;
 
         probeValue += OUT_OF_SIGHT_PENALTY;
-        if (probeValue >= calc.minValue)
+        if (!pick.Worth(probeValue, unhealable))
             return;
     }
 
-    calc.probe(probeValue, unit);
+    pick.Offer(probeValue, unit, unhealable);
 }
 
 Unit* HealerLowMana::Calculate()

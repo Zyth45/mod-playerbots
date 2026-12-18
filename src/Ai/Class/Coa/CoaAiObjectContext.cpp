@@ -8,6 +8,7 @@
 #include "CoaBuffRivalRule.h"
 #include "CoaPathRetryRules.h"
 #include "CoaResurrectRules.h"
+#include "CoaUnhealableTargetRules.h"
 #include "CoaSocial.h"
 #include "CoaPlayerMainTank.h"
 #include "CoaTinkerModule.h"
@@ -1749,7 +1750,14 @@ std::vector<Usable> KnownHots(Player* bot)
 // already carrying a heal over time too, unless under the medium line, and never one already carrying
 // every heal over time of this healer: there it had nothing left to cast and failed tick after tick,
 // and a tank without one was not picked while that member stayed the lowest (02/10: 922 of 1715 tries
-// of the heal over time cast nothing).
+// of the heal over time cast nothing). Never one whose healing taken is cut by 100% (a boss debuff):
+// every cast on it was lost while the others went unhealed, and the casts here are heals, not shields
+// (mod-playerbots #3106).
+bool CannotBeHealed(Unit* unit)
+{
+    return CoaUnhealable::CannotBeHealed(unit->GetTotalAuraMultiplier(SPELL_AURA_MOD_HEALING_PCT));
+}
+
 Unit* SmartHealTarget(Player* bot, float below, bool overTime = false)
 {
     std::vector<Usable> const hots = overTime ? KnownHots(bot) : std::vector<Usable>();
@@ -1757,10 +1765,11 @@ Unit* SmartHealTarget(Player* bot, float below, bool overTime = false)
 
     Group* group = bot->GetGroup();
     if (!group)
-        return bot->GetHealthPct() < below && !(overTime && CarriesAllHots(bot, hots, caster)) ? bot : nullptr;
+        return bot->GetHealthPct() < below && !CannotBeHealed(bot) && !(overTime && CarriesAllHots(bot, hots, caster))
+                   ? bot
+                   : nullptr;
 
-    Unit* best = nullptr;
-    float bestScore = 1000.0f;
+    CoaUnhealable::TargetPick<Unit*> pick(1000.0f);
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
@@ -1772,7 +1781,7 @@ Unit* SmartHealTarget(Player* bot, float below, bool overTime = false)
             continue;
 
         float const health = member->GetHealthPct();
-        if (health >= below)
+        if (health >= below || CannotBeHealed(member))
             continue;
 
         // Last, as the costliest test: a raycast, for the members that need healing only.
@@ -1796,16 +1805,15 @@ Unit* SmartHealTarget(Player* bot, float below, bool overTime = false)
         if (health < sPlayerbotAIConfig.criticalHealth)
             score -= 40.0f;
 
-        if (score < bestScore)
-        {
-            best = member;
-            bestScore = score;
-        }
+        pick.Offer(score, member, false);
     }
 
+    // Only members who can be healed were offered: no last resort here.
+    Unit* const best = pick.Get(false, nullptr);
     if (sPlayerbotAIConfig.coaHealSelfFirst && best != bot && GetCoaRole(bot) == CoaRole::Heal &&
         bot->GetHealthPct() < std::min<float>(below, sPlayerbotAIConfig.mediumHealth) &&
-        (!best || best->GetHealthPct() > sPlayerbotAIConfig.lowHealth) && !(overTime && CarriesAllHots(bot, hots, caster)))
+        (!best || best->GetHealthPct() > sPlayerbotAIConfig.lowHealth) && !CannotBeHealed(bot) &&
+        !(overTime && CarriesAllHots(bot, hots, caster)))
         return bot;
 
     return best;
@@ -3427,7 +3435,8 @@ private:
         if (!target && mode == Mode::OverTime && bot->IsInCombat() &&
             (bot->getPowerType() != POWER_MANA || bot->GetPowerPct(POWER_MANA) >= 50.0f))
             if (Player* tank = GroupTank(bot))
-                if (!tank->getAttackers().empty() && !CarriesAllHots(tank, KnownHots(bot), bot->GetGUID()))
+                if (!tank->getAttackers().empty() && !CannotBeHealed(tank) &&
+                    !CarriesAllHots(tank, KnownHots(bot), bot->GetGUID()))
                     target = tank;
         return target;
     }
@@ -3481,6 +3490,9 @@ public:
         // Before the hits land, not while the tank waits for the next pull at full health: a heal
         // over time costs 15-20% of base mana, renewed on a tank nobody hits it is mana thrown away.
         if (tank->getAttackers().empty() && tank->GetHealthPct() >= 100.0f)
+            return false;
+        // A heal over time on a tank that cannot be healed ticks for nothing.
+        if (CannotBeHealed(tank))
             return false;
 
         ObjectGuid const caster = bot->GetGUID();

@@ -14,6 +14,7 @@
 #include "CoaGroupTank.h"
 #include "CoaHealEscort.h"
 #include "CoaHealMath.h"
+#include "CoaUnhealableTargetRules.h"
 
 #include "Group.h"
 #include "Map.h"
@@ -151,8 +152,9 @@ Unit* CoaPartyMemberToHealValue::Calculate()
     if (!CoaGroupTank::GuardScope(bot))
         return stock;
 
+    // An escortee whose healing taken is cut by 100% gains nothing from a heal (mod-playerbots #3106).
     Unit* escortee = CoaHealEscort::Escortee(bot);
-    if (!escortee)
+    if (!escortee || CoaUnhealable::CannotBeHealed(escortee->GetTotalAuraMultiplier(SPELL_AURA_MOD_HEALING_PCT)))
         return stock;
 
     // The stock candidacy gate: within healDistance * 2 and in sight. A target the healer cannot cast on is never
@@ -162,7 +164,10 @@ Unit* CoaPartyMemberToHealValue::Calculate()
 
     // Most hurt wins, as in the stock value; nobody hurt in the group counts as 100%. The heal triggers still gate on
     // the target's health, so a scratched escortee draws no cast, like a scratched member.
-    float const stockHp = stock ? stock->GetHealthPct() : 100.0f;
+    // A stock answer that cannot be healed is only its last resort: a healable escortee goes first.
+    bool const stockHealable =
+        stock && !CoaUnhealable::CannotBeHealed(stock->GetTotalAuraMultiplier(SPELL_AURA_MOD_HEALING_PCT));
+    float const stockHp = stockHealable ? stock->GetHealthPct() : 100.0f;
     return escortee->GetHealthPct() < stockHp ? escortee : stock;
 }
 
