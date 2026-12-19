@@ -1,2 +1,0 @@
-### Bots play Akhen City Ruins
-In the new capture-the-flag battleground, bots stayed at the start. They now wait behind their gate, take the enemy flag and carry it home, guard their flag, escort their carrier, chase the enemy one, pick up the buffs and come back from their graveyard. The places come from the core's own data for the battleground (flag stands, gates, graveyards, buffs) and the bots find their way on the map's navigation mesh. Warsong Gulch and its Winter Veil version are unchanged.
