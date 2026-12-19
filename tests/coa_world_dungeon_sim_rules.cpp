@@ -57,10 +57,13 @@ int main()
     assert(PickBefore({ 1, 20, 500.0f }, { 1, 19, 10.0f }));
     assert(PickBefore({ 1, 20, 10.0f }, { 1, 20, 500.0f }));
     assert(!PickBefore({ 1, 20, 10.0f }, { 1, 20, 10.0f }));
-    // Bosses killed: 7 (the default) keeps 4 to 7 of a big dungeon, all of a small one; 0 all of them.
-    assert(BossesKilled(5, 7, 123) == 5 && BossesKilled(13, 0, 9) == 13);
+    // Bosses killed: 12 (the default) keeps 4 to 12 of a big dungeon, all of one with 12 or fewer; 0 all of them.
+    assert(BossesKilled(12, 12, 5) == 12 && BossesKilled(5, 7, 123) == 5 && BossesKilled(13, 0, 9) == 13);
     for (uint32_t roll = 0; roll < 20; ++roll)
+    {
+        assert(BossesKilled(22, 12, roll) >= 4 && BossesKilled(22, 12, roll) <= 12);
         assert(BossesKilled(22, 7, roll) >= 4 && BossesKilled(22, 7, roll) <= 7);
+    }
     assert(BossesKilled(22, 7, 0) == 4 && BossesKilled(22, 7, 3) == 7 && BossesKilled(22, 12, 8) == 12);
     assert(GearBand(61) == 20 && GearBand(60) == 20 && GearBand(59) == 19 && GearBand(57) == 19);
     std::vector<TierMember> oneLow = heroicFull;
