@@ -762,8 +762,10 @@ inline std::string SheetText(Sheet const& b, bool fr)
                        : "You are inside the dungeon " + b.dungeon + ": it is the only dungeon you are in; never say you "
                          "are in another dungeon or zone.");
     if (!b.weapons.empty())
-        L.push_back(fr ? "Tes armes : " + Join(b.weapons, ", ") + " ; ne cite jamais une autre arme comme la tienne."
-                       : "Your weapons: " + Join(b.weapons, ", ") + "; never name another weapon as yours.");
+        L.push_back(fr ? "Tes armes : " + Join(b.weapons, ", ") +
+                             " (cite-les tels quels, sans les traduire) ; ne cite jamais une autre arme comme la tienne."
+                       : "Your weapons: " + Join(b.weapons, ", ") +
+                             " (name them as written); never name another weapon as yours.");
     if (!b.doing.empty())
         L.push_back(std::string(fr ? "Tu es en train de : " : "Right now you are: ") + b.doing + ".");
     // Already in the player's group (29/11: "vous voulez faire un donjon ?" got "je suis dans un groupe déjà"): not

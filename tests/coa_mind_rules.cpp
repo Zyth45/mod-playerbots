@@ -295,11 +295,11 @@ int main()
         std::string const placeFr = SheetText(s, true);
         Check(placeEn.find("You are in: Shadowfang Keep.\nYou are inside the dungeon Shadowfang Keep: it is the only "
                            "dungeon you are in; never say you are in another dungeon or zone.\nYour weapons: Arced War "
-                           "Axe, Heavy Recurve Bow; never name another weapon as yours.\n") != std::string::npos,
+                           "Axe, Heavy Recurve Bow (name them as written); never name another weapon as yours.\n") != std::string::npos,
               "dungeon and weapons in the sheet (en)", placeEn);
         Check(placeFr.find("Tu es dans le donjon Shadowfang Keep : c'est le seul donjon o\xc3\xb9 tu es ; ne dis jamais "
                            "\xc3\xaatre dans un autre donjon ni une autre zone.\nTes armes : Arced War Axe, Heavy Recurve "
-                           "Bow ; ne cite jamais une autre arme comme la tienne.") != std::string::npos,
+                           "Bow (cite-les tels quels, sans les traduire) ; ne cite jamais une autre arme comme la tienne.") != std::string::npos,
               "dungeon and weapons in the sheet (fr)", placeFr);
         s.dungeon.clear();
         s.weapons.clear();
