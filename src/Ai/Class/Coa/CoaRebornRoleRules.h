@@ -49,9 +49,10 @@ inline bool Barred(bool classListed, bool treeIsTank)
 // Whose tree the bar moves: a character of a random-bot account that is not an addclass one, in the random-bot
 // rotation or not (Dungeon Clear logs its pool bots in outside the rotation). A player's own character and an addclass
 // bot keep their tree.
-inline bool RandomByAccount(bool randomAccount, bool addclassAccount)
+// Account 0: a character the cache does not know keeps its tree.
+inline bool RandomByAccount(uint32_t account, bool randomAccount, bool addclassAccount)
 {
-    return randomAccount && !addclassAccount;
+    return account && randomAccount && !addclassAccount;
 }
 
 // The tree a random bot moves to when its own is barred: the first tree of the class, in talent tab order, that is

@@ -337,7 +337,8 @@ bool RandomAccountBot(ObjectGuid::LowType guid)
 {
     uint32 const account = sCharacterCache->GetCharacterAccountIdByGuid(ObjectGuid::Create<HighGuid::Player>(guid));
     bool const randomAccount = account && sPlayerbotAIConfig.IsInRandomAccountList(account);
-    return CoaRebornRoles::RandomByAccount(randomAccount, randomAccount && sRandomPlayerbotMgr.IsAccountType(account, 2));
+    return CoaRebornRoles::RandomByAccount(account, randomAccount,
+                                           randomAccount && sRandomPlayerbotMgr.IsAccountType(account, 2));
 }
 
 bool KnowsAnyRank(AscensionWarcraftReborn::Data const& data, Player const* bot, uint32 spellId)
@@ -705,6 +706,10 @@ bool SetWcrSpec(Player* bot, uint8 spec, std::string& error)
     {
         error = "this tank tree is barred for random bots of the class (AiPlayerbot.CoaWcrNoTankClasses)";
         LOG_DEBUG("playerbots", "coa wcr: {} keeps its tree, {} refused: {}", bot->GetName(), uint32(spec), error);
+        // The tree it plays (GetWcrSpec moved it) gets its build now: a bot logged in outside the rotation (Dungeon
+        // Clear) has no other ApplyWcrBuild before its next login by the rotation.
+        if (!bot->IsInCombat() && bot->IsAlive())
+            ApplyWcrBuild(bot);
         return false;
     }
     if (bot->IsInCombat() || !bot->IsAlive())

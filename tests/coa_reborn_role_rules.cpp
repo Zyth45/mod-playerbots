@@ -49,10 +49,11 @@ int main()
 
     // Whose tree moves: a random-bot account's character only. A player's alt (its own account) and an addclass bot
     // (an addclass account, also listed among the random-bot accounts) stay intact.
-    assert(RandomByAccount(true, false));
-    assert(!RandomByAccount(false, false));  // a player's alt
-    assert(!RandomByAccount(true, true));    // an addclass bot
-    assert(!RandomByAccount(false, true));
+    assert(RandomByAccount(7, true, false));
+    assert(!RandomByAccount(7, false, false));  // a player's alt
+    assert(!RandomByAccount(7, true, true));    // an addclass bot
+    assert(!RandomByAccount(7, false, true));
+    assert(!RandomByAccount(0, true, false));   // a character the cache does not know
 
     std::puts("coa_reborn_role_rules: OK");
     return 0;
