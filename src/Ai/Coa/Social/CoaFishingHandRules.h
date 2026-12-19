@@ -33,6 +33,14 @@ inline bool SkipWhilePoleHeld(bool poleInMainHand, uint32_t inventoryType)
 {
     return poleInMainHand && InHands(inventoryType);
 }
+
+// The item trail of the showcase (CoaItemTrail): a fishing pole put in the main hand (slot 15) is not a wear. The
+// weapon it replaces stays the one worn there, so neither its "unworn" nor its "equipped" again when fishing ends is
+// written (a Peacemaker "equipped 4 times" on a bot's page); another weapon put in its place still ends its wear.
+inline bool TrailSkipsWear(bool isFishingPole, uint8_t slot)
+{
+    return isFishingPole && slot == 15;
+}
 }
 
 #endif

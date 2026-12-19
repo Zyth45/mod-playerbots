@@ -19,5 +19,10 @@ int main()
     // No pole: nothing changes.
     assert(!SkipWhilePoleHeld(false, 13));
     assert(!SkipWhilePoleHeld(false, 17));
+
+    // Item trail: a pole in the main hand is no wear; anything else is.
+    assert(TrailSkipsWear(true, 15));
+    assert(!TrailSkipsWear(false, 15));
+    assert(!TrailSkipsWear(true, 16));
     return 0;
 }

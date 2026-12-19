@@ -8,6 +8,8 @@
 // dashboard shows what became of each find. See CoaItemTrail.h.
 
 #include "CoaItemTrail.h"
+#include "CoaFishingGear.h"
+#include "CoaFishingHandRules.h"
 
 #include "AuctionHouseMgr.h"
 #include "CharacterCache.h"
@@ -103,6 +105,9 @@ namespace
         void OnPlayerEquip(Player* player, Item* item, uint8 /*bag*/, uint8 slot, bool /*update*/) override
         {
             if (!enabled || !item || !player || slot >= CoaItemTrailRules::WornSlots::Slots || !IsBotPlayer(player))
+                return;
+            // A fishing pole is no wear: the weapon it replaces stays recorded, no unworn/equipped back and forth.
+            if (CoaFishingHand::TrailSkipsWear(CoaFishingGear::IsFishingPole(item), slot))
                 return;
             bool const followed = Followed(item->GetTemplate());
             bool first = false;
