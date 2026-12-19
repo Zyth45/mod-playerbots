@@ -112,7 +112,8 @@ namespace
         uint32 xpPct = 100;
         bool announce = true;
         uint32 heroicMinItemLevel = 52;  // a group of level 60 this well geared goes heroic (0: never)
-        uint32 mythicMinItemLevel = 61;  // and mythic from here (0: never)
+        uint32 mythicMinItemLevel = 58;  // and mythic when the group's mean is here (0: never)
+        uint32 level60RunsPerDay = 3;    // runs a day wanted for each level 60 (0: only GroupsPerFaction)
         bool reputation = true;          // the bosses' reputation on kill, as a real run gives it
     };
 
@@ -173,6 +174,16 @@ namespace
     uint32 GroupsWanted()
     {
         return CoaWorldDungeonSimRules::GroupsPerFaction(settings.groupsPerFaction, CoaWorld::OnlineRandomBots());
+    }
+
+    // Level 60 groups a side runs at once for Level60RunsPerDay (CoaWorldDungeonSimRules::Level60Groups).
+    uint32 Level60GroupsWanted(TeamId team)
+    {
+        uint32 level60 = 0;
+        for (auto const& [guid, bot] : RandomBots())
+            if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= SIM_TIER_LEVEL)
+                ++level60;
+        return Level60Groups(level60, settings.level60RunsPerDay);
     }
 
     struct Run
@@ -257,9 +268,19 @@ namespace
                 return;
 
             for (TeamId team : { TEAM_ALLIANCE, TEAM_HORDE })
-                if (RunsOf(team) < GroupsWanted() && now >= _nextStart[team])
+            {
+                if (now < _nextStart[team])
+                    continue;
+                uint32 const runs = RunsOf(team);
+                if (runs < GroupsWanted())
+                {
                     if (TryStart(team, nullptr, now))
                         _nextStart[team] = now + settings.factionIntervalSeconds;
+                }
+                // Beyond GroupsPerFaction, level 60 runs only, until the level 60 get their runs a day.
+                else if (runs < Level60GroupsWanted(team) && TryStart(team, nullptr, now, true))
+                    _nextStart[team] = now + std::min<uint32>(settings.factionIntervalSeconds, LEVEL60_START_SECONDS);
+            }
         }
 
         // GM start: one run for that side now, at that dungeon if given.
@@ -323,22 +344,32 @@ namespace
         bool OnCooldown(Player* bot, time_t now) const
         {
             auto itr = _cooldown.find(bot->GetGUID().GetCounter());
-            return itr != _cooldown.end() && itr->second > now;
+            if (itr != _cooldown.end() && itr->second > now)
+                return true;
+            // A level 60 has its runs of the day (Level60RunsPerDay): never faster than a keen player.
+            if (settings.level60RunsPerDay && bot->GetLevel() >= SIM_TIER_LEVEL)
+            {
+                auto day = _daily.find(bot->GetGUID().GetCounter());
+                return day != _daily.end() && day->second.first == CoaWorldState::TodaySince(now) &&
+                       day->second.second >= settings.level60RunsPerDay;
+            }
+            return false;
         }
 
-        bool TryStart(TeamId team, DungeonDef const* only, time_t now)
+        // level60Only: a run of level 60 at a level 60 dungeon, or none (Level60RunsPerDay).
+        bool TryStart(TeamId team, DungeonDef const* only, time_t now, bool level60Only = false)
         {
             std::vector<Player*> free;
             for (auto const& [guid, bot] : RandomBots())
                 if (bot && bot->GetTeamId() == team && IsFreeBot(bot) && !OnCooldown(bot, now) &&
-                    !IsHeld(bot->GetGUID().GetCounter()))
+                    !IsHeld(bot->GetGUID().GetCounter()) && (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
                     free.push_back(bot);
             if (free.size() < 5)
                 return false;
 
             std::vector<DungeonDef const*> order;
             for (DungeonDef const& d : DUNGEONS)
-                if (!only || &d == only)
+                if ((!only || &d == only) && (!level60Only || d.maxLevel >= SIM_TIER_LEVEL))
                     order.push_back(&d);
             std::shuffle(order.begin(), order.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
             std::vector<Player*> freeAtTier;
@@ -411,8 +442,14 @@ namespace
             if (fit.size() < 5)
                 return {};
 
-            std::sort(fit.begin(), fit.end(), [&entrance](Player* a, Player* b)
+            // The level 60 by gear band, the best first (GearBand), then the nearest to the door.
+            std::unordered_map<Player*, uint32> band;
+            for (Player* bot : fit)
+                band[bot] = bot->GetLevel() >= SIM_TIER_LEVEL ? GearBand(BotWornItemLevel(bot)) : 0;
+            std::sort(fit.begin(), fit.end(), [&entrance, &band](Player* a, Player* b)
             {
+                if (band[a] != band[b])
+                    return band[a] > band[b];
                 float da = a->GetMapId() == entrance.GetMapId() ? a->GetExactDist(&entrance) : 1e9f;
                 float db = b->GetMapId() == entrance.GetMapId() ? b->GetExactDist(&entrance) : 1e9f;
                 return da < db;
@@ -594,6 +631,9 @@ namespace
                 for (ObjectGuid const& guid : run.members)
                 {
                     _cooldown[guid.GetCounter()] = now + settings.botCooldownMinutes * MINUTE;
+                    auto& day = _daily[guid.GetCounter()];
+                    int64 const today = CoaWorldState::TodaySince(now);
+                    day = { today, day.first == today ? day.second + 1 : 1 };
                     auto itr = run.rewards.find(guid);
                     if (sPlayerbotAIConfig.coaSelfFoundRollLog && (itr == run.rewards.end() || !itr->second.given))
                         LOG_INFO("playerbots.loot", "dungeon sim: not given to {} ({}): not back before the end of the return",
@@ -884,6 +924,7 @@ namespace
 
         std::vector<Run> _runs;
         std::unordered_map<uint32, time_t> _cooldown;
+        std::unordered_map<uint32, std::pair<int64, uint32>> _daily;  // bot -> (day, runs that day)
         time_t _nextStart[2] = { 0, 0 };
         uint32 _checkTimer = 0;
         uint32 _lastId = 0;
@@ -905,7 +946,8 @@ namespace
         settings.xpPct = std::min<uint32>(1000, sConfigMgr->GetOption<uint32>(key("XpPct"), 100, false));
         settings.announce = sConfigMgr->GetOption<bool>(key("Announce"), true, false);
         settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 52, false);
-        settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 61, false);
+        settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 58, false);
+        settings.level60RunsPerDay = std::min<uint32>(6, sConfigMgr->GetOption<uint32>(key("Level60RunsPerDay"), 3, false));
         settings.reputation = sConfigMgr->GetOption<bool>(key("Reputation"), true, false);
     }
 

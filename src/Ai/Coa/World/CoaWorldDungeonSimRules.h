@@ -43,26 +43,51 @@ struct TierMember
     uint32_t wornItemLevel;
 };
 
-// The tier of a group: all of level 60, and the worst geared of them at heroicMin, or mythicMin (0: never).
+// The tier of a group: all of level 60, the worst geared of them at heroicMin; mythic when, besides, the group's mean
+// reaches mythicMin (0: never).
 // 52: most of the 15 pieces in the blues of the normal 60 dungeons and of the honor vendors (item level 57 to 63),
-// a few still from leveling; 61: the item level of the heroic epics, so mythic once the group wears heroic loot.
+// a few still from leveling. 58 (3.5.3, was "the worst member at 61"): the heroic epics are item level 61, so a group
+// whose worst member had to wear 61 already wore the best a dungeon gives; mythic never came (Malfurion 19/12: 47
+// level 60 of 1101 at 61, none of the runs mythic, the bots stuck at the heroic epics). The mean at 58 is half the
+// level 60 of the realms (590 of 1101), so mythic and its item level 64 come with the heroic gear.
 inline SimTier GroupTier(std::vector<TierMember> const& group, uint32_t heroicMin, uint32_t mythicMin)
 {
     if (group.empty())
         return SIM_NORMAL;
     uint32_t lowest = UINT32_MAX;
+    uint32_t sum = 0;
     for (TierMember const& m : group)
     {
         if (m.level < SIM_TIER_LEVEL)
             return SIM_NORMAL;
         lowest = std::min(lowest, m.wornItemLevel);
+        sum += m.wornItemLevel;
     }
-    if (mythicMin && lowest >= mythicMin)
+    if (!heroicMin || lowest < heroicMin)
+        return SIM_NORMAL;
+    if (mythicMin && sum / uint32_t(group.size()) >= mythicMin)
         return SIM_MYTHIC;
-    if (heroicMin && lowest >= heroicMin)
-        return SIM_HEROIC;
-    return SIM_NORMAL;
+    return SIM_HEROIC;
 }
+
+// Level 60 groups a side runs at once so that its level 60 do runsPerDay runs a day (3.5.3; Malfurion 19/12: 4 groups
+// a side and a start every 10 minutes, 0.8 run a day for a level 60): seats a day over the seats a group gives in a
+// day, rounded up, at most MAX_LEVEL60_GROUPS. 0 when off or no level 60.
+constexpr uint32_t LEVEL60_RUN_MINUTES = 60;  // a heroic run: the median clear 125 %, the gathering and the return
+constexpr uint32_t MAX_LEVEL60_GROUPS = 20;
+constexpr uint32_t LEVEL60_START_SECONDS = 120;  // between two starts while the level 60 are short of their runs
+inline uint32_t Level60Groups(uint32_t level60Online, uint32_t runsPerDay)
+{
+    if (!runsPerDay || !level60Online)
+        return 0;
+    uint64_t const seats = uint64_t(level60Online) * runsPerDay * LEVEL60_RUN_MINUTES;
+    uint64_t const perGroup = 5ull * 24 * 60;
+    return uint32_t(std::min<uint64_t>((seats + perGroup - 1) / perGroup, MAX_LEVEL60_GROUPS));
+}
+
+// The level 60 of a run, the best geared first (3.5.3): the gear in bands of 3 item levels, the nearest first within a
+// band, so the geared go mythic together and the others heroic, instead of one fresh 60 keeping four geared in heroic.
+inline uint32_t GearBand(uint32_t wornItemLevel) { return wornItemLevel / 3; }
 
 // The tier a run may take on this realm: heroic and mythic only once the realm's release stage has opened them to the
 // players (RaidRelease::IsDungeonDifficultyReleased, Ascension.CallboardCache.ReleaseStage); a group above the open

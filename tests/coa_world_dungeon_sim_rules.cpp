@@ -29,6 +29,22 @@ int main()
     assert(GroupTier(oneWeak, 52, 61) == SIM_NORMAL);
     std::vector<TierMember> const heroicFull = { { 60, 61 }, { 60, 62 }, { 60, 61 }, { 60, 64 }, { 60, 61 } };
     assert(GroupTier(heroicFull, 52, 61) == SIM_MYTHIC);
+    // 3.5.3: mythic by the group's mean (58), the worst member at heroic at least.
+    std::vector<TierMember> const mixedGear = { { 60, 61 }, { 60, 55 }, { 60, 58 }, { 60, 60 }, { 60, 57 } };  // mean 58.2
+    assert(GroupTier(mixedGear, 52, 58) == SIM_MYTHIC);
+    assert(GroupTier(mixedGear, 52, 61) == SIM_HEROIC);  // the former rule: the worst at 55, never mythic
+    std::vector<TierMember> weakOne = mixedGear;
+    weakOne[1].wornItemLevel = 50;                    // below heroic: normal, whatever the mean
+    assert(GroupTier(weakOne, 52, 58) == SIM_NORMAL);
+    std::vector<TierMember> const justUnder = { { 60, 58 }, { 60, 58 }, { 60, 58 }, { 60, 58 }, { 60, 57 } };  // 57.8
+    assert(GroupTier(justUnder, 52, 58) == SIM_HEROIC);
+
+    // Level 60 groups for 3 runs a day: 550 level 60 online = 550 * 3 * 60 / 7200 = 13.75, so 14; capped at 20.
+    assert(Level60Groups(550, 3) == 14);
+    assert(Level60Groups(0, 3) == 0 && Level60Groups(550, 0) == 0);
+    assert(Level60Groups(1, 1) == 1);
+    assert(Level60Groups(100000, 6) == MAX_LEVEL60_GROUPS);
+    assert(GearBand(61) == 20 && GearBand(60) == 20 && GearBand(59) == 19 && GearBand(57) == 19);
     std::vector<TierMember> oneLow = heroicFull;
     oneLow[0].level = 59;
     assert(GroupTier(oneLow, 52, 61) == SIM_NORMAL);         // a level 59 keeps the group in normal
