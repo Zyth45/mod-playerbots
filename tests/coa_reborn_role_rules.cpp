@@ -33,6 +33,20 @@ int main()
     // Not listed: nothing moves; a spec out of range stays.
     assert(MovedSpec(0, {false, false, false}, dkHeal) == 0 && MovedSpec(7, dkBarred, dkHeal) == 7);
 
+    // An empty key is the behaviour before the option: no class listed, no tree barred, every bot keeps its tree.
+    for (uint8_t classId = 0; classId < 32; ++classId)
+    {
+        assert(!ClassListed("", classId));
+        std::array<bool, 3> barred{};
+        for (uint8_t tree = 0; tree < 3; ++tree)
+        {
+            barred[tree] = Barred(ClassListed("", classId), tree == 0);
+            assert(!barred[tree]);
+        }
+        for (uint8_t spec = 0; spec < 3; ++spec)
+            assert(MovedSpec(spec, barred, {true, false, false}) == spec);
+    }
+
     std::puts("coa_reborn_role_rules: OK");
     return 0;
 }

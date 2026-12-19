@@ -618,8 +618,10 @@ bool ApplyWcrBuild(Player* bot)
     if (!IsRebornBot(bot))
         return false;
     uint8 const spec = GetWcrSpec(bot);
-    // Stored when none is, or when the stored one was barred and the bot moved (GetWcrSpec, AllowedSpec).
-    if (StoredSpec(bot) != spec + 1u && sRandomPlayerbotMgr.IsRandomBot(bot))
+    // Stored when none is, or when the stored tree was barred and the bot moved (GetWcrSpec, AllowedSpec). With
+    // AiPlayerbot.CoaWcrNoTankClasses empty a valid stored tree is always the one played: nothing written, as before.
+    uint32 const stored = StoredSpec(bot);
+    if ((!stored || (stored <= SPEC_COUNT && stored != spec + 1u)) && sRandomPlayerbotMgr.IsRandomBot(bot))
         sRandomPlayerbotMgr.SetValue(bot, SPEC_VALUE, spec + 1);
 
     std::shared_ptr<Builds const> const builds = CurrentBuilds();
