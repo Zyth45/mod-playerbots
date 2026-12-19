@@ -16,6 +16,10 @@ int main()
     assert(!SkipWhilePoleHeld(true, 5));   // chest
     assert(!SkipWhilePoleHeld(true, 25));  // thrown
 
+    // The gear score asks the same: with the pole held (two-hand, off hand empty), a one-hand weapon or an off-hand
+    // piece is no upgrade for a dual wielder (CoaGearScore::UpgradeGain, UpgradePct).
+    assert(SkipWhilePoleHeld(true, 13) && SkipWhilePoleHeld(true, 22) && SkipWhilePoleHeld(true, 14));
+
     // No pole: nothing changes.
     assert(!SkipWhilePoleHeld(false, 13));
     assert(!SkipWhilePoleHeld(false, 17));
