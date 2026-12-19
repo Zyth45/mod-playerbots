@@ -6574,9 +6574,9 @@ AiPlayerbot.CoaEconomy.SelfStudy.Log = 0
 
 # Enchantment orders (3.3.1): a random bot without Enchanting, resting in a city or an inn (alone or back from a group
 # with a player), now and then has an enchanter bot put an enchantment on one piece it wears: its best piece with no
-# permanent enchantment, an epic one first, then a rare one (below HighLevel, a green one close to its level too; never
-# a ring, which only its enchanter may enchant), and the best enchantment for it that an enchanter bot online of its
-# faction knows (one in the same zone first). It pays in real gold: the reagents at their price (a vendor's, else the
+# permanent enchantment, an epic one first, then a rare one, then a green one close to its level (3.5.3: at 60 too;
+# never a ring, which only its enchanter may enchant), and the best enchantment for it that an enchanter bot online of
+# its faction knows (one in the same zone first). It pays in real gold: the reagents at their price (a vendor's, else the
 # market's) plus the enchanter's fee (FeePercent of the reagents, at least MinFeePerLevel copper per level), given to
 # that enchanter; never more than MaxGoldPercent of its gold nor MaxCopperPerLevel times its level. One piece per order,
 # at most one order per IntervalHours (half that from HighLevel on). A piece that already carries an enchantment (the

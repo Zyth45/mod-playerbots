@@ -18,15 +18,17 @@ int main()
     assert(IntervalSeconds(60, 8, 60) == 4 * 3600);
     assert(IntervalSeconds(30, 0, 60) == 3600);  // never 0
 
-    // Pieces: epic before rare before green; greens only close to the level and below 60.
-    uint32_t const epic = PieceRank(QualityEpic, 66, 60, 60);
-    uint32_t const rare = PieceRank(QualityRare, 70, 60, 60);
-    assert(epic > rare && rare > 0);
-    assert(PieceRank(QualityUncommon, 60, 60, 60) == 0);   // a green at 60 is replaced soon
-    assert(PieceRank(QualityUncommon, 28, 30, 60) > 0);    // close to its level
-    assert(PieceRank(QualityUncommon, 20, 30, 60) == 0);   // far below it
-    assert(PieceRank(1, 60, 60, 60) == 0);                  // white: never
-    assert(PieceRank(QualityEpic, 70, 60, 60) > PieceRank(QualityEpic, 66, 60, 60));
+    // Pieces: epic before rare before green; greens only close to the level (3.5.3: at 60 too).
+    uint32_t const epic = PieceRank(QualityEpic, 66, 60);
+    uint32_t const rare = PieceRank(QualityRare, 70, 60);
+    uint32_t const green = PieceRank(QualityUncommon, 62, 60);
+    assert(epic > rare && rare > green && green > 0);   // a green at 60 is enchanted, after the rare and epic pieces
+    assert(PieceRank(QualityUncommon, 55, 60) > 0);      // close to the cap
+    assert(PieceRank(QualityUncommon, 54, 60) == 0);     // a levelling green: replaced soon
+    assert(PieceRank(QualityUncommon, 28, 30) > 0);      // close to its level
+    assert(PieceRank(QualityUncommon, 20, 30) == 0);     // far below it
+    assert(PieceRank(1, 60, 60) == 0);                    // white: never
+    assert(PieceRank(QualityEpic, 70, 60) > PieceRank(QualityEpic, 66, 60));
 
     // Fee: a share of the reagents, at least a floor per level.
     assert(Fee(100000, 20, 60, 50) == 20000);

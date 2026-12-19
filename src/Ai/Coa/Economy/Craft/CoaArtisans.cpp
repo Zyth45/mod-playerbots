@@ -1384,7 +1384,7 @@ namespace
             if (!item || item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT))
                 continue;  // already enchanted: the factory's enchantments stay
             ItemTemplate const* proto = item->GetTemplate();
-            uint32 const rank = proto ? PieceRank(proto->Quality, proto->ItemLevel, bot->GetLevel(), ordersHighLevel) : 0;
+            uint32 const rank = proto ? PieceRank(proto->Quality, proto->ItemLevel, bot->GetLevel()) : 0;
             if (rank)
                 pieces.emplace_back(rank, item);
         }

@@ -33,13 +33,14 @@ inline uint32_t IntervalSeconds(uint32_t level, uint32_t intervalHours, uint32_t
     return level >= highLevel ? seconds / 2 : seconds;
 }
 
-// A piece worth enchanting, one that will not be replaced soon: an epic or a rare one; below highLevel, a green one
-// too when it is close to the bot's level. 0 = not this one; otherwise the higher the better (quality first, then the
-// item level). A piece that already carries a permanent enchantment is never ordered for (the caller skips it).
-inline uint32_t PieceRank(uint32_t quality, uint32_t itemLevel, uint32_t botLevel, uint32_t highLevel)
+// A piece worth enchanting, one that will not be replaced soon: an epic or a rare one, or a green one close to the
+// bot's level. 3.5.3: at the level cap too, where a quarter of what the bots wear is still green and only the
+// artisans' enchantments are left to improve it. 0 = not this one; otherwise the higher the better (quality first,
+// then the item level), so a rare or an epic piece still comes first. A piece that already carries a permanent
+// enchantment is never ordered for (the caller skips it).
+inline uint32_t PieceRank(uint32_t quality, uint32_t itemLevel, uint32_t botLevel)
 {
-    bool const durable = quality >= QualityRare ||
-                         (quality == QualityUncommon && botLevel < highLevel && itemLevel + 5 >= botLevel);
+    bool const durable = quality >= QualityRare || (quality == QualityUncommon && itemLevel + 5 >= botLevel);
     if (!durable)
         return 0;
     return std::min<uint32_t>(quality, QualityEpic + 1) * 1000 + std::min<uint32_t>(itemLevel, 999);
