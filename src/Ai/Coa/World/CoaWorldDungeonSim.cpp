@@ -267,18 +267,19 @@ namespace
             if (!settings.enabled || HumansQueued())
                 return;
 
+            uint32 const groups = GroupsWanted();
             for (TeamId team : { TEAM_ALLIANCE, TEAM_HORDE })
             {
                 if (now < _nextStart[team])
                     continue;
-                uint32 const runs = RunsOf(team);
-                if (runs < GroupsWanted())
+                if (RunsOf(team) < groups)
                 {
                     if (TryStart(team, nullptr, now))
                         _nextStart[team] = now + settings.factionIntervalSeconds;
                 }
-                // Beyond GroupsPerFaction, level 60 runs only, until the level 60 get their runs a day.
-                else if (runs < Level60GroupsWanted(team) && TryStart(team, nullptr, now, true))
+                // Beyond GroupsPerFaction, level 60 runs only, until the side's level 60 runs (those of
+                // GroupsPerFaction included) give its level 60 their runs a day.
+                else if (RunsOf(team, true) < Level60GroupsWanted(team) && TryStart(team, nullptr, now, true))
                     _nextStart[team] = now + std::min<uint32>(settings.factionIntervalSeconds, LEVEL60_START_SECONDS);
             }
         }
@@ -316,11 +317,11 @@ namespace
         }
 
     private:
-        uint32 RunsOf(TeamId team) const
+        uint32 RunsOf(TeamId team, bool level60Only = false) const
         {
             uint32 n = 0;
             for (Run const& run : _runs)
-                if (run.team == team)
+                if (run.team == team && (!level60Only || run.level >= SIM_TIER_LEVEL))
                     ++n;
             return n;
         }

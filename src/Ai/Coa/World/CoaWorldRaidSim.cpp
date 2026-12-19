@@ -31,6 +31,7 @@
 #include "ItemUsageValue.h"
 #include "Log.h"
 #include "LootMgr.h"
+#include "Mail.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
@@ -42,7 +43,6 @@
 
 #include <algorithm>
 #include <random>
-#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -79,6 +79,7 @@ namespace
 
     constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.RaidSim.";
     constexpr uint32 CHECK_MS = 60 * IN_MILLISECONDS;
+    constexpr time_t STARTUP_WAIT_SECONDS = 15 * MINUTE;
 
     // The mean item level of the 15 pieces every character wears (as the simulated dungeons count it).
     uint32 WornItemLevel(Player* bot)
@@ -92,6 +93,70 @@ namespace
             if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
                 sum += item->GetTemplate()->ItemLevel;
         return CoaWorldDungeonSimRules::WornItemLevel(sum);
+    }
+
+    // The tier tokens ("Global Token for Tier N ..."): Molten Core drops the token, the player trades it at the tier
+    // vendor (npc_coa_tier_token_vendor) for the piece of its class; the bot gets that piece. The Normal vendors only
+    // (T1, T2, T3): the token alone buys there. token -> the pieces it buys.
+    std::unordered_map<uint32, std::vector<uint32>> const& TokenPieces()
+    {
+        static std::unordered_map<uint32, std::vector<uint32>> pieces;
+        static bool read = false;
+        if (read)
+            return pieces;
+        read = true;
+        for (uint32 vendor : { 91000001u, 91000005u, 91000009u })
+            if (VendorItemData const* list = sObjectMgr->GetNpcVendorItemList(vendor))
+                for (uint32 i = 0; i < list->GetItemCount(); ++i)
+                    if (VendorItem const* v = list->GetItem(i))
+                        if (ItemExtendedCostEntry const* cost = v->ExtendedCost ? sItemExtendedCostStore.LookupEntry(v->ExtendedCost) : nullptr)
+                            for (uint32 req : cost->reqitem)
+                                if (req)
+                                    pieces[req].push_back(v->item);
+        return pieces;
+    }
+
+    // What a member would take of a piece fallen to the raid: the piece itself, or for a token the piece of the
+    // tier vendor it is an upgrade for (else one it can wear, else the token).
+    struct Choice
+    {
+        uint32 item = 0;
+        bool wants = false;
+        bool canWear = false;
+    };
+    Choice ChooseFor(Player* member, uint32 itemId)
+    {
+        auto judge = [member](uint32 id, Choice& c)
+        {
+            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(id);
+            c.item = id;
+            c.wants = false;
+            if (PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member))
+            {
+                ItemUsage const usage =
+                    memberAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", std::to_string(id))->Get();
+                c.wants = usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE;
+            }
+            c.canWear = proto && proto->InventoryType != INVTYPE_NON_EQUIP &&
+                        (!proto->GetSkill() || member->GetSkillValue(proto->GetSkill())) &&
+                        member->BotCanUseItem(proto) == EQUIP_ERR_OK;
+        };
+        Choice choice;
+        judge(itemId, choice);
+        auto token = TokenPieces().find(itemId);
+        if (token == TokenPieces().end())
+            return choice;
+        Choice wearable;
+        for (uint32 piece : token->second)
+        {
+            Choice c;
+            judge(piece, c);
+            if (c.wants)
+                return c;
+            if (c.canWear && !wearable.item)
+                wearable = c;
+        }
+        return wearable.item ? wearable : choice;
     }
 
     int64 Today(time_t now) { return DayIndex(int64(Acore::Time::GetLocalHourTimestamp(now, 0, false))); }
@@ -117,9 +182,12 @@ namespace
             if (_timer < CHECK_MS)
                 return;
             _timer = 0;
-            if (!_loaded)
-                Load();
             time_t const now = time(nullptr);
+            if (!_loaded)
+                Load(now);
+            // The bots log in after a start: an evening started with the few already there would be spent on them.
+            if (now < _since + STARTUP_WAIT_SECONDS)
+                return;
             int64 const today = Today(now);
             uint32 const hour = HourNow(now);
             Evening(MOLTEN_CORE, settings.moltenCoreBots, 7, today, hour);
@@ -127,15 +195,14 @@ namespace
         }
 
     private:
-        // Locks of this week and the day each raid last ran, from the table (row guid 0: the day).
-        void Load()
+        // The weeks each bot last raided and the day each raid last ran, from the table (row guid 0: the day).
+        void Load(time_t now)
         {
             _loaded = true;
+            _since = now;
             CharacterDatabase.DirectExecute(
                 "CREATE TABLE IF NOT EXISTS `coa_world_raid_sim` (`guid` INT UNSIGNED NOT NULL, `map` INT UNSIGNED NOT NULL, "
                 "`week` INT NOT NULL, `day` INT NOT NULL, PRIMARY KEY (`guid`, `map`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            int64 const week = WeekIndex(Today(time(nullptr)));
-            _lockWeek = week;
             if (QueryResult result = CharacterDatabase.Query("SELECT `guid`, `map`, `week`, `day` FROM `coa_world_raid_sim`"))
                 do
                 {
@@ -144,9 +211,17 @@ namespace
                     uint32 const map = f[1].Get<uint32>();
                     if (!guid)
                         _lastDay[map] = f[3].Get<int32>();
-                    else if (f[2].Get<int32>() == week)
-                        _locked[map].insert(guid);
+                    else
+                        _week[map][guid] = f[2].Get<int32>();
                 } while (result->NextRow());
+        }
+
+        // Locked to the raid: this week; for the best-geared raid (Zul'Gurub) last week too, so its loot goes round.
+        bool Locked(RaidDef const& raid, uint32 guid, int64 week)
+        {
+            auto& weeks = _week[raid.mapId];
+            auto itr = weeks.find(guid);
+            return itr != weeks.end() && itr->second >= week - (raid.best ? 1 : 0);
         }
 
         void Evening(RaidDef const& raid, uint32 bots, uint32 weekday, int64 today, uint32 hour)
@@ -154,32 +229,44 @@ namespace
             auto last = _lastDay.find(raid.mapId);
             if (!bots || !EveningDue(hour, settings.hour, today, last == _lastDay.end() ? -1 : last->second, weekday))
                 return;
+            bool done = !RaidRelease::IsRaidReleased(raid.mapId, RaidRelease::ReleasedStage());
+            if (!done)
+            {
+                int64 const week = WeekIndex(today);
+                auto& tonight = _tonight[raid.mapId];
+                if (tonight.day != today)
+                    tonight = { today, { 0, 0 } };
+                uint32 most = 0;
+                for (TeamId team : { TEAM_ALLIANCE, TEAM_HORDE })
+                {
+                    uint32& went = tonight.bots[team];
+                    if (went < bots)
+                        went += Raid(raid, team, bots - went, week);
+                    most = std::max(most, went);
+                }
+                // Done when a side filled half its seats, or at the evening's last hour: else the missing seats are
+                // tried again on the next pass (never more than `bots` a side in an evening).
+                done = most * 2 >= bots || hour >= 23;
+            }
+            if (!done)
+                return;
             _lastDay[raid.mapId] = today;
-            CharacterDatabase.Execute(Acore::StringFormat(
+            CharacterDatabase.DirectExecute(Acore::StringFormat(
                 "REPLACE INTO `coa_world_raid_sim` (`guid`, `map`, `week`, `day`) VALUES (0, {}, {}, {})", raid.mapId,
                 WeekIndex(today), today));
-            if (!RaidRelease::IsRaidReleased(raid.mapId, RaidRelease::ReleasedStage()))
-                return;
-            int64 const week = WeekIndex(today);
-            if (_lockWeek != week)
-            {
-                _lockWeek = week;
-                for (auto& [map, set] : _locked)
-                    set.clear();
-            }
-            for (TeamId team : { TEAM_ALLIANCE, TEAM_HORDE })
-                Raid(raid, team, bots, week);
         }
 
-        void Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week)
+        // A side's raid: returns its bots.
+        uint32 Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week)
         {
             std::vector<RaidCandidate> candidates;
             std::unordered_map<uint32, Player*> byId;
             for (auto const& [guid, bot] : RandomBots())
-                if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= 60 && IsFreeBot(bot))
+                if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= 60 && IsFreeBot(bot) &&
+                    !IsHeld(guid.GetCounter()))
                 {
                     uint32 const id = guid.GetCounter();
-                    candidates.push_back({ id, WornItemLevel(bot), _locked[raid.mapId].count(id) > 0 });
+                    candidates.push_back({ id, WornItemLevel(bot), Locked(raid, id, week) });
                     byId[id] = bot;
                 }
             std::shuffle(candidates.begin(), candidates.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
@@ -187,7 +274,7 @@ namespace
             for (uint32 id : PickRaiders(candidates, settings.minItemLevel, raid.best, bots))
                 raiders.push_back(byId[id]);
             if (raiders.empty())
-                return;
+                return 0;
 
             // The raid's loot, rolled once from the bosses' own tables.
             std::vector<std::pair<uint32, uint32>> items;
@@ -210,64 +297,92 @@ namespace
             {
                 if (!PieceToBots(urand(0, raid.seats - 1), uint32(raiders.size()), raid.seats))
                     continue;
-                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.first);
                 std::vector<CoaWorldDungeonSimRules::LootCandidate> members;
+                std::vector<Choice> choices;
                 for (size_t i = 0; i < raiders.size(); ++i)
                 {
-                    Player* member = raiders[i];
-                    CoaWorldDungeonSimRules::LootCandidate c{ false, false, uint32(got[i].size()), true };
-                    if (PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member))
-                    {
-                        ItemUsage const usage = memberAI->GetAiObjectContext()
-                                                    ->GetValue<ItemUsage>("item usage", std::to_string(item.first))
-                                                    ->Get();
-                        c.wants = usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE;
-                    }
-                    c.canWear = proto && proto->InventoryType != INVTYPE_NON_EQUIP &&
-                                (!proto->GetSkill() || member->GetSkillValue(proto->GetSkill())) &&
-                                member->BotCanUseItem(proto) == EQUIP_ERR_OK;
-                    members.push_back(c);
+                    Choice const c = ChooseFor(raiders[i], item.first);
+                    choices.push_back(c);
+                    members.push_back({ c.wants, c.canWear, uint32(got[i].size()), true });
                 }
                 std::vector<size_t> const winners = CoaWorldDungeonSimRules::LootWinners(members);
                 if (winners.empty())
                     continue;
-                got[winners[urand(0, winners.size() - 1)]].push_back(item);
+                size_t const pick = winners[urand(0, winners.size() - 1)];
+                got[pick].emplace_back(choices[pick].item, choices[pick].item == item.first ? item.second : 1);
                 ++given;
             }
 
+            // The locks first, written before the loot: a crash never gives an evening twice.
+            CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+            for (Player* bot : raiders)
+            {
+                uint32 const id = bot->GetGUID().GetCounter();
+                _week[raid.mapId][id] = week;
+                trans->Append(Acore::StringFormat(
+                    "REPLACE INTO `coa_world_raid_sim` (`guid`, `map`, `week`, `day`) VALUES ({}, {}, {}, 0)", id,
+                    raid.mapId, week));
+            }
+            CharacterDatabase.DirectCommitTransaction(trans);
+
+            uint32 mailed = 0;
             for (size_t i = 0; i < raiders.size(); ++i)
             {
                 Player* bot = raiders[i];
-                uint32 const id = bot->GetGUID().GetCounter();
-                _locked[raid.mapId].insert(id);
-                CharacterDatabase.Execute(Acore::StringFormat(
-                    "REPLACE INTO `coa_world_raid_sim` (`guid`, `map`, `week`, `day`) VALUES ({}, {}, {}, 0)", id,
-                    raid.mapId, week));
                 CoaQuietAchievements::Scope quiet(bot);
                 std::string names;
+                CharacterDatabaseTransaction mail;
+                MailDraft draft(raid.name, "");
+                bool anyMail = false;
                 for (auto const& [itemId, count] : got[i])
                 {
+                    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
                     ItemPosCountVec dest;
-                    if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) != EQUIP_ERR_OK)
+                    Item* item = nullptr;
+                    if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) == EQUIP_ERR_OK)
+                        item = bot->StoreNewItem(dest, itemId, true);
+                    else if ((item = Item::CreateItem(itemId, count, bot)))
+                    {
+                        // Bags full: by mail, as the core sends what a full bag cannot take.
+                        if (!mail)
+                            mail = CharacterDatabase.BeginTransaction();
+                        item->SaveToDB(mail);
+                        draft.AddItem(item);
+                        anyMail = true;
+                        ++mailed;
+                    }
+                    if (!item)
                         continue;
-                    Item* stored = bot->StoreNewItem(dest, itemId, true);
-                    NoteItemOrigin(stored, "raidsim", raid.mapId);
-                    if (stored && stored->GetTemplate()->Quality >= ITEM_QUALITY_EPIC)
-                        names += (names.empty() ? "" : ", ") + stored->GetTemplate()->Name1;
+                    NoteItemOrigin(item, "raidsim", raid.mapId);
+                    if (proto && proto->Quality >= ITEM_QUALITY_EPIC)
+                        names += (names.empty() ? "" : ", ") + proto->Name1;
+                }
+                if (anyMail)
+                {
+                    draft.SendMailTo(mail, MailReceiver(bot), MailSender(MAIL_NORMAL, 0, MAIL_STATIONERY_GM));
+                    CharacterDatabase.CommitTransaction(mail);
                 }
                 LogEvent("pve", bot->GetName(),
                          names.empty() ? Acore::StringFormat("raided {} with the raid", raid.name)
                                        : Acore::StringFormat("raided {} with the raid: {}", raid.name, names));
             }
-            LOG_INFO("playerbots.coa", "CoA World: evening raid {} for {}: {} bots, {} of {} pieces to them", raid.name,
-                     team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), given, items.size());
+            LOG_INFO("playerbots.coa", "CoA World: evening raid {} for {}: {} bots, {} of {} pieces to them ({} by mail)",
+                     raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), given,
+                     items.size(), mailed);
+            return uint32(raiders.size());
         }
 
         uint32 _timer = 0;
         bool _loaded = false;
-        int64 _lockWeek = 0;
-        std::unordered_map<uint32, int64> _lastDay;            // raid map -> day it last ran
-        std::unordered_map<uint32, std::set<uint32>> _locked;  // raid map -> bots locked this week
+        time_t _since = 0;
+        struct Tonight
+        {
+            int64 day = -1;
+            uint32 bots[2] = { 0, 0 };
+        };
+        std::unordered_map<uint32, Tonight> _tonight;  // raid map -> the bots of each side this evening
+        std::unordered_map<uint32, int64> _lastDay;                                  // raid map -> day it last ran
+        std::unordered_map<uint32, std::unordered_map<uint32, int64>> _week;         // raid map -> bot -> week it raided
     };
 
     void LoadSettings()

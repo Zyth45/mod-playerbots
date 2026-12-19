@@ -2994,7 +2994,8 @@ AiPlayerbot.CoaWorld.DungeonSim.Announce = 1
 #                     mean item level (15 pieces, an empty slot counts 0) goes heroic; and mythic when the
 #                     group's mean reaches MythicMinItemLevel: the bosses' heroic or mythic loot of the world
 #                     DB (epics of item level 61 and 64), a run 25 % or 50 % longer. The level 60 of a run
-#                     are picked by gear, the best geared together. 0 - never.
+#                     are picked by gear, the best geared together. 0 - never (HeroicMinItemLevel 0:
+#                     neither heroic nor mythic).
 #        Default:     52, 58
 
 AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 52
@@ -3002,8 +3003,9 @@ AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 58
 
 #    AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay
 #        Description: runs a day for each level 60 bot: beyond GroupsPerFaction, more level 60 runs a side
-#                     (at most 20 at once, a start every 2 minutes) until the online level 60 get this many
-#                     a day; and a level 60 does no more than this many a day. 0 - only GroupsPerFaction.
+#                     (at most 20 level 60 runs at once, those of GroupsPerFaction included; a start every 2
+#                     minutes) until the online level 60 get this many a day; and a level 60 does no more
+#                     than this many a day. 0 - only GroupsPerFaction.
 #        Default:     3 (at most 6)
 
 AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay = 3
