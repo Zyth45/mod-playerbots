@@ -3010,6 +3010,14 @@ AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 58
 
 AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay = 3
 
+#    AiPlayerbot.CoaWorld.DungeonSim.Level60AwayPercent
+#        Description: at most this share of a side's level 60 bots online away in a simulated dungeon at
+#                     once (Level60RunsPerDay's extra runs): the world keeps its level 60. The level 60 with
+#                     the fewest runs of the day go first. Kept across a restart: the runs of the day.
+#        Default:     12 (0 to 25)
+
+AiPlayerbot.CoaWorld.DungeonSim.Level60AwayPercent = 12
+
 #    AiPlayerbot.CoaWorld.DungeonSim.Reputation
 #        Description: the bots of a simulated run get the reputation its bosses give on kill
 #                     (creature_onkill_reputation, the core's gain and cap): the Argent Dawn of Stratholme and
@@ -3763,7 +3771,8 @@ AiPlayerbot.CoaWorld.RaidSim.Enable = 1
 #        Description: the realm's hour of the raids (0-23); the bots of a side each evening in Molten Core
 #                     (0-20, 0: none) and once a week in Zul'Gurub (0-10, 0: none, the best geared first);
 #                     the day of Zul'Gurub (0 Monday ... 6 Sunday); the mean worn item level (15 pieces) a bot
-#                     needs to go.
+#                     needs to go (50 to 300). The realm's local hour: a realm down all evening has no raid.
+#                     A piece goes only to a bot that can wear it; one its bags cannot take stays with the raid.
 #        Default:     21, 10, 10, 5, 58
 
 AiPlayerbot.CoaWorld.RaidSim.Hour = 21

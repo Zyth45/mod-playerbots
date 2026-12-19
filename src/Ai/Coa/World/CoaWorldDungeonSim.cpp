@@ -35,6 +35,7 @@
 #include "Chat.h"
 #include "ChatCommand.h"
 #include "Config.h"
+#include "DatabaseEnv.h"
 #include "DBCStores.h"
 #include "Formulas.h"
 #include "Item.h"
@@ -52,6 +53,7 @@
 #include "ReputationMgr.h"
 #include "ScriptMgr.h"
 #include "StringFormat.h"
+#include "Timer.h"
 #include "World.h"
 #include "WorldSession.h"
 
@@ -114,6 +116,7 @@ namespace
         uint32 heroicMinItemLevel = 52;  // a group of level 60 this well geared goes heroic (0: never)
         uint32 mythicMinItemLevel = 58;  // and mythic when the group's mean is here (0: never)
         uint32 level60RunsPerDay = 3;    // runs a day wanted for each level 60 (0: only GroupsPerFaction)
+        uint32 level60AwayPct = 12;      // at most this share of a side's level 60 online away in a dungeon at once
         bool reputation = true;          // the bosses' reputation on kill, as a real run gives it
     };
 
@@ -171,6 +174,9 @@ namespace
     };
 
     // Runs a side may have going at once: the configured count, or with 0 one for every 250 bots online.
+    // The realm's day (local midnight), the same across a restart (CoaWorldState::TodaySince starts at the start).
+    int64 SimDay(time_t now) { return int64(Acore::Time::GetLocalHourTimestamp(now, 0, false)) / DAY; }
+
     uint32 GroupsWanted()
     {
         return CoaWorldDungeonSimRules::GroupsPerFaction(settings.groupsPerFaction, CoaWorld::OnlineRandomBots());
@@ -183,7 +189,7 @@ namespace
         for (auto const& [guid, bot] : RandomBots())
             if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= SIM_TIER_LEVEL)
                 ++level60;
-        return Level60Groups(level60, settings.level60RunsPerDay);
+        return Level60Groups(level60, settings.level60RunsPerDay, settings.level60AwayPct);
     }
 
     struct Run
@@ -254,6 +260,8 @@ namespace
             if (_checkTimer < CHECK_MS)
                 return;
             _checkTimer = 0;
+            if (!_dailyLoaded)
+                LoadDaily();
 
             time_t now = time(nullptr);
             for (auto itr = _runs.begin(); itr != _runs.end();)
@@ -342,6 +350,23 @@ namespace
             return false;
         }
 
+        // Today's runs of the level 60, from the table (written at the end of each run).
+        void LoadDaily()
+        {
+            _dailyLoaded = true;
+            CharacterDatabase.DirectExecute(
+                "CREATE TABLE IF NOT EXISTS `coa_world_sim_daily` (`guid` INT UNSIGNED NOT NULL, `day` INT NOT NULL, "
+                "`runs` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            int64 const today = SimDay(time(nullptr));
+            if (QueryResult result = CharacterDatabase.Query(Acore::StringFormat(
+                    "SELECT `guid`, `runs` FROM `coa_world_sim_daily` WHERE `day` = {}", today)))
+                do
+                {
+                    Field* f = result->Fetch();
+                    _daily[f[0].Get<uint32>()] = { today, f[1].Get<uint32>() };
+                } while (result->NextRow());
+        }
+
         bool OnCooldown(Player* bot, time_t now) const
         {
             auto itr = _cooldown.find(bot->GetGUID().GetCounter());
@@ -351,7 +376,7 @@ namespace
             if (settings.level60RunsPerDay && bot->GetLevel() >= SIM_TIER_LEVEL)
             {
                 auto day = _daily.find(bot->GetGUID().GetCounter());
-                return day != _daily.end() && day->second.first == CoaWorldState::TodaySince(now) &&
+                return day != _daily.end() && day->second.first == SimDay(now) &&
                        day->second.second >= settings.level60RunsPerDay;
             }
             return false;
@@ -443,18 +468,18 @@ namespace
             if (fit.size() < 5)
                 return {};
 
-            // The level 60 by gear band, the best first (GearBand), then the nearest to the door.
-            std::unordered_map<Player*, uint32> band;
+            // The fewest runs today first, then the gear band, the best first, then the nearest (PickBefore).
+            std::unordered_map<Player*, PickKey> keys;
+            int64 const today = SimDay(time(nullptr));
             for (Player* bot : fit)
-                band[bot] = bot->GetLevel() >= SIM_TIER_LEVEL ? GearBand(BotWornItemLevel(bot)) : 0;
-            std::sort(fit.begin(), fit.end(), [&entrance, &band](Player* a, Player* b)
             {
-                if (band[a] != band[b])
-                    return band[a] > band[b];
-                float da = a->GetMapId() == entrance.GetMapId() ? a->GetExactDist(&entrance) : 1e9f;
-                float db = b->GetMapId() == entrance.GetMapId() ? b->GetExactDist(&entrance) : 1e9f;
-                return da < db;
-            });
+                bool const at60 = bot->GetLevel() >= SIM_TIER_LEVEL;
+                auto day = _daily.find(bot->GetGUID().GetCounter());
+                keys[bot] = { at60 && day != _daily.end() && day->second.first == today ? day->second.second : 0,
+                              at60 ? GearBand(BotWornItemLevel(bot)) : 0,
+                              bot->GetMapId() == entrance.GetMapId() ? bot->GetExactDist(&entrance) : 1e9f };
+            }
+            std::sort(fit.begin(), fit.end(), [&keys](Player* a, Player* b) { return PickBefore(keys[a], keys[b]); });
             return PickTierGroup(fit, [](Player* bot) { return uint32(bot->GetLevel()); }, IsTankBot, IsHealBot);
         }
 
@@ -633,8 +658,12 @@ namespace
                 {
                     _cooldown[guid.GetCounter()] = now + settings.botCooldownMinutes * MINUTE;
                     auto& day = _daily[guid.GetCounter()];
-                    int64 const today = CoaWorldState::TodaySince(now);
+                    int64 const today = SimDay(now);
                     day = { today, day.first == today ? day.second + 1 : 1 };
+                    // Kept across a restart: never more runs a day than a keen player (coa_world_sim_daily).
+                    CharacterDatabase.Execute(Acore::StringFormat(
+                        "REPLACE INTO `coa_world_sim_daily` (`guid`, `day`, `runs`) VALUES ({}, {}, {})",
+                        guid.GetCounter(), today, day.second));
                     auto itr = run.rewards.find(guid);
                     if (sPlayerbotAIConfig.coaSelfFoundRollLog && (itr == run.rewards.end() || !itr->second.given))
                         LOG_INFO("playerbots.loot", "dungeon sim: not given to {} ({}): not back before the end of the return",
@@ -926,6 +955,7 @@ namespace
         std::vector<Run> _runs;
         std::unordered_map<uint32, time_t> _cooldown;
         std::unordered_map<uint32, std::pair<int64, uint32>> _daily;  // bot -> (day, runs that day)
+        bool _dailyLoaded = false;
         time_t _nextStart[2] = { 0, 0 };
         uint32 _checkTimer = 0;
         uint32 _lastId = 0;
@@ -949,6 +979,7 @@ namespace
         settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 52, false);
         settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 58, false);
         settings.level60RunsPerDay = std::min<uint32>(6, sConfigMgr->GetOption<uint32>(key("Level60RunsPerDay"), 3, false));
+        settings.level60AwayPct = std::min<uint32>(25, sConfigMgr->GetOption<uint32>(key("Level60AwayPercent"), 12, false));
         settings.reputation = sConfigMgr->GetOption<bool>(key("Reputation"), true, false);
     }
 

@@ -39,11 +39,24 @@ int main()
     std::vector<TierMember> const justUnder = { { 60, 58 }, { 60, 58 }, { 60, 58 }, { 60, 58 }, { 60, 57 } };  // 57.8
     assert(GroupTier(justUnder, 52, 58) == SIM_HEROIC);
 
-    // Level 60 groups for 3 runs a day: 550 level 60 online = 550 * 3 * 60 / 7200 = 13.75, so 14; capped at 20.
-    assert(Level60Groups(550, 3) == 14);
-    assert(Level60Groups(0, 3) == 0 && Level60Groups(550, 0) == 0);
-    assert(Level60Groups(1, 1) == 1);
-    assert(Level60Groups(100000, 6) == MAX_LEVEL60_GROUPS);
+    // Level 60 groups for 3 runs a day: 550 level 60 online = 550 * 3 * 60 / 7200 = 13.75, so 14; but at most 12 % of
+    // them away: 550 * 12 / 100 / 5 = 13 groups. Capped at 20.
+    assert(Level60Groups(550, 3, 12) == 13);
+    assert(Level60Groups(550, 3, 25) == 14);
+    assert(Level60Groups(0, 3, 12) == 0 && Level60Groups(550, 0, 12) == 0 && Level60Groups(550, 3, 0) == 0);
+    assert(Level60Groups(40, 1, 25) == 1);          // 40 * 60 / 7200 = 0.3, so 1; 25 % of 40 = 10 bots, 2 groups
+    assert(Level60Groups(40, 3, 12) == 0);          // 12 % of 40 = 4 bots: not a group
+    assert(Level60Groups(100000, 6, 25) == MAX_LEVEL60_GROUPS);
+    // A mythic group's worst member at most 4 below the threshold: 52 among four at 61 stays heroic.
+    std::vector<TierMember> const oneFresh = { { 60, 52 }, { 60, 62 }, { 60, 62 }, { 60, 62 }, { 60, 62 } };  // mean 60
+    assert(GroupTier(oneFresh, 52, 58) == SIM_HEROIC);
+    std::vector<TierMember> const near = { { 60, 54 }, { 60, 60 }, { 60, 59 }, { 60, 60 }, { 60, 60 } };  // mean 58.6
+    assert(GroupTier(near, 52, 58) == SIM_MYTHIC);
+    // The pick: fewest runs today, then the best gear band, then the nearest.
+    assert(PickBefore({ 0, 18, 500.0f }, { 1, 20, 10.0f }));
+    assert(PickBefore({ 1, 20, 500.0f }, { 1, 19, 10.0f }));
+    assert(PickBefore({ 1, 20, 10.0f }, { 1, 20, 500.0f }));
+    assert(!PickBefore({ 1, 20, 10.0f }, { 1, 20, 10.0f }));
     assert(GearBand(61) == 20 && GearBand(60) == 20 && GearBand(59) == 19 && GearBand(57) == 19);
     std::vector<TierMember> oneLow = heroicFull;
     oneLow[0].level = 59;
