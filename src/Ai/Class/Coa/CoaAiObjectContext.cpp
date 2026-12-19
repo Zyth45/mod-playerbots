@@ -18,6 +18,7 @@
 #include "CoaDungeonPriorities.h"
 #include "CoaReborn.h"
 #include "CoaHealerHeavyAttackRules.h"
+#include "CoaRevealRules.h"
 #include "CoaSpecialization.h"
 #include "CoaWildcard.h"
 #include "AscensionWildcard.h"
@@ -1043,6 +1044,18 @@ void Classify(SpellInfo const* info, CoaAbility& ability, uint8 depth = 0)
     // the attack and area attack kits.
     if (!depth && (ability.kind & KIND_CONTROL) && !(ability.kind & KIND_DAMAGE) && DamageEndsControl(info))
         ability.kind &= ~KIND_HOSTILE;
+
+    // Nor a spell that only reveals stealthed enemies on a spot (Vigil of the Moon): an area attack by its target,
+    // it hurts nothing and cost a Moon Priest healer half a mana bar a dungeon run (CoaRevealRules.h).
+    if (!depth && !(ability.kind & (KIND_DAMAGE | KIND_CONTROL | KIND_INTERRUPT)))
+    {
+        CoaReveal::Effect effects[MAX_SPELL_EFFECTS];
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            effects[i] = {uint32(info->Effects[i].Effect), uint32(info->Effects[i].ApplyAuraName),
+                          info->Effects[i].MiscValue};
+        if (CoaReveal::RevealsOnly(effects, MAX_SPELL_EFFECTS))
+            ability.kind &= ~(KIND_HOSTILE | KIND_AOE);
+    }
 
     // Nor one that makes the enemy immune or banishes it: a Templar Oathkeeper's attack kit cast Shackle the
     // Unrepentant on the enemy the group was hitting (jealous-sound/azerothcore-wotlk-coa#6724).
