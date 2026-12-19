@@ -299,7 +299,8 @@ int main()
               "dungeon and weapons in the sheet (en)", placeEn);
         Check(placeFr.find("Tu es dans le donjon Shadowfang Keep : c'est le seul donjon o\xc3\xb9 tu es ; ne dis jamais "
                            "\xc3\xaatre dans un autre donjon ni une autre zone.\nTes armes : Arced War Axe, Heavy Recurve "
-                           "Bow (cite-les tels quels, sans les traduire) ; ne cite jamais une autre arme comme la tienne.") != std::string::npos,
+                           "Bow (cite le nom de chaque arme tel quel, en anglais s'il est en anglais ; ne le traduis "
+                           "jamais) ; ne cite jamais une autre arme comme la tienne.") != std::string::npos,
               "dungeon and weapons in the sheet (fr)", placeFr);
         s.dungeon.clear();
         s.weapons.clear();

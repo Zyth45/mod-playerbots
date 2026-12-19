@@ -763,7 +763,8 @@ inline std::string SheetText(Sheet const& b, bool fr)
                          "are in another dungeon or zone.");
     if (!b.weapons.empty())
         L.push_back(fr ? "Tes armes : " + Join(b.weapons, ", ") +
-                             " (cite-les tels quels, sans les traduire) ; ne cite jamais une autre arme comme la tienne."
+                             " (cite le nom de chaque arme tel quel, en anglais s'il est en anglais ; ne le traduis "
+                             "jamais) ; ne cite jamais une autre arme comme la tienne."
                        : "Your weapons: " + Join(b.weapons, ", ") +
                              " (name them as written); never name another weapon as yours.");
     if (!b.doing.empty())
