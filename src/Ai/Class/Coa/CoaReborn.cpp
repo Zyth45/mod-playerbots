@@ -4,6 +4,7 @@
 #include "AscensionFreepick.h"
 #include "AscensionMysticEnchant.h"
 #include "AscensionWarcraftRebornRules.h"
+#include "CharacterCache.h"
 #include "CoaDbCheck.h"
 #include "CoaRebornRoleRules.h"
 #include "Config.h"
@@ -11,6 +12,7 @@
 #include "DatabaseEnv.h"
 #include "Log.h"
 #include "Player.h"
+#include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
 #include "SharedDefines.h"
@@ -328,6 +330,16 @@ uint32 StoredSpec(Player const* bot)
     return sRandomPlayerbotMgr.GetValue(bot->GetGUID().GetCounter(), SPEC_VALUE);
 }
 
+// A random bot judged by its account, not by the rotation: Dungeon Clear logs its pool bots in outside currentBots,
+// where IsRandomBot is false, and its queue fills then forced a barred tree on them (SetWcrSpec). A player's own
+// character and an addclass bot are not (CoaRebornRoles::RandomByAccount).
+bool RandomAccountBot(ObjectGuid::LowType guid)
+{
+    uint32 const account = sCharacterCache->GetCharacterAccountIdByGuid(ObjectGuid::Create<HighGuid::Player>(guid));
+    bool const randomAccount = account && sPlayerbotAIConfig.IsInRandomAccountList(account);
+    return CoaRebornRoles::RandomByAccount(randomAccount, randomAccount && sRandomPlayerbotMgr.IsAccountType(account, 2));
+}
+
 bool KnowsAnyRank(AscensionWarcraftReborn::Data const& data, Player const* bot, uint32 spellId)
 {
     if (std::vector<uint32> const* ladder = data.LadderOf(spellId))
@@ -560,7 +572,7 @@ uint8 GetWcrSpec(Player const* bot)
         spec = PickedSpec(bot);
     // A random bot of a barred tank tree (stored before AiPlayerbot.CoaWcrNoTankClasses listed its class) plays
     // another tree; ApplyWcrBuild stores it and gives its build. A player's own character keeps its tree.
-    if (sRandomPlayerbotMgr.IsRandomBot(bot->GetGUID().GetCounter()))
+    if (RandomAccountBot(guid))
         spec = AllowedSpec(bot->getClass(), spec);
     std::lock_guard<std::mutex> guard(SpecCacheLock);
     SpecCache[guid] = spec;
@@ -621,7 +633,7 @@ bool ApplyWcrBuild(Player* bot)
     // Stored when none is, or when the stored tree was barred and the bot moved (GetWcrSpec, AllowedSpec). With
     // AiPlayerbot.CoaWcrNoTankClasses empty a valid stored tree is always the one played: nothing written, as before.
     uint32 const stored = StoredSpec(bot);
-    if ((!stored || (stored <= SPEC_COUNT && stored != spec + 1u)) && sRandomPlayerbotMgr.IsRandomBot(bot))
+    if ((!stored || (stored <= SPEC_COUNT && stored != spec + 1u)) && RandomAccountBot(bot->GetGUID().GetCounter()))
         sRandomPlayerbotMgr.SetValue(bot, SPEC_VALUE, spec + 1);
 
     std::shared_ptr<Builds const> const builds = CurrentBuilds();
@@ -689,9 +701,10 @@ bool SetWcrSpec(Player* bot, uint8 spec, std::string& error)
         error = "spec must be 0, 1 or 2";
         return false;
     }
-    if (BarredSpec(bot->getClass(), spec) && sRandomPlayerbotMgr.IsRandomBot(bot))
+    if (BarredSpec(bot->getClass(), spec) && RandomAccountBot(bot->GetGUID().GetCounter()))
     {
         error = "this tank tree is barred for random bots of the class (AiPlayerbot.CoaWcrNoTankClasses)";
+        LOG_DEBUG("playerbots", "coa wcr: {} keeps its tree, {} refused: {}", bot->GetName(), uint32(spec), error);
         return false;
     }
     if (bot->IsInCombat() || !bot->IsAlive())

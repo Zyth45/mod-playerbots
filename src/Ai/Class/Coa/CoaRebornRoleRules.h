@@ -46,6 +46,14 @@ inline bool Barred(bool classListed, bool treeIsTank)
     return classListed && treeIsTank;
 }
 
+// Whose tree the bar moves: a character of a random-bot account that is not an addclass one, in the random-bot
+// rotation or not (Dungeon Clear logs its pool bots in outside the rotation). A player's own character and an addclass
+// bot keep their tree.
+inline bool RandomByAccount(bool randomAccount, bool addclassAccount)
+{
+    return randomAccount && !addclassAccount;
+}
+
 // The tree a random bot moves to when its own is barred: the first tree of the class, in talent tab order, that is
 // neither barred nor a healer's (a Blood Death Knight goes Frost); else the first one not barred; else its own.
 inline uint8_t MovedSpec(uint8_t spec, std::array<bool, 3> const& barred, std::array<bool, 3> const& heal)
