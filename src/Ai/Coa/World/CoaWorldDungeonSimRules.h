@@ -93,6 +93,17 @@ inline uint32_t Level60Groups(uint32_t level60Online, uint32_t runsPerDay, uint3
 // best geared alone; then by gear in bands of 3 item levels, the best first, so the geared go mythic together; then the
 // nearest to the door.
 inline uint32_t GearBand(uint32_t wornItemLevel) { return wornItemLevel / 3; }
+
+// The bosses a run kills: all of a dungeon with at most maxBosses of them, else between 4 (or maxBosses if lower) and
+// maxBosses, roll picking within (0 to the span); maxBosses 0: all, a full clear as a player group does. Each boss
+// gives its own loot table (about one green or better piece per boss in the level 60 dungeons).
+inline uint32_t BossesKilled(uint32_t bosses, uint32_t maxBosses, uint32_t roll)
+{
+    if (!maxBosses || bosses <= maxBosses)
+        return bosses;
+    uint32_t const low = std::min<uint32_t>(4, maxBosses);
+    return low + roll % (maxBosses - low + 1);
+}
 struct PickKey
 {
     uint32_t runsToday;

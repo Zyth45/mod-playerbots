@@ -116,6 +116,7 @@ namespace
         uint32 heroicMinItemLevel = 52;  // a group of level 60 this well geared goes heroic (0: never)
         uint32 mythicMinItemLevel = 58;  // and mythic when the group's mean is here (0: never)
         uint32 level60RunsPerDay = 3;    // runs a day wanted for each level 60 (0: only GroupsPerFaction)
+        uint32 maxBossesPerRun = 7;      // a big dungeon: 4 to this many bosses killed (0: all of them)
         uint32 level60AwayPct = 12;      // at most this share of a side's level 60 online away in a dungeon at once
         bool reputation = true;          // the bosses' reputation on kill, as a real run gives it
     };
@@ -606,11 +607,10 @@ namespace
                     sRandomPlayerbotMgr.LogoutPlayerBot(guid);
             }
 
-            // The bosses of this run: all of a small dungeon, some of a big one.
+            // The bosses of this run: all of a small dungeon, some of a big one (MaxBossesPerRun, BossesKilled).
             std::vector<uint32> bosses = run.dungeon->bosses;
             std::shuffle(bosses.begin(), bosses.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
-            if (bosses.size() > 7)
-                bosses.resize(urand(4, 7));
+            bosses.resize(BossesKilled(uint32(bosses.size()), settings.maxBossesPerRun, urand(0, 0x7FFFFFFF)));
             run.killed = bosses;
 
             run.members = inside;
@@ -979,6 +979,9 @@ namespace
         settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 52, false);
         settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 58, false);
         settings.level60RunsPerDay = std::min<uint32>(6, sConfigMgr->GetOption<uint32>(key("Level60RunsPerDay"), 3, false));
+        settings.maxBossesPerRun = sConfigMgr->GetOption<uint32>(key("MaxBossesPerRun"), 7, false);
+        if (settings.maxBossesPerRun)
+            settings.maxBossesPerRun = std::clamp<uint32>(settings.maxBossesPerRun, 4, 30);
         settings.level60AwayPct = std::min<uint32>(25, sConfigMgr->GetOption<uint32>(key("Level60AwayPercent"), 12, false));
         settings.reputation = sConfigMgr->GetOption<bool>(key("Reputation"), true, false);
     }

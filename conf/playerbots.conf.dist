@@ -3018,6 +3018,14 @@ AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay = 3
 
 AiPlayerbot.CoaWorld.DungeonSim.Level60AwayPercent = 12
 
+#    AiPlayerbot.CoaWorld.DungeonSim.MaxBossesPerRun
+#        Description: a simulated run of a big dungeon kills 4 to this many of its bosses (a small one: all),
+#                     each with its own loot table (about one green or better piece per boss at level 60).
+#                     0 - all of them, a full clear as a player group does (4 to 30).
+#        Default:     7
+
+AiPlayerbot.CoaWorld.DungeonSim.MaxBossesPerRun = 7
+
 #    AiPlayerbot.CoaWorld.DungeonSim.Reputation
 #        Description: the bots of a simulated run get the reputation its bosses give on kill
 #                     (creature_onkill_reputation, the core's gain and cap): the Argent Dawn of Stratholme and
