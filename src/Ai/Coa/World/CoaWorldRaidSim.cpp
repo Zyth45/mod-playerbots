@@ -203,6 +203,11 @@ namespace
                 "CREATE TABLE IF NOT EXISTS `coa_world_raid_sim` (`guid` INT UNSIGNED NOT NULL, `map` INT UNSIGNED NOT NULL, "
                 "`week` INT NOT NULL, `day` INT NOT NULL, `team` TINYINT UNSIGNED NOT NULL DEFAULT 0, "
                 "PRIMARY KEY (`guid`, `map`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            // A table made by the first evening raids (19/12 test builds) has no `team`: added.
+            if (!CharacterDatabase.Query("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND "
+                                         "TABLE_NAME = 'coa_world_raid_sim' AND COLUMN_NAME = 'team'"))
+                CharacterDatabase.DirectExecute(
+                    "ALTER TABLE `coa_world_raid_sim` ADD COLUMN `team` TINYINT UNSIGNED NOT NULL DEFAULT 0");
             int64 const today = Today(now);
             if (QueryResult result =
                     CharacterDatabase.Query("SELECT `guid`, `map`, `week`, `day`, `team` FROM `coa_world_raid_sim`"))

@@ -15,3 +15,12 @@ CREATE TABLE IF NOT EXISTS `coa_world_sim_daily` (
   `runs` INT UNSIGNED NOT NULL,                   -- simulated dungeon runs that day
   PRIMARY KEY (`guid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A coa_world_raid_sim made by the first evening raids (19/12 test builds) has no `team`: added if missing.
+SET @coa_team := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'coa_world_raid_sim' AND COLUMN_NAME = 'team');
+SET @coa_sql := IF(@coa_team = 0,
+  'ALTER TABLE `coa_world_raid_sim` ADD COLUMN `team` TINYINT UNSIGNED NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE coa_stmt FROM @coa_sql;
+EXECUTE coa_stmt;
+DEALLOCATE PREPARE coa_stmt;
