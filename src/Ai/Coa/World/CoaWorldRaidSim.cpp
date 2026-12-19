@@ -31,7 +31,6 @@
 #include "ItemUsageValue.h"
 #include "Log.h"
 #include "LootMgr.h"
-#include "Mail.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
@@ -202,17 +201,31 @@ namespace
             _since = now;
             CharacterDatabase.DirectExecute(
                 "CREATE TABLE IF NOT EXISTS `coa_world_raid_sim` (`guid` INT UNSIGNED NOT NULL, `map` INT UNSIGNED NOT NULL, "
-                "`week` INT NOT NULL, `day` INT NOT NULL, PRIMARY KEY (`guid`, `map`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            if (QueryResult result = CharacterDatabase.Query("SELECT `guid`, `map`, `week`, `day` FROM `coa_world_raid_sim`"))
+                "`week` INT NOT NULL, `day` INT NOT NULL, `team` TINYINT UNSIGNED NOT NULL DEFAULT 0, "
+                "PRIMARY KEY (`guid`, `map`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            int64 const today = Today(now);
+            if (QueryResult result =
+                    CharacterDatabase.Query("SELECT `guid`, `map`, `week`, `day`, `team` FROM `coa_world_raid_sim`"))
                 do
                 {
                     Field* f = result->Fetch();
                     uint32 const guid = f[0].Get<uint32>();
                     uint32 const map = f[1].Get<uint32>();
+                    int64 const day = f[3].Get<int32>();
                     if (!guid)
-                        _lastDay[map] = f[3].Get<int32>();
+                        _lastDay[map] = day;
                     else
+                    {
                         _week[map][guid] = f[2].Get<int32>();
+                        // This evening's raiders: a restart in the middle of the evening goes on from them.
+                        if (day == today)
+                        {
+                            Tonight& tonight = _tonight[map];
+                            if (tonight.day != today)
+                                tonight = { today, { 0, 0 } };
+                            ++tonight.bots[std::min<uint32>(f[4].Get<uint8>(), 1)];
+                        }
+                    }
                 } while (result->NextRow());
         }
 
@@ -241,7 +254,7 @@ namespace
                 {
                     uint32& went = tonight.bots[team];
                     if (went < bots)
-                        went += Raid(raid, team, bots - went, week);
+                        went += Raid(raid, team, bots - went, week, today);
                     most = std::max(most, went);
                 }
                 // Done when a side filled half its seats, or at the evening's last hour: else the missing seats are
@@ -257,7 +270,7 @@ namespace
         }
 
         // A side's raid: returns its bots.
-        uint32 Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week)
+        uint32 Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week, int64 today)
         {
             std::vector<RaidCandidate> candidates;
             std::unordered_map<uint32, Player*> byId;
@@ -305,6 +318,11 @@ namespace
                     choices.push_back(c);
                     members.push_back({ c.wants, c.canWear, uint32(got[i].size()), true });
                 }
+                // Only a piece a raider wants or can wear: the rest (a token no raider can trade for a piece of its
+                // class, quest items, reagents) stays with the rest of the raid, never an item a bot has no use for.
+                if (std::none_of(members.begin(), members.end(),
+                                 [](CoaWorldDungeonSimRules::LootCandidate const& m) { return m.wants || m.canWear; }))
+                    continue;
                 std::vector<size_t> const winners = CoaWorldDungeonSimRules::LootWinners(members);
                 if (winners.empty())
                     continue;
@@ -313,62 +331,49 @@ namespace
                 ++given;
             }
 
-            // The locks first, written before the loot: a crash never gives an evening twice.
+            // The locks first, written before the loot: a crash never gives a bot its raid twice, and this evening's
+            // raiders are known again after a restart.
             CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
             for (Player* bot : raiders)
             {
                 uint32 const id = bot->GetGUID().GetCounter();
                 _week[raid.mapId][id] = week;
                 trans->Append(Acore::StringFormat(
-                    "REPLACE INTO `coa_world_raid_sim` (`guid`, `map`, `week`, `day`) VALUES ({}, {}, {}, 0)", id,
-                    raid.mapId, week));
+                    "REPLACE INTO `coa_world_raid_sim` (`guid`, `map`, `week`, `day`, `team`) VALUES ({}, {}, {}, {}, {})",
+                    id, raid.mapId, week, today, uint32(team)));
             }
             CharacterDatabase.DirectCommitTransaction(trans);
 
-            uint32 mailed = 0;
+            uint32 lost = 0;
             for (size_t i = 0; i < raiders.size(); ++i)
             {
                 Player* bot = raiders[i];
                 CoaQuietAchievements::Scope quiet(bot);
                 std::string names;
-                CharacterDatabaseTransaction mail;
-                MailDraft draft(raid.name, "");
-                bool anyMail = false;
                 for (auto const& [itemId, count] : got[i])
                 {
-                    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+                    // A piece the bags cannot take (full, or a unique one already owned) stays with the raid: never
+                    // by mail (a bot reads only its players' mail) and never a second unique.
                     ItemPosCountVec dest;
-                    Item* item = nullptr;
-                    if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) == EQUIP_ERR_OK)
-                        item = bot->StoreNewItem(dest, itemId, true);
-                    else if ((item = Item::CreateItem(itemId, count, bot)))
+                    if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) != EQUIP_ERR_OK)
                     {
-                        // Bags full: by mail, as the core sends what a full bag cannot take.
-                        if (!mail)
-                            mail = CharacterDatabase.BeginTransaction();
-                        item->SaveToDB(mail);
-                        draft.AddItem(item);
-                        anyMail = true;
-                        ++mailed;
+                        ++lost;
+                        continue;
                     }
+                    Item* item = bot->StoreNewItem(dest, itemId, true);
                     if (!item)
                         continue;
                     NoteItemOrigin(item, "raidsim", raid.mapId);
-                    if (proto && proto->Quality >= ITEM_QUALITY_EPIC)
-                        names += (names.empty() ? "" : ", ") + proto->Name1;
-                }
-                if (anyMail)
-                {
-                    draft.SendMailTo(mail, MailReceiver(bot), MailSender(MAIL_NORMAL, 0, MAIL_STATIONERY_GM));
-                    CharacterDatabase.CommitTransaction(mail);
+                    if (item->GetTemplate()->Quality >= ITEM_QUALITY_EPIC)
+                        names += (names.empty() ? "" : ", ") + item->GetTemplate()->Name1;
                 }
                 LogEvent("pve", bot->GetName(),
                          names.empty() ? Acore::StringFormat("raided {} with the raid", raid.name)
                                        : Acore::StringFormat("raided {} with the raid: {}", raid.name, names));
             }
-            LOG_INFO("playerbots.coa", "CoA World: evening raid {} for {}: {} bots, {} of {} pieces to them ({} by mail)",
+            LOG_INFO("playerbots.coa", "CoA World: evening raid {} for {}: {} bots, {} of {} pieces to them ({} not stored)",
                      raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), given,
-                     items.size(), mailed);
+                     items.size(), lost);
             return uint32(raiders.size());
         }
 
@@ -393,7 +398,7 @@ namespace
         settings.moltenCoreBots = std::min<uint32>(20, sConfigMgr->GetOption<uint32>(key("MoltenCoreBots"), 10, false));
         settings.zulGurubBots = std::min<uint32>(10, sConfigMgr->GetOption<uint32>(key("ZulGurubBots"), 10, false));
         settings.zulGurubWeekday = std::min<uint32>(6, sConfigMgr->GetOption<uint32>(key("ZulGurubWeekday"), 5, false));
-        settings.minItemLevel = sConfigMgr->GetOption<uint32>(key("MinItemLevel"), 58, false);
+        settings.minItemLevel = std::clamp<uint32>(sConfigMgr->GetOption<uint32>(key("MinItemLevel"), 58, false), 50, 300);
     }
 
     class CoaWorldRaidSimWorldScript : public WorldScript
