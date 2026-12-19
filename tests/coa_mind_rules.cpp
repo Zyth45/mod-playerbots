@@ -283,6 +283,26 @@ int main()
                   gearEn.find("Average item level of your gear (ilvl): 31; never give another number.") != std::string::npos &&
                   gearFr.find("(ilvl) : 31 ; ne donne jamais un autre chiffre.") != std::string::npos,
               "item level in the sheet", gearEn);
+
+        // The dungeon by name and the weapons really worn, each with "never another one" (19/12, Discord: a bot in
+        // Shadowfang Keep said Sunken Temple, and named a staff it did not hold). Empty: no line, as before.
+        Check(none.find("dungeon") == std::string::npos && none.find("weapons") == std::string::npos,
+              "no dungeon nor weapon line when unknown", none);
+        s.zone = "Shadowfang Keep";
+        s.dungeon = "Shadowfang Keep";
+        s.weapons = {"Arced War Axe", "Heavy Recurve Bow"};
+        std::string const placeEn = SheetText(s, false);
+        std::string const placeFr = SheetText(s, true);
+        Check(placeEn.find("You are in: Shadowfang Keep.\nYou are inside the dungeon Shadowfang Keep: it is the only "
+                           "dungeon you are in; never say you are in another dungeon or zone.\nYour weapons: Arced War "
+                           "Axe, Heavy Recurve Bow; never name another weapon as yours.\n") != std::string::npos,
+              "dungeon and weapons in the sheet (en)", placeEn);
+        Check(placeFr.find("Tu es dans le donjon Shadowfang Keep : c'est le seul donjon o\xc3\xb9 tu es ; ne dis jamais "
+                           "\xc3\xaatre dans un autre donjon ni une autre zone.\nTes armes : Arced War Axe, Heavy Recurve "
+                           "Bow ; ne cite jamais une autre arme comme la tienne.") != std::string::npos,
+              "dungeon and weapons in the sheet (fr)", placeFr);
+        s.dungeon.clear();
+        s.weapons.clear();
     }
 
     // The public channels (AiPlayerbot.CoaMind.Channels): each pace on its own, the minute, the queue, a late answer
@@ -368,6 +388,13 @@ int main()
         Check(wb.find("name your zone (Elwynn Forest, Goldshire)") != std::string::npos &&
                   ChatBody("m", w, Memory(), {}, "hi", false, 0, o, "hello").find("name your zone") == std::string::npos,
               "where_me names the zone", "");
+        // In a dungeon whose area is not its own name: the dungeon first (19/12).
+        w.zone = "Silverpine Forest";
+        w.subzone.clear();
+        w.dungeon = "Shadowfang Keep";
+        Check(ChatBody("m", w, Memory(), {}, "where are you?", false, 0, o, "where_me")
+                      .find("name your zone (Shadowfang Keep, Silverpine Forest), never another place") != std::string::npos,
+              "where_me names the dungeon", "");
     }
 
     // Memory rests on what the player said: no bait line, no number changed (bench A: 40 gold became 60)

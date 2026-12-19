@@ -581,6 +581,11 @@ struct Sheet
     std::string altMood, altText;
     // 3.4.2: a language the prompts are not written in (ReplyInLine: "always write in Spanish"); empty: none.
     std::string replyIn;
+    // 3.5.3, the Discord thread of 19/12 (gemma3:12b): a bot in Shadowfang Keep said it was in Sunken Temple, and
+    // named a staff it did not hold. The dungeon it is in (empty: none) and the weapons it really wears (main hand,
+    // off hand, ranged; empty: none said), both with the rule "never another one".
+    std::string dungeon;
+    std::vector<std::string> weapons;
 };
 
 // The player's rank, as the sheet tells it (3.5, the user: "si je suis chef certains utilisent des fois chef, Hey
@@ -751,6 +756,14 @@ inline std::string SheetText(Sheet const& b, bool fr)
     if (!b.guild.empty())
         L.push_back(GuildText(b.guild, b.guildMaster, b.botRank, fr));
     L.push_back(std::string(fr ? "Tu es \xc3\xa0 : " : "You are in: ") + b.zone + (b.subzone.empty() ? "" : ", " + b.subzone) + ".");
+    if (!b.dungeon.empty())
+        L.push_back(fr ? "Tu es dans le donjon " + b.dungeon + " : c'est le seul donjon o\xc3\xb9 tu es ; ne dis jamais "
+                         "\xc3\xaatre dans un autre donjon ni une autre zone."
+                       : "You are inside the dungeon " + b.dungeon + ": it is the only dungeon you are in; never say you "
+                         "are in another dungeon or zone.");
+    if (!b.weapons.empty())
+        L.push_back(fr ? "Tes armes : " + Join(b.weapons, ", ") + " ; ne cite jamais une autre arme comme la tienne."
+                       : "Your weapons: " + Join(b.weapons, ", ") + "; never name another weapon as yours.");
     if (!b.doing.empty())
         L.push_back(std::string(fr ? "Tu es en train de : " : "Right now you are: ") + b.doing + ".");
     // Already in the player's group (29/11: "vous voulez faire un donjon ?" got "je suis dans un groupe déjà"): not
@@ -1303,7 +1316,9 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     // "where are you?": the zone of the sheet by name, never a vague "in town" nor a place made up (29/11).
     if (intent == "where_me" && !b.zone.empty())
     {
-        std::string const at = b.zone + (b.subzone.empty() || b.subzone == b.zone ? "" : ", " + b.subzone);
+        std::string at = b.zone + (b.subzone.empty() || b.subzone == b.zone ? "" : ", " + b.subzone);
+        if (!b.dungeon.empty() && b.dungeon != b.zone)
+            at = b.dungeon + ", " + at;
         msgs += "," + Msg("system", fr ? "Le joueur demande o\xc3\xb9 tu es : nomme ta zone (" + at + "), jamais un autre lieu."
                                        : "The player asks where you are: name your zone (" + at + "), never another place.");
     }

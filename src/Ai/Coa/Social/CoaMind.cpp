@@ -972,6 +972,22 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
         s.subzone = AreaName(bot->GetAreaId(), loc);
     Map* map = bot->GetMap();
     bool const instance = map && map->Instanceable();
+    // The dungeon by its name (19/12: "in a dungeon" only, and a Shadowfang Keep bot said Sunken Temple).
+    if (map && map->IsDungeon())
+        if (MapEntry const* entry = sMapStore.LookupEntry(map->GetId()))
+            s.dungeon = Local(entry->name, loc);
+    // The weapons it really wears, by name (19/12: a staff it did not hold).
+    for (uint8 slot : {EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED})
+        if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+            if (ItemTemplate const* proto = item->GetTemplate();
+                proto && (proto->Class == ITEM_CLASS_WEAPON || proto->InventoryType == INVTYPE_SHIELD))
+            {
+                std::string name = proto->Name1;
+                if (ItemLocale const* il = sObjectMgr->GetItemLocale(proto->ItemId))
+                    ObjectMgr::GetLocaleString(il->Name, loc, name);
+                if (!name.empty())
+                    s.weapons.push_back(name);
+            }
     if (bot->IsInCombat())
         s.doing = fr ? "en plein combat" : "in a fight";
     else if (CoaLive::IsFishing(bot))
@@ -984,7 +1000,8 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
                                        : (fr ? "sur un champ de bataille, en JcJ contre l'autre faction"
                                              : "in a battleground, PvP against the other faction");
     else if (map && map->IsDungeon())
-        s.doing = fr ? "dans un donjon" : "in a dungeon";
+        s.doing = s.dungeon.empty() ? (fr ? "dans un donjon" : "in a dungeon")
+                                    : (fr ? "dans le donjon " : "in the dungeon ") + s.dungeon;
     else if (Group* group = botGroup)
     {
         Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID());
