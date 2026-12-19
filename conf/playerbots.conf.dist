@@ -3741,6 +3741,35 @@ AiPlayerbot.CoaWorld.Guilds.PlayerGuildProfessions = 1
 AiPlayerbot.CoaWorld.Guilds.PlayerGuildTeach = 1
 AiPlayerbot.CoaWorld.Events.Addon = 1
 
+#    AiPlayerbot.CoaWorld.RaidSim.Enable
+#        Description: the evening raids of the level 60 bots. From RaidSim.Hour, a few level 60 bots of each
+#                     side were in Molten Core with the raid each evening, and once a week the best geared were
+#                     in Zul'Gurub: the bosses' own loot tables rolled once for the raid, the bots' share for
+#                     their seats in it (10 of 40, 10 of 20), each piece to one it is an upgrade for. A bot is
+#                     locked to a raid for its week (from Monday), no gold is given, nobody leaves the world.
+#                     Only a raid the realm's release stage has opened.
+#        Default:     1 - on
+#                     0 - off
+
+AiPlayerbot.CoaWorld.RaidSim.Enable = 1
+
+#    AiPlayerbot.CoaWorld.RaidSim.Hour
+#    AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday
+#    AiPlayerbot.CoaWorld.RaidSim.MinItemLevel
+#        Description: the realm's hour of the raids (0-23); the bots of a side each evening in Molten Core
+#                     (0-20, 0: none) and once a week in Zul'Gurub (0-10, 0: none, the best geared first);
+#                     the day of Zul'Gurub (0 Monday ... 6 Sunday); the mean worn item level (15 pieces) a bot
+#                     needs to go.
+#        Default:     21, 10, 10, 5, 58
+
+AiPlayerbot.CoaWorld.RaidSim.Hour = 21
+AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots = 10
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
+AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
+
 # Quality a looted item must reach to be written to the "playerbots.loot" logger:
 # 3 rare (blue), 4 epic, 5 legendary. Nothing is written unless worldserver.conf
 # points that logger at an appender, and only bots are ever logged.
