@@ -254,17 +254,15 @@ namespace
                 auto& tonight = _tonight[raid.mapId];
                 if (tonight.day != today)
                     tonight = { today, { 0, 0 } };
-                uint32 most = 0;
+                // A side short of half its seats tries again on the next pass (never more than `bots` a side in an
+                // evening), until both have half (EveningDone) or the evening's last hour.
                 for (TeamId team : { TEAM_ALLIANCE, TEAM_HORDE })
                 {
                     uint32& went = tonight.bots[team];
-                    if (went < bots)
+                    if (SideWants(went, bots))
                         went += Raid(raid, team, bots - went, week, today);
-                    most = std::max(most, went);
                 }
-                // Done when a side filled half its seats, or at the evening's last hour: else the missing seats are
-                // tried again on the next pass (never more than `bots` a side in an evening).
-                done = most * 2 >= bots || hour >= 23;
+                done = EveningDone(tonight.bots[TEAM_ALLIANCE], tonight.bots[TEAM_HORDE], bots, hour);
             }
             if (!done)
                 return;

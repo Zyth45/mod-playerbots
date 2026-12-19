@@ -35,6 +35,14 @@ inline bool EveningDue(uint32_t hourNow, uint32_t hour, int64_t today, int64_t l
     return weekday > 6 || Weekday(today) == weekday;
 }
 
+// The evening is over when each side filled half its seats, or at its last hour (23): a side short of geared bots
+// does not close the evening of the other one (19/12 test: 6 Horde went, the Alliance's 0 then never tried again).
+inline bool SideWants(uint32_t went, uint32_t bots) { return went * 2 < bots; }
+inline bool EveningDone(uint32_t wentAlliance, uint32_t wentHorde, uint32_t bots, uint32_t hourNow)
+{
+    return hourNow >= 23 || (!SideWants(wentAlliance, bots) && !SideWants(wentHorde, bots));
+}
+
 // A raid's pieces fall to its seats: the bots hold `bots` of the raid's `seats`, the others are the rest of the raid
 // (real raids are not made of bots alone), so a piece goes to the bots when roll (0 to seats - 1) is below bots. With
 // 10 bots in a 40 Molten Core, a quarter of the loot: about one piece for each bot in two evenings, as a keen player.
