@@ -429,9 +429,11 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
             engine->addStrategiesNoInit("cc", "dps assist", "aoe", nullptr);
             break;
         case CLASS_DEATH_KNIGHT:
-            if (tab == DEATH_KNIGHT_TAB_BLOOD)
+            // A Reborn Blood Death Knight whose tree is barred as a tank (AiPlayerbot.CoaWcrNoTankClasses, a
+            // player's own one) fights as Frost: no Blood tank rotation, Frost Presence, taunt nor pull.
+            if (tab == DEATH_KNIGHT_TAB_BLOOD && (!reborn || GetWcrRole(player) == CoaRole::Tank))
                 engine->addStrategiesNoInit("blood", "tank assist", "pull", "pull back", nullptr);
-            else if (tab == DEATH_KNIGHT_TAB_FROST)
+            else if (tab == DEATH_KNIGHT_TAB_FROST || tab == DEATH_KNIGHT_TAB_BLOOD)
                 engine->addStrategiesNoInit("frost", "frost aoe", "dps assist", nullptr);
             else // if (tab == DEATH_KNIGHT_TAB_UNHOLY)
                 engine->addStrategiesNoInit("unholy", "unholy aoe", "dps assist", nullptr);
@@ -683,7 +685,7 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
             nonCombatEngine->addStrategiesNoInit("dps assist", "ss self", nullptr);
             break;
         case CLASS_DEATH_KNIGHT:
-            if (tab == DEATH_KNIGHT_TAB_BLOOD)
+            if (tab == DEATH_KNIGHT_TAB_BLOOD && (!IsRebornBot(player) || GetWcrRole(player) == CoaRole::Tank))
                 nonCombatEngine->addStrategiesNoInit("tank assist", "pull", nullptr);
             else
                 nonCombatEngine->addStrategy("dps assist", false);

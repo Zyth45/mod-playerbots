@@ -16,6 +16,7 @@
 - **Enchant orders**: a green piece close to the level is enchanted at level 60 too.
 - **Long uptimes**: bot values, activity checks and timers keep running after 49.7 days of uptime.
 - **IA MIND**: the bot sheet names the dungeon and the weapons the bot really wears, with weapon names as written in the game.
+- **Warcraft Reborn: Death Knight bots no longer tank**: the Blood Death Knight could not hold threat in dungeons (no Frost Presence before level 57). Death Knight bots are no longer asked to tank in groups, dungeons and the dungeon finder; a random Death Knight bot on the Blood tree moves to Frost at its next login. Your own Blood Death Knight characters keep their talents and play as damage dealers. Warriors, Paladins and Druids still tank. Option `AiPlayerbot.CoaWcrNoTankClasses` ("6", the Death Knight; empty: as before).
 
 ## v3.5.2 (December 2026)
 

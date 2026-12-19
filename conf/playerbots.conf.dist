@@ -1683,6 +1683,15 @@ AiPlayerbot.CoaClassesOnly = 1
 # Default: 1 (enabled)
 AiPlayerbot.CoaWcrMysticEnchants = 1
 
+# Warcraft Reborn realms only: classes whose tank tree the bots never play, class ids separated by commas. Their
+# random bots are not given that tree (one already on it moves to a damage tree, a Blood Death Knight to Frost, and
+# takes its build at its next login), the group, dungeon and LFG roles never ask them to tank, and a player's own
+# character of that tree plays it as melee damage, its talents kept. The Death Knight tanks without Frost Presence
+# before level 57 and held a dungeon's threat badly. Read at start and by the builds' reload command.
+# Empty: every tank tree played, as before.
+# Default: "6" (Death Knight)
+AiPlayerbot.CoaWcrNoTankClasses = "6"
+
 # Gathering bots (herbalism, mining, skinning) only gather what still raises their skill: green, yellow or orange
 # for their client, never grey (100 points or more below their skill). One bot can gather everything again with the
 # chat command "nc +gather all" ("nc -gather all" to go back).
