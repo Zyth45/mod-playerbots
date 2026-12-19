@@ -9,6 +9,8 @@
 #include "CoaEquipPickRules.h"
 #include "CoaAltBags.h"
 #include "CoaAltBagsRules.h"
+#include "CoaFishingGear.h"
+#include "CoaFishingHandRules.h"
 #include "PlayerbotFactory.h"
 #include "Event.h"
 #include "ItemCountValue.h"
@@ -424,6 +426,8 @@ ItemIds EquipAction::SelectInventoryItemsToEquip()
     ItemIds items;
     std::vector<std::pair<uint32, bool>> copies;  // 3.3.1: each copy, an upgrade or not (CoaEquipPickRules)
     std::vector<ObjectGuid> copyGuids;
+    // A fishing pole in hand: no weapon is put back over it (CoaFishingHandRules.h); CoaFishingGear returns them.
+    bool const poleHeld = CoaFishingGear::IsFishingPole(bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND));
     for (ObjectGuid const& guid : guids)
     {
         Item* item = bot->GetItemByGuid(guid);
@@ -437,6 +441,8 @@ ItemIds EquipAction::SelectInventoryItemsToEquip()
         //TODO Expand to Glyphs and Gems, that can be placed in equipment
         //Pre-filter non-equipable items
         if (itemTemplate->InventoryType == INVTYPE_NON_EQUIP)
+            continue;
+        if (CoaFishingHand::SkipWhilePoleHeld(poleHeld, itemTemplate->InventoryType))
             continue;
 
         int32 randomProperty = item->GetItemRandomPropertyId();

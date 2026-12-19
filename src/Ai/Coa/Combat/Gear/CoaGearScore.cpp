@@ -10,6 +10,8 @@
 #include <mutex>
 #include <unordered_map>
 
+#include "Bag.h"
+#include "CoaFishingGear.h"
 #include "CoaSetBonusRule.h"
 #include "DBCStores.h"
 #include "Item.h"
@@ -141,6 +143,33 @@ float CoaGearScore::ItemScore(Player* bot, uint32_t itemId, int32_t randomProper
     return score + SetBonusMarginal(bot, proto, equipSlot);
 }
 
+namespace
+{
+// The best score, in the main hand `slot`, of the weapons of the bot's backpack and bags it can use (a fishing pole aside).
+float BestBagScore(Player* bot, uint8 slot)
+{
+    float best = 0.0f;
+    auto const consider = [&](Item* item)
+    {
+        ItemTemplate const* proto = item ? item->GetTemplate() : nullptr;
+        bool const mainHand = proto && (proto->InventoryType == INVTYPE_WEAPON ||
+                                        proto->InventoryType == INVTYPE_2HWEAPON ||
+                                        proto->InventoryType == INVTYPE_WEAPONMAINHAND);
+        if (!mainHand || CoaFishingGear::IsFishingPole(item) || bot->CanUseItem(item) != EQUIP_ERR_OK)
+            return;
+        best = std::max(best, CoaGearScore::ItemScore(bot, proto->ItemId,
+                                                      item->GetInt32Value(ITEM_FIELD_RANDOM_PROPERTIES_ID), slot));
+    };
+    for (uint8 i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END; ++i)
+        consider(bot->GetItemByPos(INVENTORY_SLOT_BAG_0, i));
+    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+        if (Bag* const pack = bot->GetBagByPos(bag))
+            for (uint32 i = 0; i < pack->GetBagSize(); ++i)
+                consider(pack->GetItemByPos(uint8(i)));
+    return best;
+}
+}
+
 float CoaGearScore::UpgradeGain(Player* bot, uint32_t itemId, int32_t randomPropertyId)
 {
     ItemTemplate const* proto = bot ? sObjectMgr->GetItemTemplate(itemId) : nullptr;
@@ -164,9 +193,12 @@ float CoaGearScore::UpgradeGain(Player* bot, uint32_t itemId, int32_t randomProp
         if (worn && worn->GetEntry() == itemId)
             return 0.0f;  // already worn
         float const candidate = ItemScore(bot, itemId, randomPropertyId, slot);
-        float const current = worn ? ItemScore(bot, worn->GetEntry(), worn->GetInt32Value(ITEM_FIELD_RANDOM_PROPERTIES_ID),
-                                               slot)
-                                   : 0.0f;
+        float current = worn ? ItemScore(bot, worn->GetEntry(), worn->GetInt32Value(ITEM_FIELD_RANDOM_PROPERTIES_ID), slot)
+                             : 0.0f;
+        // A fishing pole is held only while fishing: the weapon to beat is the best one of the bags, which comes back
+        // after (a weapon bought from afar because it beat the pole, CoaBotAuctions).
+        if (slot == EQUIPMENT_SLOT_MAINHAND && CoaFishingGear::IsFishingPole(worn))
+            current = BestBagScore(bot, slot);
         best = std::max(best, candidate - current);
     }
     return best;
