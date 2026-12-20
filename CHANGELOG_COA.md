@@ -4,6 +4,7 @@
 
 - **Primalist tanks keep Boon of the Turtle**: I stopped bots from casting a stance that heals now and then (Boon of the Hawk, Boon of the Eagle, Aeon of Renewal, Vow of Light, Witch Doctor ingredients) as a heal or a defensive when they are hurt: a Mountain King switched to Boon of the Hawk, then back to the Turtle, again and again.
 - **Ingvar the Plunderer (Utgarde Keep)**: I fixed the check that sends melee bots behind Ingvar: it was reversed, so a bot standing in front, in his Smash, never moved.
+- **Ingvar's roars**: I brought back the pillar ring dodge: when Ingvar starts Staggering Roar or Dreadful Roar, bots duck behind the pillars next to his spawn point and come back after it, and the tank holds him there.
 
 ## v3.6.0 (December 2026)
 
