@@ -1,5 +1,9 @@
 # CoA Bots — changelog
 
+## v3.6.1 (December 2026)
+
+- **Primalist tanks keep Boon of the Turtle**: I stopped bots from casting a stance that heals now and then (Boon of the Hawk, Boon of the Eagle, Aeon of Renewal, Vow of Light, Witch Doctor ingredients) as a heal or a defensive when they are hurt: a Mountain King switched to Boon of the Hawk, then back to the Turtle, again and again.
+
 ## v3.6.0 (December 2026)
 
 - **Latest CoA core**: the 33 pull requests merged into the public CoA core since 3.5.2, up to 18 December 2026.

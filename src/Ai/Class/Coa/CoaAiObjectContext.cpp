@@ -1002,6 +1002,17 @@ void Classify(SpellInfo const* info, CoaAbility& ability, uint8 depth = 0)
     if (!depth && (ability.kind & KIND_SHARE_HARM))
         ability.kind &= ~(KIND_HEAL | KIND_GROUP_HEAL | KIND_HOT);
 
+    // A stance that heals now and then and takes the place of another (a spell category shared by several
+    // stances) is a stance, not a heal: Boon of the Hawk (Primalist, 500943, category 2336 with the other Boons)
+    // heals its bearer every 5 s through 997800, so "coa defensive" cast it as a heal on a hurt bot, and a
+    // Mountain King tank left Boon of the Turtle for it, then its rotation put the Turtle back, again and again
+    // (reported on Discord). A stance displacing none (Healing Ward, Restorative Field) costs the bot nothing to
+    // put on, and stays a heal. So does an aura with no duration in the data (Suffuse, 801064, a heal over time
+    // of the Knight of Xoroth): its category is a shared cooldown, not a stance it replaces; the real stances
+    // last until replaced (-1).
+    if (!depth && (ability.kind & KIND_STANCE) && info->GetCategory() && info->GetMaxDuration() < 0)
+        ability.kind &= ~(KIND_HEAL | KIND_GROUP_HEAL | KIND_HOT | KIND_DEFENSIVE);
+
     // Un soin mis de côté à la main (AiPlayerbot.CoaHealsExcluded) : il garde tous ses autres
     // effets, il cesse seulement de compter comme un soin. Le bot ne le mettra donc plus dans sa
     // trousse et n'ira jamais le chercher. C'est le seul endroit qui le tienne à l'écart des deux
