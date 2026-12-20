@@ -70,7 +70,10 @@ bool IngvarSmashTankReturnTrigger::IsActive()
 bool NotBehindIngvarTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
-    if (!boss || botAI->IsTank(bot)) { return false; }
+    // Ranged bots stay where they are: "set behind" only moves a bot in melee range, and they ran to the boss and back.
+    if (!boss || botAI->IsTank(bot) || botAI->IsRanged(bot)) { return false; }
 
-    return AI_VALUE2(bool, "behind", "current target");
+    // Active while the bot is NOT behind: it returned "behind" itself, so "set behind" ran only for a bot already
+    // there (and failed its own check) and never for one in front, in the Smash cone (Zyth45/mod-playerbots#82).
+    return !AI_VALUE2(bool, "behind", "current target");
 }
