@@ -2115,11 +2115,13 @@ void CoaLfgHeard(Player* player, std::string const& message, Channel* channel)
         for (uint32 attempt = 0; offered < count && attempt < count * 4; ++attempt)
         {
             bool fits = false;
-            // "Play with your guild": a bot of the player's guild able to play the role comes first, as in the
-            // guild activities of the addon (RecruitCoaRaid's preferGuildId); the other bots only once the guild
-            // has none left. Nothing changes for a player without a guild.
+            // "Play with your guild", on Squid World and in self-found mode (where a bot keeps its level,
+            // CoaRecruitKeepsLevels): a bot of the player's guild able to play the role comes first, as in the guild
+            // activities of the addon (RecruitCoaRaid's preferGuildId); the other bots only once the guild has none
+            // left. Elsewhere, and for a player without a guild, the search is the one of 3.6.0: a guild bot far
+            // from the player's level would be rebuilt at it.
             Player* bot = nullptr;
-            if (uint32 const guildId = player->GetGuildId())
+            if (uint32 const guildId = CoaRecruitKeepsLevels(player) ? player->GetGuildId() : 0)
                 bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange, guildId);
             if (!bot)
                 bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange);
