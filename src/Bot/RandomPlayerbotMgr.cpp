@@ -23,6 +23,7 @@
 #include "CoaLive.h"
 
 #include "CoaRulesetPvpRules.h"  // CoA World: High Risk / War Mode bots keep PvP on
+#include "CoaBotLoan.h"  // CoA Live: a bot lent to another module is left alone
 #include "CoaWorldBots.h"  // CoA World: CoaWorldIsBotHeld, CoaWorldHearthInstead, CoaWorldDensityOrderAccounts
 #include "CoaWorldLfgLevelRules.h"  // CoA World: bots near the player's level first
 #include "AscensionRulesets.h"
@@ -1960,6 +1961,13 @@ bool RandomPlayerbotMgr::ProcessBot(uint32 bot)
     if (CoaWorldIsBotHeld(bot))
         return false;
     // --- end CoA World ---
+
+    // --- CoA Live ---
+    // A bot lent to another module (CoaBotLoan, Dungeon Clear's Dungeon Finder fill) is left as it is: no randomize,
+    // refresh, logout or teleport until it is given back or its loan ends.
+    if (CoaBotLoan::IsWorldBotLent(ObjectGuid::Create<HighGuid::Player>(bot)))
+        return false;
+    // --- end CoA Live ---
 
     ObjectGuid botGUID = ObjectGuid::Create<HighGuid::Player>(bot);
     Player* player = GetPlayerBot(botGUID);
