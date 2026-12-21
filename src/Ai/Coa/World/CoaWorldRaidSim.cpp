@@ -23,6 +23,7 @@
 #include "CoaWorldDungeonSimRules.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaWorldRaidSimRules.h"
+#include "CoaWorldSimExclude.h"
 
 #include "Config.h"
 #include "DatabaseEnv.h"
@@ -279,15 +280,18 @@ namespace
             std::unordered_map<uint32, Player*> byId;
             for (auto const& [guid, bot] : RandomBots())
                 if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= 60 && IsFreeBot(bot) &&
-                    !IsHeld(guid.GetCounter()))
+                    !IsHeld(guid.GetCounter()) && !SimExcluded(bot))
                 {
                     uint32 const id = guid.GetCounter();
-                    candidates.push_back({ id, WornItemLevel(bot), Locked(raid, id, week) });
+                    candidates.push_back({ id, WornItemLevel(bot), Locked(raid, id, week), bot->GetGuildId() });
                     byId[id] = bot;
                 }
             std::shuffle(candidates.begin(), candidates.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
             std::vector<Player*> raiders;
-            for (uint32 id : PickRaiders(candidates, settings.minItemLevel, raid.best, bots))
+            uint32 guild = 0;
+            for (uint32 id : PickRaiders(candidates, settings.minItemLevel, raid.best, bots,
+                                         SimGuildGroups() ? CoaWorldSimGuildRules::GUILD_RAID_MIN : 0,
+                                         urand(0, 0x7FFFFFFF), &guild))
                 raiders.push_back(byId[id]);
             if (raiders.empty())
                 return 0;
@@ -374,8 +378,9 @@ namespace
                          names.empty() ? Acore::StringFormat("raided {} with the raid", raid.name)
                                        : Acore::StringFormat("raided {} with the raid: {}", raid.name, names));
             }
-            LOG_INFO("playerbots.coa", "CoA World: evening raid {} for {}: {} bots, {} of {} pieces to them ({} not stored)",
-                     raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), given,
+            LOG_INFO("playerbots.coa",
+                     "CoA World: evening raid {} for {}: {} bots (guild {}), {} of {} pieces to them ({} not stored)",
+                     raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), guild, given,
                      items.size(), lost);
             return uint32(raiders.size());
         }
@@ -397,6 +402,7 @@ namespace
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
         settings.enabled = sConfigMgr->GetOption<bool>(key("Enable"), true, false);
+        LoadSimExclude();  // shared with DungeonSim: a second call with the same lists does nothing
         settings.hour = std::min<uint32>(23, sConfigMgr->GetOption<uint32>(key("Hour"), 21, false));
         settings.moltenCoreBots = std::min<uint32>(20, sConfigMgr->GetOption<uint32>(key("MoltenCoreBots"), 10, false));
         settings.zulGurubBots = std::min<uint32>(10, sConfigMgr->GetOption<uint32>(key("ZulGurubBots"), 10, false));

@@ -8,6 +8,7 @@
 // a new setting of the session goes here (its member in the "CoA World" block of PlayerbotAIConfig.h).
 // Most AiPlayerbot.CoaWorld.* are read by their own bricks (src/Ai/Coa/World).
 
+#include "CoaWorldLfgLevelRules.h"
 #include "Config.h"
 #include "PlayerbotAIConfig.h"
 #include "ScriptMgr.h"
@@ -22,6 +23,8 @@ void PlayerbotAIConfig::LoadCoaWorldConfig()
         sConfigMgr->GetOption<float>("AiPlayerbot.CoaWorld.RpgTargetSearchDistance", 75.0f, false), 30.0f, 300.0f);
     coaSmartScalePercentile =
         uint8(std::clamp(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaWorld.SmartScalePercentile", 100, false), 50u, 100u));
+    coaLfgBotLevelWindow =
+        CoaWorldLfgLevelRules::Window(sConfigMgr->GetOption<int32>("AiPlayerbot.CoaWorld.LfgBotLevelWindow", 0, false));
 }
 
 // ".reload config" re-reads these keys too (PlayerbotAIConfig::Initialize runs only at start-up and on the

@@ -814,6 +814,9 @@ public:
     float coaRpgTargetSearchDistance = 75.0f;
     // AiPlayerbot.CoaWorld.SmartScalePercentile: SmartScale reads this percentile of the last ticks (100: the slowest).
     uint8 coaSmartScalePercentile = 100;
+    // AiPlayerbot.CoaWorld.LfgBotLevelWindow: levels around the queued players a bot joins at (0: 2, then 5 after
+    // 2 minutes; -1: any level the dungeon takes). CoaWorldLfgLevelRules::Window.
+    int32 coaLfgBotLevelWindow = 0;
     // ---- end of CoA World ----
 
     // ---- CoA Economy (LoadCoaEconomyConfig, CoaEconomyConfig.cpp) ----

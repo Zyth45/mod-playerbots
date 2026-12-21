@@ -1882,7 +1882,8 @@ bool RandomPlayerbotMgr::IsNearLfgPlayerLevels(TeamId team, uint32 dungeonId, ui
 std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level)
 {
     // Seen: bots of level 18-19 joined a player of 13 in Ragefire Chasm through the random dungeon.
-    // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5.
+    // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5
+    // (AiPlayerbot.CoaWorld.LfgBotLevelWindow: a fixed window, or any level the dungeon takes).
     std::lock_guard<std::mutex> lock(lfgPlayerLevelsLock);
     auto const teamLevels = lfgPlayerLevels.find(team);
     if (teamLevels == lfgPlayerLevels.end())
@@ -1896,7 +1897,8 @@ std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 
     if (auto const teamWaited = lfgPlayerWaited.find(team); teamWaited != lfgPlayerWaited.end())
         if (auto const w = teamWaited->second.find(dungeonId); w != teamWaited->second.end())
             waited = w->second;
-    return CoaWorldLfgLevelRules::NearPlayers(level, levels->second.first, levels->second.second, waited);
+    return CoaWorldLfgLevelRules::NearPlayers(level, levels->second.first, levels->second.second, waited,
+                                              sPlayerbotAIConfig.coaLfgBotLevelWindow);
 }
 
 void RandomPlayerbotMgr::CheckPlayers()

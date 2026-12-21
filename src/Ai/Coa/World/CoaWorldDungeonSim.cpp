@@ -29,6 +29,8 @@
 #include "CoaWorldBots.h"
 #include "CoaWorldDungeonSimRules.h"
 #include "CoaWorldItemOrigin.h"
+#include "CoaWorldSimExclude.h"
+#include "CoaWorldSimGuildRules.h"
 #include "CoaWorldState.h"
 #include "CoaWorldStateRules.h"
 
@@ -61,6 +63,7 @@
 #include <deque>
 #include <random>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 using namespace Acore::ChatCommands;
@@ -386,10 +389,17 @@ namespace
         // level60Only: a run of level 60 at a level 60 dungeon, or none (Level60RunsPerDay).
         bool TryStart(TeamId team, DungeonDef const* only, time_t now, bool level60Only = false)
         {
+            // A member of a run going on is never taken again, even back in the world already: its run of the day
+            // and its cooldown count only when the whole run ends (3.6.1: 4 runs a day for Level60RunsPerDay 3).
+            std::unordered_set<uint32> busy;
+            for (Run const& run : _runs)
+                for (ObjectGuid const& member : run.members)
+                    busy.insert(member.GetCounter());
             std::vector<Player*> free;
             for (auto const& [guid, bot] : RandomBots())
-                if (bot && bot->GetTeamId() == team && IsFreeBot(bot) && !OnCooldown(bot, now) &&
-                    !IsHeld(bot->GetGUID().GetCounter()) && (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
+                if (bot && bot->GetTeamId() == team && IsFreeBot(bot) && !busy.count(guid.GetCounter()) &&
+                    !OnCooldown(bot, now) && !IsHeld(bot->GetGUID().GetCounter()) && !SimExcluded(bot) &&
+                    (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
                     free.push_back(bot);
             if (free.size() < 5)
                 return false;
@@ -481,7 +491,23 @@ namespace
                               bot->GetMapId() == entrance.GetMapId() ? bot->GetExactDist(&entrance) : 1e9f };
             }
             std::sort(fit.begin(), fit.end(), [&keys](Player* a, Player* b) { return PickBefore(keys[a], keys[b]); });
-            return PickTierGroup(fit, [](Player* bot) { return uint32(bot->GetLevel()); }, IsTankBot, IsHealBot);
+            auto const levelOf = [](Player* bot) { return uint32(bot->GetLevel()); };
+            // 3.6.1 (SimGuildGroups): a group of one guild when 3 of its bots can make it with others, the guild drawn
+            // evenly among those with enough free bots here; else the group as before.
+            if (SimGuildGroups())
+            {
+                auto const guildOf = [](Player* bot) { return uint32(bot->GetGuildId()); };
+                uint32 const guild = CoaWorldSimGuildRules::PickGuild(fit, guildOf,
+                    CoaWorldSimGuildRules::GUILD_DUNGEON_MIN, urand(0, 0x7FFFFFFF));
+                if (guild)
+                {
+                    std::vector<Player*> group = PickTierGroup(CoaWorldSimGuildRules::GuildFirst(fit, guildOf, guild),
+                                                               levelOf, IsTankBot, IsHealBot);
+                    if (CoaWorldSimGuildRules::CountOf(group, guildOf, guild) >= CoaWorldSimGuildRules::GUILD_DUNGEON_MIN)
+                        return group;
+                }
+            }
+            return PickTierGroup(fit, levelOf, IsTankBot, IsHealBot);
         }
 
         static bool IsTankBot(Player* bot) { return PlayerbotAI::IsTank(bot, true); }
@@ -967,6 +993,7 @@ namespace
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
         settings.enabled = sConfigMgr->GetOption<bool>(key("Enable"), true, false);
+        LoadSimExclude();  // shared with RaidSim: a second call with the same lists does nothing
         // 3.2.3: 0 (the default) = one group a side for every 250 bots online (500 = 2, 1 000 = 4, 2 000 = 8).
         settings.groupsPerFaction = std::min<uint32>(10, sConfigMgr->GetOption<uint32>(key("GroupsPerFaction"), 0, false));
         settings.factionIntervalSeconds = sConfigMgr->GetOption<uint32>(key("FactionIntervalSeconds"), 600, false);
