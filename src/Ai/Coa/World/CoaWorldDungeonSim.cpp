@@ -29,6 +29,7 @@
 #include "CoaWorldBots.h"
 #include "CoaWorldDungeonSimRules.h"
 #include "CoaWorldItemOrigin.h"
+#include "CoaWorldSimExclude.h"
 #include "CoaWorldState.h"
 #include "CoaWorldStateRules.h"
 
@@ -389,7 +390,7 @@ namespace
             std::vector<Player*> free;
             for (auto const& [guid, bot] : RandomBots())
                 if (bot && bot->GetTeamId() == team && IsFreeBot(bot) && !OnCooldown(bot, now) &&
-                    !IsHeld(bot->GetGUID().GetCounter()) && (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
+                    !IsHeld(bot->GetGUID().GetCounter()) && !SimExcluded(bot) && (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
                     free.push_back(bot);
             if (free.size() < 5)
                 return false;
@@ -967,6 +968,7 @@ namespace
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
         settings.enabled = sConfigMgr->GetOption<bool>(key("Enable"), true, false);
+        LoadSimExclude();  // shared with RaidSim: a second call with the same lists does nothing
         // 3.2.3: 0 (the default) = one group a side for every 250 bots online (500 = 2, 1 000 = 4, 2 000 = 8).
         settings.groupsPerFaction = std::min<uint32>(10, sConfigMgr->GetOption<uint32>(key("GroupsPerFaction"), 0, false));
         settings.factionIntervalSeconds = sConfigMgr->GetOption<uint32>(key("FactionIntervalSeconds"), 600, false);

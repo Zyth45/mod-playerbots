@@ -3798,6 +3798,19 @@ AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
 AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
 AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
 
+#    AiPlayerbot.CoaWorld.SimExcludeGuilds
+#    AiPlayerbot.CoaWorld.SimExcludeBots
+#        Description: guilds, and characters, kept out of the simulated evening raids (RaidSim) and dungeon runs
+#                     (DungeonSim): names separated by commas, any case; a guild name keeps its inner spaces and
+#                     apostrophes. Useful for a guild where you play your own characters among bots. Only the
+#                     simulations: a bot kept out can still raid and run dungeons with a player.
+#                     The server log (CoaBots.log) says at start-up and on a reload which names it found.
+#                     Example: My Guild, Kel'Thuzad's Own
+#        Default:     "" - none
+
+AiPlayerbot.CoaWorld.SimExcludeGuilds = ""
+AiPlayerbot.CoaWorld.SimExcludeBots = ""
+
 # Quality a looted item must reach to be written to the "playerbots.loot" logger:
 # 3 rare (blue), 4 epic, 5 legendary. Nothing is written unless worldserver.conf
 # points that logger at an appender, and only bots are ever logged.

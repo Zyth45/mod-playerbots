@@ -1,5 +1,9 @@
 # CoA Bots — changelog
 
+## v3.6.1 (December 2026)
+
+- **Keep guilds and bots out of the simulated raids and dungeons**: I added two lists, `AiPlayerbot.CoaWorld.SimExcludeGuilds` and `AiPlayerbot.CoaWorld.SimExcludeBots` (guild or character names, separated by commas, empty by default). The bots of a listed guild, and the listed bots, are never picked for the evening raids or the simulated dungeon runs. They can still raid and run dungeons with a player. At start-up the server log says which names it found, so a typo shows.
+
 ## v3.6.0 (December 2026)
 
 - **Latest CoA core**: the 33 pull requests merged into the public CoA core since 3.5.2, up to 18 December 2026.
