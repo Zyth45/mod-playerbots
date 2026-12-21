@@ -85,7 +85,10 @@ bool IsWorldBotAvailable(Player* bot, std::string* why)
         return Fail(why, "in a group or invited");
     if (bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue())
         return Fail(why, "in a battleground or its queue");
-    if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE)
+    // Queued, role check or proposal: a state left behind after a dungeon never keeps a bot out for good (as
+    // CoaWorld's IsFreeImpl).
+    lfg::LfgState const lfgState = sLFGMgr->GetState(bot->GetGUID());
+    if (lfgState != lfg::LFG_STATE_NONE && lfgState < lfg::LFG_STATE_DUNGEON)
         return Fail(why, "in the dungeon finder");
     if (bot->GetMap() && bot->GetMap()->Instanceable())
         return Fail(why, "in an instance");
