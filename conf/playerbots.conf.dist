@@ -3498,6 +3498,16 @@ AiPlayerbot.CoaWorld.RpgTargetSearchDistance = 75
 
 AiPlayerbot.CoaWorld.SmartScalePercentile = 100
 
+#    AiPlayerbot.CoaWorld.LfgBotLevelWindow
+#        Description: how close to your level the bots that join your Dungeon Finder queue are. The core puts each
+#                     player at their own level inside a Dungeon Finder dungeon, so a group of mixed levels can play.
+#                     The dungeon's own level range always holds, whatever the value.
+#        Default:     0  - within 2 levels of the players waiting, then within 5 after 2 minutes
+#                     5  - (any number up to 80) within that many levels from the start
+#                     -1 - any level the dungeon takes
+
+AiPlayerbot.CoaWorld.LfgBotLevelWindow = 0
+
 #    AiPlayerbot.CoaWorld.AiBudgetMs
 #        Description: Performance. A time budget for the bots' AI per map tick, in milliseconds. Once the bots of a
 #                     map have spent it in a tick, the next ones skip their AI for that tick (they think on the next

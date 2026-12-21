@@ -4,6 +4,7 @@
 
 - **Keep guilds and bots out of the simulated raids and dungeons**: I added two lists, `AiPlayerbot.CoaWorld.SimExcludeGuilds` and `AiPlayerbot.CoaWorld.SimExcludeBots` (guild or character names, separated by commas, empty by default). The bots of a listed guild, and the listed bots, are never picked for the evening raids or the simulated dungeon runs. They can still raid and run dungeons with a player. At start-up the server log says which names it found, so a typo shows.
 - **Level 60 dungeon runs per day**: I fixed a bot back early from a simulated dungeon run being picked for another one before its group came back. Its run of the day was not counted yet, so a few bots ran 4 a day for `Level60RunsPerDay` 3.
+- **Dungeon Finder level window**: I added `AiPlayerbot.CoaWorld.LfgBotLevelWindow`, how close to your level the bots that join your Dungeon Finder queue are. It stays as before by default (within 2 levels, then 5 after 2 minutes); you can set a number of levels, or -1 for any level the dungeon takes, since the core now puts each player at their own level inside. The dungeon's own level range always holds.
 
 ## v3.6.0 (December 2026)
 
