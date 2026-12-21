@@ -4708,6 +4708,15 @@ AiPlayerbot.CoaTrust.Ranks = 0,100,500,1500,4000,10000
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLfgRolePriority = 1
 
+#    AiPlayerbot.CoaLfgRoleMinGear
+#        Description: Dungeon finder: a random bot from level 10 that queues on its own takes the tank or healer
+#                     seat only if it wears at least this many pieces among its nine armor slots (head, shoulders,
+#                     chest, waist, legs, feet, wrists, hands, back) and its main hand; else it queues as a damage
+#                     dealer. A tank arriving with a weapon alone held the whole party back. The random bots of a
+#                     usual realm wear 8 pieces or more. 0: no check. At most 10.
+#        Default:     3
+AiPlayerbot.CoaLfgRoleMinGear = 3
+
 #    AiPlayerbot.CoaLive.StrandedMinutes
 #        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved
 #                     for this many minutes, alive and out of combat, with nothing to wait for: in a group with no

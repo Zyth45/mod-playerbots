@@ -7,6 +7,7 @@
 #include "LfgTriggers.h"
 
 #include "CoaLfgRules.h"
+#include "CoaLfgGearRules.h"
 #include "LFGMgr.h"
 #include "LfgActions.h"
 #include "Playerbots.h"
@@ -27,6 +28,10 @@ bool LfgRoleWantedTrigger::IsActive()
         sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE)
         return false;
     uint32 const roles = LfgJoinAction(botAI).GetRoles();
+    // Too poorly geared to take the seat (AiPlayerbot.CoaLfgRoleMinGear): it would only queue as a damage dealer.
+    if (!CoaLfgGearRules::MayTankOrHeal(bot->GetLevel(), LfgJoinAction::CoaWornPieces(bot),
+                                        sPlayerbotAIConfig.coaLfgRoleMinGear))
+        return false;
     return CoaLfgRoleWanted(roles & lfg::PLAYER_ROLE_TANK, roles & lfg::PLAYER_ROLE_HEALER, needTank, needHeal);
 }
 
