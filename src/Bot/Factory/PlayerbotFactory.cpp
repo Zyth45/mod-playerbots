@@ -884,6 +884,8 @@ void PlayerbotFactory::Randomize(bool incremental)
     if (SelfFoundAt(level) || IsSelfFoundBot(bot))
         level = bot->GetLevel();
     bool const selfFound = SelfFound();
+    // Frozen until the end: IsSelfFoundBot starts at level 10, and GiveLevel below may take the bot past it.
+    selfFoundAtStart = selfFound ? 1 : 0;
 
     LOG_DEBUG("playerbots", "{} randomizing {} (level {} class = {})...", (incremental ? "Incremental" : "Full"),
              bot->GetName().c_str(), level, bot->getClass());

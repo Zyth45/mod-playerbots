@@ -282,10 +282,18 @@ private:
     EnchantContainer::const_iterator GetEnchantContainerBegin() { return m_EnchantContainer.begin(); }
     EnchantContainer::const_iterator GetEnchantContainerEnd() { return m_EnchantContainer.end(); }
     // Self-found by the realm's level range or as one of the self-found random bots.
-    bool SelfFound() const { return SelfFoundAt(level) || IsSelfFoundBot(bot); }
+    // Within Randomize the answer taken before the bot changes level holds to the end: a random bot raised from level 1
+    // to 31 was not self-found when its gear was cleared, so it is geared as usual, not left naked (22/12).
+    bool SelfFound() const
+    {
+        return selfFoundAtStart >= 0 ? selfFoundAtStart > 0 : SelfFoundAt(level) || IsSelfFoundBot(bot);
+    }
     // The bags are never emptied on a self-found realm (AiPlayerbot.CoaSelfFound = 1, any level) nor for a
     // self-found bot: it sells what it has too much of at vendors and makes do (user, 19/11).
     bool KeepsBags() const;
+    // SelfFound() frozen by Randomize (-1: not frozen), for the rest of this factory's life: a caller that regears the
+    // bot for its role on the same factory after Randomize (Dungeon Clear provisioning) gears it too.
+    int8 selfFoundAtStart = -1;
 
     uint32 level;
     uint32 itemQuality;

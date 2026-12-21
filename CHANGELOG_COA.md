@@ -8,6 +8,7 @@
 - **Play with your guild**: on Squid World and in self-found mode, the "lfg" chat help now offers the bots of your guild first, as long as one of them can play the role you ask for; the other bots fill in once your guild has none left. Nothing changes for a player without a guild.
 - **Guild mark on lfg offers**: a bot of your guild that offers to join you after an "lfg" shows a small tabard icon before its whisper, on every realm, so you know it is one of your guildmates.
 - **No tank in rags from the Dungeon Finder**: a random bot from level 10 that queues on its own takes the tank or healer seat only if it wears at least 3 pieces among its armor and main hand (AiPlayerbot.CoaLfgRoleMinGear); a worse geared bot queues as a damage dealer.
+- **Naked bots in the Dungeon Finder**: a random bot raised from a low level to its new one (one of the self-found share, AiPlayerbot.CoaSelfFoundBotsPercent) is geared for that level before it starts living on what it loots, instead of arriving with a single axe.
 
 ## v3.6.0 (December 2026)
 
