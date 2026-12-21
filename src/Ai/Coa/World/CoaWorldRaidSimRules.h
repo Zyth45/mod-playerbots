@@ -9,6 +9,8 @@
 
 // CoA World: rules of the evening raids (no game type, tested in tests/coa_world_raid_sim_rules.cpp).
 
+#include "CoaWorldSimGuildRules.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -52,15 +54,19 @@ inline bool PieceToBots(uint32_t roll, uint32_t bots, uint32_t seats)
 }
 
 // The bots of an evening: those at minItemLevel and not locked to this raid this week. best: the best geared first
-// (Zul'Gurub, for the best of the realm), else in the given (shuffled) order. At most `most`.
+// (Zul'Gurub, for the best of the realm), else in the given (shuffled) order. At most `most`. guildMin (3.6.1,
+// SimGuildGroups): the members of one guild with at least that many such bots go first (PickGuild, drawn with roll;
+// *guild tells which, 0 none), the others filling the seats left.
 struct RaidCandidate
 {
     uint32_t id;
     uint32_t wornItemLevel;
     bool locked;
+    uint32_t guild = 0;  // 0: none
 };
 inline std::vector<uint32_t> PickRaiders(std::vector<RaidCandidate> list, uint32_t minItemLevel, bool best,
-                                         uint32_t most)
+                                         uint32_t most, uint32_t guildMin = 0, uint32_t roll = 0,
+                                         uint32_t* guild = nullptr)
 {
     list.erase(std::remove_if(list.begin(), list.end(), [minItemLevel](RaidCandidate const& c)
                { return c.locked || c.wornItemLevel < minItemLevel; }),
@@ -68,6 +74,11 @@ inline std::vector<uint32_t> PickRaiders(std::vector<RaidCandidate> list, uint32
     if (best)
         std::stable_sort(list.begin(), list.end(), [](RaidCandidate const& a, RaidCandidate const& b)
                          { return a.wornItemLevel > b.wornItemLevel; });
+    auto const guildOf = [](RaidCandidate const& c) { return c.guild; };
+    uint32_t const chosen = guildMin ? CoaWorldSimGuildRules::PickGuild(list, guildOf, guildMin, roll) : 0;
+    list = CoaWorldSimGuildRules::GuildFirst(std::move(list), guildOf, chosen);
+    if (guild)
+        *guild = chosen;
     std::vector<uint32_t> out;
     for (RaidCandidate const& c : list)
     {

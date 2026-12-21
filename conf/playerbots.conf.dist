@@ -3821,6 +3821,17 @@ AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
 AiPlayerbot.CoaWorld.SimExcludeGuilds = ""
 AiPlayerbot.CoaWorld.SimExcludeBots = ""
 
+#    AiPlayerbot.CoaWorld.SimGuildGroups
+#        Description: the bots of one guild run simulated dungeons and evening raids together, like a rival guild:
+#                     a dungeon group is built around 3 free bots of one guild, a raid around 5, other bots of the
+#                     faction filling the seats left (a tank, a healer). A run never waits for a full guild. The guild
+#                     is drawn evenly among those with enough free bots, so a big guild gets no more runs than a
+#                     small one. Cooldowns, runs per day, raid locks, item levels and the lists above still hold.
+#        Default:     1 - on
+#                     0 - off, groups as before
+
+AiPlayerbot.CoaWorld.SimGuildGroups = 1
+
 # Quality a looted item must reach to be written to the "playerbots.loot" logger:
 # 3 rare (blue), 4 epic, 5 legendary. Nothing is written unless worldserver.conf
 # points that logger at an appender, and only bots are ever logged.

@@ -29,6 +29,7 @@ namespace
 {
 std::vector<std::string> excludedGuilds;
 std::vector<std::string> excludedBots;
+bool guildGroups = true;
 std::string loadedGuilds, loadedBots;  // the raw values last read, so a reload with no change logs nothing
 
 std::string NotFound(std::vector<std::string> const& names, std::vector<bool> const& known)
@@ -45,6 +46,7 @@ namespace CoaWorld
 {
 void LoadSimExclude()
 {
+    guildGroups = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.SimGuildGroups", true, false);
     std::string const guilds = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaWorld.SimExcludeGuilds", "", false);
     std::string const bots = sConfigMgr->GetOption<std::string>("AiPlayerbot.CoaWorld.SimExcludeBots", "", false);
     if (guilds == loadedGuilds && bots == loadedBots)
@@ -66,6 +68,8 @@ void LoadSimExclude()
              NotFound(excludedGuilds, guildKnown), std::count(botKnown.begin(), botKnown.end(), true),
              excludedBots.size(), NotFound(excludedBots, botKnown));
 }
+
+bool SimGuildGroups() { return guildGroups; }
 
 bool SimExcluded(Player* bot)
 {

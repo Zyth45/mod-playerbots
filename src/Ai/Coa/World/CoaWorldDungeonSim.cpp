@@ -30,6 +30,7 @@
 #include "CoaWorldDungeonSimRules.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaWorldSimExclude.h"
+#include "CoaWorldSimGuildRules.h"
 #include "CoaWorldState.h"
 #include "CoaWorldStateRules.h"
 
@@ -490,7 +491,23 @@ namespace
                               bot->GetMapId() == entrance.GetMapId() ? bot->GetExactDist(&entrance) : 1e9f };
             }
             std::sort(fit.begin(), fit.end(), [&keys](Player* a, Player* b) { return PickBefore(keys[a], keys[b]); });
-            return PickTierGroup(fit, [](Player* bot) { return uint32(bot->GetLevel()); }, IsTankBot, IsHealBot);
+            auto const levelOf = [](Player* bot) { return uint32(bot->GetLevel()); };
+            // 3.6.1 (SimGuildGroups): a group of one guild when 3 of its bots can make it with others, the guild drawn
+            // evenly among those with enough free bots here; else the group as before.
+            if (SimGuildGroups())
+            {
+                auto const guildOf = [](Player* bot) { return uint32(bot->GetGuildId()); };
+                uint32 const guild = CoaWorldSimGuildRules::PickGuild(fit, guildOf,
+                    CoaWorldSimGuildRules::GUILD_DUNGEON_MIN, urand(0, 0x7FFFFFFF));
+                if (guild)
+                {
+                    std::vector<Player*> group = PickTierGroup(CoaWorldSimGuildRules::GuildFirst(fit, guildOf, guild),
+                                                               levelOf, IsTankBot, IsHealBot);
+                    if (CoaWorldSimGuildRules::CountOf(group, guildOf, guild) >= CoaWorldSimGuildRules::GUILD_DUNGEON_MIN)
+                        return group;
+                }
+            }
+            return PickTierGroup(fit, levelOf, IsTankBot, IsHealBot);
         }
 
         static bool IsTankBot(Player* bot) { return PlayerbotAI::IsTank(bot, true); }

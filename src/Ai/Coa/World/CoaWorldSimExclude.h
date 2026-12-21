@@ -19,6 +19,10 @@ void LoadSimExclude();
 // True: this bot is in a listed guild, or is a listed character. Names are matched when the bots are chosen, so a
 // guild founded or renamed after start-up counts. A bot kept out can still raid and run dungeons with a player.
 bool SimExcluded(Player* bot);
+
+// AiPlayerbot.CoaWorld.SimGuildGroups (read with the lists): the simulated runs and raids are built around the bots
+// of one guild when enough of them are free, others filling the rest (CoaWorldSimGuildRules).
+bool SimGuildGroups();
 }  // namespace CoaWorld
 
 #endif
