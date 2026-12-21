@@ -2115,7 +2115,14 @@ void CoaLfgHeard(Player* player, std::string const& message, Channel* channel)
         for (uint32 attempt = 0; offered < count && attempt < count * 4; ++attempt)
         {
             bool fits = false;
-            Player* bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange);
+            // "Play with your guild": a bot of the player's guild able to play the role comes first, as in the
+            // guild activities of the addon (RecruitCoaRaid's preferGuildId); the other bots only once the guild
+            // has none left. Nothing changes for a player without a guild.
+            Player* bot = nullptr;
+            if (uint32 const guildId = player->GetGuildId())
+                bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange, guildId);
+            if (!bot)
+                bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange);
             if (!bot)
                 break;
             skip.insert(bot->GetGUID());
