@@ -3,6 +3,7 @@
 ## v3.6.1 (December 2026)
 
 - **Keep guilds and bots out of the simulated raids and dungeons**: I added two lists, `AiPlayerbot.CoaWorld.SimExcludeGuilds` and `AiPlayerbot.CoaWorld.SimExcludeBots` (guild or character names, separated by commas, empty by default). The bots of a listed guild, and the listed bots, are never picked for the evening raids or the simulated dungeon runs. They can still raid and run dungeons with a player. At start-up the server log says which names it found, so a typo shows.
+- **Level 60 dungeon runs per day**: I fixed a bot back early from a simulated dungeon run being picked for another one before its group came back. Its run of the day was not counted yet, so a few bots ran 4 a day for `Level60RunsPerDay` 3.
 
 ## v3.6.0 (December 2026)
 

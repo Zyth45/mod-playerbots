@@ -62,6 +62,7 @@
 #include <deque>
 #include <random>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 using namespace Acore::ChatCommands;
@@ -387,10 +388,17 @@ namespace
         // level60Only: a run of level 60 at a level 60 dungeon, or none (Level60RunsPerDay).
         bool TryStart(TeamId team, DungeonDef const* only, time_t now, bool level60Only = false)
         {
+            // A member of a run going on is never taken again, even back in the world already: its run of the day
+            // and its cooldown count only when the whole run ends (3.6.1: 4 runs a day for Level60RunsPerDay 3).
+            std::unordered_set<uint32> busy;
+            for (Run const& run : _runs)
+                for (ObjectGuid const& member : run.members)
+                    busy.insert(member.GetCounter());
             std::vector<Player*> free;
             for (auto const& [guid, bot] : RandomBots())
-                if (bot && bot->GetTeamId() == team && IsFreeBot(bot) && !OnCooldown(bot, now) &&
-                    !IsHeld(bot->GetGUID().GetCounter()) && !SimExcluded(bot) && (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
+                if (bot && bot->GetTeamId() == team && IsFreeBot(bot) && !busy.count(guid.GetCounter()) &&
+                    !OnCooldown(bot, now) && !IsHeld(bot->GetGUID().GetCounter()) && !SimExcluded(bot) &&
+                    (!level60Only || bot->GetLevel() >= SIM_TIER_LEVEL))
                     free.push_back(bot);
             if (free.size() < 5)
                 return false;
