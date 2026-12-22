@@ -776,6 +776,10 @@ public:
     // AiPlayerbot.CoaLfgRoleMinGear (CoA Live): pieces a random bot from level 10 must wear (nine armor slots and the main
     // hand) to queue on its own as tank or healer; else it queues as a damage dealer. 0: no check.
     uint32 coaLfgRoleMinGear = 3;
+    // AiPlayerbot.CoaBgGuildFirstSeconds (CoA Live, "Play with your guild"): on Squid World and in self-found mode, while a
+    // real player waits in a battleground queue, the other random bots of the player's side wait this long after the
+    // player queued, so that the bots of the player's guild go first. 0: off.
+    uint32 coaBgGuildFirstSeconds = 15;
     bool coaLfgRolePriority = true;  // AiPlayerbot.CoaLfgRolePriority: a bot of the missing role queues first (3.2.1)
     uint32 coaLiveStrandedMinutes = 10;  // AiPlayerbot.CoaLive.StrandedMinutes: a stranded random bot freed (3.3.1)
     bool coaLiveLootNeedRecipe = true;  // AiPlayerbot.CoaLive.LootNeedRecipe: Need on a recipe it can learn (3.3.1)

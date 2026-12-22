@@ -7,6 +7,7 @@
 #include "BattleGroundJoinAction.h"
 #include "ArenaTeam.h"
 #include "CoaSpecialization.h"
+#include "CoaBgGuildFirstRules.h"
 #include "ArenaTeamMgr.h"
 #include "ArenaSeasonMgr.h"
 #include "BattlegroundMgr.h"
@@ -313,6 +314,10 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
         return false;
     }
 
+    // "Play with your guild": the bots of a queued player's guild go first on the player's side.
+    if (WaitsForGuildFirst(queueTypeId, bracketId))
+        return false;
+
     // A real player waits and the bot's faction lacks players for the battleground to start.
     if (FactionMissing(queueTypeId))
         return true;
@@ -343,6 +348,32 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
     }
 
     return false;
+}
+
+// CoA, "Play with your guild" (AiPlayerbot.CoaBgGuildFirstSeconds), Squid World and self-found mode: while a real
+// player of a guild waits in a battleground queue and bots of that guild are online in the bracket (read by
+// CheckBgQueue), the other random bots of the player's side wait that many seconds after the player queued, so the
+// player meets the same names as on a living realm. A bot of the guild, a bot of the other side, a player's bot: no wait.
+bool BGJoinAction::WaitsForGuildFirst(BattlegroundQueueTypeId queueTypeId, BattlegroundBracketId bracketId)
+{
+    BattlegroundInfo const& info = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId];
+    TeamId const teamId = bot->GetTeamId();
+    uint32 const favoured = info.coaGuildFirst[teamId];
+    if (!favoured || !sRandomPlayerbotMgr.IsRandomBot(bot))
+        return false;
+    uint32 const joinMs = info.coaGuildFirstJoinMs[teamId];
+    uint32 const waitMs =
+        CoaBgGuildFirstRules::WaitMs(sPlayerbotAIConfig.coaBgGuildFirstSeconds, favoured, bot->GetGuildId(),
+                                     getMSTimeDiff(joinMs, GameTime::GetGameTimeMS().count()));
+    if (!waitMs)
+        return false;
+    if (guildWaitLoggedJoinMs != joinMs)
+    {
+        guildWaitLoggedJoinMs = joinMs;
+        LOG_INFO("playerbots", "coa bg guild first: {} waits {} s in queue {}, the bots of guild {} go first",
+                 bot->GetName(), (waitMs + 999) / 1000, uint32(queueTypeId), favoured);
+    }
+    return true;
 }
 
 // CoA: random bots filled a battleground on a first come, first served basis, whatever their level in the
