@@ -220,6 +220,8 @@ AiPlayerbot.SelfBotLevel = 1
 #      follow the client locale of connected players (default)
 #  0 = enUS, 1 = koKR, 2 = frFR, 3 = deDE, 4 = zhCN, 5 = zhTW, 6 = esES, 7 = esMX, 8 = ruRU
 # Forcing is needed when players run an enUS client but want bots in another language.
+# IA MIND+ speaks English, French, Spanish (6, 7) and German (3) by default from this value; with 3 or 6/7 the CoA
+# phrase bank has no lines in that language: short coded lines stand in when the model fails.
 AiPlayerbot.BotTextLocale = -1
 
 # Non-GM player can only use init=auto to initialize bots based on their own level and gearscore
