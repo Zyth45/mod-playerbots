@@ -4477,6 +4477,17 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
         }
     }
 
+    // Once per bot: a self-found random bot raised by Randomize before the fix of 22/12 was left with its starting
+    // weapon alone (CoaSelfFound 0, CoaSelfFoundBotsPercent above 0); it is geared for its level, then lives self-found.
+    if (IsRandomBot(bot) && !GetValue(bot, "coaNakedGeared") && GET_PLAYERBOT_AI(bot) && !bot->InBattleground() &&
+        !bot->InArena())
+    {
+        SetEventValue(bot->GetGUID().GetCounter(), "coaNakedGeared", 1, 365 * DAY);
+        if (PlayerbotFactory::GearCoaNakedSelfFoundBot(bot))
+            LOG_INFO("playerbots", "coa repair: {} (level {}) wore its starting weapon alone: geared once for its level",
+                     bot->GetName(), bot->GetLevel());
+    }
+
     // The core resets at login the talents of a character that spent more than its level allows (bots made by older
     // versions): the bot then stood without talents until its next randomize, up to 14 days later. It picks them now.
     // A CoA class has no talent tree but Character Advancement entries, set from our level builds: they were set only

@@ -4831,6 +4831,23 @@ bool PlayerbotFactory::IsSelfFoundBot(Player* bot)
 }
 
 // A player's bot with AutoGearCommandAltBots off is geared by what it loots or is given only ("loot only" realm).
+bool PlayerbotFactory::GearCoaNakedSelfFoundBot(Player* bot)
+{
+    if (!bot || SelfFoundAt(bot->GetLevel()) || !IsSelfFoundBot(bot))
+        return false;
+    uint32 worn = 0;
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+            ++worn;
+    if (worn > 1)
+        return false;
+    PlayerbotFactory factory(bot, bot->GetLevel());
+    factory.selfFoundAtStart = 0;  // geared as Randomize should have done, once
+    factory.InitEquipment(false, false);
+    factory.InitAmmo();
+    return true;
+}
+
 bool PlayerbotFactory::MayGearItself(Player* bot)
 {
     // Self-found: no bot of the self-found range gears itself, random bots included, nor a self-found random bot.

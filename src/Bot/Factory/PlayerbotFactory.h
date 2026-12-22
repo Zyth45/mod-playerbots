@@ -120,6 +120,10 @@ public:
     void InitAmmo();
     static uint32 CalcMixedGearScore(uint32 gs, uint32 quality);
     static bool MayGearItself(Player* bot);
+    // A self-found random bot (CoaSelfFoundBotsPercent) of level 10 or more wearing at most one piece was raised by
+    // Randomize and left naked by the bug fixed on 22/12, it never lived self-found: true if it is one (and geared
+    // once for its level here). The random bots of the showcase realms wear 9 pieces or more from level 10.
+    static bool GearCoaNakedSelfFoundBot(Player* bot);
     // AiPlayerbot.CoaSelfFound applies at this level (no gear made, no level given).
     static bool SelfFoundAt(uint32 level);
     // AiPlayerbot.CoaSelfFoundBotsPercent (0-100): a random bot of that share, from level 10, wears only what it finds.
