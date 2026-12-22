@@ -4763,10 +4763,10 @@ AiPlayerbot.CoaLfgRoleMinGear = 3
 #                     in the bracket take that queue first on the player's side; the other bots of that side wait until
 #                     those guild bots have all queued, at most this many seconds after the bots first see the player
 #                     (a battleground may start with one player a side), then fill what is missing. No wait for a
-#                     player without a guild, or when no free bot of the guild is online in the bracket. 0: off. At
-#                     most 120.
-#        Default:     45
-AiPlayerbot.CoaBgGuildFirstSeconds = 45
+#                     player without a guild, or when no free bot of the guild is online in the bracket. Experimental.
+#                     0 (default): off. At most 120.
+#        Default:     0
+AiPlayerbot.CoaBgGuildFirstSeconds = 0
 
 #    AiPlayerbot.CoaLive.StrandedMinutes
 #        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved

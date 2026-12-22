@@ -779,8 +779,8 @@ public:
     // AiPlayerbot.CoaBgGuildFirstSeconds (CoA Live, "Play with your guild"): on Squid World and in self-found mode, while a
     // real player waits in a battleground queue or plays in one, the free bots of the player's guild take that queue
     // first; the other random bots of the player's side wait until those have queued, at most this long after the
-    // player was first seen queued or in the battle. 0: off.
-    uint32 coaBgGuildFirstSeconds = 45;
+    // player was first seen queued or in the battle. Experimental, 0 (default): off.
+    uint32 coaBgGuildFirstSeconds = 0;
     bool coaLfgRolePriority = true;  // AiPlayerbot.CoaLfgRolePriority: a bot of the missing role queues first (3.2.1)
     uint32 coaLiveStrandedMinutes = 10;  // AiPlayerbot.CoaLive.StrandedMinutes: a stranded random bot freed (3.3.1)
     bool coaLiveLootNeedRecipe = true;  // AiPlayerbot.CoaLive.LootNeedRecipe: Need on a recipe it can learn (3.3.1)
