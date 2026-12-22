@@ -3450,6 +3450,9 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
     return intent;
 }
 
+bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string const& normalized, MindChannel ch,
+              uint8 groupChat);
+
 bool OnWhisper(Player* from, Player* to, std::string const& msg)
 {
     if (!Enabled() || !from || !to)
@@ -3515,6 +3518,13 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
                     NoteMindLine(from, msg);
                     if (AskMind(mind, from, to, msg, intent, MindChannel::Whisper))
                         return true;
+                    // The model did not take it (Ollama down, the model still loading): the bank answers the
+                    // whisper, as in group chat (3.6.1, the bench of 22/12: "wie geht's?" whispered to a bot of the
+                    // group with no model got nothing, the bank's whisper path skips the player's own bots).
+                    if (BankTalk(to, from, intent, normalized, MindChannel::Whisper, 0))
+                        return true;
+                    LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: whisper of its group not answered ({})",
+                             to->GetName(), from->GetName(), intent);
                 }
             }
         }
