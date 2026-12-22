@@ -239,5 +239,12 @@ int main()
     assert(GreetReplyDue(0, 1000));
     assert(!GreetReplyDue(1000, 1059));
     assert(GreetReplyDue(1000, 1060));
+
+    // A guild of 70 bot members: the target counts all 70, online or not (16 online gave 16 before at 100 %).
+    assert(PresenceTarget(70, 100) == 70 && PresenceTarget(70, 40) == 28 && PresenceTarget(70, 150) == 70);
+    assert(PresenceTarget(0, 100) == 0 && PresenceTarget(1, 1) == 1 && PresenceTarget(3, 0) == 0);
+    // Brought in: the lack, minus those on their way, at most the budget of the pass.
+    assert(PresenceSwaps(70, 16, 0, 20) == 20 && PresenceSwaps(70, 16, 20, 20) == 20 && PresenceSwaps(70, 60, 5, 20) == 5);
+    assert(PresenceSwaps(70, 70, 0, 20) == 0 && PresenceSwaps(28, 30, 0, 20) == 0 && PresenceSwaps(70, 0, 0, 0) == 0);
     return 0;
 }

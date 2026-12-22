@@ -15,6 +15,7 @@
 - **Naked bots in the Dungeon Finder**: a random bot raised from a low level to its new one (one of the self-found share, AiPlayerbot.CoaSelfFoundBotsPercent) is geared for that level before it starts living on what it loots, instead of arriving with a single axe.
 - **Bots left naked are dressed again**: a random bot of the self-found share left with its starting weapon alone by the bug above gets the gear of its level, then lives on what it loots; so does one stripped before the Dungeon Finder fill dresses it.
 - **The Dungeon Finder reserve is never self-found**: the bots that fill a Dungeon Finder group (and the `.playerbots addclass` bots) no longer fall into the AiPlayerbot.CoaSelfFoundBotsPercent share; they are always geared for their level and role.
+- **Your guild comes online with you**: I fixed `AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnlinePercent`. It counted only the guild's bots that were already logged in, so at 100% a guild of 70 bots showed the 16 to 20 already there. It now counts all of them, and the missing ones log in a few minutes after you (`PlayerGuildSwapPerMinute`, 20 a minute), each in place of a bot from outside your guild: the number of bots does not change. It works with or without the online/offline rotation.
 
 ## v3.6.0 (December 2026)
 

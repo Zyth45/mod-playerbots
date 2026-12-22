@@ -1952,7 +1952,40 @@ void RandomPlayerbotMgr::ScheduleChangeStrategy(uint32 bot, uint32 time)
 // of its usual time, and the rotation logs in another one, near the players (CoaWorldDensity).
 void RandomPlayerbotMgr::CoaRetireBot(uint32 bot)
 {
+    // A bot member of a real player's guild leaves last (Guilds.PlayerGuildOnline): retired, it would come back in
+    // place of another one a minute later.
+    if (CoaWorldGuildPresenceKeep(GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot))))
+        return;
     SetEventValue(bot, "add", 0, 0);
+}
+
+// Guilds.PlayerGuildOnline (CoaWorldGuildPresence): a bot member of a real player's guild comes in place of a bot
+// from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at the next
+// login pass, its "logout" pause cleared. One for one: the bot count never changes.
+bool RandomPlayerbotMgr::CoaSwapBot(uint32 in, uint32 out)
+{
+    ObjectGuid const outGuid = ObjectGuid::Create<HighGuid::Player>(out);
+    Player* const player = GetPlayerBot(outGuid);
+    if (in == out || currentBots.contains(in) || GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(in)) ||
+        CoaWorldIsBotHeld(in) || !player || !currentBots.contains(out) || !GetEventValue(out, "add") || player->GetGroup())
+        return false;
+
+    LogoutPlayerBot(outGuid);
+    currentBots.erase(out);
+    SetEventValue(out, "add", 0, 0);
+    uint32 const away = CoaLive::OfflineSeconds();
+    SetEventValue(out, "logout", 1,
+                  away ? away : urand(sPlayerbotAIConfig.minRandomBotInWorldTime, sPlayerbotAIConfig.maxRandomBotInWorldTime));
+
+    uint32 addTime = sPlayerbotAIConfig.enablePeriodicOnlineOffline
+                         ? urand(sPlayerbotAIConfig.minRandomBotInWorldTime, sPlayerbotAIConfig.maxRandomBotInWorldTime)
+                         : sPlayerbotAIConfig.permanentlyInWorldTime;
+    if (uint32 const session = CoaLive::SessionSeconds())
+        addTime = session;
+    SetEventValue(in, "add", 1, addTime);
+    SetEventValue(in, "logout", 0, 0);
+    currentBots.insert(in);
+    return true;
 }
 // --- end CoA World ---
 
