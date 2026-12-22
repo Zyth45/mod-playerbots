@@ -4835,7 +4835,11 @@ bool PlayerbotFactory::IsSelfFoundBot(Player* bot)
         !IsSelfFoundGuid(bot->GetGUID().GetCounter()))
         return false;
     WorldSession* session = bot->GetSession();
-    return session && sPlayerbotAIConfig.IsInRandomAccountList(session->GetAccountId());
+    if (!session || !sPlayerbotAIConfig.IsInRandomAccountList(session->GetAccountId()))
+        return false;
+    // Never an AddClass account (type 2): the Dungeon Finder reserve and the .playerbots addclass bots are geared for
+    // their role, outside the self-found share (user's decision, 22/12). The world bots (type 1) keep their share.
+    return !sRandomPlayerbotMgr.IsAccountType(session->GetAccountId(), 2);
 }
 
 // A player's bot with AutoGearCommandAltBots off is geared by what it loots or is given only ("loot only" realm).
