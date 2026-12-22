@@ -846,15 +846,21 @@ private:
             return false;  // nothing made: nothing paid
         // Worn at once, in the slot its gain was measured against: in the bag, the next purchase would score against
         // the old piece and buy the same slot again.
+        // Its origin is noted before it is worn: OnPlayerEquip reads the note (a note after it is never read, and the
+        // piece shows no origin). An honor purchase: detail 0; a gold one: the vendor's entry (the pace is read back
+        // from it after a restart). A gold piece not worn is destroyed: no note for it.
         bool worn = false;
         if (item)
         {
             uint16 equipDest = 0;
             if (bot->CanEquipItem(pieceSlots[pick], equipDest, item, true) == EQUIP_ERR_OK)
             {
+                CoaWorld::NoteItemOrigin(item, "vendor", gold ? best->vendor : 0);
                 CoaMissionMgr::EquipItem(bot, item, pieceSlots[pick]);
                 worn = true;
             }
+            else if (!gold)
+                CoaWorld::NoteItemOrigin(item, "vendor", 0);  // kept in the bags: read when it is worn
         }
         if (gold)
         {
@@ -869,8 +875,6 @@ private:
             ++today.goldPurchases;
             _goldBoughtAt[bot->GetGUID().GetCounter()] = now;
         }
-        // An honor purchase: detail 0; a gold one: the vendor's entry (the pace is read back from it after a restart).
-        CoaWorld::NoteItemOrigin(item, "vendor", gold ? best->vendor : 0);
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(best->item);
         if (gold)
         {
