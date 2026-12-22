@@ -3336,14 +3336,14 @@ bool ChatOn() { return sPlayerbotAIConfig.coaLiveChatEnable; }
 
 uint8 LocaleOfLine(std::string const& normalized);  // below, with LineIntent
 
-// The language (CoaMind's LANG_*: 0 English, 1 French, 2 Spanish) of an answer the code writes itself (who tanks,
-// the player's rank): a Spanish line in Spanish, else a language order first, else the line's language.
+// The language (CoaMind's LANG_*: 0 English, 1 French, 2 Spanish, 3 German) of an answer the code writes itself (who
+// tanks, the player's rank): a Spanish or German line in its language, else a language order first, else the line's.
 int TalkLang(Player* bot, Player* player, std::string const& normalized)
 {
-    if (CoaMind::LineLanguage(normalized) == 2)
-        return 2;
-    uint8 const locale = AnswerLocale(bot, player, LocaleOfLine(normalized));
-    return locale == LOCALE_frFR ? 1 : locale == LOCALE_esES || locale == LOCALE_esMX ? 2 : 0;
+    if (int const said = CoaMind::LineLanguage(normalized); CoaMind::ModelOnlyLanguage(said))
+        return said;
+    int const lang = CoaMind::LanguageOfLocale(AnswerLocale(bot, player, LocaleOfLine(normalized)));
+    return lang >= 0 ? lang : 0;
 }
 
 uint8 LocaleFor(Player* player)
@@ -3441,10 +3441,12 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
     std::string const intent = LineIntentOf(normalized, current.IntentsOf(own),
                                             current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR),
                                             msg.find('?') != std::string::npos);
-    // A Spanish line: the bank has no Spanish keywords, so a hello, a how are you... read by the code (3.4.2-e).
-    if (intent == "fallback" && CoaMind::LineLanguage(normalized) == 2)
-        if (std::string const es = CoaMind::SpanishIntent(normalized); !es.empty())
-            return es;
+    // A Spanish or German line: the bank has no keywords in it, so a hello, a how are you... read by the code (3.4.2-e,
+    // German 3.6.1).
+    if (intent == "fallback")
+        if (std::string const own = CoaMind::ModelOnlyIntent(CoaMind::LineLanguage(normalized), normalized);
+            !own.empty())
+            return own;
     return intent;
 }
 
@@ -4119,11 +4121,13 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
 {
     if (!bot || !to || intent == "note")
         return false;
-    // A Spanish line: the bank has no Spanish lines, so the short Spanish one (CoaMind::SpanishFallback), for a line
+    // A Spanish or German line: the bank has no lines in it, so the short one (CoaMind::ModelOnlyFallback), for a line
     // not understood only when it asks something (3.4.2-e, a test of 02/12: the followers of "¿qué tal?"
-    // and the bank's answers in /p said nothing).
-    if (CoaMind::LineLanguage(normalized) == 2 &&
-        (intent != "fallback" || normalized.find("\xc2\xbf") != std::string::npos))  // "¿": normalized has no "?"
+    // and the bank's answers in /p said nothing; German 3.6.1).
+    int const lineLang = CoaMind::LineLanguage(normalized);
+    if (CoaMind::ModelOnlyLanguage(lineLang) &&
+        (intent != "fallback" || normalized.find("\xc2\xbf") != std::string::npos ||  // "¿": normalized has no "?"
+         (lineLang == CoaMind::LANG_DE && CoaMind::GermanAsks(normalized))))
     {
         if (ch == MindChannel::Party && groupChat)
         {
@@ -4131,7 +4135,7 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
             mindGroupChatOf[OrderKey(bot, to)] = groupChat;
         }
         uint64 const previous = MindTakes(bot, to);
-        if (MindSay(bot, to, CoaMind::SpanishFallback(intent, uint32(rng.between(0, 999))), 0, ch))
+        if (MindSay(bot, to, CoaMind::ModelOnlyFallback(lineLang, intent, uint32(rng.between(0, 999))), 0, ch))
             return true;
         MindRefused(bot, to, previous);
         return false;

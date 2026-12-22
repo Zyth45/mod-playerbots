@@ -1717,13 +1717,13 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             if (t != talks.end())
                 bankLocale = LocaleOfLanguage(t->second.lang);
         }
-        // A Spanish talk: the bank has no Spanish lines, so a short Spanish line for a hello, a how are you...,
-        // else silence, never an English "yeah?" (3.4.2-b, a test of 02/12).
-        if (bankLocale == LocaleOfLanguage(LANG_ES))
+        // A Spanish or German talk: the bank has no lines in it, so a short line for a hello, a how are you...,
+        // else silence, never an English "yeah?" (3.4.2-b, a test of 02/12; German 3.6.1).
+        if (int const own = LanguageOfLocale(bankLocale); ModelOnlyLanguage(own))
         {
-            std::string const es = SpanishFallback(ask.intent, uint32(NowMs() / 3));
+            std::string const es = ModelOnlyFallback(own, ask.intent, uint32(NowMs() / 3));
             if (es.empty() || !CoaLive::MindSay(bot, player, es, 0, ask.ch))
-                LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no Spanish answer ({} {})", bot->GetName(),
+                LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no coded answer ({} {})", bot->GetName(),
                          player->GetName(), why.empty() ? "the say refused it" : why,
                          why == "filter" ? r.reason : d.error);
             return;
