@@ -808,6 +808,10 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
         return false;
     }
 
+    // "Play with your guild": a bot at a battlemaster (rpg) waits for the guild first too.
+    if (WaitsForGuildFirst(queueTypeId, bracketId))
+        return false;
+
     // Not where a real player waits for the bot's faction: that queue fills as before.
     if (!FactionMissing(queueTypeId) && LevelUnbalances(queueTypeId, bracketId))
         return false;
