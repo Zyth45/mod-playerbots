@@ -462,8 +462,8 @@ private:
             } while (result->NextRow());
         }
         // The last gold piece of each bot (the pace survives a restart): a "vendor" origin bought from a vendor (detail
-        // > 0; honor purchases note 0) of an item of the reputation shop. Any vendor purchase is "vendor" too: the item
-        // tells them apart.
+        // > 0; honor purchases are "honor") of an item of the reputation shop. Any gold purchase is "vendor" too: the
+        // item tells them apart.
         std::unordered_set<uint32> goldItems;
         for (size_t i = honorOffers; i < _offers.size(); ++i)
             goldItems.insert(_offers[i].item);
@@ -847,20 +847,20 @@ private:
         // Worn at once, in the slot its gain was measured against: in the bag, the next purchase would score against
         // the old piece and buy the same slot again.
         // Its origin is noted before it is worn: OnPlayerEquip reads the note (a note after it is never read, and the
-        // piece shows no origin). An honor purchase: detail 0; a gold one: the vendor's entry (the pace is read back
-        // from it after a restart). A gold piece not worn is destroyed: no note for it.
+        // piece shows no origin). An honor purchase: "honor", detail 0; a gold one: "vendor", the vendor's entry (the
+        // pace is read back from it after a restart). A gold piece not worn is destroyed: no note for it.
         bool worn = false;
         if (item)
         {
             uint16 equipDest = 0;
             if (bot->CanEquipItem(pieceSlots[pick], equipDest, item, true) == EQUIP_ERR_OK)
             {
-                CoaWorld::NoteItemOrigin(item, "vendor", gold ? best->vendor : 0);
+                CoaWorld::NoteItemOrigin(item, gold ? "vendor" : "honor", gold ? best->vendor : 0);
                 CoaMissionMgr::EquipItem(bot, item, pieceSlots[pick]);
                 worn = true;
             }
             else if (!gold)
-                CoaWorld::NoteItemOrigin(item, "vendor", 0);  // kept in the bags: read when it is worn
+                CoaWorld::NoteItemOrigin(item, "honor", 0);  // kept in the bags: read when it is worn
         }
         if (gold)
         {
