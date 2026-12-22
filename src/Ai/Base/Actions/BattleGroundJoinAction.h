@@ -46,6 +46,7 @@ protected:
     std::unordered_map<uint32, uint32> levelRefusedAt;  // queue type -> getMSTime() of the last refusal
     // "Play with your guild" (CoaBgGuildFirstSeconds): the bot waits while the guild of a queued player goes first.
     bool WaitsForGuildFirst(BattlegroundQueueTypeId queueTypeId, BattlegroundBracketId bracketId);
+    bool GuildFavoursBot(BattlegroundQueueTypeId queueTypeId);
     uint32 guildWaitLoggedJoinMs = 0;  // the player's queue join the wait was logged for, once
     std::vector<uint32> bgList;
     std::vector<uint32> ratedList;
