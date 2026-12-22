@@ -883,7 +883,17 @@ void PlayerbotFactory::Randomize(bool incremental)
     // (CoaSelfFoundBotsPercent) keeps its level at any level.
     if (SelfFoundAt(level) || IsSelfFoundBot(bot))
         level = bot->GetLevel();
-    bool const selfFound = SelfFound();
+    bool selfFound = SelfFound();
+    // A self-found bot wearing at most one piece never lived self-found: left naked by an older Randomize, or stripped
+    // by its caller before this one (Dungeon Clear provisioning). It is geared for its level, then lives self-found.
+    if (selfFound && IsCoaNakedSelfFoundBot(bot))
+    {
+        selfFound = false;
+        LOG_INFO("playerbots", "coa repair: {} (level {}) wore its starting weapon alone: geared for its level",
+                 bot->GetName(), bot->GetLevel());
+    }
+    // Frozen until the end: IsSelfFoundBot starts at level 10, and GiveLevel below may take the bot past it.
+    selfFoundAtStart = selfFound ? 1 : 0;
 
     LOG_DEBUG("playerbots", "{} randomizing {} (level {} class = {})...", (incremental ? "Incremental" : "Full"),
              bot->GetName().c_str(), level, bot->getClass());
@@ -2902,8 +2912,13 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
     CoaWorld::StartGearScope const startGear;  // CoA World 3.3: what is worn here is "start" in coa_item_origin
     // A Wildcard Hero has no class starting outfit (the core's Wildcard kit goes to players at their first login):
     // it takes its gear from the regular search below at any level, else it stayed naked under level 5.
+    // Gear diagnostics (Logger.playerbots.gear = 5): why a slot stays empty.
+    LOG_DEBUG("playerbots.gear", "gear {} (class {}, level {}, bot level {}): quality {}, gs limit {}, ilvl limit {}{}",
+              bot->GetName(), bot->getClass(), level, bot->GetLevel(), itemQuality, gearScoreLimit, maxItemLevel,
+              incremental ? ", incremental" : "");
     if (level < 5 && !IsWildcardHeroBot(bot))
     {
+        LOG_DEBUG("playerbots.gear", "gear {}: level {} under 5, starting outfit only", bot->GetName(), level);
         if (IsAscensionCustomClassId(bot->getClass()))
         {
             StoreCoaStarterItems(bot);
@@ -2951,7 +2966,11 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
 
     // Self-found: past its starting outfit above, a bot wears only what it loots, earns or is given.
     if (SelfFound())
+    {
+        LOG_DEBUG("playerbots.gear", "gear {}: self-found (realm {}, bot {}), nothing given", bot->GetName(),
+                  SelfFoundAt(level), IsSelfFoundBot(bot));
         return;
+    }
 
     std::unordered_map<uint8, std::vector<std::pair<uint32, int32>>> items;
     // int tab = AiFactory::GetPlayerSpecTab(bot);
@@ -3059,6 +3078,10 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
         // Nothing fits next to a two-hander, so searching on would only cost time.
         bool const offhandBlocked = slot == EQUIPMENT_SLOT_OFFHAND && bot->IsTwoHandUsed() && !bot->CanTitanGrip();
 
+        // Gear diagnostics: candidates refused by each filter of the search below.
+        uint32 seen = 0, offExpansion = 0, overScore = 0, overIlvl = 0, otherQuality = 0, noArmorSkill = 0,
+               noWeapon = 0;
+
         auto hasWearableCandidate = [&]() -> bool
         {
             for (auto const& candidate : items[slot])
@@ -3111,6 +3134,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
                         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
                         if (!proto)
                             continue;
+                        ++seen;
 
                         // disable next expansion gear (3.3.1: also the Burning Crusade greens of lower ids, such as
                         // Fel Iron Chain Coif on a level 60 bot of a Classic realm)
@@ -3118,11 +3142,15 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
                             CoaGearExpansionRules::LaterExpansion(
                                 itemId, proto->Quality, proto->ItemLevel, bot->GetLevel(),
                                 sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL), IsCoaWorldforged(itemId)))
+                        {
+                            ++offExpansion;
                             continue;
+                        }
 
                         if (shouldCheckGS && gearScoreLimit != 0 &&
                             CalcMixedGearScore(proto->ItemLevel, proto->Quality) > gearScoreLimit)
                         {
+                            ++overScore;
                             continue;
                         }
                         if (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR)
@@ -3133,10 +3161,16 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
                             continue;
 
                         if (maxItemLevel && proto->ItemLevel > maxItemLevel)
+                        {
+                            ++overIlvl;
                             continue;
+                        }
 
                         if (proto->Quality != uint32(desiredQuality))
+                        {
+                            ++otherQuality;
                             continue;
+                        }
 
                         if (proto->Class == ITEM_CLASS_ARMOR &&
                             (slot == EQUIPMENT_SLOT_HEAD || slot == EQUIPMENT_SLOT_SHOULDERS ||
@@ -3144,10 +3178,16 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
                              slot == EQUIPMENT_SLOT_LEGS || slot == EQUIPMENT_SLOT_FEET ||
                              slot == EQUIPMENT_SLOT_WRISTS || slot == EQUIPMENT_SLOT_HANDS) &&
                             !CanEquipArmor(proto))
+                        {
+                            ++noArmorSkill;
                             continue;
+                        }
 
                         if (proto->Class == ITEM_CLASS_WEAPON && !CanEquipWeapon(proto))
+                        {
+                            ++noWeapon;
                             continue;
+                        }
 
                         if (slot == EQUIPMENT_SLOT_OFFHAND && bot->getClass() == CLASS_ROGUE &&
                             proto->Class != ITEM_CLASS_WEAPON)
@@ -3167,6 +3207,10 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
         std::vector<std::pair<uint32, int32>>& ids = items[slot];
         if (ids.empty())
         {
+            LOG_DEBUG("playerbots.gear",
+                      "gear {} slot {}: no candidate ({} seen: expansion {}, gs {}, ilvl {}, quality {}, armor skill {}, "
+                      "weapon {})",
+                      bot->GetName(), slot, seen, offExpansion, overScore, overIlvl, otherQuality, noArmorSkill, noWeapon);
             continue;
         }
 
@@ -3211,6 +3255,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
 
         if (bestItemForSlot == 0)
         {
+            LOG_DEBUG("playerbots.gear", "gear {} slot {}: {} candidates, none the bot can equip", bot->GetName(), slot,
+                      ids.size());
             continue;
         }
         uint16 dest;
@@ -3218,6 +3264,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
         {
             continue;
         }
+        LOG_DEBUG("playerbots.gear", "gear {} slot {}: {} candidates, best {} (score {:.1f})", bot->GetName(), slot,
+                  ids.size(), bestItemForSlot, bestScoreForSlot);
 
         // CoA: an idol or a wand held by a spec that shoots gives way to the bow whatever it scores, and so
         // does a weapon CanEquipWeapon no longer allows (a miscellaneous item held before that rule).
@@ -4791,6 +4839,28 @@ bool PlayerbotFactory::IsSelfFoundBot(Player* bot)
 }
 
 // A player's bot with AutoGearCommandAltBots off is geared by what it loots or is given only ("loot only" realm).
+bool PlayerbotFactory::IsCoaNakedSelfFoundBot(Player* bot)
+{
+    if (!bot || SelfFoundAt(bot->GetLevel()) || !IsSelfFoundBot(bot))
+        return false;
+    uint32 worn = 0;
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+            ++worn;
+    return worn <= 1;
+}
+
+bool PlayerbotFactory::GearCoaNakedSelfFoundBot(Player* bot)
+{
+    if (!IsCoaNakedSelfFoundBot(bot))
+        return false;
+    PlayerbotFactory factory(bot, bot->GetLevel());
+    factory.selfFoundAtStart = 0;  // geared as Randomize should have done, once
+    factory.InitEquipment(false, false);
+    factory.InitAmmo();
+    return true;
+}
+
 bool PlayerbotFactory::MayGearItself(Player* bot)
 {
     // Self-found: no bot of the self-found range gears itself, random bots included, nor a self-found random bot.

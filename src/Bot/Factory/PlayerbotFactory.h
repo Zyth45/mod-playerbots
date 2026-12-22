@@ -120,6 +120,12 @@ public:
     void InitAmmo();
     static uint32 CalcMixedGearScore(uint32 gs, uint32 quality);
     static bool MayGearItself(Player* bot);
+    // A self-found random bot (CoaSelfFoundBotsPercent) of level 10 or more wearing at most one piece was raised by
+    // Randomize and left naked by the bug fixed on 22/12, it never lived self-found: true if it is one (and geared
+    // once for its level here). The random bots of the showcase realms wear 9 pieces or more from level 10.
+    static bool GearCoaNakedSelfFoundBot(Player* bot);
+    // The test of GearCoaNakedSelfFoundBot alone; Randomize gears such a bot too.
+    static bool IsCoaNakedSelfFoundBot(Player* bot);
     // AiPlayerbot.CoaSelfFound applies at this level (no gear made, no level given).
     static bool SelfFoundAt(uint32 level);
     // AiPlayerbot.CoaSelfFoundBotsPercent (0-100): a random bot of that share, from level 10, wears only what it finds.
@@ -282,10 +288,18 @@ private:
     EnchantContainer::const_iterator GetEnchantContainerBegin() { return m_EnchantContainer.begin(); }
     EnchantContainer::const_iterator GetEnchantContainerEnd() { return m_EnchantContainer.end(); }
     // Self-found by the realm's level range or as one of the self-found random bots.
-    bool SelfFound() const { return SelfFoundAt(level) || IsSelfFoundBot(bot); }
+    // Within Randomize the answer taken before the bot changes level holds to the end: a random bot raised from level 1
+    // to 31 was not self-found when its gear was cleared, so it is geared as usual, not left naked (22/12).
+    bool SelfFound() const
+    {
+        return selfFoundAtStart >= 0 ? selfFoundAtStart > 0 : SelfFoundAt(level) || IsSelfFoundBot(bot);
+    }
     // The bags are never emptied on a self-found realm (AiPlayerbot.CoaSelfFound = 1, any level) nor for a
     // self-found bot: it sells what it has too much of at vendors and makes do (user, 19/11).
     bool KeepsBags() const;
+    // SelfFound() frozen by Randomize (-1: not frozen), for the rest of this factory's life: a caller that regears the
+    // bot for its role on the same factory after Randomize (Dungeon Clear provisioning) gears it too.
+    int8 selfFoundAtStart = -1;
 
     uint32 level;
     uint32 itemQuality;

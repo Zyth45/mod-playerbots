@@ -21,6 +21,8 @@ public:
 
     // The role the bot queues as (PLAYER_ROLE_*); also read by the "lfg role wanted" trigger.
     uint32 GetRoles();
+    // Worn pieces among the nine armor slots and the main hand (AiPlayerbot.CoaLfgRoleMinGear).
+    static uint32 CoaWornPieces(Player* bot);
 
 protected:
     bool JoinLFG();
