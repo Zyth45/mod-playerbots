@@ -352,8 +352,8 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
 
 // CoA, "Play with your guild" (AiPlayerbot.CoaBgGuildFirstSeconds), Squid World and self-found mode: while a real
 // player of a guild waits in a battleground queue and bots of that guild are online in the bracket (read by
-// CheckBgQueue), the other random bots of the player's side wait that many seconds after the player queued, so the
-// player meets the same names as on a living realm. A bot of the guild, a bot of the other side, a player's bot: no wait.
+// CheckBgQueue), the other random bots of the player's side wait that many seconds after the bots first saw the
+// player queued or in the battle, so the player meets the same names as on a living realm. A bot of the guild, a bot of the other side, a player's bot: no wait.
 bool BGJoinAction::WaitsForGuildFirst(BattlegroundQueueTypeId queueTypeId, BattlegroundBracketId bracketId)
 {
     BattlegroundInfo const& info = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId];
