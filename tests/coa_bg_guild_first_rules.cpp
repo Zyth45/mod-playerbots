@@ -21,7 +21,9 @@ int main()
     assert(FavouredGuild(0, true, 7, 3) == 0);
     assert(FavouredGuild(15, false, 7, 3) == 0);
     assert(WaitMs(15, 0, 9, 0) == 0);
-    // The default 45 s: the others go once the guild's free bots have all queued (none left free: no guild favoured),
+    // The default 0: off, no guild favoured, no bot waits.
+    assert(FavouredGuild(0, true, 7, 3) == 0 && WaitMs(0, FavouredGuild(0, true, 7, 3), 9, 0) == 0);
+    // At 45 s: the others go once the guild's free bots have all queued (none left free: no guild favoured),
     // at the latest 45 s after the bots first saw the player.
     assert(WaitMs(45, FavouredGuild(45, true, 7, 2), 9, 20000) == 25000);
     assert(FavouredGuild(45, true, 7, 0) == 0 && WaitMs(45, FavouredGuild(45, true, 7, 0), 9, 0) == 0);
