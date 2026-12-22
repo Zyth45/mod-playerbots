@@ -5,9 +5,20 @@
  */
 
 #include "PlayerbotSecurity.h"
+#include "CoaTwoSideGuildRules.h"
 #include "LFGMgr.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "World.h"
+
+// CoA: a guildmate of the other faction is no opponent where the core lets the factions group
+// (AllowTwoSide.Interaction.Group): a Horde player can invite and command the Alliance bots of a mixed guild.
+static bool CoaOpposing(PlayerbotAI* botAI, Player* bot, Player* other)
+{
+    return CoaTwoSideGuildRules::Refuses(botAI->IsOpposing(other),
+                                         sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_INTERACTION_GROUP),
+                                         bot->GetGuildId(), other->GetGuildId());
+}
 
 PlayerbotSecurity::PlayerbotSecurity(Player* const bot) : bot(bot)
 {
@@ -39,7 +50,7 @@ PlayerbotSecurityLevel PlayerbotSecurity::LevelFor(Player* from, DenyReason* rea
         return PLAYERBOT_SECURITY_DENY_ALL;
     }
 
-    if (botAI->IsOpposing(from))
+    if (CoaOpposing(botAI, bot, from))
     {
         if (reason)
             *reason = PLAYERBOT_DENY_OPPOSING;
@@ -50,7 +61,7 @@ PlayerbotSecurityLevel PlayerbotSecurity::LevelFor(Player* from, DenyReason* rea
     if (sPlayerbotAIConfig.IsInRandomAccountList(account))
     {
         // (duplicate check in case of faction change)
-        if (botAI->IsOpposing(from))
+        if (CoaOpposing(botAI, bot, from))
         {
             if (reason)
                 *reason = PLAYERBOT_DENY_OPPOSING;
@@ -187,7 +198,7 @@ bool PlayerbotSecurity::CheckLevelFor(PlayerbotSecurityLevel level, bool silent,
         return false;
 
     Player* master = botAI->GetMaster();
-    if (master && botAI->IsOpposing(master))
+    if (master && CoaOpposing(botAI, bot, master))
         if (master->GetSession() && !master->CanBeGameMaster())
             return false;
 
