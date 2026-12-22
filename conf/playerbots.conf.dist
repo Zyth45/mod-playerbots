@@ -4757,6 +4757,15 @@ AiPlayerbot.CoaLfgRolePriority = 1
 #        Default:     3
 AiPlayerbot.CoaLfgRoleMinGear = 3
 
+#    AiPlayerbot.CoaBgGuildFirstSeconds
+#        Description: "Play with your guild", battlegrounds, on Squid World and in self-found mode: while a real player
+#                     waits in a battleground queue, the random bots of the player's guild online in the bracket queue
+#                     at once on the player's side; the other bots of that side wait this many seconds after the
+#                     player queued, then fill what is missing. No wait for a player without a guild, or when no bot of
+#                     the guild is online in the bracket. 0: off. At most 120.
+#        Default:     15
+AiPlayerbot.CoaBgGuildFirstSeconds = 15
+
 #    AiPlayerbot.CoaLive.StrandedMinutes
 #        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved
 #                     for this many minutes, alive and out of combat, with nothing to wait for: in a group with no

@@ -60,6 +60,11 @@ struct BattlegroundInfo
     uint32 bgAllianceMissing = 0;
     uint32 bgHordeMissing = 0;
 
+    // "Play with your guild" (AiPlayerbot.CoaBgGuildFirstSeconds), per side (TeamId): the guild of a waiting real player
+    // whose bots queue first, and when that player queued (game time, ms). 0: no guild goes first on that side.
+    uint32 coaGuildFirst[2] = {0, 0};
+    uint32 coaGuildFirstJoinMs[2] = {0, 0};
+
     // Rated solo queues (AiPlayerbot.CoaRatedSoloQueue), kept out of the rated team counts above: real players
     // and bots waiting there uninvited, by role, and how many more bots of each role complete their matches.
     uint32 ratedSoloPlayerHealers = 0;
