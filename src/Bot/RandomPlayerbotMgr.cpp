@@ -4347,7 +4347,14 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     uint32 const startedAt = getMSTime();
     SetEventValue(botId, "coaGearPvp", pvp, 30 * DAY);
     SetEventValue(botId, "coaGearScore", itemLevel, 30 * DAY);
-    PlayerbotFactory::DestroyEquippedGear(bot);
+    // The gear worn before is no longer destroyed first: a search that found nothing left the bot with its weapon
+    // alone (Dungeon Finder, 22/12). The full search below swaps a piece only for the one it finds; what it took off
+    // goes to the bags and is destroyed at the end, and a slot it found nothing for keeps its piece.
+    std::vector<ObjectGuid> wornBefore;
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD)
+            if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                wornBefore.push_back(item->GetGUID());
     // The configured RandomGearScoreLimit applies to a bot out in the world, as in every other way of gearing a random
     // bot; a bot grouped under a player follows the player's item level (dungeons and raids), never this cap.
     uint32 const gearScoreLimit = !master && sPlayerbotAIConfig.randomGearScoreLimit
@@ -4374,6 +4381,11 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
         factory.maxItemLevel = itemLevel + itemLevel * 15 * step / 100;
         factory.InitEquipment(true, false);
     }
+    // The pieces taken off: in the bags now, destroyed as the regear always did.
+    for (ObjectGuid const& guid : wornBefore)
+        if (Item* item = bot->GetItemByGuid(guid))
+            if (!item->IsEquipped())
+                bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
     factory.InitAmmo();
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         factory.ApplyEnchantAndGemsNew();
