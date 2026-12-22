@@ -61,7 +61,8 @@ struct BattlegroundInfo
     uint32 bgHordeMissing = 0;
 
     // "Play with your guild" (AiPlayerbot.CoaBgGuildFirstSeconds), per side (TeamId): the guild of a waiting real player
-    // whose bots queue first, and when that player queued (game time, ms). 0: no guild goes first on that side.
+    // whose bots queue first, and when the queue passes first saw that player (game time, ms). 0: no guild goes first
+    // on that side.
     uint32 coaGuildFirst[2] = {0, 0};
     uint32 coaGuildFirstJoinMs[2] = {0, 0};
 
@@ -344,6 +345,9 @@ private:
     void GetBots();
     std::vector<uint32> GetBgBots(uint32 bracket);
     time_t BgCheckTimer;
+    // "Play with your guild" (CoaBgGuildFirstSeconds): (player guid << 8 | queue type) -> game time (ms) the queue
+    // passes first saw that guilded player waiting or in the battle. World thread (CheckBgQueue) only.
+    std::unordered_map<uint64, uint32> coaGuildFirstSeenMs;
 
 public:
     // CoA World (BgSim): a real player queued for a battleground or arena; the queues are looked at on the next update.

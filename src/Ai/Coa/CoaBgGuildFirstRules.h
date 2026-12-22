@@ -6,7 +6,8 @@
 
 // AiPlayerbot.CoaBgGuildFirstSeconds ("Play with your guild", battlegrounds): while a real player waits in a
 // battleground queue, the random bots of the player's guild queue at once on the player's side; the other bots of that
-// side wait this many seconds after the player queued. Plain functions, unit tested (tests/coa_bg_guild_first_rules.cpp).
+// side wait this many seconds after the bots first see the player queued or in the battle. Plain functions, unit
+// tested (tests/coa_bg_guild_first_rules.cpp).
 
 #ifndef PLAYERBOTS_COABGGUILDFIRSTRULES_H
 #define PLAYERBOTS_COABGGUILDFIRSTRULES_H
@@ -25,13 +26,13 @@ inline uint32_t FavouredGuild(uint32_t delaySeconds, bool realmKeepsLevels, uint
 }
 
 // Milliseconds a bot still waits before it queues on the favoured side: 0 for a bot of the favoured guild, or when no
-// guild is favoured; else what is left of the delay since the player queued.
-inline uint32_t WaitMs(uint32_t delaySeconds, uint32_t favouredGuildId, uint32_t botGuildId, uint32_t playerQueuedMs)
+// guild is favoured; else what is left of the delay since the bots first saw the player.
+inline uint32_t WaitMs(uint32_t delaySeconds, uint32_t favouredGuildId, uint32_t botGuildId, uint32_t sinceSeenMs)
 {
     if (!favouredGuildId || botGuildId == favouredGuildId)
         return 0;
     uint32_t const delayMs = delaySeconds * 1000;
-    return playerQueuedMs >= delayMs ? 0 : delayMs - playerQueuedMs;
+    return sinceSeenMs >= delayMs ? 0 : delayMs - sinceSeenMs;
 }
 }  // namespace CoaBgGuildFirstRules
 

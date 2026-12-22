@@ -1208,7 +1208,7 @@ void RandomPlayerbotMgr::CheckBgQueue()
         BattlegroundBracketId bracketId;
         TeamId teamId;
         uint32 guildId;
-        uint32 joinMs;
+        uint32 playerGuid;
         uint32 minLevel;
         uint32 maxLevel;
     };
@@ -1308,18 +1308,15 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     BattlegroundData[queueTypeId][bracketId].bgHordeLevelSum += player->GetLevel();
                 }
 
+                // Waiting, invited or already in the battle: the realm's battlegrounds may start with one player a
+                // side (MinPlayersPerTeam 1), and the bots then fill the running battle through the queue.
                 if (sPlayerbotAIConfig.coaBgGuildFirstSeconds && player->GetGuildId() &&
-                    !player->IsInvitedForBattlegroundInstance() && !player->InBattleground() &&
                     CoaBgGuildFirstRules::FavouredGuild(sPlayerbotAIConfig.coaBgGuildFirstSeconds,
                                                         PlayerbotFactory::SelfFoundAt(player->GetLevel()) ||
                                                             sPlayerbotAIConfig.coaFreshStartEnable,
                                                         player->GetGuildId(), 1))
-                {
-                    GroupQueueInfo ginfo;
-                    if (sBattlegroundMgr->GetBattlegroundQueue(queueTypeId).GetPlayerGroupInfoData(player->GetGUID(), &ginfo))
-                        coaGuildFirst.push_back({ queueTypeId, bracketId, teamId, player->GetGuildId(), ginfo.JoinTime,
-                                                  pvpDiff->minLevel, pvpDiff->maxLevel });
-                }
+                    coaGuildFirst.push_back({ queueTypeId, bracketId, teamId, player->GetGuildId(),
+                                              player->GetGUID().GetCounter(), pvpDiff->minLevel, pvpDiff->maxLevel });
 
                 // If a player has joined the BG, update the instance count in BattlegroundData (for consistency)
                 if (player->InBattleground() && bg)
@@ -1355,6 +1352,17 @@ void RandomPlayerbotMgr::CheckBgQueue()
 
     // "Play with your guild": a guild goes first only with at least one of its bots online in the bracket, on the
     // player's side and free of a battleground; else no bot waits for nothing. The first such player of a side wins.
+    // The wait counts from the first pass that saw the player (the bots learn of a queue from these passes only): a
+    // player invited at once would otherwise have spent the delay before any bot looked.
+    uint32 const coaNowMs = GameTime::GetGameTimeMS().count();
+    std::unordered_map<uint64, uint32> coaSeen;
+    for (CoaGuildFirstCandidate const& candidate : coaGuildFirst)
+    {
+        uint64 const key = (uint64(candidate.playerGuid) << 8) | uint64(candidate.queueTypeId);
+        auto const before = coaGuildFirstSeenMs.find(key);
+        coaSeen[key] = before != coaGuildFirstSeenMs.end() ? before->second : coaNowMs;
+    }
+    coaGuildFirstSeenMs.swap(coaSeen);
     for (CoaGuildFirstCandidate const& candidate : coaGuildFirst)
     {
         BattlegroundInfo& info = BattlegroundData[candidate.queueTypeId][candidate.bracketId];
@@ -1370,7 +1378,8 @@ void RandomPlayerbotMgr::CheckBgQueue()
                                                                        candidate.guildId, guildBots))
         {
             info.coaGuildFirst[candidate.teamId] = guildId;
-            info.coaGuildFirstJoinMs[candidate.teamId] = candidate.joinMs;
+            info.coaGuildFirstJoinMs[candidate.teamId] =
+                coaGuildFirstSeenMs[(uint64(candidate.playerGuid) << 8) | uint64(candidate.queueTypeId)];
         }
     }
 
