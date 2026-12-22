@@ -1959,8 +1959,8 @@ void RandomPlayerbotMgr::CoaRetireBot(uint32 bot)
 }
 
 // Guilds.PlayerGuildOnline (CoaWorldGuildPresence): a bot member of a real player's guild comes in place of a bot
-// from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at the next
-// login pass, its "logout" pause cleared. One for one: the bot count never changes.
+// from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at once
+// (ProcessBot, as the login pass does), its "logout" pause cleared. One for one: the bot count never changes.
 bool RandomPlayerbotMgr::CoaSwapBot(uint32 in, uint32 out)
 {
     ObjectGuid const outGuid = ObjectGuid::Create<HighGuid::Player>(out);
@@ -1984,6 +1984,7 @@ bool RandomPlayerbotMgr::CoaSwapBot(uint32 in, uint32 out)
     SetEventValue(in, "add", 1, addTime);
     SetEventValue(in, "logout", 0, 0);
     currentBots.insert(in);
+    ProcessBot(in);  // logs it in now, as the login pass would: no gap in the bot count while it waits its turn
     return true;
 }
 // --- end CoA World ---
