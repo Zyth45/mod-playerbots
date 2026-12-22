@@ -883,7 +883,15 @@ void PlayerbotFactory::Randomize(bool incremental)
     // (CoaSelfFoundBotsPercent) keeps its level at any level.
     if (SelfFoundAt(level) || IsSelfFoundBot(bot))
         level = bot->GetLevel();
-    bool const selfFound = SelfFound();
+    bool selfFound = SelfFound();
+    // A self-found bot wearing at most one piece never lived self-found: left naked by an older Randomize, or stripped
+    // by its caller before this one (Dungeon Clear provisioning). It is geared for its level, then lives self-found.
+    if (selfFound && IsCoaNakedSelfFoundBot(bot))
+    {
+        selfFound = false;
+        LOG_INFO("playerbots", "coa repair: {} (level {}) wore its starting weapon alone: geared for its level",
+                 bot->GetName(), bot->GetLevel());
+    }
     // Frozen until the end: IsSelfFoundBot starts at level 10, and GiveLevel below may take the bot past it.
     selfFoundAtStart = selfFound ? 1 : 0;
 
@@ -4831,7 +4839,7 @@ bool PlayerbotFactory::IsSelfFoundBot(Player* bot)
 }
 
 // A player's bot with AutoGearCommandAltBots off is geared by what it loots or is given only ("loot only" realm).
-bool PlayerbotFactory::GearCoaNakedSelfFoundBot(Player* bot)
+bool PlayerbotFactory::IsCoaNakedSelfFoundBot(Player* bot)
 {
     if (!bot || SelfFoundAt(bot->GetLevel()) || !IsSelfFoundBot(bot))
         return false;
@@ -4839,7 +4847,12 @@ bool PlayerbotFactory::GearCoaNakedSelfFoundBot(Player* bot)
     for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
         if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
             ++worn;
-    if (worn > 1)
+    return worn <= 1;
+}
+
+bool PlayerbotFactory::GearCoaNakedSelfFoundBot(Player* bot)
+{
+    if (!IsCoaNakedSelfFoundBot(bot))
         return false;
     PlayerbotFactory factory(bot, bot->GetLevel());
     factory.selfFoundAtStart = 0;  // geared as Randomize should have done, once

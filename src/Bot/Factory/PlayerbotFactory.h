@@ -124,6 +124,8 @@ public:
     // Randomize and left naked by the bug fixed on 22/12, it never lived self-found: true if it is one (and geared
     // once for its level here). The random bots of the showcase realms wear 9 pieces or more from level 10.
     static bool GearCoaNakedSelfFoundBot(Player* bot);
+    // The test of GearCoaNakedSelfFoundBot alone; Randomize gears such a bot too.
+    static bool IsCoaNakedSelfFoundBot(Player* bot);
     // AiPlayerbot.CoaSelfFound applies at this level (no gear made, no level given).
     static bool SelfFoundAt(uint32 level);
     // AiPlayerbot.CoaSelfFoundBotsPercent (0-100): a random bot of that share, from level 10, wears only what it finds.
