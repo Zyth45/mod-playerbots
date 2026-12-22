@@ -163,6 +163,9 @@ public:
     bool IsRandomBot(Player* bot);
     // CoA World (CoA Monde session), density: this bot's time in the world ends now.
     void CoaRetireBot(uint32 bot);
+    // CoA World, Guilds.PlayerGuildOnline: offline random bot `in` takes the place of online bot `out` (bot count
+    // unchanged). False if either one does not fit.
+    bool CoaSwapBot(uint32 in, uint32 out);
     // CoA World, population: the accounts AddRandomBots logs in (RNDbot type, not AddClass).
     std::vector<uint32> const& CoaLoginAccounts() const { return rndBotTypeAccounts; }
     bool IsRandomBot(ObjectGuid::LowType bot);

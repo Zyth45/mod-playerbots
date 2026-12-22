@@ -3753,13 +3753,17 @@ AiPlayerbot.CoaWorld.CapitalRaid.RewardSilverPerLevel = 50
 
 #    AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnline
 #    AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnlinePercent
-#        Description: With the online/offline rotation (EnablePeriodicOnlineOffline): while a real member of a guild
-#                     is online, the rotation logs in first the bot members of that guild, up to this share of them
-#                     (within the bot count), and they log out last. Needs Guilds.Enable.
-#        Default:     1 - on (3.0: the living world is the base); Percent 40
+#    AiPlayerbot.CoaWorld.Guilds.PlayerGuildSwapPerMinute
+#        Description: While a real member of a guild is online, this share of all the guild's bot members is online
+#                     too (100: all of them), and they log out last. The absent ones log in, up to SwapPerMinute
+#                     a minute, each in place of a free bot of the same faction from outside the players' guilds:
+#                     the bot count never changes. 0 SwapPerMinute: they only come as the rotation logs bots in.
+#                     Needs Guilds.Enable.
+#        Default:     1 - on (3.0: the living world is the base); Percent 40; SwapPerMinute 20 (at most 200)
 
 AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnline = 1
 AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnlinePercent = 40
+AiPlayerbot.CoaWorld.Guilds.PlayerGuildSwapPerMinute = 20
 
 #    AiPlayerbot.CoaWorld.Guilds.PlayerGuildProfessions
 #        Description: In a real player's guild, the bot members brought online first are those with a profession

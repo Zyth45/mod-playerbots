@@ -18,11 +18,18 @@
  * Guilds.PlayerGuildTeach: a profession no member has at all is learned by an online bot member with a free slot
  * (one a guild a minute, at its level's skill, the trainer's recipes with AutoLearnTradeskillSpells), so that
  * every guild of a real player has its miner, herbalist, skinner, crafters, cook and medic.
+ *
+ * 3.6.1: the share counts all the guild's random bot members, online or not (it counted only those the rotation had
+ * already picked, so 100 % of a guild of 70 gave the 16 to 20 already there). And the absent ones come: each minute
+ * up to PlayerGuildSwapPerMinute (20) of them log in, each in place of a free bot of the same faction from outside
+ * any real player's guild, far from the players first. One for one: the bot count never changes. Works with or
+ * without the rotation.
  */
 
 #include "CoaWorldGuildPresence.h"
 #include "CoaWorldBots.h"
 #include "CoaWorldGuildRules.h"
+#include "CoaBotRaces.h"
 
 #include "Config.h"
 #include "Log.h"
@@ -32,6 +39,7 @@
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
@@ -51,13 +59,16 @@ bool g_on = false;
 uint32 g_pct = 40;
 bool g_professions = true;
 bool g_teach = true;
+uint32 g_swapPerMinute = 20;
 std::unordered_map<uint32, uint32> g_taught;  // guild -> profession bits taught (the database sees them at the next save)
 
 struct GuildBots
 {
     std::vector<std::pair<uint32, uint32>> members;  // bot member (low guid, account)
     std::vector<uint32> professions;                 // the members' professions (CoaWorldGuildRules::ProfessionBit)
+    std::vector<uint8> races;                        // the members' races
     uint32 online = 0;
+    uint32 coming = 0;  // members the rotation has picked, not in the world yet
     uint32 target = 0;
 };
 std::unordered_map<uint32, GuildBots> g_guilds;  // guilds with a real member online (world thread)
@@ -128,20 +139,28 @@ void Refresh()
         for (uint32 id : guilds)
             in += (in.empty() ? "" : ",") + std::to_string(id);
         if (QueryResult result = CharacterDatabase.Query(
-                "SELECT gm.`guildid`, gm.`guid`, c.`account` FROM `guild_member` gm JOIN `characters` c ON c.`guid` = gm.`guid` "
+                "SELECT gm.`guildid`, gm.`guid`, c.`account`, c.`race`, c.`class` FROM `guild_member` gm JOIN `characters` c ON "
+                "c.`guid` = gm.`guid` "
                 "WHERE gm.`guildid` IN ({})", in))
         {
             do
             {
                 Field* f = result->Fetch();
                 uint32 const low = f[1].Get<uint32>();
-                if (!sRandomPlayerbotMgr.IsRandomBot(low))
+                uint32 const account = f[2].Get<uint32>();
+                uint8 const race = f[3].Get<uint8>();
+                // Every random bot member that may log in, picked by the rotation or not (3.6.1).
+                if (!sPlayerbotAIConfig.IsInRandomAccountList(account) || !CoaBotRaces::Allowed(race) ||
+                    (sPlayerbotAIConfig.disableDeathKnightLogin && f[4].Get<uint8>() == CLASS_DEATH_KNIGHT))
                     continue;
                 GuildBots& g = fresh[f[0].Get<uint32>()];
-                g.members.emplace_back(low, f[2].Get<uint32>());
+                g.members.emplace_back(low, account);
                 g.professions.push_back(0);
+                g.races.push_back(race);
                 if (Online(low))
                     ++g.online;
+                else if (sRandomPlayerbotMgr.IsRandomBot(low))
+                    ++g.coming;
             } while (result->NextRow());
         }
         if (g_professions && !fresh.empty())
@@ -166,7 +185,7 @@ void Refresh()
     std::unordered_set<uint32> sole;
     for (auto& [id, g] : fresh)
     {
-        g.target = (uint32(g.members.size()) * g_pct + 99) / 100;
+        g.target = CoaWorldGuildRules::PresenceTarget(uint32(g.members.size()), g_pct);
         if (!g_professions)
             continue;
         for (std::size_t i = 0; i < g.members.size(); ++i)
@@ -186,6 +205,79 @@ void Refresh()
     if (g_professions && g_teach)
         for (auto const& [id, g] : g_guilds)
             Teach(id, g);
+}
+
+// The absent members come, each in place of a free bot from outside (3.6.1). Those with a profession the guild has
+// nobody online with come first; the bots that leave are taken far from the real players first.
+void Swap()
+{
+    uint32 budget = g_swapPerMinute;
+    if (!budget || g_guilds.empty())
+        return;
+
+    std::unordered_set<uint32> humanZones;
+    for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
+        if (IsHuman(player) && player->IsInWorld())
+            humanZones.insert(player->GetZoneId());
+    std::vector<Player*> leavers;  // free random bots outside every real player's guild, far ones first
+    for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
+        if (player && player->IsInWorld() && GET_PLAYERBOT_AI(player) && sRandomPlayerbotMgr.IsRandomBot(player) &&
+            !g_guilds.count(player->GetGuildId()) && !CoaWorld::IsTestDriver(player) && CoaWorld::IsFreeBot(player))
+            leavers.push_back(player);
+    std::stable_partition(leavers.begin(), leavers.end(),
+                          [&humanZones](Player* bot) { return !humanZones.count(bot->GetZoneId()); });
+
+    uint32 swapped = 0;
+    for (auto const& [id, g] : g_guilds)
+    {
+        uint32 want = CoaWorldGuildRules::PresenceSwaps(g.target, g.online, g.coming, budget);
+        if (!want)
+            continue;
+        std::vector<std::size_t> order;
+        uint32 onlineMask = 0;
+        std::vector<uint32> offline;
+        for (std::size_t i = 0; i < g.members.size(); ++i)
+            if (Online(g.members[i].first))
+                onlineMask |= g.professions[i];
+            else
+            {
+                order.push_back(i);
+                offline.push_back(g.professions[i]);
+            }
+        if (g_professions)
+        {
+            std::vector<std::size_t> const cover = CoaWorldGuildRules::ProfessionCover(onlineMask, offline);
+            std::unordered_set<std::size_t> const coverSet(cover.begin(), cover.end());
+            std::vector<std::size_t> first, rest;
+            for (std::size_t k = 0; k < order.size(); ++k)
+                (coverSet.count(k) ? first : rest).push_back(order[k]);
+            first.insert(first.end(), rest.begin(), rest.end());
+            order.swap(first);
+        }
+        for (std::size_t i : order)
+        {
+            if (!want || !budget)
+                break;
+            uint32 const in = g.members[i].first;
+            if (sRandomPlayerbotMgr.IsRandomBot(in))
+                continue;  // already on its way
+            TeamId const team = Player::TeamIdForRace(g.races[i]);
+            auto const out = std::find_if(leavers.begin(), leavers.end(),
+                                          [team](Player* bot) { return bot->GetTeamId(true) == team; });
+            if (out == leavers.end())
+                continue;
+            if (sRandomPlayerbotMgr.CoaSwapBot(in, (*out)->GetGUID().GetCounter()))
+            {
+                --want;
+                --budget;
+                ++swapped;
+            }
+            leavers.erase(out);
+        }
+    }
+    if (swapped)
+        LOG_INFO("playerbots.coa", "CoA World: {} bot member(s) of real players' guilds came online in place of other bots",
+                 swapped);
 }
 
 class CoaWorldGuildPresenceScript : public WorldScript
@@ -208,6 +300,7 @@ public:
             return;
         _timer = 0;
         Refresh();
+        Swap();
     }
 
 private:
@@ -218,6 +311,7 @@ private:
         g_pct = std::min<uint32>(100, sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnlinePercent", 40, false));
         g_professions = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.Guilds.PlayerGuildProfessions", true, false);
         g_teach = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.Guilds.PlayerGuildTeach", true, false);
+        g_swapPerMinute = std::min<uint32>(200, sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaWorld.Guilds.PlayerGuildSwapPerMinute", 20, false));
         if (!g_on)
         {
             g_guilds.clear();
