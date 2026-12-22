@@ -1351,7 +1351,8 @@ void RandomPlayerbotMgr::CheckBgQueue()
     }
 
     // "Play with your guild": a guild goes first only with at least one of its bots online in the bracket, on the
-    // player's side and free of a battleground; else no bot waits for nothing. The first such player of a side wins.
+    // player's side and free (in no battleground and no queue yet); else no bot waits for nothing: the others go as
+    // soon as the guild's free bots have all queued, at the latest after the delay. The first such player wins.
     // The wait counts from the first pass that saw the player (the bots learn of a queue from these passes only): a
     // player invited at once would otherwise have spent the delay before any bot looked.
     uint32 const coaNowMs = GameTime::GetGameTimeMS().count();
@@ -1371,7 +1372,7 @@ void RandomPlayerbotMgr::CheckBgQueue()
         uint32 guildBots = 0;
         for (auto const& [guid, bot] : playerBots)
             if (bot && bot->IsInWorld() && bot->GetGuildId() == candidate.guildId &&
-                bot->GetTeamId() == candidate.teamId && !bot->InBattleground() &&
+                bot->GetTeamId() == candidate.teamId && !bot->InBattleground() && !bot->InBattlegroundQueue() &&
                 bot->GetLevel() >= candidate.minLevel && bot->GetLevel() <= candidate.maxLevel && IsRandomBot(bot))
                 ++guildBots;
         if (uint32 const guildId = CoaBgGuildFirstRules::FavouredGuild(sPlayerbotAIConfig.coaBgGuildFirstSeconds, true,
