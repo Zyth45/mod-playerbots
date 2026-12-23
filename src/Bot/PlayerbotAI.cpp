@@ -1434,8 +1434,9 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         (filtered.size() > 3 && filtered.substr(0, 3) == "do "))
     {
         std::string const action = filtered.substr(filtered.find(" ") + 1);
-        // Same rule as the other HandleCommand: party chat goes through this one.
-        DoSpecificAction(action, Event(), type != CHAT_MSG_WHISPER);
+        // Same rule as the other HandleCommand: party chat goes through this one. The sender goes with the order, as
+        // there: "do join" read the group of an owner that was not given.
+        DoSpecificAction(action, Event("do", "", fromPlayer), type != CHAT_MSG_WHISPER);
     }
     else if (type != CHAT_MSG_WHISPER && filtered.size() > 6 && filtered.substr(0, 6) == "queue ")
     {
