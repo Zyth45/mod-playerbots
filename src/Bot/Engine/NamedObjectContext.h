@@ -8,6 +8,7 @@
 #define PLAYERBOTS_NAMEDOBJECTCONTEXT_H
 
 #include "Common.h"
+#include "NameHash.h"
 #include <functional>
 #include <list>
 #include <set>
@@ -158,13 +159,6 @@ public:
     }
 };
 
-// Names looked up without a std::string made for it (a literal over 15 characters allocated one at each read).
-struct NameHash
-{
-    using is_transparent = void;
-    std::size_t operator()(std::string_view name) const { return std::hash<std::string_view>{}(name); }
-};
-
 template <class T>
 class NamedObjectContextList
 {
@@ -172,7 +166,7 @@ public:
     using ObjectCreator = std::function<T*(PlayerbotAI* ai)>;
     std::unordered_map<std::string, ObjectCreator> const& creators;
     std::vector<NamedObjectContext<T>*> const& contexts;
-    using CreatedMap = std::unordered_map<std::string, T*, NameHash, std::equal_to<>>;
+    using CreatedMap = NameMap<T*>;
     CreatedMap created;
 
     NamedObjectContextList(SharedNamedObjectContextList<T> const& shared)

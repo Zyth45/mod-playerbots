@@ -45,6 +45,13 @@ inline bool TradePaceRuns(bool chatOn, unsigned perMinute) { return chatOn && pe
 inline bool ChannelLineAllowed(bool chatOn) { return chatOn; }
 inline bool ChatReplyAllowed(bool chatOn, bool fromMaster) { return chatOn || fromMaster; }
 
+// 3.7.0: is a bot's guild line sent to this member? To anyone with a client (a player, a selfbot); to a bot without one
+// only when it could answer it (ChatReplyAllowed: the older chat on, or its own master speaking).
+inline bool HearsBotGuildLine(bool clientless, bool isBot, bool legacyChat, bool fromMaster)
+{
+    return !clientless || !isBot || ChatReplyAllowed(legacyChat, fromMaster);
+}
+
 // The module's older unsolicited lines (broadcasts, RandomBotTalk suggestions and replies to chatter): while the
 // living chat speaks (CoaLive.Enable and CoaLive.Chat.Enable), its banks say these moments and the older lines
 // stay silent, unless AiPlayerbot.CoaLive.LegacyChat = 1. With CoA Live off, they speak as before; with the chat

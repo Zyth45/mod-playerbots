@@ -11,15 +11,15 @@ void WorldPacketTrigger::ExternalEvent(WorldPacket& revData, Player* eventOwner)
 {
     packet = revData;
     owner = eventOwner;
-    eventPending = true;
+    eventGate.Arrive();
 }
 
 Event WorldPacketTrigger::Check()
 {
-    if (!eventPending)
+    if (!eventGate.pending)
         return Event();
 
     return Event(getName(), packet, owner);
 }
 
-void WorldPacketTrigger::Reset() { eventPending = false; }
+void WorldPacketTrigger::Reset() { eventGate.Clear(); }

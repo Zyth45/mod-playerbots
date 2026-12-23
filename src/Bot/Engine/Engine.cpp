@@ -7,16 +7,14 @@
 #include "Engine.h"
 #include "Action.h"
 #include "Event.h"
+#include "FiredList.h"
 #include "PerfMonitor.h"
 #include "Playerbots.h"
 #include "Queue.h"
 #include "Strategy.h"
 #include "Timer.h"
 
-#include <algorithm>
 #include <atomic>
-#include <utility>
-#include <vector>
 
 Engine::Engine(PlayerbotAI* botAI, AiObjectContext* factory) : PlayerbotAIAware(botAI), aiObjectContext(factory)
 {
@@ -453,12 +451,7 @@ Strategy* Engine::GetStrategy(std::string const name)
 
 void Engine::ProcessTriggers(bool minimal)
 {
-    // The few triggers that fired, in a vector: most passes have none or one, for more than a hundred looked at.
-    std::vector<std::pair<Trigger*, Event>> fires;
-    auto const firedBy = [&fires](Trigger* trigger)
-    {
-        return std::find_if(fires.begin(), fires.end(), [trigger](auto const& fired) { return fired.first == trigger; });
-    };
+    FiredList<Trigger*, Event> fires;
     uint32 now = getMSTime();
     // CoA World (SlowIdleTriggers): out of combat, for a bot nothing forces to stay active (AllowActive), the
     // triggers of relevance under 100 are checked once a second at most. The combat engine is not touched.
@@ -485,7 +478,7 @@ void Engine::ProcessTriggers(bool minimal)
         if (!trigger || trigger->WaitsForEvent())
             continue;
 
-        if (!fires.empty() && firedBy(trigger) != fires.end())
+        if (fires.Find(trigger))
             continue;
 
         if (testMode || trigger->needCheck(now))
@@ -515,21 +508,21 @@ void Engine::ProcessTriggers(bool minimal)
             if (trigger->IsBuffTrigger() && !trigger->IsDebuffTrigger())
                 botAI->forceRebuff.NoteBuffProposed();
 
-            fires.emplace_back(trigger, event);
+            fires.Add(trigger, event);
             LogAction("T:%s", trigger->getName().c_str());
         }
     }
 
-    if (!fires.empty())
+    if (!fires.Empty())
         for (TriggerNode* node : triggers)
         {
             if (!node)
                 continue;
-            auto const fired = firedBy(node->getTrigger());
-            if (fired == fires.end())
+            Event const* const fired = fires.Find(node->getTrigger());
+            if (!fired)
                 continue;
 
-            Event event = fired->second;
+            Event event = *fired;
             MultiplyAndPush(node->getHandlers(), 0.0f, false, event, "trigger");
         }
 

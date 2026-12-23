@@ -3712,12 +3712,10 @@ bool PlayerbotAI::SayToGuild(std::string const& msg)
             bool const botsListen = CoaLive::LegacyChatOn();
             auto deliver = [&](Player* member)
             {
-                if (!botsListen && member->GetSession()->IsHeadlessBot())
-                {
-                    PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
-                    if (memberAI && memberAI->GetMaster() != bot)
-                        return;
-                }
+                PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+                if (!CoaChat::HearsBotGuildLine(member->GetSession()->IsHeadlessBot(), memberAI != nullptr, botsListen,
+                                                memberAI && memberAI->GetMaster() == bot))
+                    return;
                 if (guild->HasRankRight(member, GR_RIGHT_GCHATLISTEN) && !member->GetSocial()->HasIgnore(bot->GetGUID()))
                     member->SendDirectMessage(&data);
             };
