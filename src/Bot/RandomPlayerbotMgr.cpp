@@ -29,6 +29,9 @@
 
 #include "CoaRulesetPvpRules.h"  // CoA World: High Risk / War Mode bots keep PvP on
 #include "CoaBotLoan.h"  // CoA Live: a bot lent to another module is left alone
+#if __has_include("CoaWorldPvpRegulars.h")
+#include "CoaWorldPvpRegulars.h"
+#endif
 #include "CoaWorldBots.h"  // CoA World: CoaWorldIsBotHeld, CoaWorldHearthInstead, CoaWorldDensityOrderAccounts
 #include "CoaWorldLfgLevelRules.h"  // CoA World: bots near the player's level first
 #include "AscensionRulesets.h"
@@ -1588,9 +1591,17 @@ void RandomPlayerbotMgr::CheckBgQueue()
         mostBots = playerBots.size();
         mostBotsAt = time(nullptr);
     }
+    bool const botsAreIn =
+        CoaArenaRules::BotsAreIn(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr) - mostBotsAt);
+    static bool saidIn = false;
+    if (botsAreIn && !saidIn && sPlayerbotAIConfig.randomBotAutoJoinBG)
+    {
+        saidIn = true;
+        LOG_INFO("server.loading", "coa battles: {} of {} bots are in, arenas and battlegrounds of their own may start",
+                 playerBots.size(), GetMaxAllowedBotCount());
+    }
     // CoA World (BgSim.ReplaceAutoJoin, default 1): no battle of bots only; the bots fill real players' queues.
-    if (sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() &&
-        CoaArenaRules::BotsAreIn(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr) - mostBotsAt))
+    if (sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() && botsAreIn)
     {
         uint32 randomBotAutoJoinArenaBracket = sPlayerbotAIConfig.randomBotAutoJoinArenaBracket;
         uint32 randomBotAutoJoinBGRatedArena2v2Count = sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count;
@@ -1648,7 +1659,7 @@ void RandomPlayerbotMgr::CheckBgQueue()
                 if (PvPDifficultyEntry const* range = rangeOf(bg, bracket); range && count)
                     planned.push_back({range->minLevel, range->maxLevel, bg->GetMaxPlayersPerTeam() * count});
         };
-        // The rated arenas, under the same share of the bots of their bracket.
+        // The rated arenas: a share of the bots of their bracket of their own, not taken from the battlegrounds.
         CoaArenaRules::Matches const asked{randomBotAutoJoinBGRatedArena2v2Count, randomBotAutoJoinBGRatedArena3v3Count};
         CoaArenaRules::Matches arenas = asked;
         if (PvPDifficultyEntry const* range =
@@ -1661,7 +1672,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
                                                 bot->GetLevel() <= range->maxLevel && IsRandomBot(bot))
                     ++bots;
             arenas = CoaArenaRules::Share(asked, bots, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
-            planned.push_back({range->minLevel, range->maxLevel, arenas.Places() / 2});
 
             static CoaArenaRules::Matches said;
             static bool saidOnce = false;
@@ -1718,7 +1728,10 @@ void RandomPlayerbotMgr::CheckBgQueue()
                         LOG_INFO("server.loading", "coa battlegrounds: {} not opened for levels {} to {}: only {} bots online "
                                  "on the smaller side, needs {}; set AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 0 to "
                                  "force it", bg->GetName(), range->minLevel, range->maxLevel, std::min(alliance, horde),
-                                 CoaBgAutoJoinRules::Needed(taken, bg->GetMaxPlayersPerTeam(), count, limit));
+                                 // To open again, not to have stayed open.
+                                 CoaBgAutoJoinRules::Needed(taken, bg->GetMaxPlayersPerTeam(), count,
+                                                            CoaBgAutoJoinRules::LimitFor(
+                                                                count, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct)));
                     continue;
                 }
                 updateBGInstanceCount(queueType, {bracket}, count);
@@ -3219,9 +3232,15 @@ void RandomPlayerbotMgr::KeepArenaCaptainsOnline()
             !RandomPlayerbotFactory::InArenaTeam(bot))
             free.push_back(bot);
     }
+    // The bots that live for PvP first (AiPlayerbot.CoaWorld.Pvp.RegularsPct), wherever that part is built in.
+    std::size_t regulars = 0;
+#if __has_include("CoaWorldPvpRegulars.h")
+    regulars = std::partition(free.begin(), free.end(), [](Player* bot)
+                              { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); }) - free.begin();
+#endif
     for (; seats && !free.empty(); --seats)
     {
-        std::size_t const drawn = urand(0, free.size() - 1);
+        std::size_t const drawn = regulars ? --regulars : urand(0, free.size() - 1);
         RandomPlayerbotFactory::AssignBotToArenaTeam(free[drawn]);
         free[drawn] = free.back();
         free.pop_back();

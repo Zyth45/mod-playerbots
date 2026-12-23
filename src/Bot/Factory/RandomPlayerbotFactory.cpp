@@ -6,6 +6,7 @@
 
 #include "CoaPopulationRules.h"
 #include "RandomPlayerbotFactory.h"
+#include "CoaArenaRules.h"
 #include "AccountMgr.h"
 #include "ArenaTeamMgr.h"
 #include "CharacterCache.h"
@@ -1101,8 +1102,16 @@ uint32 RandomPlayerbotFactory::ArenaTeamMinLevel()
 
 bool RandomPlayerbotFactory::InArenaTeam(Player* bot)
 {
-    for (uint8 slot : {ARENA_SLOT_2v2, ARENA_SLOT_3v3, ARENA_SLOT_5v5})
-        if (bot->GetArenaTeamId(slot) || sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), slot))
+    return CoaArenaRules::InTeam([bot](uint8 slot) {
+        return bot->GetArenaTeamId(slot) || sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), slot);
+    });
+}
+
+// A player's friend in a team a bot leads: who joins it is theirs to say.
+static bool HasPlayerMember(ArenaTeam* team)
+{
+    for (ArenaTeamMember const& member : team->GetMembers())
+        if (!sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(member.Guid)))
             return true;
     return false;
 }
@@ -1114,13 +1123,13 @@ uint32 RandomPlayerbotFactory::MissingArenaSeats()
     {
         std::vector<uint32>& teams = _botArenaTeamRegistry[type];
         std::erase_if(teams, [](uint32 teamId) { return !sArenaTeamMgr->GetArenaTeamById(teamId); });
+        std::vector<uint32> members;
         for (uint32 teamId : teams)
         {
-            uint32 const members = sArenaTeamMgr->GetArenaTeamById(teamId)->GetMembersSize();
-            missing += members < uint32(type) ? uint32(type) - members : 0;
+            ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId);
+            members.push_back(HasPlayerMember(team) ? uint32(type) : uint32(team->GetMembersSize()));
         }
-        if (teams.size() < target)
-            missing += (target - teams.size()) * uint32(type);
+        missing += CoaArenaRules::MissingSeats(members, target, type);
     }
     return missing;
 }
@@ -1261,7 +1270,7 @@ void RandomPlayerbotFactory::CollectJoinableBotArenaTeams(ArenaType type, TeamId
     for (uint32 teamId : it->second)
     {
         ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId);
-        if (!team || team->GetMembersSize() >= capacity)
+        if (!team || team->GetMembersSize() >= capacity || HasPlayerMember(team))
             continue;
 
         CharacterCacheEntry const* entry = sCharacterCache->GetCharacterCacheByGuid(team->GetCaptain());

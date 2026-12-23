@@ -8,6 +8,7 @@
 #define COA_ARENA_RULES_H
 
 #include <cstdint>
+#include <vector>
 
 // The rated arenas the teams of random bots keep going on their own (RandomPlayerbotMgr::CheckBgQueue).
 // Pure rules: tests/coa_arena_rules.cpp.
@@ -16,6 +17,28 @@ namespace CoaArenaRules
 // Our defaults, the only counts the share of bots holds back: another count is the server owner's own choice.
 inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
+
+// The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
+// field after them, the honor points: a bot with honor passed for a team member, and got no team.
+inline constexpr std::uint8_t TEAM_SLOTS = 3;
+
+template <class TeamAt>
+bool InTeam(TeamAt&& teamAt)
+{
+    for (std::uint8_t slot = 0; slot < TEAM_SLOTS; ++slot)
+        if (teamAt(slot))
+            return true;
+    return false;
+}
+
+// The members still wanted by the teams of one type, those to make included. members: of each team there is.
+inline std::uint32_t MissingSeats(std::vector<std::uint32_t> const& members, std::uint32_t teams, std::uint32_t size)
+{
+    std::uint32_t missing = members.size() < teams ? (teams - std::uint32_t(members.size())) * size : 0;
+    for (std::uint32_t count : members)
+        missing += count < size ? size - count : 0;
+    return missing;
+}
 
 struct Matches
 {

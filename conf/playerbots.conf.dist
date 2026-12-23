@@ -5258,8 +5258,8 @@ AiPlayerbot.RandomBotAutoJoinBGICCount = 0
 AiPlayerbot.RandomBotAutoJoinBGAkhenCount = 1
 
 # Akhen City Ruins, then the Eye of the Storm, start only while the battlegrounds bots keep going in the bracket hold
-# at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds and the
-# rated arenas come first. At level 60 and 40 %: Akhen City Ruins from about 620 bots, the Eye of the Storm from about 830.
+# at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds come first and
+# are not held back. At level 60 and 40 %: Akhen City Ruins from about 430 bots, the Eye of the Storm from about 650.
 # A battleground held back is said in the log. A count above 1 in RandomBotAutoJoinBGAkhenCount or
 # RandomBotAutoJoinBGEYCount is your own choice and is never held back.
 # 0 = no limit. Default: 40
@@ -5272,8 +5272,8 @@ AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 
 # Arena battles count:
 # Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
-# they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket: all five from 65 level 60 bots,
-# fewer on a smaller server (said in the log). Any other count is your own choice and is never held back; 0 = none.
+# they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket, counted apart from the
+# battlegrounds: all five from 65 level 60 bots, fewer on a smaller server (said in the log). Any other count is your own choice and is never held back; 0 = none.
 # Default: 2 (2v2), 3 (3v3)
 AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
 AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
@@ -5287,10 +5287,11 @@ AiPlayerbot.RandomBotArenaTeam2v2Count = 12
 AiPlayerbot.RandomBotArenaTeam3v3Count = 16
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 
-# Arena rating is randomized on team creation.
-# Default: Max: 2000, Min: 1000
-AiPlayerbot.RandomBotArenaTeamMaxRating = 2000
-AiPlayerbot.RandomBotArenaTeamMinRating = 1000
+# Arena rating is randomized on team creation, then moves with the matches. Close to each other, the teams find
+# opponents from the first day (the core pairs within 150 points). Teams already made keep their rating.
+# Default: Max: 1600, Min: 1400 (2000 and 1000 before 3.7.0)
+AiPlayerbot.RandomBotArenaTeamMaxRating = 1600
+AiPlayerbot.RandomBotArenaTeamMinRating = 1400
 
 # Delete all randombot (and any addclass bot) arena teams on startup. While enabled,
 # no new randombot arena teams are created or joined. Set back to 0 and restart the
