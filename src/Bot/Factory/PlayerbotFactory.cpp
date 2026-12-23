@@ -274,8 +274,8 @@ PlayerbotFactory::BotTrades::BotTrades(Player* bot) : randomBot(sRandomPlayerbot
 {
     if (!randomBot)
         return;
-    firstSkill = sRandomPlayerbotMgr.GetValue(bot, "firstSkill");
-    secondSkill = sRandomPlayerbotMgr.GetValue(bot, "secondSkill");
+    firstSkill = uint16(sRandomPlayerbotMgr.GetValue(bot, "firstSkill"));
+    secondSkill = uint16(sRandomPlayerbotMgr.GetValue(bot, "secondSkill"));
 }
 
 bool PlayerbotFactory::IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,

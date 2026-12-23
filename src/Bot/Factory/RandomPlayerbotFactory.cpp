@@ -860,8 +860,12 @@ void RandomPlayerbotFactory::CreateRandomBots()
         Field* fields = result->Fetch();
         uint32 accountId = fields[0].Get<uint32>();
 
-        sPlayerbotAIConfig.randomBotAccounts.push_back(accountId);
-        sPlayerbotAIConfig.randomBotAccountSet.insert(accountId);
+        // Run again by a reload, with the map threads reading the set: the ids it already holds are not written again.
+        if (!sPlayerbotAIConfig.randomBotAccountSet.contains(accountId))
+        {
+            sPlayerbotAIConfig.randomBotAccounts.push_back(accountId);
+            sPlayerbotAIConfig.randomBotAccountSet.insert(accountId);
+        }
 
         uint32 count = AccountMgr::GetCharactersCount(accountId);
         if (count >= 10)
