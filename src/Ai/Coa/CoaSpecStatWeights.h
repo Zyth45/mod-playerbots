@@ -257,11 +257,19 @@ static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_INTELLECT, 1.4f
 // Starfire Shot's arcane part 9% of mana and no spell power. Spell power stays as it was, attack power now counts.
 static constexpr CoaStatWeight CoaStats_26_44[] = { { STATS_TYPE_RANGED_DPS, 5.0f }, { STATS_TYPE_INTELLECT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_HIT, 0.92f }, { STATS_TYPE_AGILITY, 0.7f } };
 // Starcaller / Moon Guard (tank)
-static constexpr CoaStatWeight CoaStats_26_100[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_EXPERTISE, 1.38f }, { STATS_TYPE_BLOCK_RATING, 1.04f }, { STATS_TYPE_AGILITY, 0.93f }, { STATS_TYPE_INTELLECT, 0.81f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// Corrected by hand on 23/12 (audit of every table): Moon Guard (92132) gives 1 Intellect per Strength, so Strength
+// is worth an Intellect point.
+static constexpr CoaStatWeight CoaStats_26_100[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_EXPERTISE, 1.38f }, { STATS_TYPE_BLOCK_RATING, 1.04f }, { STATS_TYPE_AGILITY, 0.93f }, { STATS_TYPE_INTELLECT, 0.81f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f }, { STATS_TYPE_STRENGTH, 0.81f } };
 // Starcaller / Moon Priest (heilung)
-static constexpr CoaStatWeight CoaStats_26_43[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_HASTE, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_INTELLECT, 0.62f }, { STATS_TYPE_SPIRIT, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Hand of Elune heals 0.48 healing + 15% of maximum mana and
+// Touch of Moonlight 0.2 healing + 8% of it (server coefficients), 2.25 and 1.2 a point of Intellect; attack power
+// is a small part of one heal, no penalty.
+static constexpr CoaStatWeight CoaStats_26_43[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_HASTE, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_SPIRIT, 0.5f } };
 // Starcaller / Warden (physisch_nah)
-static constexpr CoaStatWeight CoaStats_26_45[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_SPELL_POWER, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Astral Blade adds 10% of maximum mana (1.5 a point of
+// Intellect) and Maiev's Discipline (680233) turns Intellect into crit (12%) and expertise (10%); Strength is 1
+// attack power, as Agility is.
+static constexpr CoaStatWeight CoaStats_26_45[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_SPELL_POWER, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_STRENGTH, 1.0f } };
 // Sun Cleric / Piety (zauber)
 static constexpr CoaStatWeight CoaStats_27_46[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_INTELLECT, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Sun Cleric / Blessings (heilung)
@@ -375,9 +383,9 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
     { 25,  96, "Dreadnought", "tank", "shield", true, CoaStats_25_96, 8 },
     { 25,  40, "Heretic", "heilung", "twoHand", true, CoaStats_25_40, 11 },
     { 26,  44, "Sentinel", "zauber", "ranged", false, CoaStats_26_44, 8 },
-    { 26, 100, "Moon Guard", "tank", "shield", false, CoaStats_26_100, 11 },
-    { 26,  43, "Moon Priest", "heilung", "twoHand", false, CoaStats_26_43, 8 },
-    { 26,  45, "Warden", "physisch_nah", "caster", false, CoaStats_26_45, 8 },
+    { 26, 100, "Moon Guard", "tank", "shield", false, CoaStats_26_100, 12 },
+    { 26,  43, "Moon Priest", "heilung", "twoHand", false, CoaStats_26_43, 7 },
+    { 26,  45, "Warden", "physisch_nah", "caster", false, CoaStats_26_45, 10 },
     { 27,  46, "Piety", "zauber", "caster", false, CoaStats_27_46, 7 },
     { 27,  98, "Blessings", "heilung", "any", false, CoaStats_27_98, 8 },
     { 27,  48, "Seraphim", "tank", "shield", false, CoaStats_27_48, 13 },

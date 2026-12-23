@@ -42,6 +42,9 @@ inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
     { 18, 20 },  // Guardian / Inspiration
     { 22, 32 },  // Chronomancer / Infinite
     { 25, 42 },  // Cultist / Godblade
+    { 26, 43 },  // Starcaller / Moon Priest
+    { 26, 45 },  // Starcaller / Warden
+    { 26, 100 }, // Starcaller / Moon Guard
 };
 
 inline bool CoaSpecWeightsChanged362(uint8_t classId, uint16_t specId)

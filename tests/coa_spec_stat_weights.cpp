@@ -71,9 +71,6 @@ int main()
         assert(ap > 0.0f && ap < sp && ap > sp / 4.0f);
         assert(CoaSpecWeightsChanged362(uint8_t(h[0]), uint16_t(h[1])));
     }
-    // Moon Priest keeps its weights.
-    assert(Weight(GetCoaSpecStats(26, 43), STATS_TYPE_ATTACK_POWER) < 0.0f);
-    assert(!CoaSpecWeightsChanged362(26, 43));
 
     // Barbarian / Ancestry
     assert(Weight(GetCoaSpecStats(12, 3), STATS_TYPE_EXPERTISE) == 2.04f);
@@ -120,6 +117,20 @@ int main()
     assert(Weight(GetCoaSpecStats(25, 42), STATS_TYPE_ARMOR_PENETRATION) == 0.7f);
     assert(CoaSpecWeightsChanged362(25, 42));
 
+    // Starcaller / Moon Priest
+    assert(Weight(GetCoaSpecStats(26, 43), STATS_TYPE_INTELLECT) == 1.0f);
+    assert(Weight(GetCoaSpecStats(26, 43), STATS_TYPE_ATTACK_POWER) == 0.0f);
+    assert(CoaSpecWeightsChanged362(26, 43));
+
+    // Starcaller / Warden
+    assert(Weight(GetCoaSpecStats(26, 45), STATS_TYPE_INTELLECT) == 1.0f);
+    assert(Weight(GetCoaSpecStats(26, 45), STATS_TYPE_STRENGTH) == 1.0f);
+    assert(CoaSpecWeightsChanged362(26, 45));
+
+    // Starcaller / Moon Guard
+    assert(Weight(GetCoaSpecStats(26, 100), STATS_TYPE_STRENGTH) == 0.81f);
+    assert(CoaSpecWeightsChanged362(26, 100));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);
@@ -131,7 +142,7 @@ int main()
 
     // The specs geared again once in 3.6.2 are exactly those whose table changed, and each has a row.
     assert(CoaSpecWeightsChanged362(25, 40) && CoaSpecWeightsChanged362(26, 44));
-    assert(!CoaSpecWeightsChanged362(12, 2) && !CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(0, 0));
+    assert(!CoaSpecWeightsChanged362(12, 2) && !CoaSpecWeightsChanged362(0, 0));
     for (CoaSpecWeightFix const& fix : CoaSpecWeightFixes362)
         assert(GetCoaSpecStats(fix.classId, fix.specId));
     return 0;
