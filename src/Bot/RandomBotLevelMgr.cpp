@@ -190,7 +190,8 @@ static bool IsBotSafeForLevelReset(Player* bot)
             return false;
     }
 
-    if (bot->IsInFlight())
+    // Nor on a mount in the air: the change dismounts it, and the fall can kill it.
+    if (bot->IsInFlight() || (bot->IsMounted() && bot->IsFlying()))
         return false;
 
     if (Group* group = bot->GetGroup())

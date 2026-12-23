@@ -840,7 +840,8 @@ uint8 PlayerbotFactory::GetPreferredArmorType(uint8 cls)
 
 void PlayerbotFactory::Prepare()
 {
-    if (bot->isDead())
+    // Not isDead(): it is false for a bot that died in this very update, and a dead bot can wear nothing.
+    if (!bot->IsAlive())
         bot->ResurrectPlayer(1.0f, false);
 
     bot->CombatStop(true);
