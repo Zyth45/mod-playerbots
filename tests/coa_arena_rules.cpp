@@ -37,24 +37,35 @@ int main()
     assert(IsSoloName("Kaldor 2v2", "Kaldor") && IsSoloName("Kaldor 1v1", "Kaldor"));
     assert(!IsSoloName("Kaldor Raiders", "Kaldor") && !IsSoloName("Kaldor", "Kaldor") && !IsSoloName("Kaldorin 2v2", "Kaldor"));
     // Ten of them a minute at most, each to a team with a seat or to a new one: all the teams stand, then nothing more.
+    std::uint32_t const noLimit = 1000;
     for (std::uint32_t size : {2u, 3u})
     {
         std::uint32_t const teams = size == 2 ? 12 : 16;
         std::vector<std::uint32_t> members;
         int minutes = 0;
-        for (; MissingSeats(members, teams, size); ++minutes)
-            for (std::uint32_t left = std::min<std::uint32_t>(MissingSeats(members, teams, size), 10); left; --left)
+        auto const wanted = [&]
+        { return SeatsToFill(members, teams, size, noLimit) + ToMake(members, teams, size, noLimit) * size; };
+        for (; wanted(); ++minutes)
+            for (std::uint32_t left = std::min<std::uint32_t>(wanted(), 10); left; --left)
             {
-                auto const open = std::find_if(members.begin(), members.end(), [&](std::uint32_t count) { return count < size; });
-                if (open != members.end())
-                    ++*open;
+                auto const fill = ToFill(members, teams, size, noLimit);
+                if (!fill.empty())
+                    ++members[fill.front()];
                 else
                     members.push_back(1);
             }
         assert(members.size() == teams && minutes <= 5);
     }
-    // More teams than asked, or full ones: nobody is added.
-    assert(MissingSeats(std::vector<std::uint32_t>(20, 2), 12, 2) == 0);
+    // Teams there are already. At the target, or under the floor (target 0), an incomplete one stays as it is.
+    using Members = std::vector<std::uint32_t>;
+    assert(ToFill(Members(20, 2), 12, 2, noLimit).empty() && !ToMake(Members(20, 2), 12, 2, noLimit));
+    assert(ToFill({2, 2, 1}, 2, 2, noLimit).empty() && !ToMake({2, 2, 1}, 2, 2, noLimit));
+    assert(ToFill({1, 2}, 0, 3, noLimit).empty() && !ToMake({1, 2}, 0, 3, noLimit));
+    // The fullest first, as many as the target takes.
+    assert(ToFill({1, 3, 2}, 2, 3, noLimit) == std::vector<std::size_t>{2} && ToFill({1, 3, 2}, 3, 3, noLimit).size() == 2);
+    assert(SeatsToFill({1, 3, 2}, 3, 3, noLimit) == 3 && ToMake({1, 3, 2}, 5, 3, noLimit) == 2);
+    // No more members than there is room for.
+    assert(ToFill({1, 2}, 2, 3, 2) == std::vector<std::size_t>{1} && !ToMake({1, 2}, 2, 3, 3) && ToMake({}, 4, 3, 7) == 2);
 
     assert(Waiting(2, 0, false) == 3 && Waiting(2, 1, true) == 2);
     assert(Waiting(2, 2, false) == 0 && Waiting(0, 0, false) == 0);
@@ -73,6 +84,8 @@ int main()
     assert(teams(65) == std::pair(4u, 6u) && teams(20) == std::pair(2u, 2u) && teams(19) == std::pair(0u, 0u));
     for (std::uint32_t bots = 0; bots < 400; ++bots)
         assert(teams(bots).first >= 2 * Share(ours, bots, 40).two && teams(bots).second >= 2 * Share(ours, bots, 40).three);
+    // Matches of the owner's own count make no team under the floor.
+    assert(Teams(TEAMS_2V2, TEAMS_2V2, 5, TEAMS_SEATS, 19, 40) == 0);
     assert(Teams(20, TEAMS_2V2, 2, TEAMS_SEATS, 10, 40) == 20 && Teams(TEAMS_2V2, TEAMS_2V2, 2, TEAMS_SEATS, 10, 0) == 12);
 
     // By side: never more than half of its bots, never a format with one team.

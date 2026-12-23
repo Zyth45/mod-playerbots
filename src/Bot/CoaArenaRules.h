@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -46,13 +47,55 @@ inline bool IsSoloName(std::string_view team, std::string_view captain)
     return team == " 1v1" || team == " 2v2" || team == " 3v3";
 }
 
-// The members still wanted by the teams of one type, those to make included. members: of each team there is.
-inline std::uint32_t MissingSeats(std::vector<std::uint32_t> const& members, std::uint32_t teams, std::uint32_t size)
+// The incomplete teams that fill up, those with the most members first: with the whole ones, they are never more than
+// target. The others stay as they are. members: of each team there is; room: the bots that may still join a team.
+inline std::vector<std::size_t> ToFill(std::vector<std::uint32_t> const& members, std::uint32_t target,
+                                       std::uint32_t size, std::uint32_t room)
 {
-    std::uint32_t missing = members.size() < teams ? (teams - std::uint32_t(members.size())) * size : 0;
-    for (std::uint32_t count : members)
-        missing += count < size ? size - count : 0;
-    return missing;
+    std::uint32_t whole = 0;
+    std::vector<std::size_t> open;
+    for (std::size_t i = 0; i < members.size(); ++i)
+        if (members[i] >= size)
+            ++whole;
+        else
+            open.push_back(i);
+    std::stable_sort(open.begin(), open.end(),
+                     [&](std::size_t a, std::size_t b) { return members[a] > members[b]; });
+
+    std::vector<std::size_t> fill;
+    for (std::size_t i : open)
+    {
+        std::uint32_t const need = size - members[i];
+        if (whole + fill.size() >= target)
+            break;
+        if (need > room)
+            continue;
+        room -= need;
+        fill.push_back(i);
+    }
+    return fill;
+}
+
+// The seats those teams still have.
+inline std::uint32_t SeatsToFill(std::vector<std::uint32_t> const& members, std::uint32_t target, std::uint32_t size,
+                                 std::uint32_t room)
+{
+    std::uint32_t seats = 0;
+    for (std::size_t i : ToFill(members, target, size, room))
+        seats += size - members[i];
+    return seats;
+}
+
+// The teams still to make.
+inline std::uint32_t ToMake(std::vector<std::uint32_t> const& members, std::uint32_t target, std::uint32_t size,
+                            std::uint32_t room)
+{
+    std::uint32_t const count =
+        std::uint32_t(std::count_if(members.begin(), members.end(), [&](std::uint32_t n) { return n >= size; }) +
+                      ToFill(members, target, size, room).size());
+    if (count >= target)
+        return 0;
+    return std::min(target - count, (room - SeatsToFill(members, target, size, room)) / size);
 }
 
 struct Matches
@@ -121,15 +164,17 @@ inline bool PlacesOpen(std::uint32_t taken, std::uint32_t teamSize, std::uint32_
 }
 
 // The teams of a format. Our default count is for a server whose level 60 bots fill it with maxPct of them; a smaller
-// one has its share of it, and always enough for the matches it keeps going. A count of the owner's own is kept.
+// one has its share of it, enough for the matches it keeps going, and none under BOTS_LEAST. A count of the owner's own
+// is kept.
 // seats: of all the formats at their default count.
 inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::uint32_t matches, std::uint32_t seats,
                            std::uint32_t bots, std::uint32_t maxPct)
 {
     if (configured != ours || !maxPct || std::uint64_t(seats) * 100 <= std::uint64_t(bots) * maxPct)
         return configured;
-    std::uint32_t const share =
-        bots < BOTS_LEAST ? 0 : std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
+    if (bots < BOTS_LEAST)
+        return 0;
+    std::uint32_t const share = std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
     return std::min(configured, std::max(share, 2 * matches));
 }
 

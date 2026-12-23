@@ -14,7 +14,6 @@
 #include "SharedDefines.h"
 #include <array>
 #include <map>
-#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -63,9 +62,10 @@ public:
     // drawn: by the pass that fills the teams; without it, nothing while that pass runs (AiPlayerbot.RandomBotJoinBG).
     static void AssignBotToArenaTeam(Player* bot, bool drawn = false);
     // The teams this server has bots for (CoaArenaRules::Teams), never more than the configuration asks.
-    // bots: those online of the arena level, Alliance then Horde, to share the teams out by side (CoaArenaRules::Place);
-    // without it, the counts are those of the server owner, made whole.
-    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, std::optional<std::array<uint32, 2>> const& bots);
+    // ours: the format is at our default count, its teams are shared out by side (CoaArenaRules::Place); a count of the
+    // server owner's own is made whole. bots: those online of the arena level, Alliance then Horde.
+    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, bool ours2v2, bool ours3v3,
+                                    std::array<uint32, 2> const& bots);
     static uint32 ArenaTeamTarget(ArenaType type);
     static uint32 ArenaTeamMinLevel();
     static void DeleteBotArenaTeams();
@@ -95,10 +95,12 @@ private:
 
     static inline std::vector<std::string> _availableArenaTeamNames;
     static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
+    struct ArenaTeamPlan;
+    static ArenaTeamPlan PlanOf(ArenaType type, TeamId side);
     static uint32 NewArenaTeams(ArenaType type, TeamId side);
     static inline std::map<ArenaType, uint32> _configTargets;
     static inline std::map<ArenaType, uint32> _teamTargets;
-    static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // empty: no share by side
+    static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // the formats at our default count
     static inline std::array<uint32, 2> _sideSeats{};                       // half of the bots of each side
 };
 
