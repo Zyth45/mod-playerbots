@@ -18,6 +18,7 @@
 #include "Event.h"
 #include "FleeManager.h"
 #include "GameObject.h"
+#include "Group.h"
 #include "CoaRealPlayerSight.h"
 #include "CoaSafeMove.h"
 #include "CoaBotWhy.h"
@@ -977,7 +978,8 @@ bool MovementAction::MoveTo(WorldObject* target, float distance, MovementPriorit
 }
 
 // Whether the way to an engaged enemy comes within an idle pack's aggro, and the bot still waits for a clear one
-// (CoaReachPathRule). A tank goes: it decides what joins.
+// (CoaReachPathRule). A tank goes: it decides what joins. Nor behind a tank who is a player: the group keeps up with
+// them.
 bool MovementAction::WaitsForPackOnWay(Unit* target, PathGenerator const& path)
 {
     namespace Rule = CoaReachPathRule;
@@ -985,6 +987,11 @@ bool MovementAction::WaitsForPackOnWay(Unit* target, PathGenerator const& path)
     if (!sPlayerbotAIConfig.coaReachPathGuard || !map->IsDungeon() || map->IsRaid() ||
         !target->IsInCombat() || !target->IsHostileTo(bot) || PlayerbotAI::IsTank(bot))
         return false;
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource();
+                member && member->IsInMap(bot) && IsRealPlayer(member) && PlayerbotAI::IsTank(member))
+                return false;
 
     std::vector<Rule::Point> way;
     for (G3D::Vector3 const& p : path.GetPath())
@@ -995,9 +1002,10 @@ bool MovementAction::WaitsForPackOnWay(Unit* target, PathGenerator const& path)
     for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))
     {
         Creature* creature = botAI->GetCreature(guid);
-        if (!creature || creature == target || !creature->IsAlive() || creature->IsInCombat() ||
-            !creature->HasReactState(REACT_AGGRESSIVE) || creature->IsNeutralToAll() || creature->IsCivilian() ||
-            !creature->IsHostileTo(bot))
+        if (!creature || !Rule::Watched({creature == target, creature->IsAlive(), creature->IsInCombat(),
+                                         creature->HasReactState(REACT_AGGRESSIVE),
+                                         creature->IsNeutralToAll() || creature->IsCivilian(),
+                                         creature->IsHostileTo(bot)}))
             continue;
 
         // As Creature::CanStartAttack: distance, height, then sight.
@@ -1007,7 +1015,7 @@ bool MovementAction::WaitsForPackOnWay(Unit* target, PathGenerator const& path)
         pack.height = creature->CanFly() ? 0.0f : CREATURE_Z_ATTACK_RANGE + creature->m_CombatDistance;
         for (Rule::Point const& p : samples)
             if (Rule::Reaches(pack, here, p) && creature->IsWithinLOS(p.x, p.y, p.z))
-                return Rule::KeepsWaiting(packOnWay, target->GetGUID().GetRawValue(), getMSTime());
+                return Rule::KeepsWaiting(botAI->coaPackOnWay, getMSTime());
     }
     return false;
 }

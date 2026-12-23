@@ -15,7 +15,8 @@
 
 // The way to an engaged enemy in a five-man dungeon (MovementAction::ReachCombatTo), with
 // AiPlayerbot.CoaReachPathGuard.Enable. The body pull guard looks at where a move ends; a melee chasing its target ran
-// past a second pack on the way there. Here the way itself is looked at, and the bot waits, for a bounded time, while it
+// past a second pack on the way there. Here the stretch it is about to walk is looked at, again at each step (half of
+// the way while the target is far), and the bot waits, for a bounded time, while it
 // comes within an idle pack's aggro. Idea: mod-playerbots #3161 (Prowlin). Pure rule: tests/coa_reach_path.cpp.
 namespace CoaReachPathRule
 {
@@ -73,18 +74,37 @@ namespace CoaReachPathRule
         return distance < pack.reach && distance < Distance(pack.at, bot);
     }
 
+    // A mob near the way, as Creature::CanStartAttack sees it.
+    struct Mob
+    {
+        bool target = false;      // the enemy the bot goes to
+        bool alive = true;
+        bool inCombat = false;
+        bool aggressive = true;   // REACT_AGGRESSIVE
+        bool peaceful = false;    // neutral to all, or a civilian
+        bool hostile = true;      // to the bot
+    };
+
+    // Whether it is part of an idle pack the way must keep clear of.
+    inline bool Watched(Mob const& mob)
+    {
+        return !mob.target && mob.alive && !mob.inCombat && mob.aggressive && !mob.peaceful && mob.hostile;
+    }
+
+    // One per bot, whatever its target and the action that moves it: a bot that changed target every few seconds
+    // would start its wait again each time and never fight.
     struct Wait
     {
-        uint64_t target = 0;
+        bool started = false;
         uint32_t since = 0;
         uint32_t last = 0;
     };
 
-    // A way refused now: whether the bot waits (true) or has waited long enough for this target (false).
-    inline bool KeepsWaiting(Wait& wait, uint64_t target, uint32_t now)
+    // A way refused now: whether the bot waits (true) or has waited long enough (false).
+    inline bool KeepsWaiting(Wait& wait, uint32_t now)
     {
-        if (wait.target != target || now - wait.last > FORGET_MS)
-            wait = {target, now, now};
+        if (!wait.started || now - wait.last > FORGET_MS)
+            wait = {true, now, now};
         wait.last = now;
         return now - wait.since < MAX_WAIT_MS;
     }

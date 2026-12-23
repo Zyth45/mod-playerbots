@@ -34,15 +34,38 @@ int main()
     // A corner that goes round the pack.
     assert(!Crosses({{15, 8, 0}, 10, 3}, {{0, 0, 0}, {0, -10, 0}, {30, -10, 0}, {30, 0, 0}}));
 
-    // The wait is bounded, for one target at a time, and starts again after a quiet while.
+    // Who the way keeps clear of: an idle, aggressive, hostile mob that is not the target.
+    assert(Watched(Mob{}));
+    Mob mob;
+    mob.target = true;
+    assert(!Watched(mob));
+    mob = {};
+    mob.alive = false;
+    assert(!Watched(mob));
+    mob = {};
+    mob.inCombat = true;
+    assert(!Watched(mob));
+    mob = {};
+    mob.aggressive = false;
+    assert(!Watched(mob));
+    mob = {};
+    mob.peaceful = true;
+    assert(!Watched(mob));
+    mob = {};
+    mob.hostile = false;
+    assert(!Watched(mob));
+
+    // The wait is bounded and starts again after a quiet while.
     Wait wait;
-    assert(KeepsWaiting(wait, 7, 1000) && KeepsWaiting(wait, 7, 5900) && !KeepsWaiting(wait, 7, 6000));
-    assert(!KeepsWaiting(wait, 7, 15000));  // it has set out: not stopped again on its way
-    assert(KeepsWaiting(wait, 8, 15100));
-    assert(!KeepsWaiting(wait, 8, 20100));
-    assert(KeepsWaiting(wait, 8, 30200));
+    assert(KeepsWaiting(wait, 1000) && KeepsWaiting(wait, 5900) && !KeepsWaiting(wait, 6000));
+    assert(!KeepsWaiting(wait, 15000));  // it has set out: not stopped again on its way
+    assert(KeepsWaiting(wait, 25100));
+    // Refused every second, for one target then the other: the wait knows no target, so the bot goes after 5 seconds.
+    Wait switching;
+    for (uint32_t now = 1000; now < 60000; now += 1000)
+        assert(KeepsWaiting(switching, now) == (now < 6000));
     // Across the timer's wrap.
     Wait wrap;
-    assert(KeepsWaiting(wrap, 9, 0xFFFFFF00u) && KeepsWaiting(wrap, 9, 0x100u) && !KeepsWaiting(wrap, 9, 0x2000u));
+    assert(KeepsWaiting(wrap, 0xFFFFFF00u) && KeepsWaiting(wrap, 0x100u) && !KeepsWaiting(wrap, 0x2000u));
     return 0;
 }

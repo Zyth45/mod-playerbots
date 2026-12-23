@@ -67,7 +67,6 @@ protected:
     bool ChaseTo(WorldObject* obj, float distance = 0.0f);
     bool ReachCombatTo(Unit* target, float distance = 0.0f);
     bool WaitsForPackOnWay(Unit* target, PathGenerator const& path);
-    CoaReachPathRule::Wait packOnWay;
     float MoveDelay(float distance, bool backwards = false);
     void WaitForReach(float distance);
     void SetNextMovementDelay(float delayMillis);

@@ -1979,7 +1979,8 @@ AiPlayerbot.CoaBodyPullGuard = 1
 
 # In a five-man dungeon, a healer or damage dealer on its way to an enemy already in the fight waits when that
 # way comes within the aggro distance and the sight of an idle pack, until the enemy comes closer, the pack is
-# pulled or 5 seconds have passed. CoaBodyPullGuard looks only at where a move ends. Tanks are not affected.
+# pulled or 5 seconds have passed. CoaBodyPullGuard looks only at where a move ends. Tanks are not affected, nor is
+# a group whose tank is a player.
 # Default: 1 (enabled)
 AiPlayerbot.CoaReachPathGuard.Enable = 1
 
