@@ -2335,6 +2335,17 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
         idleBot = true;
     }
 
+    // The new RPG never sets the travel target: every bot passed for idle above, and one on its way or on a quest was
+    // teleported by the timer. A bot under level 3 still waits for its first roll (Randomize) and keeps the old test.
+    if (sPlayerbotAIConfig.enableNewRpgStrategy && bot->GetLevel() >= 3)
+    {
+        NewRpgStatus const status = botAI->rpgInfo.GetStatus();
+        idleBot = idleBot && (status == RPG_IDLE || status == RPG_REST || status == RPG_WANDER_RANDOM ||
+                              status == RPG_WANDER_NPC);
+    }
+    if (bot->GetTransport())
+        idleBot = false;
+
     // A recruit in a player's group keeps its level, gear and place (a raid's bots fell back from 60, a47).
     if (idleBot && InPlayersGroup(bot))
         return false;
