@@ -131,15 +131,15 @@ int main()
     using namespace CoaHazard;
 
     // ---- registry: which maps carry which kind (DC TestDcHazard ReportsMapsWithEmitters) ----
-    assert(R::HasEmitters(552) && !R::HasEmitters(0) && !R::HasEmitters(554));
-    assert(!R::HasEmitters(289) && R::HasGroundHazards(289) && !R::HasGroundHazards(552));
-    assert(R::HasAnyHazard(289) && R::HasAnyHazard(552) && !R::HasAnyHazard(554) && !R::HasAnyHazard(0));
-    assert(R::HasEmitters(349) && R::HasGroundHazards(349) && R::HasAnyHazard(349));
-    assert(!R::HasEmitters(540) && !R::HasGroundHazards(540) && R::HasTrapHazards(540) && R::HasAnyHazard(540));
-    assert(!R::HasEmitters(658) && R::HasGroundHazards(658));
+    assert(R::HasEmitters(552, true) && !R::HasEmitters(0, true) && !R::HasEmitters(554, true));
+    assert(!R::HasEmitters(289, true) && R::HasGroundHazards(289, true) && !R::HasGroundHazards(552, true));
+    assert(R::HasAnyHazard(289, true) && R::HasAnyHazard(552, true) && !R::HasAnyHazard(554, true) && !R::HasAnyHazard(0, true));
+    assert(R::HasEmitters(349, true) && R::HasGroundHazards(349, true) && R::HasAnyHazard(349, true));
+    assert(!R::HasEmitters(540, true) && !R::HasGroundHazards(540, true) && R::HasTrapHazards(540) && R::HasAnyHazard(540, true));
+    assert(!R::HasEmitters(658, true) && R::HasGroundHazards(658, true));
     // Classic CoA maps: Molten Core, BRD, Scholomance, Maraudon, UBRS.
-    assert(R::HasEmitters(409) && R::HasGroundHazards(409) && R::HasTrapHazards(409));
-    assert(R::HasEmitters(230) && R::HasTrapHazards(229) && R::HasAnyHazard(289) && R::HasAnyHazard(349));
+    assert(R::HasEmitters(409, true) && R::HasGroundHazards(409, true) && R::HasTrapHazards(409));
+    assert(R::HasEmitters(230, true) && R::HasTrapHazards(229) && R::HasAnyHazard(289, true) && R::HasAnyHazard(349, true));
 
     // ---- keyed on both map and entry ----
     CoaHazardEmitter const* sentinel = R::Find(552, 20869);
@@ -222,6 +222,9 @@ int main()
     unsigned const moduleEmitterRows = 4;
     unsigned const moduleGroundRows = 6;
     assert(R::Find(48, 9604829) && R::Find(48, 9504829));
+    // With their switch off, the maps that only have boss pools are not swept.
+    assert(!R::HasAnyHazard(48, false) && !R::HasAnyHazard(33, false) && !R::HasAnyHazard(36, false));
+    assert(!R::HasAnyHazard(531, false) && R::HasAnyHazard(531, true) && R::HasAnyHazard(409, false));
     assert(R::Find(36, 9780600) && R::Find(531, 15712));
     for (auto const& e : CoaHazardData::kEmitters)
         assert(!R::IsBossPool(e.mapId, e.creatureEntry) || (R::HasBossPools(e.mapId) && e.retreatSlack > e.holdBand));

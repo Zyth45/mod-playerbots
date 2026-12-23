@@ -6,6 +6,7 @@
 
 #include "OnyStrategy.h"
 #include "OnyBasalthane.h"
+#include "PlayerbotAIConfig.h"
 #include "OnyMultipliers.h"
 
 void RaidOnyxiaStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
@@ -37,6 +38,8 @@ void RaidOnyxiaStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         "ony phase three threat hold", { NextAction("ony stop attack", ACTION_RAID + 2) }));
 
     // ----------- Basalthane -----------
+    if (!sPlayerbotAIConfig.coaCombatBasalthaneEnable)
+        return;
 
     triggers.push_back(new TriggerNode(
         "basalthane tank swap", { NextAction("basalthane tank swap", ACTION_EMERGENCY + 4) }));
@@ -51,5 +54,6 @@ void RaidOnyxiaStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 void RaidOnyxiaStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new OnyxiaPhaseThreeThreatMultiplier(botAI));
-    multipliers.push_back(new BasalthaneMultiplier(botAI));
+    if (sPlayerbotAIConfig.coaCombatBasalthaneEnable)
+        multipliers.push_back(new BasalthaneMultiplier(botAI));
 }

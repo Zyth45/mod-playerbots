@@ -23,7 +23,7 @@ namespace CoaKillFirst
 
     inline constexpr Row ROWS[] = {
         {509, 15555, false, 0},          // Hive'Zara Larva, Ayamiss: reaches the altar and eats the paralysed player
-        {509, 15527, false, 0},          // Mana Fiend, Moam: his stone phase ends when the three are dead
+        {509, 15527, false, 0},          // Mana Fiend, Moam: what they still hold goes to him when he wakes, 20 s later
         {90, 9780710, true, 0},          // Walking Bomb, Thermaplugg: explodes on the player it follows
         {90, 7915, true, 0},             // Walking Bomb, the classic one
         {531, 15630, false, 0},          // Spawn of Fankriss: enrages after 30 s

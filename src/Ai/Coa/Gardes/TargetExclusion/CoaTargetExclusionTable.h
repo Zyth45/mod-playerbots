@@ -145,8 +145,8 @@ namespace CoaTargetExclusion
         {531, 15544, 15543},
         {531, 15511, 15543},
         {531, 15511, 15544},
-        // Jarien and Sothos (Stratholme): at the first death the other heals in full and rages. Jarien first, she strikes
-        // the harder.
+        // Jarien and Sothos (Stratholme): at the first death the other heals in full and rages. Jarien first, so that
+        // everyone is on the same one.
         {329, 16102, 16101},
     };
 
@@ -160,15 +160,19 @@ namespace CoaTargetExclusion
         return false;
     }
 
-    // Does this map have any rows at all? The fast gate behind Strategy::HasTargetExclusions.
-    inline bool HasRowsFor(std::uint32_t mapId)
+    // Does this map have any rows at all? The fast gate behind Strategy::HasTargetExclusions. `coaRows`: whether the CoA
+    // rows and the fight orders are in use.
+    inline bool HasRowsFor(std::uint32_t mapId, bool coaRows)
     {
-        for (Row const& r : kCoaRows)
-            if (r.mapId == mapId)
-                return true;
-        for (OrderRow const& r : kOrderRows)
-            if (r.mapId == mapId)
-                return true;
+        if (coaRows)
+        {
+            for (Row const& r : kCoaRows)
+                if (r.mapId == mapId)
+                    return true;
+            for (OrderRow const& r : kOrderRows)
+                if (r.mapId == mapId)
+                    return true;
+        }
         for (Row const& r : kRows)
             if (r.mapId == mapId)
                 return true;

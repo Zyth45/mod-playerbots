@@ -213,6 +213,9 @@ static void CorlaRules()
     for (size_t i = 0; i < held.size(); ++i)
         others += Corla(i, held, first, false).action == BeamAction::ENTER;
     assert(others == 1 && Corla(sent, held, first, false).action == BeamAction::NONE);
+    // With nobody else to send, it goes again rather than leave the beam alone.
+    std::vector<Member> const alone = { held[sent] };
+    assert(Corla(0, alone, first, false).action == BeamAction::ENTER);
 
     // Three minutes. Normal: two bots besides the tank hold both beams, nobody turns.
     for (float walk : { 1.0f, 2.0f, 3.0f })
@@ -235,8 +238,9 @@ static void CorlaRules()
 
 int main()
 {
-    // No long cast in the last seconds before the bot leaves.
-    assert(NoLongCast(false, 6000) && !NoLongCast(false, 6500) && NoLongCast(true, 4500) && !NoLongCast(true, 5000));
+    // Time to go: a cast that ends early enough goes through, a longer one is dropped.
+    assert(!DropsCast(600, CHAINS_LEAVE_CAST_MS) && DropsCast(800, CHAINS_LEAVE_CAST_MS));
+    assert(!DropsCast(2000, BROKEN_LEAVE_CAST_MS) && DropsCast(2500, BROKEN_LEAVE_CAST_MS));
     RomoggRules();
     KarshRules();
     CorlaRules();

@@ -231,6 +231,9 @@ float BasalthaneMultiplier::GetValue(Action* action)
         if (boss && name != "righteous defense" && AI_VALUE(Unit*, "current target") != boss)
             return 1.0f;
         Player* holder = boss && boss->GetVictim() ? boss->GetVictim()->ToPlayer() : nullptr;
+        // "coa taunt" never takes what another tank holds: it goes for a loose Molten Blood, though he is the target.
+        if (name == "coa taunt" && holder && holder != bot && PlayerbotAI::IsTank(holder))
+            return 1.0f;
         return !holder || Rules::MayTaunt(holder != bot && PlayerbotAI::IsTank(holder),
                                           bot->GetAuraCount(SPELL_ANNIHILATION_DEBUFF))
                    ? 1.0f

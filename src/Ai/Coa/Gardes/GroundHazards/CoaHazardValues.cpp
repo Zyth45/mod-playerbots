@@ -67,7 +67,7 @@ CoaHazardsValue::CoaHazardsValue(PlayerbotAI* botAI)
 
 void CoaHazardsValue::FindUnits(std::list<Unit*>& targets)
 {
-    if (!CoaHazardRegistry::HasEmitters(bot->GetMapId()))
+    if (!CoaHazardRegistry::HasEmitters(bot->GetMapId(), sPlayerbotAIConfig.coaCombatBossPoolsEnable))
         return;
 
     RegisteredHazardInRangeCheck check(bot, range);
@@ -89,7 +89,8 @@ CoaGroundHazardsValue::CoaGroundHazardsValue(PlayerbotAI* botAI)
 GuidVector CoaGroundHazardsValue::Calculate()
 {
     GuidVector results;
-    if (!CoaGroupTank::GuardScope(bot) || !CoaHazardRegistry::HasGroundHazards(bot->GetMapId()))
+    if (!CoaGroupTank::GuardScope(bot) ||
+        !CoaHazardRegistry::HasGroundHazards(bot->GetMapId(), sPlayerbotAIConfig.coaCombatBossPoolsEnable))
         return results;
 
     std::list<WorldObject*> found;

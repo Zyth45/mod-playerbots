@@ -105,12 +105,13 @@ Order RomoggOrder(Player* bot, Creature* romogg)
                                     Rules::CHAINS_STEP_OUT,
                                     { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.57f, -1.57f, 2.3f, -2.3f }, order.spot);
             order.hold = CoaBossMovesRule::Holds(inDanger, order.move);
+            if (order.move)
+                order.hitAtMs = std::max<uint32>(1, getMSTime() + skullcracker->GetCastTimeRemaining());
             break;
         }
         default:
             break;
     }
-    order.noCast = chains && skullcracker && Rules::NoLongCast(living != nullptr, skullcracker->GetCastTimeRemaining());
     return order;
 }
 
@@ -189,11 +190,13 @@ ObjectGuid ErrandOf(Player* player)
 }
 
 // Sent a moment ago, it never got there.
-bool FailedErrand(Player* player)
+bool FailedErrand(Player* player, std::vector<Creature*> const& zealots)
 {
     std::lock_guard<std::mutex> lock(beamErrandsGuard);
     auto const it = beamErrands.find(player->GetGUID().GetRawValue());
-    if (it == beamErrands.end())
+    // The zealot rose meanwhile: the bot is not to blame.
+    if (it == beamErrands.end() || std::none_of(zealots.begin(), zealots.end(), [&](Creature* zealot)
+                                                { return zealot->GetGUID() == it->second.zealot; }))
         return false;
     uint32 const age = getMSTimeDiff(it->second.since, getMSTime());
     return age >= BEAM_ERRAND_MS && age < BEAM_EXCUSED_MS;
@@ -261,7 +264,7 @@ Order CorlaOrder(Player* bot, Creature* corla)
             for (size_t beam = 0; beam < zealots.size(); ++beam)
                 if (zealots[beam]->GetGUID() == errand)
                     member.going = int(beam);
-        member.excused = FailedErrand(player);
+        member.excused = FailedErrand(player, zealots);
         members.push_back(member);
     }
     if (!seen)
@@ -352,5 +355,20 @@ Order CurrentOrder(Player* bot)
             CoaBossMoves::Sign(bot, entry.order.sign);
     }
     return entry.order;
+}
+
+bool MustDropCast(Player* bot, Spell* cast)
+{
+    if (!sPlayerbotAIConfig.coaCombatBlackrockCavernsEnable || !cast || bot->GetMapId() != BLACKROCK_CAVERNS_MAP_ID)
+        return false;
+    Order const order = CurrentOrder(bot);
+    if (!order.hitAtMs)
+        return false;
+    // The hit takes three quarters of a health bar: a healer ends the heal that saves somebody first.
+    Unit* target = cast->m_targets.GetUnitTarget();
+    if (PlayerbotAI::IsHeal(bot) && target && target->IsAlive() && target->IsFriendlyTo(bot) &&
+        target->HealthBelowPct(50))
+        return false;
+    return Rules::DropsCast(cast->GetCastTimeRemaining(), int32(order.hitAtMs - getMSTime()));
 }
 }  // namespace BlackrockCavernsShared

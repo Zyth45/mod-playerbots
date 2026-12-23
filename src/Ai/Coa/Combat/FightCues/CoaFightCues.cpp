@@ -89,7 +89,12 @@ namespace
                     nearest = ally;
             });
             if (nearest)
-                return {Cue::Kind::Stack, nearest, row.distance, bot->GetExactDist2d(nearest) > row.distance};
+            {
+                bool const moving = bot->GetExactDist2d(nearest) > row.distance;
+                // The melee keep up with the boss together: held in place, they would only stop striking.
+                bool const holds = moving || !row.onSelf || !PlayerbotAI::IsMelee(bot);
+                return {Cue::Kind::Stack, nearest, row.distance, moving, holds};
+            }
         }
         return {};
     }
@@ -184,7 +189,7 @@ bool CoaFightCuesAction::Execute(Event /*event*/)
             (!burning && CoaSegmentCrossesGround(ground, x, y, spot.x, spot.y)))
             continue;
         float z = bot->GetPositionZ();
-        if (!CoaBossMoves::WalksTo(bot, spot.x, spot.y, z) || IsBodyPullRisk(spot.x, spot.y, z) ||
+        if (!CoaBossMoves::WalksTo(bot, spot.x, spot.y, z) || IsBodyPullRisk(spot.x, spot.y, z, true) ||
             !MoveTo(bot->GetMapId(), spot.x, spot.y, z, false, false, true, false, MovementPriority::MOVEMENT_FORCED))
             continue;
         if (cue.kind == Cue::Kind::Stack)

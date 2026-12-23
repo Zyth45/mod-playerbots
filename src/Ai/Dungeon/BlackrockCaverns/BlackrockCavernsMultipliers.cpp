@@ -9,7 +9,6 @@
 #include "BlackrockCavernsShared.h"
 #include "ChooseTargetActions.h"
 #include "CoaBossMoves.h"
-#include "GenericSpellActions.h"
 #include "Playerbots.h"
 
 using namespace BlackrockCavernsShared;
@@ -38,10 +37,6 @@ float BlackrockCavernsOrderMultiplier::GetValue(Action* action)
     Order const order = CurrentOrder(bot);
     if (order.hold)
         CoaBossMoves::HoldPlace(botAI);
-    if (order.noCast && !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsMelee(bot) &&
-        (dynamic_cast<CastSpellAction*>(action) || action->getName() == "coa attack" ||
-         action->getName() == "coa aoe" || action->getName() == "coa heal" || action->getName() == "coa group heal"))
-        return 0.0f;
     if (!picksTarget && !moves)
         return 1.0f;
     if (picksTarget)

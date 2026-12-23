@@ -145,7 +145,7 @@ namespace
 
 bool CoaTargetExclusion::HasRows(uint32 mapId)
 {
-    return HasRowsFor(mapId) || (sPlayerbotAIConfig.coaCombatKillFirstEnable && CoaKillFirst::HasRangedOnlyFor(mapId));
+    return HasRowsFor(mapId, sPlayerbotAIConfig.coaCombatKillOrderEnable) || (sPlayerbotAIConfig.coaCombatKillFirstEnable && CoaKillFirst::HasRangedOnlyFor(mapId));
 }
 
 void CoaTargetExclusion::SetRunHooks(RunHooks hooks)

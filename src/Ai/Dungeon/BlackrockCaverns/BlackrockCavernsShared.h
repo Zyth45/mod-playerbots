@@ -12,6 +12,7 @@
 #include "Position.h"
 
 class Player;
+class Spell;
 
 // Blackrock Caverns (CoA dungeon, map 645). Every mechanic comes down to one order per bot, worked out four times a
 // second: break the chains, go to a spot, or stay where it is.
@@ -27,10 +28,12 @@ struct Order
     ObjectGuid attack;  // leave everything else for this creature
     bool stays = false;  // it is where it was sent
     char const* sign = nullptr;  // for the log (CoaBossMoves::Sign), once done
-    bool noCast = false;  // a long cast would keep it from leaving in time
+    uint32 hitAtMs = 0;  // it leaves before this hit (getMSTime), 0 for none
 };
 
 Order CurrentOrder(Player* bot);
+// The cast of a bot that must leave would keep it there until the hit.
+bool MustDropCast(Player* bot, Spell* cast);
 }  // namespace BlackrockCavernsShared
 
 #endif

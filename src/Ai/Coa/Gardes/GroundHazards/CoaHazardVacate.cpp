@@ -104,7 +104,7 @@ bool CoaHazardVacateTrigger::IsActive()
 
     // Cheap map early-out before anything touches game state. HasAnyHazard, not HasEmitters: Scholomance registers
     // only a ground pool and a creature-only gate would make the retreat inert there.
-    if (!CoaHazardRegistry::HasAnyHazard(bot->GetMapId()))
+    if (!CoaHazardRegistry::HasAnyHazard(bot->GetMapId(), sPlayerbotAIConfig.coaCombatBossPoolsEnable))
         return false;
 
     if (!VacateEnabled() || !CoaGroupTank::ModuleGuardActs(bot, CoaGroundHazardsGuard))

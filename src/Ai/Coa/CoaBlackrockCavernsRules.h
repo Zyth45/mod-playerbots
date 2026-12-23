@@ -42,13 +42,11 @@ inline RomoggOrder Romogg(bool chainsAlive, bool chainsSeen, bool rooted, bool s
     return chainsAlive ? RomoggOrder::BREAK_CHAINS : RomoggOrder::NONE;
 }
 
-constexpr int32_t CHAINS_CAST_MS = 2000;  // before it leaves: its AI waits for the end of a cast, and few last longer
+constexpr int32_t CHAINS_WALK_MS = 1800;  // CHAINS_STEP_OUT at a run, and the time to react
 
-// Whether a cast started now would still run when the bot has to leave.
-inline bool NoLongCast(bool chainsAlive, int32_t castLeftMs)
-{
-    return castLeftMs <= (chainsAlive ? CHAINS_LEAVE_CAST_MS : BROKEN_LEAVE_CAST_MS) + CHAINS_CAST_MS;
-}
+// For a bot that has to leave and is in the middle of a cast: whether it drops it. One that ends in time is let through,
+// and no cast is ever held back.
+inline bool DropsCast(int32_t castLeftMs, int32_t hitLeftMs) { return castLeftMs + CHAINS_WALK_MS > hitLeftMs; }
 
 // ---- Karsh Steelbender ----
 // Quicksilver Armor takes 80% off every hit. It melts while he stands within 5 yards of the lava fountain in the middle
@@ -120,7 +118,7 @@ struct Member  // a living player of the room
     uint32_t stacks;
     int beam;         // the beam it stands in, or -1
     int going = -1;   // the beam it was sent to and has not reached
-    bool excused = false;  // it was sent and never got there: another one goes
+    bool excused = false;  // it was sent and never got there: another one goes, if there is any
 };
 
 enum class BeamAction : uint8_t
@@ -183,7 +181,7 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
             return { BeamAction::LEAVE, me.beam };
         return { me.role == ROLE_TANK ? BeamAction::NONE : BeamAction::HOLD, me.beam };
     }
-    if (!me.bot || me.role == ROLE_TANK || me.stacks || me.excused)
+    if (!me.bot || me.role == ROLE_TANK || me.stacks)
         return {};
 
     size_t workers = 0;
@@ -193,11 +191,13 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
         if (!members[i].bot || members[i].role == ROLE_TANK)
             continue;
         ++workers;
-        if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]) && !members[i].excused)
+        if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]))
             free.push_back(i);
     }
     std::sort(free.begin(), free.end(), [&](size_t a, size_t b)
     {
+        if (members[a].excused != members[b].excused)
+            return members[b].excused;
         if (members[a].role != members[b].role)
             return members[a].role < members[b].role;
         return members[a].guid < members[b].guid;

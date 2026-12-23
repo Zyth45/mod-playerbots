@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotAI.h"
+#include "BlackrockCavernsShared.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
@@ -460,7 +461,7 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         if (currentSpell->getState() == SPELL_STATE_PREPARING)
         {
             // Allow external scripts to interrupt a cast in progress
-            if (spellInterruptRequested)
+            if (spellInterruptRequested || BlackrockCavernsShared::MustDropCast(bot, currentSpell))
             {
                 spellInterruptRequested = false;
                 bot->InterruptSpell(currentSpell->GetCurrentContainer());
@@ -2503,7 +2504,9 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
             strategyName = "coa-atalzul";  // Atal'zul, the Soulreaver (CoA world boss map)
             break;
         case 645:
-            strategyName = "coa-blackrock-caverns";  // Blackrock Caverns
+            // Blackrock Caverns: nothing to add, nor to tell the master, with its options off.
+            if (sPlayerbotAIConfig.coaCombatBlackrockCavernsEnable || sPlayerbotAIConfig.coaCombatKillOrderEnable)
+                strategyName = "coa-blackrock-caverns";
             break;
         default:
             break;
