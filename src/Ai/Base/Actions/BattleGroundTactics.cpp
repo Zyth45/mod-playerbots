@@ -2583,7 +2583,7 @@ bool BGTactics::selectObjective(bool reset)
             // --- PRIORITY 1: FLAG CARRIER ---
             if (bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL))
             {
-                uint32 bestNodeId = 0;
+                Optional<uint32> bestNodeId;  // the Fel Reaver Ruins are node 0
                 float bestDist = FLT_MAX;
                 uint32 bestTrigger = 0;
 
@@ -2605,9 +2605,9 @@ bool BGTactics::selectObjective(bool reset)
                     }
                 }
 
-                if (bestNodeId != 0 && EY_NodePositions.contains(bestNodeId))
+                if (bestNodeId && EY_NodePositions.contains(*bestNodeId))
                 {
-                    Position const& targetPos = EY_NodePositions[bestNodeId];
+                    Position const& targetPos = EY_NodePositions[*bestNodeId];
                     float rx, ry, rz;
                     bot->GetRandomPoint(targetPos, 5.0f, rx, ry, rz);
 
