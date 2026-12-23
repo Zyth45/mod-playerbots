@@ -19,7 +19,13 @@ int main()
     check(!RaidOf(533), "a raid not simulated");
     std::mt19937 gen(1);
     size_t three = 0;
-    for (uint32_t map : { 409u, 309u })
+    for (int i = 0; i < 1000; ++i)
+    {
+        auto const lines = Evening(*RaidOf(249), false, [&](uint32_t n) { return n ? gen() % n : 0; });
+        check(OneBoss(*RaidOf(249)) && lines.size() == 3 && lines[1].boss == "Onyxia", "Onyxia: the start, the boss, the end");
+        check(lines[1].after >= 900 && lines[2].after < 1900, "a short evening");
+    }
+    for (uint32_t map : { 409u, 309u, 469u })
         for (int i = 0; i < 5000; ++i)
         {
             Raid const& raid = *RaidOf(map);
@@ -36,6 +42,6 @@ int main()
             if (lines.size() == 4)
                 check(lines[1].boss != raid.bosses.front() && lines[1].boss != raid.bosses.back(), "a boss on the way");
         }
-    check(three > 2800 && three < 3900, "one evening in three without a boss on the way");
+    check(three > 4400 && three < 5600, "one evening in three without a boss on the way");
     std::cout << "OK\n";
 }

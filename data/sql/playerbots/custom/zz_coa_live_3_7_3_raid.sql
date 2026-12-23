@@ -1,5 +1,5 @@
 -- CoA 3.7 LIVE : le raid du soir (RaidSim) raconté en guilde : départ, boss tombés, fin, butin. 3 ou 4 lignes par soir et
--- par guilde. %raid : MC ou ZG ; %boss : le nom du boss ; %item : le lien de l'objet. Anglais, français, allemand.
+-- par guilde. %raid : MC, ZG, BWL ou Onyxia ; %boss : le nom du boss ; %item : le lien de l'objet. Anglais, français, allemand.
 -- Fichier publié = jamais modifié ; la version suivante va dans un NOUVEAU fichier. Rejouable.
 -- Base acore_playerbots. Ne touche à aucune autre situation ni table.
 
@@ -59,18 +59,24 @@ INSERT INTO `playerbots_coa_live_lines` (`situation`,`channel`,`locale`,`level_b
 ('raidsim_last',5,0,0,0,'and %boss falls, gg all',10,10,10,10,10,0),
 ('raidsim_last',5,0,0,0,'%boss down, great raid',10,10,10,10,10,0),
 ('raidsim_last',5,0,0,0,'got %boss, that''s %raid done',10,10,10,10,10,0),
+('raidsim_last',5,0,0,0,'%boss is dead, what a fight',10,10,10,10,10,0),
+('raidsim_last',5,0,0,0,'killed %boss, everyone still standing',10,10,10,10,10,0),
 ('raidsim_last',5,2,0,0,'%boss down ! gg tout le monde',10,10,10,10,10,0),
 ('raidsim_last',5,2,0,0,'%boss est mort, %raid nettoyé',10,10,10,10,10,0),
 ('raidsim_last',5,2,0,0,'%raid terminé, %boss down',10,10,10,10,10,0),
 ('raidsim_last',5,2,0,0,'et %boss tombe, gg à tous',10,10,10,10,10,0),
 ('raidsim_last',5,2,0,0,'%boss down, super raid',10,10,10,10,10,0),
 ('raidsim_last',5,2,0,0,'%boss c''est fait, %raid est fini',10,10,10,10,10,0),
+('raidsim_last',5,2,0,0,'%boss est mort, quel combat',10,10,10,10,10,0),
+('raidsim_last',5,2,0,0,'%boss au tapis, bravo la guilde',10,10,10,10,10,0),
 ('raidsim_last',5,3,0,0,'%boss down! gg an alle',10,10,10,10,10,0),
 ('raidsim_last',5,3,0,0,'%boss ist tot, %raid clear',10,10,10,10,10,0),
 ('raidsim_last',5,3,0,0,'%raid clear, %boss down',10,10,10,10,10,0),
 ('raidsim_last',5,3,0,0,'und %boss fällt, gg alle',10,10,10,10,10,0),
 ('raidsim_last',5,3,0,0,'%boss down, super raid',10,10,10,10,10,0),
 ('raidsim_last',5,3,0,0,'%boss erledigt, das wars mit %raid',10,10,10,10,10,0),
+('raidsim_last',5,3,0,0,'%boss ist tot, was für ein kampf',10,10,10,10,10,0),
+('raidsim_last',5,3,0,0,'%boss gelegt, stark gilde',10,10,10,10,10,0),
 ('raidsim_end',5,0,0,0,'back from %raid, no loot for me again',10,10,10,10,10,0),
 ('raidsim_end',5,0,0,0,'out of %raid, repair bill hurts',10,10,10,10,10,0),
 ('raidsim_end',5,0,0,0,'%raid done, thanks for the raid',10,10,10,10,10,0),

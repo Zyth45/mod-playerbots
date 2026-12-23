@@ -37,7 +37,7 @@ namespace
     using namespace CoaWorld;
 
     constexpr time_t LATE = 10 * MINUTE;       // a line that could not be said by then is dropped
-    constexpr time_t ONE_STORY = 12 * HOUR;    // a side that fills up in a second pass is the same raid
+    constexpr time_t ONE_STORY = 12 * HOUR;    // a second group, or a side that fills up in a second pass, is the same raid
 
     struct Pending
     {
@@ -105,7 +105,11 @@ void CoaWorld::TellRaid(uint32 mapId, std::vector<ObjectGuid> const& raiders,
     std::erase_if(told, [now](auto const& story) { return story.second + ONE_STORY < now; });
     for (auto& [guildId, bots] : guilds)
     {
-        if (bots.size() < CoaWorldRaidTalkRules::GUILD_MIN || !told.emplace(std::make_pair(mapId, guildId), now).second)
+        uint32 const guild = guildId;
+        if (bots.size() < CoaWorldRaidTalkRules::GUILD_MIN ||
+            std::count_if(told.begin(), told.end(), [guild](auto const& story) { return story.first.second == guild; }) >=
+                int64(CoaWorldRaidTalkRules::GUILD_STORIES) ||
+            !told.emplace(std::make_pair(mapId, guildId), now).second)
             continue;
         std::vector<std::pair<ObjectGuid, uint32>> won;
         for (auto const& piece : loot)
@@ -117,7 +121,11 @@ void CoaWorld::TellRaid(uint32 mapId, std::vector<ObjectGuid> const& raiders,
             std::shuffle(bots.begin(), bots.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
             Pending next{ guildId, line.situation, { { "raid", raid->name } }, bots, now + time_t(line.after) };
             if (!line.boss.empty())
+            {
                 next.slots["boss"] = line.boss;
+                if (CoaWorldRaidTalkRules::OneBoss(*raid))
+                    next.slots.erase("raid");  // never "Onyxia is dead, Onyxia cleared"
+            }
             if (line.situation == "raidsim_loot")
             {
                 auto const& [winner, itemId] = won[urand(0, won.size() - 1)];
