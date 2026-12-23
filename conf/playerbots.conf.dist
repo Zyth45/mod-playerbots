@@ -3657,7 +3657,9 @@ AiPlayerbot.CoaWorld.BotOnlyBgPace.IntervalMs = 500
 #                                                    Warsong Gulch, 8 in Arathi Basin and the Eye of the Storm, 3 in Akhen
 #                                                    City Ruins, 20 of level 60 in Alterac Valley. With too few for the one
 #                                                    drawn, another is.
-#    AiPlayerbot.CoaWorld.BgSim.Shop               - buy PvP pieces with the honor (1)
+#    AiPlayerbot.CoaWorld.BgSim.Shop               - buy PvP pieces with the honor and the arena points (1): all a player
+#                                                    can buy, whatever the item level, from the vendors in the world;
+#                                                    Ascension.PvPVendors.ReleaseStage of coa.conf opens some of them
 #    AiPlayerbot.CoaWorld.BgSim.Announce           - a word when they go (1)
 #    AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes   - also spend the honor of real battlegrounds: a round of purchases
 #                                                    every N minutes, even with BgSim off, self-found realms included
@@ -3688,9 +3690,8 @@ AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4
 #    AiPlayerbot.CoaWorld.Pvp.RegularsPct
 #        Description: Percent of the level 60 random bots that live for PvP (0 to 100), always the same ones, shared
 #                     between the sides and the classes. They take the places first in battlegrounds of bots only,
-#                     simulated or not, shop first and keep their honor for the pieces of item level 65 and more, until
-#                     they are near the most honor the server keeps (MaxHonorPoints). Any other level 60 bot joins
-#                     such a battleground one minute in five only, so it takes longer to fill. A battleground with a
+#                     simulated or not, and shop first. Any other level 60 bot joins such a battleground one minute
+#                     in five only, so it takes longer to fill. A battleground with a
 #                     real player in it or waiting fills as before. The bots of a player's guild can be among them;
 #                     it takes nothing from them. Also, any random bot wears the best rated arena title it earned;
 #                     none is given here. No bot is added.

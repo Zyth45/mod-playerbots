@@ -12,7 +12,8 @@
  * is loaded. After a believable time they log back in with a win or a loss and the honor the core's battleground
  * would have given (end of match, flag captures or resource ticks, a few shared honorable kills). Back in the world,
  * a bot with enough honor may buy one PvP piece: only what a real player can buy today, from a vendor that is
- * spawned in the world and sells it for honor (npc_vendor + ItemExtendedCost), with the item's reputation needs.
+ * spawned in the world (its game event running, if it has one) and sells it for honor or arena points, itself or in a
+ * list its gossip opens (npc_vendor + ItemExtendedCost), with the item's reputation and rating needs, whatever its level.
  * Nothing is hard-coded: when CoA opens such vendors, the bots use them.
  * The same shop also runs every BgSim.ShopEveryMinutes for the honor of real battlegrounds, BgSim on or off, self-found
  * realms included (a player there buys from the same vendors): up to BgSim.ShopPieces pieces per visit, each worn at
@@ -33,7 +34,6 @@
 #include "CoaWorldBgSimRules.h"
 #include "CoaWorldBots.h"
 #include "CoaWorldPvpRegulars.h"
-#include "CoaWorldPvpRegularsRules.h"
 #include "CoaWorldState.h"
 #include "CoaWorldStateRules.h"
 #include "CoaWorldGuildRules.h"
@@ -43,6 +43,7 @@
 #include "Config.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
+#include "GameEventMgr.h"
 #include "Group.h"
 #include "Item.h"
 #include "ItemUsageValue.h"
@@ -65,6 +66,8 @@
 #include <cmath>
 #include <deque>
 #include <random>
+#include <set>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -146,13 +149,19 @@ struct Match
     uint32 honorTotal = 0;
 };
 
-// A piece a real player can buy today for honor: a spawned vendor's item with an honor-only extended cost.
+// A piece a real player can buy for honor or arena points: in the list of a spawned vendor, or one its gossip opens.
 struct Offer
 {
     uint32 item;
-    uint32 honor;          // 0: a gold offer (the reputation shop)
+    uint32 honor;          // with arenaPoints, 0: a gold offer (the reputation shop)
     uint32 vendorFaction;  // the vendor's faction template
     uint32 vendor = 0;     // the vendor's entry (gold offers: noted as the purchase's detail)
+    uint32 arenaPoints = 0;
+    uint32 rating = 0;     // the personal arena rating asked, in a team of ratingSlot or larger
+    uint32 ratingSlot = 0;
+    int32 event = 0;       // the vendor is there while this game event runs only (SpawnedNow)
+
+    bool Gold() const { return !honor && !arenaPoints; }
 };
 
 // The battleground's name as the bots say it.
@@ -489,25 +498,60 @@ private:
                                 "table_name = 'creature' AND column_name = 'id'")
                 ? "id"
                 : "id1";
+        // The menus: some vendors sell through their gossip only, in lists of another entry (OptionType 3 opens the
+        // list ActionMenuID, 1 the menu ActionMenuID), as Quartermaster Hadwin and Warbringer Krogash do.
+        std::unordered_map<uint32, std::vector<std::pair<uint32, uint32>>> menus;
+        if (QueryResult result = WorldDatabase.Query("SELECT `MenuID`, `OptionType`, `ActionMenuID` FROM "
+                                                     "`gossip_menu_option` WHERE `ActionMenuID` > 0 AND `OptionType` IN (1, 3)"))
+            do
+            {
+                Field* f = result->Fetch();
+                menus[f[0].Get<uint32>()].push_back({ f[1].Get<uint32>(), f[2].Get<uint32>() });
+            } while (result->NextRow());
+        std::set<std::tuple<uint32, uint32, uint32, int32>> known;  // item, cost, faction, event
         if (QueryResult result = WorldDatabase.Query(
-                "SELECT DISTINCT v.`item`, v.`ExtendedCost`, t.`faction` FROM `npc_vendor` v "
-                "JOIN `creature_template` t ON t.`entry` = v.`entry` "
-                "WHERE v.`item` > 0 AND v.`ExtendedCost` > 0 AND EXISTS (SELECT 1 FROM `creature` c WHERE c.`{}` = v.`entry`)",
+                "SELECT DISTINCT t.`entry`, t.`faction`, t.`gossip_menu_id`, CAST(IFNULL(g.`eventEntry`, 0) AS SIGNED) "
+                "FROM `creature` c JOIN `creature_template` t ON t.`entry` = c.`{}` "
+                "LEFT JOIN `game_event_creature` g ON g.`guid` = c.`guid` WHERE t.`npcflag` & 128",
                 entryColumn))
         {
             do
             {
                 Field* f = result->Fetch();
-                ItemExtendedCostEntry const* cost = sItemExtendedCostStore.LookupEntry(f[1].Get<uint32>());
-                if (!cost)
-                    continue;
-                bool items = false;
-                for (uint32 i = 0; i < MAX_ITEM_EXTENDED_COST_REQUIREMENTS; ++i)
-                    items |= cost->reqitem[i] != 0;
-                if (!HonorOnlyCost(cost->reqhonorpoints, cost->reqarenapoints, cost->reqpersonalarenarating, items) ||
-                    !sObjectMgr->GetItemTemplate(f[0].Get<uint32>()))
-                    continue;
-                _offers.push_back({ f[0].Get<uint32>(), cost->reqhonorpoints, f[2].Get<uint32>() });
+                uint32 const vendor = f[0].Get<uint32>(), faction = f[1].Get<uint32>();
+                int32 const event = int32(f[3].Get<int64>());
+                std::vector<uint32> lists{ vendor };
+                std::vector<uint32> open{ f[2].Get<uint32>() };
+                for (size_t i = 0; i < open.size(); ++i)
+                    if (auto menu = menus.find(open[i]); open[i] && menu != menus.end())
+                        for (auto const& [type, action] : menu->second)
+                            if (std::vector<uint32>& to = type == 3 ? lists : open;
+                                std::find(to.begin(), to.end(), action) == to.end())
+                                to.push_back(action);
+                for (uint32 const list : lists)
+                {
+                    VendorItemData const* sold = sObjectMgr->GetNpcVendorItemList(list);
+                    if (!sold)
+                        continue;
+                    for (VendorItem const* row : sold->m_items)
+                    {
+                        ItemExtendedCostEntry const* cost =
+                            row->ExtendedCost ? sItemExtendedCostStore.LookupEntry(row->ExtendedCost) : nullptr;
+                        if (!cost)
+                            continue;
+                        bool items = false;
+                        for (uint32 i = 0; i < MAX_ITEM_EXTENDED_COST_REQUIREMENTS; ++i)
+                            items |= cost->reqitem[i] != 0;
+                        ItemTemplate const* proto = sObjectMgr->GetItemTemplate(row->item);
+                        // Points and gold together: none today, and the shop would forget the gold.
+                        if (!proto || !PointsOnlyCost(cost->reqhonorpoints, cost->reqarenapoints, items) ||
+                            (row->IsGoldRequired(proto) && proto->BuyPrice > 0) ||
+                            !known.emplace(row->item, row->ExtendedCost, faction, event).second)
+                            continue;
+                        _offers.push_back({ row->item, cost->reqhonorpoints, faction, 0, cost->reqarenapoints,
+                                            cost->reqpersonalarenarating, cost->reqarenaslot, event });
+                    }
+                }
             } while (result->NextRow());
         }
         size_t const honorOffers = _offers.size();
@@ -549,25 +593,38 @@ private:
                     time_t& last = _goldBoughtAt[f[0].Get<uint32>()];
                     last = std::max(last, time_t(f[2].Get<uint32>()));
                 } while (result->NextRow());
-        LOG_INFO("playerbots.coa", "CoA World: {} PvP pieces sold for honor, {} reputation pieces for gold by vendors in the world",
+        LOG_INFO("playerbots.coa", "CoA World: {} PvP pieces sold for honor or arena points, {} reputation pieces for gold by vendors in the world",
                  honorOffers, _offers.size() - honorOffers);
         return _offers;
     }
 
-    // The honor of the cheapest piece sold for honor (0: none).
-    uint32 CheapestHonor()
+    // The honor and the arena points of the cheapest pieces sold now for that alone (0: none).
+    std::pair<uint32, uint32> CheapestPoints()
     {
-        uint32 cheapest = 0;
+        std::pair<uint32, uint32> cheapest{ 0, 0 };
         for (Offer const& offer : Offers())
-            if (offer.honor && (!cheapest || offer.honor < cheapest))
-                cheapest = offer.honor;
+        {
+            if (!OnSale(offer))
+                continue;
+            if (offer.honor && !offer.arenaPoints && (!cheapest.first || offer.honor < cheapest.first))
+                cheapest.first = offer.honor;
+            if (offer.arenaPoints && !offer.honor && (!cheapest.second || offer.arenaPoints < cheapest.second))
+                cheapest.second = offer.arenaPoints;
+        }
         return cheapest;
     }
 
-    // A bot worth queuing: honor for the cheapest honor piece, or gold beyond the reputation shop's floor.
-    bool MayAfford(Player* bot, uint32 cheapestHonor) const
+    // Its vendor stands in the world now (Ascension.PvPVendors.ReleaseStage starts and stops the events of some).
+    static bool OnSale(Offer const& offer)
     {
-        if (cheapestHonor && bot->GetHonorPoints() >= cheapestHonor)
+        return SpawnedNow(offer.event, [](uint32 event) { return sGameEventMgr->IsActiveEvent(uint16(event)); });
+    }
+
+    // A bot worth queuing: honor or arena points for the cheapest piece, or gold beyond the reputation shop's floor.
+    bool MayAfford(Player* bot, std::pair<uint32, uint32> cheapest) const
+    {
+        if ((cheapest.first && bot->GetHonorPoints() >= cheapest.first) ||
+            (cheapest.second && bot->GetArenaPoints() >= cheapest.second))
             return true;
         return settings.repShop && bot->GetMoney() > uint64(settings.repShopGoldFloor) * GOLD;
     }
@@ -587,7 +644,7 @@ private:
             std::vector<Offer> const& offers = Offers();
             if (!offers.empty() && _shopQueue.empty())
             {
-                uint32 const cheapest = CheapestHonor();
+                std::pair<uint32, uint32> const cheapest = CheapestPoints();
                 std::vector<ShopQueueEntry> queue;
                 for (auto const& [guid, bot] : RandomBots())
                 {
@@ -595,7 +652,7 @@ private:
                         continue;
                     auto seen = _nothingAt.find(guid.GetCounter());
                     if (seen == _nothingAt.end() ||
-                        ShopAgain(bot->GetHonorPoints(), bot->GetLevel(), int64(now), seen->second.honor,
+                        ShopAgain(bot->GetHonorPoints() + bot->GetArenaPoints(), bot->GetLevel(), int64(now), seen->second.points,
                                   seen->second.level, int64(seen->second.at), SHOP_RETRY_SECONDS))
                         queue.push_back({ guid.GetCounter(), bot->GetLevel(), _skipped.count(guid.GetCounter()) != 0,
                                           CoaWorldIsPvpRegular(guid.GetCounter()) });
@@ -628,7 +685,7 @@ private:
                 _nothingAt.erase(guid.GetCounter());
             }
             else
-                _nothingAt[guid.GetCounter()] = { bot->GetHonorPoints(), bot->GetLevel(), now };
+                _nothingAt[guid.GetCounter()] = { bot->GetHonorPoints() + bot->GetArenaPoints(), bot->GetLevel(), now };
         }
         if (_round.queued && _shopQueue.empty())
         {
@@ -806,7 +863,6 @@ private:
         }
         FactionTemplateEntry const* own = sFactionTemplateStore.LookupEntry(bot->GetFaction());
         StatsWeightCalculator calc(bot);
-        bool const regular = CoaWorldIsPvpRegular(bot->GetGUID().GetCounter());
         std::vector<HonorPiece> pieces;
         std::vector<Offer const*> pieceOffers;
         std::vector<uint8> pieceSlots;
@@ -815,7 +871,7 @@ private:
             *look = ShopLook{ uint32(offers.size()) };
         for (Offer const& offer : offers)
         {
-            if ((offer.honor == 0) != gold)
+            if (offer.Gold() != gold || !OnSale(offer))
                 continue;
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(offer.item);
             if (!proto)
@@ -829,7 +885,8 @@ private:
                                     settings.repShopMaxPercent))
                     continue;
             }
-            else if (offer.honor > bot->GetHonorPoints())
+            else if (!PointsAfford(offer.honor, offer.arenaPoints, offer.rating, bot->GetHonorPoints(), bot->GetArenaPoints(),
+                                   offer.rating ? bot->GetMaxPersonalArenaRatingRequirement(offer.ratingSlot) : 0))
                 continue;
             if (look)
                 ++look->affordable;
@@ -850,7 +907,7 @@ private:
                 bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot + 1))
                 slot += uint8(LowerOfPair(scoreAt(slot), scoreAt(slot + 1)));
             uint16 equipDest = 0;
-            HonorOfferFacts const facts{ own && vendor && !vendor->IsHostileTo(*own), proto->RequiredHonorRank != 0,
+            HonorOfferFacts const facts{ own && vendor && !vendor->IsHostileTo(*own),
                                          bot->CanUseItem(proto) == EQUIP_ERR_OK,
                                          !proto->RequiredReputationFaction ||
                                              uint32(bot->GetReputationRank(proto->RequiredReputationFaction)) >=
@@ -866,9 +923,6 @@ private:
                 continue;
             }
             Item* worn = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-            if (!gold && !CoaWorldPvpRegularsRules::WorthHonor(regular, proto->ItemLevel, !worn, bot->GetHonorPoints(),
-                                                                sWorld->getIntConfig(CONFIG_MAX_HONOR_POINTS)))
-                continue;
             float const wornScore = scoreAt(slot);
             float const gain = calc.CalculateItem(offer.item) - wornScore;
             if (gold && worn && wornScore > 0.0f)
@@ -879,7 +933,9 @@ private:
                 if (!CoaEconomyRules::BuyReplacesWorn(guarded, gain * 100.0f / wornScore))
                     continue;
             }
-            pieces.push_back({ gold ? std::max<uint32>(1, price / GOLD) : offer.honor, gain,
+            pieces.push_back({ gold ? std::max<uint32>(1, price / GOLD)
+                                    : PointsCost(offer.honor, sWorld->getIntConfig(CONFIG_MAX_HONOR_POINTS),
+                                                 offer.arenaPoints, sWorld->getIntConfig(CONFIG_MAX_ARENA_POINTS)), gain,
                                ClearsThreshold(gain, wornScore, sPlayerbotAIConfig.equipUpgradeThreshold) });
             pieceOffers.push_back(&offer);
             pieceSlots.push_back(slot);
@@ -896,8 +952,8 @@ private:
                 }
             }
         }
-        // Gold: one piece a visit at most (GoldBuyAllowed's pace), so the budget is the affordable ones already kept.
-        int const pick = PickHonorPiece(pieces, gold ? UINT32_MAX : bot->GetHonorPoints(), SHOP_USAGE_CHECKS, [&](int i)
+        // Only the affordable ones were kept.
+        int const pick = PickHonorPiece(pieces, UINT32_MAX, SHOP_USAGE_CHECKS, [&](int i)
         {
             ItemUsage const usage = botAI->GetAiObjectContext()
                                         ->GetValue<ItemUsage>("item usage", std::to_string(pieceOffers[i]->item))
@@ -918,7 +974,7 @@ private:
             return false;
         }
         Today& today = Day(now);
-        uint32 const honorBefore = bot->GetHonorPoints();
+        uint32 const honorBefore = bot->GetHonorPoints(), arenaBefore = bot->GetArenaPoints();
         uint64 const moneyBefore = bot->GetMoney();
         Item* item = bot->StoreNewItem(dest, best->item, true);
         if (!item)
@@ -926,7 +982,7 @@ private:
         // Worn at once, in the slot its gain was measured against: in the bag, the next purchase would score against
         // the old piece and buy the same slot again.
         // Its origin is noted before it is worn: OnPlayerEquip reads the note (a note after it is never read, and the
-        // piece shows no origin). An honor purchase: "honor", detail 0; a gold one: "vendor", the vendor's entry (the
+        // piece shows no origin). A purchase for honor or arena points: "honor", detail 0; a gold one: "vendor", the vendor's entry (the
         // pace is read back from it after a restart). A piece not worn is destroyed: no note for it.
         uint16 equipDest = 0;
         // Worn or not bought (CoA Economie): a piece left in the bag would be sold. Paid only once worn.
@@ -953,7 +1009,10 @@ private:
         }
         else
         {
-            bot->ModifyHonorPoints(-int32(best->honor));
+            if (best->honor)
+                bot->ModifyHonorPoints(-int32(best->honor));
+            if (best->arenaPoints)
+                bot->ModifyArenaPoints(-int32(best->arenaPoints));
             ++(afterBgSim ? today.purchases : today.shopPurchases);
         }
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(best->item);
@@ -966,10 +1025,12 @@ private:
             LogEvent("pve", bot->GetName(), Acore::StringFormat("bought {} for {} gold", proto->Name1, piecePrices[pick] / GOLD));
             return true;
         }
-        LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) bought {} [{}] ilvl {} for {} honor ({} -> {}), gain {:.1f}",
+        LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) bought {} [{}] ilvl {} for {} honor ({} -> {}) and {} arena points ({} -> {}), gain {:.1f}",
                  bot->GetName(), bot->GetLevel(), best->item, proto->Name1, proto->ItemLevel, best->honor, honorBefore,
-                 bot->GetHonorPoints(), pieces[pick].gain);
-        LogEvent("pvp", bot->GetName(), Acore::StringFormat("bought {} for {} honor", proto->Name1, best->honor));
+                 bot->GetHonorPoints(), best->arenaPoints, arenaBefore, bot->GetArenaPoints(), pieces[pick].gain);
+        LogEvent("pvp", bot->GetName(), best->arenaPoints
+                                            ? Acore::StringFormat("bought {} for {} arena points", proto->Name1, best->arenaPoints)
+                                            : Acore::StringFormat("bought {} for {} honor", proto->Name1, best->honor));
         return true;
     }
 
@@ -1057,7 +1118,7 @@ private:
     bool _offersRead = false;
     struct NothingAt
     {
-        uint32 honor;
+        uint32 points;  // honor and arena points
         uint32 level;
         time_t at;
     };

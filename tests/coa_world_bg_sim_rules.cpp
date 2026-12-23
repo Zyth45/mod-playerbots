@@ -65,16 +65,25 @@ int main()
     // Rings and trinkets: the lower of the two worn is the one to replace.
     assert(LowerOfPair(10.0f, 5.0f) == 1 && LowerOfPair(5.0f, 10.0f) == 0 && LowerOfPair(5.0f, 5.0f) == 0);
 
-    // Only honor is paid: arena points, a personal rating or an item asked keep the piece off the shop.
-    assert(HonorOnlyCost(2500, 0, 0, false));
-    assert(!HonorOnlyCost(0, 0, 0, false) && !HonorOnlyCost(2500, 500, 0, false) && !HonorOnlyCost(2500, 0, 1500, false) &&
-           !HonorOnlyCost(2500, 0, 0, true));
+    // Honor and arena points are paid, with the rating asked; an item asked keeps the piece off the shop.
+    assert(PointsOnlyCost(2500, 0, false) && PointsOnlyCost(0, 1875, false) && PointsOnlyCost(2500, 500, false));
+    assert(!PointsOnlyCost(0, 0, false) && !PointsOnlyCost(2500, 0, true) && !PointsOnlyCost(0, 500, true));
+    assert(PointsAfford(2500, 0, 0, 2500, 0, 0) && !PointsAfford(2500, 0, 0, 2499, 9999, 0));
+    assert(PointsAfford(0, 1875, 0, 0, 1875, 0) && !PointsAfford(0, 1875, 0, 75000, 1874, 0));
+    assert(PointsAfford(0, 50, 2200, 0, 50, 2200) && !PointsAfford(0, 50, 2200, 0, 50, 2199));
+    assert(PointsCost(7500, 75000, 0, 10000) == 1000 && PointsCost(0, 75000, 1000, 10000) == 1000);
+    assert(PointsCost(0, 75000, 0, 10000) == 1 && PointsCost(5, 0, 5, 0) == 100000);
+    // A vendor of an event sells while it runs only.
+    {
+        auto active = [](uint32_t event) { return event == 197; };
+        assert(SpawnedNow(0, active) && SpawnedNow(197, active) && !SpawnedNow(198, active));
+        assert(!SpawnedNow(-197, active) && SpawnedNow(-198, active));
+    }
 
     // What a player of this side could buy and wear, and nothing else.
-    HonorOfferFacts const ok{ true, false, true, true, false, true, true };
+    HonorOfferFacts const ok{ true, true, true, false, true, true };
     assert(HonorOfferAllowed(ok));
     HonorOfferFacts f = ok; f.vendorOfSide = false; assert(!HonorOfferAllowed(f));   // the other faction's vendor
-    f = ok; f.honorRankAsked = true; assert(!HonorOfferAllowed(f));                  // an old honor rank piece
     f = ok; f.canUse = false; assert(!HonorOfferAllowed(f));                         // plate for a mage, race, level
     f = ok; f.reputationOk = false; assert(!HonorOfferAllowed(f));
     f = ok; f.owned = true; assert(!HonorOfferAllowed(f));                           // bought once
@@ -104,7 +113,6 @@ int main()
     // The diagnostic line names the first refused fact, in the order of HonorOfferAllowed.
     assert(HonorOfferRefused(ok) == HONOR_OFFER_OK);
     f = ok; f.vendorOfSide = false; f.canUse = false; assert(HonorOfferRefused(f) == HONOR_OFFER_SIDE);
-    f = ok; f.honorRankAsked = true; assert(HonorOfferRefused(f) == HONOR_OFFER_RANK);
     f = ok; f.canUse = false; f.owned = true; assert(HonorOfferRefused(f) == HONOR_OFFER_USE);
     f = ok; f.reputationOk = false; assert(HonorOfferRefused(f) == HONOR_OFFER_REPUTATION);
     f = ok; f.owned = true; assert(HonorOfferRefused(f) == HONOR_OFFER_OWNED);

@@ -71,19 +71,40 @@ inline int PickWeighted(std::vector<uint32_t> const& weights, uint32_t roll)
 
 // A side has enough players: at least half of the team size, and at least 2.
 inline bool EnoughPerSide(uint32_t have, uint32_t teamSize) { return have >= std::max<uint32_t>(2, (teamSize + 1) / 2); }
-// An extended cost the honor shop pays: honor only (no arena points, no personal rating, no item asked).
-inline bool HonorOnlyCost(uint32_t honor, uint32_t arenaPoints, uint32_t personalRating, bool itemsAsked)
+// An extended cost the PvP shop pays: honor, arena points or both, no item asked. The personal rating it may ask is the
+// bot's (PointsAfford).
+inline bool PointsOnlyCost(uint32_t honor, uint32_t arenaPoints, bool itemsAsked)
 {
-    return honor > 0 && !arenaPoints && !personalRating && !itemsAsked;
+    return (honor || arenaPoints) && !itemsAsked;
 }
 
-// What a player of this bot's side could buy and wear: a vendor of its side, no honor rank asked, the item's class,
+inline bool PointsAfford(uint32_t honor, uint32_t arenaPoints, uint32_t rating, uint32_t botHonor, uint32_t botArenaPoints,
+                         uint32_t botRating)
+{
+    return honor <= botHonor && arenaPoints <= botArenaPoints && rating <= botRating;
+}
+
+// The two currencies on one scale, for the ranking: the ten-thousandths of the most a character keeps of each.
+inline uint32_t PointsCost(uint32_t honor, uint32_t maxHonor, uint32_t arenaPoints, uint32_t maxArenaPoints)
+{
+    uint64_t const cost = uint64_t(honor) * 10000 / std::max<uint32_t>(1, maxHonor) +
+                          uint64_t(arenaPoints) * 10000 / std::max<uint32_t>(1, maxArenaPoints);
+    return uint32_t(std::clamp<uint64_t>(cost, 1, 1000000000));
+}
+
+// A spawn is in the world: all year (0), while its event runs, or (negative) while it does not.
+template <class IsActive>
+bool SpawnedNow(int32_t event, IsActive isActive)
+{
+    return !event || (event > 0 ? isActive(uint32_t(event)) : !isActive(uint32_t(-event)));
+}
+
+// What a player of this bot's side could buy and wear: a vendor of its side, the item's class,
 // race and level (CanUseItem), its reputation, not owned already, a slot to wear it in, and wearable there now
 // (CanEquipNewItem: unique-equipped and item limit categories, so a second insignia is never paid for the bag).
 struct HonorOfferFacts
 {
     bool vendorOfSide;
-    bool honorRankAsked;
     bool canUse;
     bool reputationOk;
     bool owned;
@@ -92,7 +113,7 @@ struct HonorOfferFacts
 };
 inline bool HonorOfferAllowed(HonorOfferFacts const& f)
 {
-    return f.vendorOfSide && !f.honorRankAsked && f.canUse && f.reputationOk && !f.owned && f.hasSlot && f.canEquip;
+    return f.vendorOfSide && f.canUse && f.reputationOk && !f.owned && f.hasSlot && f.canEquip;
 }
 
 // Why an offer is refused, for the shop's diagnostic line: the first fact that fails, in HonorOfferRefusalName's
@@ -100,7 +121,6 @@ inline bool HonorOfferAllowed(HonorOfferFacts const& f)
 enum HonorOfferRefusal
 {
     HONOR_OFFER_SIDE,
-    HONOR_OFFER_RANK,
     HONOR_OFFER_USE,
     HONOR_OFFER_REPUTATION,
     HONOR_OFFER_OWNED,
@@ -113,8 +133,6 @@ inline HonorOfferRefusal HonorOfferRefused(HonorOfferFacts const& f)
 {
     if (!f.vendorOfSide)
         return HONOR_OFFER_SIDE;
-    if (f.honorRankAsked)
-        return HONOR_OFFER_RANK;
     if (!f.canUse)
         return HONOR_OFFER_USE;
     if (!f.reputationOk)
@@ -129,7 +147,7 @@ inline HonorOfferRefusal HonorOfferRefused(HonorOfferFacts const& f)
 }
 inline char const* HonorOfferRefusalName(HonorOfferRefusal r)
 {
-    static char const* const names[] = { "side", "rank", "use", "rep", "owned", "slot", "equip", "ok" };
+    static char const* const names[] = { "side", "use", "rep", "owned", "slot", "equip", "ok" };
     return names[r];
 }
 
