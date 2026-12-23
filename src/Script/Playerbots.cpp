@@ -702,7 +702,7 @@ public:
 
     void OnPlayerbotPacketSent(Player* player, WorldPacket const* packet) override
     {
-        if (player == nullptr)
+        if (player == nullptr || !PlayerbotAI::ReadsOutgoingOpcode(packet->GetOpcode()))
             return;
 
         PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
