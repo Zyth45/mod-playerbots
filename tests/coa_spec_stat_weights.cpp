@@ -116,6 +116,10 @@ int main()
     assert(Weight(GetCoaSpecStats(22, 32), STATS_TYPE_INTELLECT) == 0.8f);
     assert(CoaSpecWeightsChanged362(22, 32));
 
+    // Cultist / Godblade
+    assert(Weight(GetCoaSpecStats(25, 42), STATS_TYPE_ARMOR_PENETRATION) == 0.7f);
+    assert(CoaSpecWeightsChanged362(25, 42));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);
@@ -127,7 +131,7 @@ int main()
 
     // The specs geared again once in 3.6.2 are exactly those whose table changed, and each has a row.
     assert(CoaSpecWeightsChanged362(25, 40) && CoaSpecWeightsChanged362(26, 44));
-    assert(!CoaSpecWeightsChanged362(25, 42) && !CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(0, 0));
+    assert(!CoaSpecWeightsChanged362(12, 2) && !CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(0, 0));
     for (CoaSpecWeightFix const& fix : CoaSpecWeightFixes362)
         assert(GetCoaSpecStats(fix.classId, fix.specId));
     return 0;
