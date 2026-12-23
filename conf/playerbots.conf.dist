@@ -6990,6 +6990,12 @@ AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail = 1
 AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable = 1
 AiPlayerbot.CoaEconomy.BotMail.StartupPurge.BatchSize = 2000
 
+# Item recovery (3.7.0). The core's Item Recovery service writes every item sold to a vendor or destroyed to the
+# table recovery_item_snapshot, so that its owner can get it back. The random bots' loot filled it for nothing: 130 000
+# rows a day on a realm of 1500 bots. Players, alt-bots and addclass bots keep the service whatever the value.
+#    0 = the random bots' items are not written (default), 1 = they are, as before.
+AiPlayerbot.CoaEconomy.BotItemRecovery = 0
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat
