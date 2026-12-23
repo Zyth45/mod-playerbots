@@ -125,7 +125,8 @@ bool LootRollAction::Execute(Event /*event*/)
             {
                 case ITEM_CLASS_WEAPON:
                 case ITEM_CLASS_ARMOR:
-                    if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE || usage == ITEM_USAGE_BAD_EQUIP)
+                    // Not BAD_EQUIP: an item its class or spec has no use for, in a slot that holds no better.
+                    if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
                         vote = NEED;
                     else if (usage == ITEM_USAGE_KEEP)
                         vote = NEED;  // an upgrade a few levels on (LootNeedLevelLookahead)
@@ -263,9 +264,9 @@ RollVote LootRollAction::CalculateRollVote(ItemTemplate const* proto, ItemUsage 
         case ITEM_USAGE_EQUIP:
         case ITEM_USAGE_REPLACE:
         case ITEM_USAGE_GUILD_TASK:
-        case ITEM_USAGE_BAD_EQUIP:
             needVote = NEED;
             break;
+        case ITEM_USAGE_BAD_EQUIP:
         case ITEM_USAGE_SKILL:
         case ITEM_USAGE_USE:
         case ITEM_USAGE_AH:
@@ -383,7 +384,7 @@ bool RollAction::Execute(Event event)
     {
         case ITEM_CLASS_WEAPON:
         case ITEM_CLASS_ARMOR:
-        if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE || usage == ITEM_USAGE_BAD_EQUIP)
+        if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
         {
             bot->DoRandomRoll(0,100);
         }
