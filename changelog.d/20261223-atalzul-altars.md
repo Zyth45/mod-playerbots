@@ -1,0 +1,2 @@
+### Atal'zul: the bots hold the Altars of the Soul Vessel
+In Atal'zul's map (the world boss reached through the shrine of the Eastern Plaguelands), when you channel one of the four Altars of the Soul Vessel, three bots of your group take the three others, damage dealers first, and stand still channelling until Atal'zul and Zul'rogg wake. During each Spectral Veil, the damage dealers break the same open Soul Vessel to end it.
