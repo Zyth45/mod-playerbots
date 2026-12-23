@@ -6,6 +6,7 @@
 
 #include "BlackrockCavernsActions.h"
 #include "BlackrockCavernsShared.h"
+#include "CoaBossMoves.h"
 #include "Playerbots.h"
 
 using namespace BlackrockCavernsShared;
@@ -17,14 +18,23 @@ bool BlackrockCavernsGoToSpotAction::Execute(Event /*event*/)
         return false;
     // A cast would hold the step back.
     bot->CastStop();
-    return MoveTo(bot->GetMapId(), order.spot.GetPositionX(), order.spot.GetPositionY(), order.spot.GetPositionZ(),
-                  false, false, false, true, MovementPriority::MOVEMENT_FORCED, true);
+    if (!MoveTo(bot->GetMapId(), order.spot.GetPositionX(), order.spot.GetPositionY(), order.spot.GetPositionZ(),
+                false, false, false, true, MovementPriority::MOVEMENT_FORCED, true))
+        return false;
+    if (order.sign)
+        CoaBossMoves::Sign(bot, order.sign);
+    return true;
 }
 
 bool BlackrockCavernsBreakChainsAction::Execute(Event /*event*/)
 {
-    Unit* chains = botAI->GetUnit(CurrentOrder(bot).attack);
+    Order const order = CurrentOrder(bot);
+    Unit* chains = botAI->GetUnit(order.attack);
     if (!chains || AI_VALUE(Unit*, "current target") == chains)
         return false;
-    return Attack(chains);
+    if (!Attack(chains))
+        return false;
+    if (order.sign)
+        CoaBossMoves::Sign(bot, order.sign);
+    return true;
 }

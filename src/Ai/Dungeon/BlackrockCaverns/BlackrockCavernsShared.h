@@ -26,7 +26,8 @@ struct Order
     Position spot;
     ObjectGuid attack;  // leave everything else for this creature
     bool stays = false;  // it is where it was sent
-    char const* sign = nullptr;  // for the log (CoaBossMoves::Sign)
+    char const* sign = nullptr;  // for the log (CoaBossMoves::Sign), once done
+    bool noCast = false;  // a long cast would keep it from leaving in time
 };
 
 Order CurrentOrder(Player* bot);

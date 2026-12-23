@@ -8,6 +8,7 @@
 
 #include "CoaBlackrockCavernsRules.h"
 #include "CoaBossMoves.h"
+#include "CoaBossMovesRule.h"
 #include "Creature.h"
 #include "Group.h"
 #include "Map.h"
@@ -96,16 +97,20 @@ Order RomoggOrder(Player* bot, Creature* romogg)
             }
             break;
         case Rules::RomoggOrder::LEAVE_CHAINS:
-            order.hold = true;
+        {
+            bool const inDanger = bot->GetExactDist2d(chains) < Rules::CHAINS_SAFE;
             order.sign = "leaves the chains before the Skullcracker";
-            order.move = bot->GetExactDist2d(chains) < Rules::CHAINS_SAFE &&
+            order.move = inDanger &&
                          SpotAround(bot, chains->GetPositionX(), chains->GetPositionY(), chains->GetAngle(bot),
                                     Rules::CHAINS_STEP_OUT,
                                     { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.57f, -1.57f, 2.3f, -2.3f }, order.spot);
+            order.hold = CoaBossMovesRule::Holds(inDanger, order.move);
             break;
+        }
         default:
             break;
     }
+    order.noCast = chains && skullcracker && Rules::NoLongCast(living != nullptr, skullcracker->GetCastTimeRemaining());
     return order;
 }
 
@@ -122,10 +127,11 @@ Order KarshOrder(Player* bot, Creature* karsh)
         if (Rules::GrateErupts(stacks, left, karshToFountain))
         {
             float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
-            order.hold = true;
-            order.move = bot->GetExactDist2d(FOUNTAIN_X, FOUNTAIN_Y) < Rules::GRATE_SAFE &&
+            bool const inDanger = bot->GetExactDist2d(FOUNTAIN_X, FOUNTAIN_Y) < Rules::GRATE_SAFE;
+            order.move = inDanger &&
                          SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::GRATE_STEP_OUT,
                                     { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f }, order.spot);
+            order.hold = CoaBossMovesRule::Holds(inDanger, order.move);
             order.sign = "steps off the grate before it erupts";
         }
         return order;
@@ -138,9 +144,9 @@ Order KarshOrder(Player* bot, Creature* karsh)
             // Opposite him: his way to the tank goes over the fountain. A wider turn would lead him around it.
             order.sign = "takes Karsh through the lava fountain";
             float const across = std::atan2(FOUNTAIN_Y - karsh->GetPositionY(), FOUNTAIN_X - karsh->GetPositionX());
-            order.hold = true;
             order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, across, Rules::KARSH_TANK_SPOT,
                                     { 0.0f, 0.2f, -0.2f, 0.35f, -0.35f }, order.spot);
+            order.hold = order.move;
             break;
         }
         case Rules::KarshOrder::WAIT:
@@ -150,9 +156,9 @@ Order KarshOrder(Player* bot, Creature* karsh)
         {
             order.sign = "takes Karsh away from the lava fountain";
             float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
-            order.hold = true;
             order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::KARSH_TANK_SPOT,
                                     { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f }, order.spot);
+            order.hold = order.move;
             break;
         }
         default:
@@ -168,7 +174,8 @@ struct BeamErrand
     uint32 since = 0;
 };
 
-constexpr uint32 BEAM_ERRAND_MS = 8000;  // longer, and something holds the bot back: another one goes
+constexpr uint32 BEAM_ERRAND_MS = 8000;   // longer, and something holds the bot back: another one goes
+constexpr uint32 BEAM_EXCUSED_MS = 20000;  // and this one is not sent again before
 std::mutex beamErrandsGuard;
 std::unordered_map<uint64, BeamErrand> beamErrands;
 
@@ -179,6 +186,17 @@ ObjectGuid ErrandOf(Player* player)
     if (it == beamErrands.end() || getMSTimeDiff(it->second.since, getMSTime()) >= BEAM_ERRAND_MS)
         return ObjectGuid::Empty;
     return it->second.zealot;
+}
+
+// Sent a moment ago, it never got there.
+bool FailedErrand(Player* player)
+{
+    std::lock_guard<std::mutex> lock(beamErrandsGuard);
+    auto const it = beamErrands.find(player->GetGUID().GetRawValue());
+    if (it == beamErrands.end())
+        return false;
+    uint32 const age = getMSTimeDiff(it->second.since, getMSTime());
+    return age >= BEAM_ERRAND_MS && age < BEAM_EXCUSED_MS;
 }
 
 void SetErrand(Player* bot, ObjectGuid zealot)
@@ -243,6 +261,7 @@ Order CorlaOrder(Player* bot, Creature* corla)
             for (size_t beam = 0; beam < zealots.size(); ++beam)
                 if (zealots[beam]->GetGUID() == errand)
                     member.going = int(beam);
+        member.excused = FailedErrand(player);
         members.push_back(member);
     }
     if (!seen)
@@ -291,6 +310,7 @@ Order CorlaOrder(Player* bot, Creature* corla)
         };
         float const first = room(left) >= room(left + float(M_PI)) ? left : left + float(M_PI);
         order.move = SpotAround(bot, footX, footY, first, Rules::BEAM_STEP_ASIDE, { 0.0f, float(M_PI) }, order.spot);
+        order.hold = order.move;
     }
     return order;
 }
@@ -327,8 +347,8 @@ Order CurrentOrder(Player* bot)
     {
         entry.at = now ? now : 1;
         entry.order = ComputeOrder(bot);
-        // Only what it does: a bot already off the grate has nothing to prove.
-        if (entry.order.sign && (entry.order.move || entry.order.stays || !entry.order.attack.IsEmpty()))
+        // The moves and the attacks sign for themselves, once done.
+        if (entry.order.sign && entry.order.stays)
             CoaBossMoves::Sign(bot, entry.order.sign);
     }
     return entry.order;

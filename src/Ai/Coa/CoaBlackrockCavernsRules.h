@@ -42,6 +42,14 @@ inline RomoggOrder Romogg(bool chainsAlive, bool chainsSeen, bool rooted, bool s
     return chainsAlive ? RomoggOrder::BREAK_CHAINS : RomoggOrder::NONE;
 }
 
+constexpr int32_t CHAINS_CAST_MS = 2000;  // before it leaves: its AI waits for the end of a cast, and few last longer
+
+// Whether a cast started now would still run when the bot has to leave.
+inline bool NoLongCast(bool chainsAlive, int32_t castLeftMs)
+{
+    return castLeftMs <= (chainsAlive ? CHAINS_LEAVE_CAST_MS : BROKEN_LEAVE_CAST_MS) + CHAINS_CAST_MS;
+}
+
 // ---- Karsh Steelbender ----
 // Quicksilver Armor takes 80% off every hit. It melts while he stands within 5 yards of the lava fountain in the middle
 // of his room: Superheated for 17 s, +20% damage taken a stack, one stack a second, each one burning the group more.
@@ -112,6 +120,7 @@ struct Member  // a living player of the room
     uint32_t stacks;
     int beam;         // the beam it stands in, or -1
     int going = -1;   // the beam it was sent to and has not reached
+    bool excused = false;  // it was sent and never got there: another one goes
 };
 
 enum class BeamAction : uint8_t
@@ -174,7 +183,7 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
             return { BeamAction::LEAVE, me.beam };
         return { me.role == ROLE_TANK ? BeamAction::NONE : BeamAction::HOLD, me.beam };
     }
-    if (!me.bot || me.role == ROLE_TANK || me.stacks)
+    if (!me.bot || me.role == ROLE_TANK || me.stacks || me.excused)
         return {};
 
     size_t workers = 0;
@@ -184,7 +193,7 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
         if (!members[i].bot || members[i].role == ROLE_TANK)
             continue;
         ++workers;
-        if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]))
+        if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]) && !members[i].excused)
             free.push_back(i);
     }
     std::sort(free.begin(), free.end(), [&](size_t a, size_t b)

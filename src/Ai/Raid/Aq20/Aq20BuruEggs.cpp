@@ -10,6 +10,7 @@
 #include "Aq20Utils.h"
 #include "ChooseTargetActions.h"
 #include "CoaBossMoves.h"
+#include "CoaBossMovesRule.h"
 #include "CoaBuruEggRules.h"
 #include "Creature.h"
 #include "Group.h"
@@ -19,6 +20,7 @@
 
 #include <cmath>
 #include <list>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -39,17 +41,38 @@ struct EggOrder
     ObjectGuid egg;
 };
 
-bool HasLivingRanged(Player* bot)
+bool HasLivingRanged(Player* bot, Creature* buru, Creature* egg)
 {
+    auto const bursts = [&](Player* member)
+    {
+        return Rules::BurstsFromAfar(buru->GetVictim() == member, PlayerbotAI::IsRanged(member),
+                                     PlayerbotAI::IsHeal(member), member->GetExactDist2d(egg));
+    };
     Group* group = bot->GetGroup();
     if (!group)
-        return PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot);
+        return bursts(bot);
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        if (Player* member = ref->GetSource(); member && member->IsInWorld() && member->FindMap() == bot->FindMap() &&
-                                               member->IsAlive() && PlayerbotAI::IsRanged(member) &&
-                                               !PlayerbotAI::IsHeal(member))
+        if (Player* member = ref->GetSource();
+            member && member->IsInWorld() && member->FindMap() == bot->FindMap() && member->IsAlive() && bursts(member))
             return true;
     return false;
+}
+
+// The bots that found no way to their spot, and when: nothing holds them back for a second.
+std::mutex noWayGuard;
+std::unordered_map<uint64, uint32> noWay;
+
+void SetNoWay(Player* bot)
+{
+    std::lock_guard<std::mutex> lock(noWayGuard);
+    noWay[bot->GetGUID().GetRawValue()] = getMSTime();
+}
+
+bool HasWay(Player* bot)
+{
+    std::lock_guard<std::mutex> lock(noWayGuard);
+    auto const it = noWay.find(bot->GetGUID().GetRawValue());
+    return it == noWay.end() || getMSTimeDiff(it->second, getMSTime()) >= 1000;
 }
 
 EggOrder ComputeOrder(Player* bot)
@@ -78,7 +101,7 @@ EggOrder ComputeOrder(Player* bot)
     Rules::Role const role = PlayerbotAI::IsHeal(bot)     ? Rules::Role::HEALER
                              : PlayerbotAI::IsRanged(bot) ? Rules::Role::RANGED
                                                           : Rules::Role::MELEE;
-    order.kind = Rules::Decide(true, buru->GetVictim() == bot, role, HasLivingRanged(bot), distances[nearest],
+    order.kind = Rules::Decide(true, buru->GetVictim() == bot, role, HasLivingRanged(bot, buru, eggs[nearest]), distances[nearest],
                                bot->GetExactDist2d(eggs[nearest]));
     order.buru = buru->GetGUID();
     order.egg = eggs[nearest]->GetGUID();
@@ -148,6 +171,7 @@ bool Aq20BuruLeadAction::Execute(Event /*event*/)
         CoaBossMoves::Sign(bot, lead ? "leads Buru to an egg" : "steps back from an egg");
         return true;
     }
+    SetNoWay(bot);
     return false;
 }
 
@@ -171,8 +195,9 @@ float Aq20BuruEggMultiplier::GetValue(Action* action)
     if (bot->GetMapId() != AQ20_MAP_ID)
         return 1.0f;
     Rules::Order const kind = CurrentOrder(bot).kind;
-    bool const placed = kind == Rules::Order::LEAD || kind == Rules::Order::STAND || kind == Rules::Order::BACK ||
-                        kind == Rules::Order::WAIT;
+    bool const goes = kind == Rules::Order::LEAD || kind == Rules::Order::BACK;
+    bool const placed = kind == Rules::Order::STAND || kind == Rules::Order::WAIT ||
+                        (goes && CoaBossMovesRule::Holds(true, HasWay(bot)));
     if (placed)
         CoaBossMoves::HoldPlace(botAI);
     bool const picksTarget = dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action) ||

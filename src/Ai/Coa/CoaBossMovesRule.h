@@ -18,6 +18,10 @@ inline bool Arrives(float wantedX, float wantedY, float endX, float endY, float 
 {
     return std::hypot(endX - wantedX, endY - wantedY) <= 1.0f && length <= straight * 1.5f + 4.0f;
 }
+
+// Whether a bot told to be somewhere stays where it is: with no way out of the danger it stands in, the usual moves are
+// its best chance.
+inline bool Holds(bool inDanger, bool hasSpot) { return !inDanger || hasSpot; }
 }  // namespace CoaBossMovesRule
 
 #endif

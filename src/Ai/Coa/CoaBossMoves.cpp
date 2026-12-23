@@ -24,7 +24,7 @@ bool WalksTo(Player* bot, float x, float y, float& z)
     PathGenerator path(bot);
     if (!path.CalculatePath(x, y, z, false) ||
         (path.GetPathType() & (PATHFIND_SHORTCUT | PATHFIND_INCOMPLETE | PATHFIND_NOPATH | PATHFIND_SHORT |
-                               PATHFIND_FARFROMPOLY_END)))
+                               PATHFIND_FARFROMPOLY_END | PATHFIND_NOT_USING_PATH)))
         return false;
     G3D::Vector3 const& end = path.GetActualEndPosition();
     if (!CoaBossMovesRule::Arrives(x, y, end.x, end.y, path.getPathLength(), bot->GetExactDist2d(x, y)))
@@ -57,6 +57,6 @@ void Sign(Player* bot, std::string const& what)
             return;
         last = now ? now : 1;
     }
-    LOG_INFO("playerbots", "coa boss sign: {} (map {}) {}", bot->GetName(), bot->GetMapId(), what);
+    LOG_INFO("playerbots.coa", "coa boss sign: {} (map {}) {}", bot->GetName(), bot->GetMapId(), what);
 }
 }  // namespace CoaBossMoves

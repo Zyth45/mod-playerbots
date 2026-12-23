@@ -145,9 +145,17 @@ bool BasalthanePillarTrigger::IsActive()
 // One tank takes over: the first of the group that is free of the strike.
 bool BasalthaneTankSwapTrigger::IsActive()
 {
-    if (!PlayerbotAI::IsTank(bot) || bot->HasAura(SPELL_ANNIHILATION_DEBUFF))
+    if (!PlayerbotAI::IsTank(bot))
         return false;
     Creature* boss = FightingBasalthane(bot);
+    if (askedMs && boss && boss->GetVictim() == bot)
+    {
+        if (getMSTimeDiff(askedMs, getMSTime()) < 5000)
+            CoaBossMoves::Sign(bot, "took Basalthane over");
+        askedMs = 0;
+    }
+    if (bot->HasAura(SPELL_ANNIHILATION_DEBUFF))
+        return false;
     Player* holder = boss && boss->GetVictim() ? boss->GetVictim()->ToPlayer() : nullptr;
     Group* group = bot->GetGroup();
     if (!holder || holder == bot || !group ||
@@ -161,7 +169,7 @@ bool BasalthaneTankSwapTrigger::IsActive()
             !member->HasAura(SPELL_ANNIHILATION_DEBUFF))
         {
             if (member == bot)
-                CoaBossMoves::Sign(bot, "takes Basalthane over");
+                askedMs = std::max<uint32>(1, getMSTime());
             return member == bot;
         }
     }
@@ -173,8 +181,10 @@ bool BasalthaneKillOozeAction::Execute(Event /*event*/)
     Unit* ooze = botAI->GetUnit(CurrentOrder(bot).ooze);
     if (!ooze || AI_VALUE(Unit*, "current target") == ooze)
         return false;
+    if (!Attack(ooze))
+        return false;
     CoaBossMoves::Sign(bot, "goes for a Molten Blood");
-    return Attack(ooze);
+    return true;
 }
 
 bool BasalthaneToPillarAction::Execute(Event /*event*/)
@@ -213,9 +223,13 @@ float BasalthaneMultiplier::GetValue(Action* action)
                        !dynamic_cast<BasalthaneToPillarAction*>(action) && action->getName() != "avoid aoe";
     std::string const name = action->getName();
     if (name == "coa taunt" || name == "taunt spell" || name == "taunt" || name == "growl" ||
-        name == "hand of reckoning" || name == "dark command")
+        name == "hand of reckoning" || name == "dark command" || name == "mocking blow" ||
+        name == "righteous defense")
     {
         Creature* boss = FightingBasalthane(bot);
+        // Only his own taunt is kept back: a Molten Blood may be taken. A Righteous Defense takes all that hits an ally.
+        if (boss && name != "righteous defense" && AI_VALUE(Unit*, "current target") != boss)
+            return 1.0f;
         Player* holder = boss && boss->GetVictim() ? boss->GetVictim()->ToPlayer() : nullptr;
         return !holder || Rules::MayTaunt(holder != bot && PlayerbotAI::IsTank(holder),
                                           bot->GetAuraCount(SPELL_ANNIHILATION_DEBUFF))

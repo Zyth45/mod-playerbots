@@ -25,6 +25,10 @@ int main()
     assert(Decide(true, false, Role::HEALER, true, 7.0f, FAR) == Order::NONE);
     // No ranged left: the melee do it.
     assert(Decide(true, false, Role::MELEE, false, 7.0f, 3.0f) == Order::BURST);
+    // His prey, a healer or somebody across the room do not count as the ranged who will burst it.
+    assert(BurstsFromAfar(false, true, false, 30.0f) && !BurstsFromAfar(true, true, false, 30.0f));
+    assert(!BurstsFromAfar(false, true, true, 30.0f) && !BurstsFromAfar(false, true, false, 80.0f) &&
+           !BurstsFromAfar(false, false, false, 5.0f));
     // The nearest egg, or none.
     assert(NearestEgg({ 30.0f, 12.0f, 40.0f }) == 1);
     assert(NearestEgg({}) == -1);

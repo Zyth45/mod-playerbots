@@ -9,6 +9,7 @@
 #include "CoaBossMoves.h"
 #include "CoaFightCuesRule.h"
 #include "CoaTelegraph.h"
+#include "GenericSpellActions.h"
 #include "Group.h"
 #include "Map.h"
 #include "ObjectAccessor.h"

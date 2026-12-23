@@ -49,6 +49,14 @@ enum class Role
     RANGED,
 };
 
+constexpr float RANGED_IN_REACH = 50.0f;  // of the egg: farther, nobody counts on them
+
+// Whether this member can burst the egg from afar. Not his prey, who only leads him.
+inline bool BurstsFromAfar(bool prey, bool ranged, bool healer, float toEgg)
+{
+    return !prey && ranged && !healer && toEgg <= RANGED_IN_REACH;
+}
+
 // rangedAlive: somebody of the group can burst it from afar. Without one, the melee do it and take the plague.
 inline Order Decide(bool armored, bool prey, Role role, bool rangedAlive, float eggToBuru, float eggToBot)
 {

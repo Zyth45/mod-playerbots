@@ -32,6 +32,9 @@ class BasalthaneTankSwapTrigger : public Trigger
 public:
     BasalthaneTankSwapTrigger(PlayerbotAI* botAI) : Trigger(botAI, "basalthane tank swap") {}
     bool IsActive() override;
+
+private:
+    uint32 askedMs = 0;  // asked to take him over: signed once he has turned on the bot
 };
 
 class BasalthaneKillOozeAction : public AttackAction
