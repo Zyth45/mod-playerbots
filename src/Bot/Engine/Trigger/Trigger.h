@@ -60,6 +60,7 @@ public:
 
     Trigger* getTrigger() { return trigger; }
     void setTrigger(Trigger* trigger) { this->trigger = trigger; }
+    bool unknownName = false;  // no context creates it: not looked for again
     const std::string getName() { return definition->name; }
 
     std::vector<NextAction> getHandlers()

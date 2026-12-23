@@ -123,8 +123,10 @@ Unit* UnitCalculatedValue::Get()
 {
     if (checkInterval < 2)
     {
-        PerfMonitorOperation* pmo = sPerfMonitor.start(
-            PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
+        PerfMonitorOperation* pmo = nullptr;
+        if (sPlayerbotAIConfig.perfMonEnabled)
+            pmo = sPerfMonitor.start(
+                PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
         value = Calculate();
         if (pmo)
             pmo->finish();
@@ -135,8 +137,10 @@ Unit* UnitCalculatedValue::Get()
         if (!lastCheckTime || getMSTimeDiff(lastCheckTime, now) >= checkInterval)
         {
             lastCheckTime = now;
-            PerfMonitorOperation* pmo = sPerfMonitor.start(
-                PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
+            PerfMonitorOperation* pmo = nullptr;
+            if (sPlayerbotAIConfig.perfMonEnabled)
+                pmo = sPerfMonitor.start(
+                    PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
             value = Calculate();
             if (pmo)
                 pmo->finish();

@@ -13,7 +13,10 @@
 #include "Strategy.h"
 #include "Timer.h"
 
+#include <algorithm>
 #include <atomic>
+#include <utility>
+#include <vector>
 
 Engine::Engine(PlayerbotAI* botAI, AiObjectContext* factory) : PlayerbotAIAware(botAI), aiObjectContext(factory)
 {
@@ -214,7 +217,9 @@ bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
                     }
                 }
 
-                PerfMonitorOperation* pmo = sPerfMonitor.start(PERF_MON_ACTION, action->getName(), &aiObjectContext->performanceStack);
+                PerfMonitorOperation* pmo = nullptr;
+                if (sPlayerbotAIConfig.perfMonEnabled)
+                    pmo = sPerfMonitor.start(PERF_MON_ACTION, action->getName(), &aiObjectContext->performanceStack);
                 actionExecuted = ListenAndExecute(action, event);
                 if (pmo)
                     pmo->finish();
@@ -448,7 +453,12 @@ Strategy* Engine::GetStrategy(std::string const name)
 
 void Engine::ProcessTriggers(bool minimal)
 {
-    std::unordered_map<Trigger*, Event> fires;
+    // The few triggers that fired, in a vector: most passes have none or one, for more than a hundred looked at.
+    std::vector<std::pair<Trigger*, Event>> fires;
+    auto const firedBy = [&fires](Trigger* trigger)
+    {
+        return std::find_if(fires.begin(), fires.end(), [trigger](auto const& fired) { return fired.first == trigger; });
+    };
     uint32 now = getMSTime();
     // CoA World (SlowIdleTriggers): out of combat, for a bot nothing forces to stay active (AllowActive), the
     // triggers of relevance under 100 are checked once a second at most. The combat engine is not touched.
@@ -464,14 +474,18 @@ void Engine::ProcessTriggers(bool minimal)
         Trigger* trigger = node->getTrigger();
         if (!trigger)
         {
+            // A name no context creates is looked for once: the creators are fixed at start-up.
+            if (node->unknownName)
+                continue;
             trigger = aiObjectContext->GetTrigger(node->getName());
             node->setTrigger(trigger);
+            node->unknownName = !trigger;
         }
 
         if (!trigger)
             continue;
 
-        if (fires.find(trigger) != fires.end())
+        if (!fires.empty() && firedBy(trigger) != fires.end())
             continue;
 
         if (testMode || trigger->needCheck(now))
@@ -486,8 +500,9 @@ void Engine::ProcessTriggers(bool minimal)
                 trigger->coaSlowCheckedAt = now;
             }
 
-            PerfMonitorOperation* pmo =
-                sPerfMonitor.start(PERF_MON_TRIGGER, trigger->getName(), &aiObjectContext->performanceStack);
+            PerfMonitorOperation* pmo = nullptr;
+            if (sPlayerbotAIConfig.perfMonEnabled)  // else the name was copied for nothing
+                pmo = sPerfMonitor.start(PERF_MON_TRIGGER, trigger->getName(), &aiObjectContext->performanceStack);
             Event event = trigger->Check();
             if (pmo)
                 pmo->finish();
@@ -498,21 +513,23 @@ void Engine::ProcessTriggers(bool minimal)
             if (trigger->IsBuffTrigger() && !trigger->IsDebuffTrigger())
                 botAI->forceRebuff.NoteBuffProposed();
 
-            fires[trigger] = event;
+            fires.emplace_back(trigger, event);
             LogAction("T:%s", trigger->getName().c_str());
         }
     }
 
-    for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
-    {
-        TriggerNode* node = *i;
-        Trigger* trigger = node->getTrigger();
-        if (fires.find(trigger) == fires.end())
-            continue;
+    if (!fires.empty())
+        for (TriggerNode* node : triggers)
+        {
+            if (!node)
+                continue;
+            auto const fired = firedBy(node->getTrigger());
+            if (fired == fires.end())
+                continue;
 
-        Event event = fires[trigger];
-        MultiplyAndPush(node->getHandlers(), 0.0f, false, event, "trigger");
-    }
+            Event event = fired->second;
+            MultiplyAndPush(node->getHandlers(), 0.0f, false, event, "trigger");
+        }
 
     for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
     {
