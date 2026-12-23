@@ -29,10 +29,11 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool StepTo(float x, float y);
+    // Nothing found: no new search before this time, each one costs a few paths.
+    uint32 nextSearchMs = 0;
 };
 
-// Nothing walks the bot back while it must stay apart or out of the boss' reach.
+// Nothing walks the bot back while it must stay apart, together, or out of the boss' reach.
 class CoaFightCuesMultiplier : public Multiplier
 {
 public:

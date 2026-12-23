@@ -15,6 +15,7 @@
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "Timer.h"
 
 #include <cmath>
 
@@ -35,6 +36,7 @@ namespace
         Unit* unit = nullptr;  // whom to join or to leave
         float distance = 0.0f;
         bool moving = false;   // not there yet
+        bool holds = true;     // it stays there; a lasting mark lets it go on with its fight
     };
 
     template <class Do>
@@ -93,13 +95,33 @@ namespace
 
     Cue SpreadCue(Player* bot)
     {
+        bool const ranged = PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot);
         for (Rule::Spread const& row : Rule::SPREADS)
         {
-            if (!bot->HasAura(row.aura))
+            if (!bot->HasAura(row.aura) || !Rule::BearerLeaves(row, false, ranged))
                 continue;
             bool crowded = false;
             ForEachAlly(bot, [&](Player* ally) { crowded |= bot->GetExactDist2d(ally) < row.distance; });
-            return {Cue::Kind::Spread, nullptr, row.distance, crowded};
+            return {Cue::Kind::Spread, nullptr, row.distance, crowded, !row.lasting};
+        }
+        return {};
+    }
+
+    // A bearer that stays where it is, the tank or a player: the bots leave it.
+    Cue LeaveBearerCue(Player* bot)
+    {
+        for (Rule::Spread const& row : Rule::SPREADS)
+        {
+            Player* nearest = nullptr;
+            ForEachAlly(bot, [&](Player* ally)
+            {
+                if (Rule::GroupLeaves(row, PlayerbotAI::IsTank(ally) || IsRealPlayer(ally)) && ally->HasAura(row.aura) &&
+                    (!nearest || bot->GetExactDist2d(ally) < bot->GetExactDist2d(nearest)))
+                    nearest = ally;
+            });
+            float const distance = nearest ? bot->GetExactDist2d(nearest) : 0.0f;
+            if (nearest && distance < row.distance + 10.0f)
+                return {Cue::Kind::KeepAway, nearest, row.distance, distance < row.distance};
         }
         return {};
     }
@@ -115,6 +137,8 @@ namespace
         {
             cue = SpreadCue(bot);
             if (cue.kind == Cue::Kind::None)
+                cue = LeaveBearerCue(bot);
+            if (cue.kind == Cue::Kind::None)
                 cue = StackCue(bot);
         }
         return cue;
@@ -126,52 +150,52 @@ bool CoaFightCuesTrigger::IsActive()
     return CurrentCue(botAI, bot).moving;
 }
 
-bool CoaFightCuesAction::StepTo(float x, float y)
-{
-    float z = bot->GetPositionZ();
-    if (!CoaBossMoves::WalksTo(bot, x, y, z))
-        return false;
-    return MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_FORCED);
-}
-
 bool CoaFightCuesAction::Execute(Event /*event*/)
 {
     Cue const cue = CurrentCue(botAI, bot);
-    if (!cue.moving)
+    // On its way already, or no way out a moment ago.
+    if (!cue.moving || IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED) ||
+        (nextSearchMs && int32(getMSTime() - nextSearchMs) < 0))
         return false;
 
     float const x = bot->GetPositionX();
     float const y = bot->GetPositionY();
-    if (cue.kind == Cue::Kind::Stack)
-    {
-        if (!MoveNear(cue.unit, cue.distance * 0.5f, MovementPriority::MOVEMENT_FORCED))
-            return false;
-        CoaBossMoves::Sign(bot, "joins " + cue.unit->GetName());
-        return true;
-    }
-
     std::vector<Rule::Spot> others;
     if (cue.kind == Cue::Kind::KeepAway)
         others.push_back({cue.unit->GetPositionX(), cue.unit->GetPositionY()});
-    else
+    else if (cue.kind == Cue::Kind::Spread)
         ForEachAlly(bot, [&](Player* ally)
         {
             if (bot->GetExactDist2d(ally) < cue.distance * 3.0f)
                 others.push_back({ally->GetPositionX(), ally->GetPositionY()});
         });
 
-    // The first few only: each one costs a collision check.
-    uint32 tries = 0;
-    for (Rule::Spot const& spot : Rule::SpreadSpots(others, x, y, cue.distance + 0.5f))
+    std::vector<Rule::Spot> const spots =
+        cue.kind == Cue::Kind::Stack
+            ? Rule::StackSpots(cue.unit->GetPositionX(), cue.unit->GetPositionY(), x, y, cue.distance * 0.5f)
+            : Rule::SpreadSpots(others, x, y, cue.distance + 0.5f);
+    // A forced move skips the two guards of MoveTo: no pack pulled on the way out of a blast, no walk into a pool.
+    std::vector<CoaGround> const ground = CoaHostileGround(bot);
+    bool const burning = CoaInGround(ground, x, y, 0.0f);
+    for (Rule::Spot const& spot : spots)
     {
-        if (++tries > 12)
-            break;
-        if (!StepTo(spot.x, spot.y))
+        if (CoaInGround(ground, spot.x, spot.y) ||
+            (!burning && CoaSegmentCrossesGround(ground, x, y, spot.x, spot.y)))
             continue;
-        CoaBossMoves::Sign(bot, cue.kind == Cue::Kind::KeepAway ? "keeps away from " + cue.unit->GetName()
-                                                                : "takes its mark away from the group");
+        float z = bot->GetPositionZ();
+        if (!CoaBossMoves::WalksTo(bot, spot.x, spot.y, z) || IsBodyPullRisk(spot.x, spot.y, z) ||
+            !MoveTo(bot->GetMapId(), spot.x, spot.y, z, false, false, true, false, MovementPriority::MOVEMENT_FORCED))
+            continue;
+        if (cue.kind == Cue::Kind::Stack)
+            CoaBossMoves::Sign(bot, "joins " + cue.unit->GetName());
+        else if (cue.kind == Cue::Kind::KeepAway)
+            CoaBossMoves::Sign(bot, "keeps away from " + cue.unit->GetName());
+        else
+            CoaBossMoves::Sign(bot, "takes its mark away from the group");
         return true;
     }
+    nextSearchMs = getMSTime() + 1000;
+    CoaBossMoves::Sign(bot, "finds no way out");
     return false;
 }
 
@@ -183,7 +207,7 @@ float CoaFightCuesMultiplier::GetValue(Action* action)
     if (!approach && !dynamic_cast<CastSpellAction*>(action) && action->getName().rfind("coa ", 0) != 0)
         return 1.0f;
     Cue const cue = CurrentCue(botAI, bot);
-    if (cue.kind != Cue::Kind::KeepAway && cue.kind != Cue::Kind::Spread)
+    if (cue.kind == Cue::Kind::None || !cue.holds)
         return 1.0f;
     CoaBossMoves::HoldPlace(botAI);  // a charge would bring it back as well
     return approach ? 0.0f : 1.0f;

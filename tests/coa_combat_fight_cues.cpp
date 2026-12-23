@@ -2,6 +2,7 @@
 #include "Ai/Coa/Combat/FightCues/CoaFightCuesRule.h"
 
 #include <cassert>
+#include <cmath>
 
 using namespace CoaFightCuesRule;
 
@@ -34,5 +35,37 @@ int main()
     spots = SpreadSpots(ring, 0.0f, 0.0f, 5.0f);
     for (Spot const& s : spots)
         assert(Clearance(ring, s.x, s.y) > Clearance(ring, 0.0f, 0.0f));
+
+    // Back to a wall, an Anubisath about to explode in front (20 yd): the first tries are not all behind the wall.
+    std::vector<Spot> const blast = {{8.0f, 0.0f}};
+    spots = SpreadSpots(blast, 0.0f, 0.0f, 22.5f);
+    bool clears = false;
+    for (Spot const& s : spots)
+        clears |= s.x > -2.0f && Clearance(blast, s.x, s.y) >= 22.5f;
+    assert(clears);
+    // In a corner (nothing beyond x < -2, y < -2, y > 13): no spot clears it, some still gain room.
+    bool gains = false;
+    for (Spot const& s : spots)
+        gains |= s.x > -2.0f && s.y > -2.0f && s.y < 13.0f && Clearance(blast, s.x, s.y) > 9.0f;
+    assert(gains);
+    assert(spots.size() <= 48);  // each one may cost a path
+
+    // The near side of the bearer first, all of them close enough.
+    spots = StackSpots(10.0f, 0.0f, 0.0f, 0.0f, 3.5f);
+    assert(spots.size() == 8 && std::fabs(spots.front().x - 6.5f) < 0.01f && std::fabs(spots.front().y) < 0.01f);
+    for (Spot const& s : spots)
+        assert(std::fabs(std::hypot(s.x - 10.0f, s.y) - 3.5f) < 0.01f);
+
+    // A short mark: every bearer but the tank leaves, and the group leaves the tank. A lasting one: ranged bearers only.
+    for (Spread const& row : SPREADS)
+    {
+        assert(!BearerLeaves(row, true, true) && BearerLeaves(row, false, true));
+        assert(BearerLeaves(row, false, false) == !row.lasting);
+        assert(GroupLeaves(row, true) == !row.lasting && !GroupLeaves(row, false));
+    }
+    bool lasting = false;
+    for (Spread const& row : SPREADS)
+        lasting |= row.aura == 22997 && row.lasting;  // the plague of the Ruins' guardians
+    assert(lasting);
     return 0;
 }
