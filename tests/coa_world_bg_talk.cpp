@@ -19,7 +19,7 @@ int main()
     check(wsg.size() == 2 && wsg["bg"] == "WSG" && wsg["flagbg"] == "WSG", "warsong");
     auto ab = SlotsOf(1681, Lang::Fr);
     check(ab.size() == 3 && ab["bg"] == "Arathi" && ab["basebg"] == "Arathi" && ab["winterbg"] == "Arathi", "winter arathi");
-    check(SlotsOf(836, Lang::De).count("flagbg") == 1 && SlotsOf(836, Lang::De)["bg"] == "Akhen", "akhen");
+    check(SlotsOf(1911, Lang::De).count("flagbg") == 1 && SlotsOf(1911, Lang::De)["bg"] == "Akhen", "akhen");
     check(SlotsOf(30, Lang::En).count("armybg") == 1 && !SlotsOf(30, Lang::En).count("winterbg"), "alterac");
     check(SlotsOf(566, Lang::En).empty(), "a map not known");
     std::cout << "OK\n";

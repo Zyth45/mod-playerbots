@@ -30,11 +30,11 @@ struct Known
 };
 inline constexpr Known MAPS[] = {
     { 30, "AV", "Alterac", "Alterac", Goal::Army, false },
-    { 489, "WSG", "Goulet", "Warsong", Goal::Flags, false },
+    { 489, "WSG", "Warsong", "Warsong", Goal::Flags, false },
     { 529, "AB", "Arathi", "Arathi", Goal::Bases, false },
-    { 836, "Akhen", "Akhen", "Akhen", Goal::Flags, false },   // Akhen City Ruins
+    { 1911, "Akhen", "Akhen", "Akhen", Goal::Flags, false },  // Akhen City Ruins (836 is its battlemaster id)
     { 1681, "AB", "Arathi", "Arathi", Goal::Bases, true },    // Arathi Basin (Winter)
-    { 1682, "WSG", "Goulet", "Warsong", Goal::Flags, true },  // Warsong Gulch (Winter)
+    { 1682, "WSG", "Warsong", "Warsong", Goal::Flags, true },  // Warsong Gulch (Winter)
 };
 
 // %bg on every map known; %flagbg, %basebg, %armybg, %winterbg only where the line makes sense (a line whose placeholder

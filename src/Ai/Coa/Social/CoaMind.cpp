@@ -1096,7 +1096,8 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         // A load reads the model from disk into the player's GPU: often more than the chat deadline with the game
         // running. Cut at TimeoutMs, Ollama dropped it and every later line met a cold model again (test of 29/11).
         job.timeoutMs = kind == Kind::Load ? std::max<uint32>(conf.timeoutMs, LOAD_TIMEOUT_MS) : conf.timeoutMs;
-        // An answer to a player: TimeoutMs counts the wait in the queue too (3.7), else the bank answers.
+        // TimeoutMs counts the wait in the queue too (3.7): a player's line then gets the bank's answer, a greeting or an
+        // alt's own line is dropped.
         if (kind == Kind::Chat || kind == Kind::Greet || kind == Kind::Chatter)
             job.totalMs = conf.timeoutMs;
         Ask& ask = asks[job.token];
@@ -1826,8 +1827,8 @@ void OnMindEvent(uint32 botGuid, uint32 playerGuid, std::string const& key, std:
         auto it = memories.find(pair);
         Memory const old = it != memories.end() && !Expired(it->second, Now(), conf.memoryDays) ? it->second : Memory();
         noted = Note(old, key, detail, Now());
-        if (noted.events == old.events)
-            return;  // an unknown key, or an empty or banned detail
+        if (noted.events == old.events && noted.last == old.last)
+            return;  // an unknown key, or an empty or banned detail; the same moment again only moves its date
         memories[pair] = noted;
     }
     SaveMemory(pair, noted);
