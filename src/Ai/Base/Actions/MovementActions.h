@@ -80,8 +80,9 @@ protected:
     void UpdateMovementState();
     // hazards (CoA retreat pull guard): idle hostile mobs whose aggro sphere a step must not cross; when every step
     // crosses one, the least deep step is taken. nullptr: the moves as before.
+    // keepLevel: in a dungeon, no step into the void or down to the floor below; false when every step is one.
     bool MoveAway(Unit* target, float distance = sPlayerbotAIConfig.fleeDistance, bool backwards = false,
-                  std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards = nullptr);
+                  std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards = nullptr, bool keepLevel = false);
     bool MoveFromGroup(float distance);
     bool Move(float angle, float distance);
     bool MoveInside(uint32 mapId, float x, float y, float z, float distance = sPlayerbotAIConfig.followDistance,

@@ -1764,12 +1764,16 @@ void MovementAction::ClearIdleState()
 }
 
 bool MovementAction::MoveAway(Unit* target, float distance, bool backwards,
-                              std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards)
+                              std::vector<CoaRetreatPullGuardRule::Hazard> const* hazards, bool keepLevel)
 {
     if (!target)
     {
         return false;
     }
+
+    bool const grounded = keepLevel && bot->GetMap()->IsDungeon() && !bot->GetVehicle() && !bot->GetTransport() &&
+                          !bot->IsFlying() && !bot->isSwimming() && !bot->IsFalling() &&
+                          !(bot->GetLiquidData().Status & MAP_LIQUID_STATUS_IN_CONTACT);
 
     // CoA retreat pull guard: a step whose path crosses an idle pack's aggro sphere is put aside; if every step is,
     // the least deep one is taken rather than none (a ranged bot left standing in melee is worse).
@@ -1797,6 +1801,10 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards,
             dz = bot->GetPositionZ();
             exact = false;
         }
+        // A place the check refused can lie over a ledge, and one it accepted on the floor below: steeper than 45
+        // degrees down.
+        if (grounded && (!exact || bot->GetPositionZ() - dz > bot->GetExactDist2d(dx, dy)))
+            return false;
         if (guard)
         {
             float const penalty = CoaRetreatPullGuardRule::StepPenalty(
@@ -2149,7 +2157,7 @@ bool FleeAction::Execute(Event /*event*/)
     // CoA retreat pull guard: grouped healers and damage dealers only; the tank chooses what it pulls.
     if (target && sPlayerbotAIConfig.coaLiveRetreatPullGuard && bot->GetGroup() && !PlayerbotAI::IsTank(bot))
         hazards = &RetreatHazards(target);
-    return MoveAway(target, sPlayerbotAIConfig.fleeDistance, true, hazards);
+    return MoveAway(target, sPlayerbotAIConfig.fleeDistance, true, hazards, true);
 }
 
 bool FleeAction::isUseful()
