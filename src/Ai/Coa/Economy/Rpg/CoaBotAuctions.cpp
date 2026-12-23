@@ -190,6 +190,7 @@ namespace
         double gain = 0.0;
     } remoteCounters;
     uint32 remoteTimer = 0;
+    std::deque<ObjectGuid> remoteQueue;  // 3.7.0: the pass's bots not served yet, one per world update
     std::unordered_map<ObjectGuid::LowType, uint32> nextRemoteBuy, nextRemoteSell;  // world thread
 
     void BuySummary()
@@ -317,7 +318,7 @@ namespace
         buyCounters = BuyCounters();
         if (settings.buyLog && (settings.remoteBuy || settings.remoteSell))
             LOG_INFO("playerbots.loot", "remote trade (last hour): {} buy turns, {} bought for {}c (gain {:.1f}); {} sell "
-                     "turns, {} listed for {}c, {} kept for the vendor; {} passes, {:.2f} ms each on average, {:.2f} ms "
+                     "turns, {} listed for {}c, {} kept for the vendor; {} steps, {:.2f} ms each on average, {:.2f} ms "
                      "at most", remoteCounters.buyTurns, remoteCounters.bought, remoteCounters.spent,
                      remoteCounters.gain, remoteCounters.sellTurns, remoteCounters.listed, remoteCounters.listedValue,
                      remoteCounters.vendorBetter, remoteCounters.passes,
@@ -549,13 +550,20 @@ namespace
 
         // Auctions per item already in this house: a bot adds one only while there are fewer than MaxPerItem of it
         // (MaxPerUpgradeKit for an upgrade kit).
+        // 3.7.0: counted at the first piece to list, so a bot with nothing to list no longer reads the whole house.
         std::unordered_map<uint32, uint32> listed;
-        if (AuctionHouseObject* house = remote ? remote->house : npc ? sAuctionMgr->GetAuctionsMap(npc->GetFaction()) : nullptr)
-            for (auto const& [id, auction] : house->GetAuctions())
-                if (auction)
-                    ++listed[auction->item_template];
+        bool counted = false;
         auto underCap = [&](Item* item)
         {
+            if (!counted)
+            {
+                counted = true;
+                if (AuctionHouseObject* house = remote ? remote->house
+                                              : npc ? sAuctionMgr->GetAuctionsMap(npc->GetFaction()) : nullptr)
+                    for (auto const& [id, auction] : house->GetAuctions())
+                        if (auction)
+                            ++listed[auction->item_template];
+            }
             ItemTemplate const* proto = item->GetTemplate();
             uint32 const cap = CoaEconomyRules::ItemCap(proto->Class, proto->SubClass, settings.maxPerItem,
                                                         settings.maxPerUpgradeKit, settings.maxPerMaterial);
@@ -941,51 +949,87 @@ namespace
         return true;
     }
 
-    // 3.2: every 30 s, at most RemoteTrade.MaxBotsPerPass random bots whose turn has come buy (RemoteBuy) or list
-    // (RemoteSell) at their faction's house from where they are; never a player's bot or alt, never in combat, in a
-    // dungeon or a battleground. A bot left out by the cap keeps its turn for the next pass.
+    // Is the bot's turn here? Its first turn is drawn at the first look; the turn itself is taken by RemoteDue.
+    bool RemoteWaiting(std::unordered_map<ObjectGuid::LowType, uint32>& next, ObjectGuid guid, uint32 now,
+                       uint32 interval, uint32 salt)
+    {
+        auto const found = next.find(guid.GetCounter());
+        return found == next.end() ? RemoteDue(next, guid, now, interval, salt) : now >= found->second;
+    }
+
+    // Never a player's bot or alt, never in combat, in a dungeon or a battleground.
+    bool MayTradeFromAfar(Player* bot)
+    {
+        if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || bot->IsInFlight() || !bot->IsAlive() ||
+            bot->IsInCombat() || bot->GetMap()->Instanceable() || !sRandomPlayerbotMgr.IsRandomBot(bot))
+            return false;
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        return botAI && botAI->IsBotAI();
+    }
+
+    // One bot's turn: its mail, then what it lists (RemoteSell) and buys (RemoteBuy) at its faction's house.
+    void ServeRemoteBot(Player* bot, uint32 now)
+    {
+        RemoteHouse const remote = RemoteHouseOf(bot);
+        if (!remote.house || !remote.entry)
+            return;
+        bool const buy = settings.remoteBuy && RemoteDue(nextRemoteBuy, bot->GetGUID(), now, settings.remoteBuySeconds, 3);
+        bool const sell = settings.remoteSell && !sCoaMissionMgr.IsOnMission(bot) &&
+                          RemoteDue(nextRemoteSell, bot->GetGUID(), now, settings.remoteSellSeconds, 4);
+        if (!buy && !sell)
+            return;
+        Traits const traits = TraitsFor(bot->GetGUID());
+        CollectAuctionMail(bot);
+        if (sell)
+        {
+            ++remoteCounters.sellTurns;
+            ListLoot(bot, GET_PLAYERBOT_AI(bot), ObjectGuid::Empty, nullptr, traits, nullptr, nullptr, &remote);
+        }
+        if (buy)
+        {
+            ++remoteCounters.buyTurns;
+            BuyOne(bot, ObjectGuid::Empty, remote.house, traits, true);
+        }
+    }
+
+    // 3.2: every 30 s, at most RemoteTrade.MaxBotsPerPass random bots whose turn has come buy or list at their
+    // faction's house from where they are. A bot left out by the cap keeps its turn for the next pass.
+    // 3.7.0: the pass only picks them, and each world update serves one: served together, they held the world thread
+    // for 50 ms, 111 ms at worst. One that can no longer trade when it is called keeps its turn too.
     void RemoteTrade(uint32 diff)
     {
         if (!settings.remoteBuy && !settings.remoteSell)
             return;
         remoteTimer += diff;
-        if (remoteTimer < 30 * IN_MILLISECONDS)
+        bool const pick = remoteQueue.empty() && remoteTimer >= 30 * IN_MILLISECONDS;
+        if (remoteQueue.empty() && !pick)
             return;
-        remoteTimer = 0;
         auto const start = std::chrono::steady_clock::now();
         uint32 const now = uint32(GameTime::GetGameTime().count());
-        uint32 served = 0;
-        for (auto const& [guid, bot] : ObjectAccessor::GetPlayers())
+        if (pick)
         {
-            if (served >= settings.remoteMaxBots)
-                break;
-            if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || bot->IsInFlight() || !bot->IsAlive() ||
-                bot->IsInCombat() || bot->GetMap()->Instanceable() || !sRandomPlayerbotMgr.IsRandomBot(bot))
-                continue;
-            PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-            if (!botAI || !botAI->IsBotAI())
-                continue;
-            bool const buy = settings.remoteBuy && RemoteDue(nextRemoteBuy, bot->GetGUID(), now, settings.remoteBuySeconds, 3);
-            bool const sell = settings.remoteSell && !sCoaMissionMgr.IsOnMission(bot) &&
-                              RemoteDue(nextRemoteSell, bot->GetGUID(), now, settings.remoteSellSeconds, 4);
-            if (!buy && !sell)
-                continue;
-            RemoteHouse const remote = RemoteHouseOf(bot);
-            if (!remote.house || !remote.entry)
-                continue;
-            ++served;
-            Traits const traits = TraitsFor(bot->GetGUID());
-            CollectAuctionMail(bot);
-            if (sell)
+            remoteTimer = 0;
+            for (auto const& [guid, bot] : ObjectAccessor::GetPlayers())
             {
-                ++remoteCounters.sellTurns;
-                ListLoot(bot, botAI, ObjectGuid::Empty, nullptr, traits, nullptr, nullptr, &remote);
+                if (remoteQueue.size() >= settings.remoteMaxBots)
+                    break;
+                if (!MayTradeFromAfar(bot))
+                    continue;
+                bool const buy = settings.remoteBuy &&
+                                 RemoteWaiting(nextRemoteBuy, bot->GetGUID(), now, settings.remoteBuySeconds, 3);
+                bool const sell = settings.remoteSell && !sCoaMissionMgr.IsOnMission(bot) &&
+                                  RemoteWaiting(nextRemoteSell, bot->GetGUID(), now, settings.remoteSellSeconds, 4);
+                if (buy || sell)
+                    remoteQueue.push_back(bot->GetGUID());
             }
-            if (buy)
-            {
-                ++remoteCounters.buyTurns;
-                BuyOne(bot, ObjectGuid::Empty, remote.house, traits, true);
-            }
+        }
+        else
+        {
+            ObjectGuid const guid = remoteQueue.front();
+            remoteQueue.pop_front();
+            Player* bot = ObjectAccessor::FindPlayer(guid);
+            if (MayTradeFromAfar(bot))
+                ServeRemoteBot(bot, now);
         }
         uint64 const us = uint64(std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - start).count());

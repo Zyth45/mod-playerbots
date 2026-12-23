@@ -6591,7 +6591,8 @@ AiPlayerbot.CoaEconomy.BotAuctions.Shop.IntervalMinutes = 60
 #                                RemoteSell.MaxItems (default 2) of what a visit would list, at the same price, only when
 #                                the house pays more than the vendor after its cut.
 #    RemoteTrade.MaxBotsPerPass  Bots served per pass, one pass every 30 s (default 20); the turns are spread over the
-#                                interval. BuyLog counts the turns, buys, listings and the time of the passes.
+#                                interval, and one bot is served per world update. BuyLog counts the turns, buys and
+#                                listings, and the time of each step.
 AiPlayerbot.CoaEconomy.RemoteBuy.Enable = 1
 AiPlayerbot.CoaEconomy.RemoteBuy.IntervalMinutes = 60
 AiPlayerbot.CoaEconomy.RemoteSell.Enable = 1
