@@ -1093,6 +1093,9 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         // A load reads the model from disk into the player's GPU: often more than the chat deadline with the game
         // running. Cut at TimeoutMs, Ollama dropped it and every later line met a cold model again (test of 29/11).
         job.timeoutMs = kind == Kind::Load ? std::max<uint32>(conf.timeoutMs, LOAD_TIMEOUT_MS) : conf.timeoutMs;
+        // An answer to a player: TimeoutMs counts the wait in the queue too (3.7), else the bank answers.
+        if (kind == Kind::Chat || kind == Kind::Greet || kind == Kind::Chatter)
+            job.totalMs = conf.timeoutMs;
         Ask& ask = asks[job.token];
         ask.kind = kind;
         ask.pair = pair;
@@ -1527,9 +1530,9 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     std::string why, raw;
     Reply r;
     if (d.status != 200)
-        why = d.error == "timeout" ? "timeout" : "http";
+        why = d.error == "timeout" || d.error == "late" ? d.error : "http";
     // Not a slow model but no Ollama at all (refused, unreachable, no such model): the bank takes every line now.
-    if (d.status == 404 || (d.status == 0 && d.error != "timeout" && d.error != "cancelled"))
+    if (d.status == 404 || (d.status == 0 && d.error != "timeout" && d.error != "late" && d.error != "cancelled"))
         SetReachable(false, d.error.empty() ? "http " + std::to_string(d.status) : d.error);
     else if (d.status == 200)  // a timeout or an HTTP 500 keeps its own reason, never "filter" (3.7)
     {
