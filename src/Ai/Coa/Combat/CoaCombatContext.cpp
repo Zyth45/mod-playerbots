@@ -11,9 +11,9 @@
 #include "CoaStuckCombat.h"
 #include "CoaStuckCombatStrategy.h"
 #include "CoaPursuitStrategy.h"
-#include "CoaLava.h"
 #include "CoaTelegraph.h"
 #include "Curse/CoaGraveCurse.h"
+#include "Lava/CoaLava.h"
 
 CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strategy>(false, true)
 {
@@ -29,9 +29,9 @@ CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strate
 
 CoaCombatTriggerContext::CoaCombatTriggerContext() : NamedObjectContext<Trigger>(false, true)
 {
+    creators["coa in lava"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaLavaTrigger(ai); };
     creators["coa combat break stuck combat"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaBreakStuckCombatTrigger(ai); };
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaTelegraphTrigger(ai); };
-    creators["coa in lava"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaLavaTrigger(ai); };
     creators["coa combat grave curse dispel"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaGraveCurseDispelTrigger(ai); };
     creators["coa combat grave curse leave"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaGraveCurseLeaveTrigger(ai); };
     creators["coa combat boss lust heroism"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaBossLustTrigger(ai, "heroism"); };
@@ -41,9 +41,9 @@ CoaCombatTriggerContext::CoaCombatTriggerContext() : NamedObjectContext<Trigger>
 
 CoaCombatActionContext::CoaCombatActionContext() : NamedObjectContext<Action>(false, true)
 {
+    creators["coa leave lava"] = [](PlayerbotAI* ai) -> Action* { return new CoaLeaveLavaAction(ai); };
     creators["coa combat break stuck combat"] = [](PlayerbotAI* ai) -> Action* { return new CoaBreakStuckCombatAction(ai); };
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Action* { return new CoaTelegraphAction(ai); };
-    creators["coa leave lava"] = [](PlayerbotAI* ai) -> Action* { return new CoaLeaveLavaAction(ai); };
     creators["coa combat grave curse dispel"] = [](PlayerbotAI* ai) -> Action* { return new CoaGraveCurseDispelAction(ai); };
     creators["coa combat grave curse leave"] = [](PlayerbotAI* ai) -> Action* { return new CoaGraveCurseLeaveAction(ai); };
     creators["coa combat boss lust burst"] = [](PlayerbotAI* ai) -> Action* { return new CoaBossLustBurstAction(ai); };
