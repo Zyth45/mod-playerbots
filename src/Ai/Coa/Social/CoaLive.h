@@ -194,6 +194,10 @@ enum class MindGreet : uint8
 };
 using MindGreeter = std::function<MindGreet(Player* bot, Player* player)>;
 void RegisterMindGreeter(MindGreeter greeter);
+// A moment the bot remembers with the player (its key, "dungeon", and its detail, the dungeon's name), for a greeting of
+// the bank ("greet_dungeon"): no model needed (3.7). False: none. World thread, CoaMind's own lock.
+using MindMomentSource = std::function<bool(uint32 botGuid, uint32 playerGuid, std::string& key, std::string& detail)>;
+void RegisterMindMomentSource(MindMomentSource source);
 // IA MIND+ in the channels: true while CoaMind's model is on, reachable and warm. A channel question its paces refuse
 // then gets no bank answer (CoaMindChannel::BankAfter); any thread, CoaMind's own lock.
 using MindReadyCheck = std::function<bool()>;

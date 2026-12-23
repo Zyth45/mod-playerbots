@@ -5006,6 +5006,8 @@ AiPlayerbot.CoaMind.Actions = 1
 #    AiPlayerbot.CoaMind.Events
 #        Description: The bot remembers moments you lived together, noted by the game with no model call: a dungeon
 #                     done together, a resurrection, a duel, an order delivered.
+#                     With the model off (AiPlayerbot.CoaMind.Enable = 0) too: a bot that passes you may greet you
+#                     with that moment, from the CoA Live bank. "forget me" whispered to the bot erases them.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Events = 1
 

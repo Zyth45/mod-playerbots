@@ -681,6 +681,17 @@ int main()
         for (char const* s : {"fr stp", "fr pls", "fr svp"})
             Check(LanguageOrder(s) == LANG_FR, "french order", s);
         Check(!Broken("Love to, when?") && !Broken("happy to, let's go"), "whole line", "");
+        {
+            std::string key, detail;
+            Memory m;
+            Check(!MomentToRecall(m, 0, key, detail), "no moment", "");
+            m = Note(m, "order", "Copper Bracers", 1);
+            Check(!MomentToRecall(m, 3, key, detail), "an order is not told", "");
+            m = Note(m, "dungeon", "Deadmines", 2);
+            m = Note(m, "rez", "Westfall", 3);
+            Check(MomentToRecall(m, 0, key, detail) && key == "dungeon" && detail == "Deadmines", "the dungeon", key);
+            Check(MomentToRecall(m, 7, key, detail) && key == "rez" && detail == "Westfall", "the rez", key);
+        }
         for (char const* s : {"fr fr", "fr", "ok fr", "you fr ?", "no fr", "for real"})
             Check(LanguageOrder(s) == -1, "slang, no order", s);
         for (char const* s : {"en fr stp", "talk to me in fr", "parle fr", "in fr pls", "fran\xc3\xa7" "ais stp"})

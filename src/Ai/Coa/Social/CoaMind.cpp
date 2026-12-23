@@ -159,7 +159,10 @@ struct Stats
 std::mutex stateLock;
 Conf conf;
 bool memoryReady = false;
-bool memoryLoaded = false;  // read at the first update with CoaMind on (no table check while off)
+bool memoryLoaded = false;  // read at the first update with CoaMind on, or with the moments on (MomentsOn)
+
+// The moments lived together (AiPlayerbot.CoaMind.Events) are kept and told by the bank with the model off too (3.7).
+bool MomentsOn() { return sPlayerbotAIConfig.coaMindEvents && sPlayerbotAIConfig.coaLiveEnable; }
 std::unordered_map<uint64, Memory> memories;
 std::unordered_map<uint64, Talk> talks;
 // The last spontaneous lines (AltChatter, RaidChatter) said to each player's group, under stateLock: a new one close
@@ -1170,8 +1173,10 @@ CoaLive::MindGreet OnMindGreet(Player* bot, Player* player)
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
         auto it = memories.find(pair);
-        if (!c.enable || it == memories.end() || !Known(it->second, now, c.memoryDays))
+        if ((!c.enable && !MomentsOn()) || it == memories.end() || !Known(it->second, now, c.memoryDays))
             return CoaLive::MindGreet::None;
+        if (!c.enable)
+            return CoaLive::MindGreet::Bank;  // no model: the bank greets someone it lived a moment with
         auto t = talks.find(pair);
         if (t != talks.end() && NowMs() - t->second.lastMs < uint64(c.endMinutes) * 60000)
             return CoaLive::MindGreet::None;  // they are talking already
@@ -1246,6 +1251,16 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     // IA MIND+ off: only a German or Spanish order and its lifting, answered by the code below; never the model.
     if (!c.enable)
     {
+        // "forget me": the moments are kept with the model off too, so they go too.
+        if (intent == "forget" && MomentsOn())
+        {
+            Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
+            int const said = SureLanguage(msg, sPlayerbotAIConfig.botTextLocale);
+            LanguageInfo const* const li = LanguageOf(said >= 0 ? said : DefaultLang(from));
+            CoaLive::MindSay(to, from, li ? li->forgetAck : "ok, forgotten", TEXT_EMOTE_NOD, ch);
+            LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper, model off)", to->GetName(), from->GetName());
+            return true;
+        }
         uint32 const playerKey = from->GetGUID().GetCounter();
         int ordered;
         {
@@ -1806,7 +1821,7 @@ void OnMindEvent(uint32 botGuid, uint32 playerGuid, std::string const& key, std:
     uint64 const pair = PairOf(botGuid, playerGuid);
     {
         std::lock_guard<std::mutex> guard(stateLock);
-        if (!conf.enable)
+        if (!conf.enable && !MomentsOn())
             return;
         auto it = memories.find(pair);
         Memory const old = it != memories.end() && !Expired(it->second, Now(), conf.memoryDays) ? it->second : Memory();
@@ -2384,13 +2399,15 @@ void Update()
             (*it)->Stop(), it = retired.erase(it);  // the workers have ended: joined at once
         else
             ++it;
-    if (!c.enable)
+    if (!c.enable && !MomentsOn())
         return;
     if (!memoryLoaded)
     {
         memoryLoaded = true;
         LoadMemories();
     }
+    if (!c.enable)
+        return;
     LegendsTick(c, NowMs());
     AltRpTick(c, NowMs());
     LangTick(c, NowMs());
@@ -2563,6 +2580,13 @@ public:
             return LocaleOfLanguage(OrderedLocked(PairOf(bot, player), player));
         });
         CoaLive::RegisterMindGreeter(&OnMindGreet);
+        CoaLive::RegisterMindMomentSource([](uint32 bot, uint32 player, std::string& key, std::string& detail)
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            auto const it = memories.find(PairOf(bot, player));
+            return it != memories.end() && !Expired(it->second, Now(), conf.memoryDays) &&
+                   MomentToRecall(it->second, urand(0, 9999), key, detail);
+        });
         CoaLive::RegisterMindReady(&MindReady);
     }
 

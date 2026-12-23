@@ -139,6 +139,7 @@ namespace
 constexpr uint32 SCAN_MS = 5000;        // how often a bot looks around
 constexpr float HEAR_RANGE = 30.0f;      // a real player this close hears the bot's /say
 constexpr uint32 GREET_PLAYER_CD_S = 3600;  // a bot greets the same player once an hour
+constexpr uint32 RECALL_PLAYER_CD_S = 6 * 3600;
 constexpr size_t QUEUE_MAX = 4096;
 
 std::mutex liveLock;
@@ -637,6 +638,7 @@ std::unordered_map<uint64, uint8> mindGroupChatOf;  // IA MIND+: the chat of the
 CoaLiveMindRules::Floor mindFloor;  // IA MIND+: the bot that has the floor with each player, under liveLock
 CoaLiveMindRules::Pace mindPace;    // IA MIND+: one model answer per player's party lines, under liveLock
 MindGreeter mindGreeter;  // IA MIND+ L4, under liveLock
+MindMomentSource mindMoments;  // the moments lived together, under liveLock
 MindReadyCheck mindReady;  // IA MIND+ in the channels: CoaMind's model ready (RegisterMindReady), under liveLock
 struct Passing
 {
@@ -5086,10 +5088,12 @@ void GreetPassings()
 {
     std::vector<Passing> noted;
     MindGreeter greeter;
+    MindMomentSource moments;
     {
         std::lock_guard<std::mutex> guard(liveLock);
         noted.swap(passings);
         greeter = mindGreeter;
+        moments = mindMoments;
     }
     float const greetRange = static_cast<float>(sPlayerbotAIConfig.coaLiveGreetRange);
     for (Passing const& p : noted)
@@ -5107,6 +5111,21 @@ void GreetPassings()
             GreetPace(bot, player, true);
             continue;
         }
+        // A moment lived together ("still thinking about our Deadmines run"): the bank's chance decides, the same bot
+        // recalls one to the same player at most every 6 hours.
+        std::string key, detail;
+        if (how == MindGreet::Bank && moments &&
+            moments(bot->GetGUID().GetCounter(), player->GetGUID().GetCounter(), key, detail))
+        {
+            ReactOptions recall;
+            recall.perSubjectCdS = RECALL_PLAYER_CD_S;
+            recall.extra["place"] = detail;
+            if (React(bot, "greet_" + key, player, scope, recall))
+            {
+                GreetPace(bot, player, true);
+                continue;
+            }
+        }
         ReactOptions opt;
         opt.perSubjectCdS = GREET_PLAYER_CD_S;
         if (how == MindGreet::Bank && React(bot, "greet_known", player, scope, opt))
@@ -5122,6 +5141,12 @@ void RegisterMindGreeter(MindGreeter greeter)
 {
     std::lock_guard<std::mutex> guard(liveLock);
     mindGreeter = std::move(greeter);
+}
+
+void RegisterMindMomentSource(MindMomentSource source)
+{
+    std::lock_guard<std::mutex> guard(liveLock);
+    mindMoments = std::move(source);
 }
 
 void RegisterMindReady(MindReadyCheck ready)

@@ -28,6 +28,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -2112,6 +2113,24 @@ inline bool KeepEmote(std::string const& emote, uint32_t answers, uint32_t since
 inline bool Known(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
 {
     return !Expired(m, now, days) && (m.met > 0 || !m.events.empty());
+}
+
+// A moment the bank can recall (greet_dungeon, greet_rez, greet_duel_won, greet_duel_lost), drawn among those of the
+// memory; false: none. An order delivered has no greeting.
+inline bool MomentToRecall(Memory const& m, uint32_t draw, std::string& key, std::string& detail)
+{
+    static char const* const told[] = {"dungeon", "rez", "duel_won", "duel_lost"};
+    std::vector<std::pair<std::string, std::string>> moments;
+    for (std::string const& e : m.events)
+    {
+        size_t const colon = e.find(':');
+        if (colon != std::string::npos && colon + 1 < e.size() && OneOf(e.substr(0, colon), told, sizeof(told) / sizeof(told[0])))
+            moments.emplace_back(e.substr(0, colon), e.substr(colon + 1));
+    }
+    if (moments.empty())
+        return false;
+    std::tie(key, detail) = moments[draw % moments.size()];
+    return true;
 }
 
 // mind.saluer_messages: the bot sees a player it knows walk by and greets them first (no line of the player).
