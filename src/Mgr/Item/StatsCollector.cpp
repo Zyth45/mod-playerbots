@@ -567,7 +567,7 @@ void StatsCollector::CollectByItemStatType(uint32 itemStatType, int32 val)
             stats[STATS_TYPE_ATTACK_POWER] += val;
             break;
         case ITEM_MOD_RANGED_ATTACK_POWER:
-            if (type_ == CollectorType::RANGED)
+            if (type_ == CollectorType::RANGED || countsRangedAttackPower)
                 stats[STATS_TYPE_ATTACK_POWER] += val;
             break;
         case ITEM_MOD_MANA_REGENERATION:
@@ -629,11 +629,11 @@ void StatsCollector::HandleApplyAura(SpellEffectInfo const& effectInfo, float mu
             break;
         }
         case SPELL_AURA_MOD_ATTACK_POWER:
-            if (type_ & CollectorType::MELEE)
+            if ((type_ & CollectorType::MELEE) || countsAttackPower)
                 stats[STATS_TYPE_ATTACK_POWER] += val * multiplier;
             break;
         case SPELL_AURA_MOD_RANGED_ATTACK_POWER:
-            if (type_ & CollectorType::RANGED)
+            if ((type_ & CollectorType::RANGED) || countsRangedAttackPower)
                 stats[STATS_TYPE_ATTACK_POWER] += val * multiplier;
             break;
         case SPELL_AURA_MOD_SHIELD_BLOCKVALUE:

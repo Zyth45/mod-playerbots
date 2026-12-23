@@ -76,6 +76,15 @@ int main()
     assert(Weight(GetCoaSpecStats(13, 5), STATS_TYPE_ATTACK_POWER) < 0.0f);
     assert(!CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(13, 5));
 
+    // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
+    // only for one that shoots (StatsWeightCalculator's constructor).
+    assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);
+    assert(CoaSpecWeightOf(heretic, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(heretic, STATS_TYPE_RANGED_DPS) == 0.0f);
+    assert(CoaSpecWeightOf(GetCoaSpecStats(20, 26), STATS_TYPE_RANGED_DPS) == 0.0f);
+    assert(CoaSpecWeightOf(nullptr, STATS_TYPE_ATTACK_POWER) == 0.0f);
+    // The regear target matches no item level, 0 included, and fits a signed INT column.
+    static_assert(COA_GEAR_SCORE_REGEAR > 65535u && COA_GEAR_SCORE_REGEAR <= 2147483647u, "regear mark");
+
     // The specs geared again once in 3.6.2 are exactly those whose table changed, and each has a row.
     assert(CoaSpecWeightsChanged362(25, 40) && CoaSpecWeightsChanged362(26, 44));
     assert(!CoaSpecWeightsChanged362(25, 42) && !CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(0, 0));

@@ -73,6 +73,18 @@ StatsWeightCalculator::StatsWeightCalculator(Player* player) : player_(player)
     tab = AiFactory::GetPlayerSpecTab(player);
     collector_ = std::make_unique<StatsCollector>(type_, cls);
 
+    // The collector type comes from the role: a CoA healer or caster whose weights take attack power (Cultist Heretic,
+    // the hybrids) never saw it from an "Equip:" spell, nor a Sentinel its ranged attack power (review, 23/12).
+    if (!(type_ & (CollectorType::MELEE | CollectorType::RANGED)) &&
+        (IsAscensionCustomClassId(cls) || IsWildcardHeroBot(player)))
+        if (CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(player))
+            if (CoaSpecStats const* stats = GetCoaSpecStats(coa->classId, coa->specId))
+            {
+                collector_->countsAttackPower = CoaSpecWeightOf(stats, STATS_TYPE_ATTACK_POWER) > 0.0f;
+                collector_->countsRangedAttackPower =
+                    collector_->countsAttackPower && CoaSpecWeightOf(stats, STATS_TYPE_RANGED_DPS) > 0.0f;
+            }
+
     if (cls == CLASS_DEATH_KNIGHT && tab == DEATH_KNIGHT_TAB_UNHOLY)
         hitOverflowType_ = CollectorType::SPELL;
     else if (cls == CLASS_SHAMAN && tab == SHAMAN_TAB_ENHANCEMENT)

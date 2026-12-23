@@ -13,6 +13,10 @@
 
 #include <cstdint>
 
+// The gear target (bot value "coaGearScore") a bot is set to so CoaUpdateGear gears it again: no item level target
+// ever has it, 0 included (a bot on its own in PvE). It fits the signed INT column of playerbots_random_bots.
+inline constexpr uint32_t COA_GEAR_SCORE_REGEAR = 999999;
+
 struct CoaSpecWeightFix
 {
     uint8_t classId;

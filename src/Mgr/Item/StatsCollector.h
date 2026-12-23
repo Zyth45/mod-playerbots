@@ -37,6 +37,11 @@ public:
 
 public:
     float stats[STATS_TYPE_MAX];
+    // A CoA spec whose weights take attack power although its collector type is a caster or a healer (Cultist
+    // Heretic, the hybrids): attack power from an "Equip:" spell counts. With countsRangedAttackPower, a caster that
+    // shoots (Starcaller Sentinel) also counts ranged attack power, from the item and from its spells.
+    bool countsAttackPower = false;
+    bool countsRangedAttackPower = false;
 
 private:
     void CollectByItemStatType(uint32 itemStatType, int32 val);

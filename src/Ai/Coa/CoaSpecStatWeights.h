@@ -389,6 +389,17 @@ static inline CoaSpecStats const* GetCoaSpecStats(uint8_t classId, uint16_t spec
     return nullptr;
 }
 
+// The weight a row gives one stat, 0 when it does not list it.
+static inline float CoaSpecWeightOf(CoaSpecStats const* spec, StatsType stat)
+{
+    float weight = 0.0f;
+    if (spec)
+        for (uint8_t i = 0; i < spec->count; ++i)
+            if (spec->weights[i].stat == stat)
+                weight += spec->weights[i].weight;
+    return weight;
+}
+
 // The default of a class: its first row, for a bot without a specialization.
 static inline CoaSpecStats const* GetCoaDefaultSpecStats(uint8_t classId)
 {

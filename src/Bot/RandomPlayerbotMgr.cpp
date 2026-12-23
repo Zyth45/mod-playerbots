@@ -4601,18 +4601,19 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
     // of one of them still wore what the old weights chose. Its gear target is cleared, so CoaUpdateGear gears it again
     // at its own level and item level, one bot at a time. A self-found bot keeps what it found; a player's alt is no
     // random bot.
-    // The mark waits for a known specialization: a bot whose spec is not read yet is looked at again next login.
-    CoaSpecStrategy const* coaSpec = GetCoaSpecStrategyFor(bot);
-    if (coaSpec && IsRandomBot(bot) && !GetValue(bot, "coaWeights362") && GET_PLAYERBOT_AI(bot))
+    // The mark waits for a chosen specialization: GetCoaSpecStrategyFor falls back to the class default, so a bot whose
+    // spec is not set yet is looked at again next login. The gear target becomes a value no target ever has: a bot on
+    // its own in PvE aims at 0, which is also what an unset target reads, so clearing it to 0 regeared nothing.
+    if (IsRandomBot(bot) && !GetValue(bot, "coaWeights362") && GET_PLAYERBOT_AI(bot) &&
+        (!IsCoaClass(bot) || GetAscensionActiveSpecialization(bot)))
     {
         uint32 const botId = bot->GetGUID().GetCounter();
         SetEventValue(botId, "coaWeights362", 1, 365 * DAY);
-        CoaSpecStrategy const* coa = coaSpec;
-        if (CoaSpecWeightsChanged362(coa->classId, coa->specId) &&
-            !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot) &&
-            GetValue(botId, "coaGearScore"))
+        CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot);
+        if (coa && CoaSpecWeightsChanged362(coa->classId, coa->specId) &&
+            !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot))
         {
-            SetEventValue(botId, "coaGearScore", 0, 30 * DAY);
+            SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 30 * DAY);
             LOG_INFO("playerbots", "coa repair: {} (level {}) wore gear of the old {} weights: geared again once",
                      bot->GetName(), bot->GetLevel(), coa->specName ? coa->specName : "");
         }
