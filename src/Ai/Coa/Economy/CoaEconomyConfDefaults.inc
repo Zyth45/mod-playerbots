@@ -43,6 +43,7 @@
 {"AiPlayerbot.CoaEconomy.BotAuctions.RealPriceMultiplier.Epic", R"coa(6)coa"},
 {"AiPlayerbot.CoaEconomy.BotAuctions.RealPriceMultiplier.Rare", R"coa(1.5)coa"},
 {"AiPlayerbot.CoaEconomy.BotAuctions.RealPriceMultiplier.Uncommon", R"coa(2)coa"},
+{"AiPlayerbot.CoaEconomy.BotAuctions.ScanAnywhere", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.BotAuctions.Shop.Enable", R"coa(1)coa"},
 {"AiPlayerbot.CoaEconomy.BotAuctions.Shop.IntervalMinutes", R"coa(60)coa"},
 {"AiPlayerbot.CoaEconomy.BotAuctions.Shop.MinCopperPerLevel", R"coa(200)coa"},

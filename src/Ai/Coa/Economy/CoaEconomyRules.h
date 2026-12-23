@@ -984,6 +984,36 @@ inline std::uint64_t BotListingPrice(std::uint64_t referencePerItem, float patie
     return std::max<std::uint64_t>(1, std::uint64_t(double(referencePerItem) * factor) * count);
 }
 
+// 3.7.0 (BotAuctions.ScanAnywhere): walks a map from the first key at or after `from`, round to where it started; visit
+// returns false to stop. The house is ordered by auction id: from its beginning, the MaxScan pieces a bot looked at
+// were always the oldest ones, about to expire, and a new listing waited for its last hour to be seen.
+template <typename Map, typename Visit>
+void WalkFrom(Map const& map, typename Map::key_type from, Visit&& visit)
+{
+    auto const start = map.lower_bound(from);
+    for (auto it = start; it != map.end(); ++it)
+        if (!visit(it->second))
+            return;
+    for (auto it = map.begin(); it != start; ++it)
+        if (!visit(it->second))
+            return;
+}
+
+// 3.7.0: what a bot asks at the auctioneer, never under what a vendor pays for the stack. The learned price of a few
+// white pieces had fallen to 1 copper (Amani Scimitar, 7 silver 80 at a vendor): a player bought them to sell them on.
+struct AskedPrice
+{
+    std::uint64_t bid = 0;
+    std::uint64_t buyout = 0;
+};
+inline AskedPrice AskAboveVendor(std::uint64_t buyout, std::uint64_t vendorPrice, std::uint64_t maxPrice)
+{
+    AskedPrice asked;
+    asked.buyout = std::min(maxPrice, std::max(buyout, vendorPrice));
+    asked.bid = std::max<std::uint64_t>(1, std::max(asked.buyout * 3 / 4, std::min(vendorPrice, asked.buyout)));
+    return asked;
+}
+
 // What a bot spends at most in a visit: maxPercent of its gold, down to 30 % of that for the most thrifty.
 inline std::uint64_t BotBudget(std::uint64_t money, std::uint32_t maxPercent, float thrift)
 {

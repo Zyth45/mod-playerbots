@@ -167,6 +167,36 @@ int main()
     assert(BotListingPrice(1000, 1.0f, 1) == 1050);
     assert(BotListingPrice(1000, 1.0f, 20) == 21000);
     assert(BotListingPrice(0, 0.5f, 1) == 1);
+    // The house walked from anywhere: every auction once, from the place drawn, and a stop is a stop.
+    {
+        std::map<std::uint32_t, int> const house = {{10, 0}, {20, 1}, {35, 2}, {50, 3}};
+        auto const walk = [&](std::uint32_t from, std::size_t most)
+        {
+            std::vector<int> seen;
+            WalkFrom(house, from, [&](int v) { seen.push_back(v); return seen.size() < most; });
+            return seen;
+        };
+        assert((walk(0, 9) == std::vector<int>{0, 1, 2, 3}));
+        assert((walk(21, 9) == std::vector<int>{2, 3, 0, 1}));
+        assert((walk(50, 9) == std::vector<int>{3, 0, 1, 2}));
+        assert((walk(99, 9) == std::vector<int>{0, 1, 2, 3}));
+        assert((walk(35, 2) == std::vector<int>{2, 3}));
+        assert((walk(35, 3) == std::vector<int>{2, 3, 0}));
+        WalkFrom(std::map<std::uint32_t, int>{}, 5, [](int) { assert(false); return true; });
+    }
+    // At the auctioneer, never under what a vendor pays, bid included; a normal price is not touched.
+    {
+        AskedPrice const fallen = AskAboveVendor(1, 780, 1000000);
+        assert(fallen.buyout == 780 && fallen.bid == 780);
+        AskedPrice const close = AskAboveVendor(1000, 900, 1000000);
+        assert(close.buyout == 1000 && close.bid == 900);
+        AskedPrice const normal = AskAboveVendor(1000, 200, 1000000);
+        assert(normal.buyout == 1000 && normal.bid == 750);
+        AskedPrice const least = AskAboveVendor(1, 0, 1000000);
+        assert(least.buyout == 1 && least.bid == 1);
+        AskedPrice const capped = AskAboveVendor(5000, 9000, 4000);
+        assert(capped.buyout == 4000 && capped.bid == 4000);
+    }
 
     // Budget: 30 % of its gold, down to 9 % for the most thrifty.
     assert(BotBudget(100000, 30, 0.0f) == 30000);

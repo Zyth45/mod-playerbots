@@ -72,6 +72,7 @@ namespace
         uint32 visitsPerTick = 2;
         uint32 durationMinutes = 24 * 60;
         uint32 maxScan = 300;
+        bool scanAnywhere = true;  // 3.7.0: BotAuctions.ScanAnywhere
         uint32 maxPerItem = 10;
         uint32 maxPerUpgradeKit = 3;
         uint32 maxPerMaterial = 30;   // BotAuctions.MaxPerMaterial
@@ -125,6 +126,7 @@ namespace
         uint32 const hours = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.DurationHours", 24);
         settings.durationMinutes = (hours <= 12 ? 12 : hours <= 24 ? 24 : 48) * 60;
         settings.maxScan = std::max<uint32>(10, CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxScan", 300));
+        settings.scanAnywhere = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.BotAuctions.ScanAnywhere", true);
         settings.maxPerItem = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerItem", 10);
         settings.maxPerUpgradeKit = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerUpgradeKit", 3);
         settings.maxPerMaterial = CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.BotAuctions.MaxPerMaterial", 30);
@@ -777,28 +779,30 @@ namespace
         float bestGain = 0.0f;
         AuctionEntry const* bestBag = nullptr;
         uint32 scanned = 0;
-        for (auto const& entry : house->GetAuctions())
+        auto const& auctions = house->GetAuctions();
+        uint32 const from = settings.scanAnywhere && !auctions.empty()
+            ? urand(auctions.begin()->first, auctions.rbegin()->first) : 0;
+        CoaEconomyRules::WalkFrom(auctions, from, [&](AuctionEntry const* auction)
         {
-            AuctionEntry const* auction = entry.second;
             if (!auction || !auction->buyout || auction->buyout > budget || auction->owner == bot->GetGUID() ||
                 auction->bidder == bot->GetGUID())
-                continue;
+                return true;
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(auction->item_template);
             if (!proto || proto->RequiredLevel > bot->GetLevel())
-                continue;
+                return true;
 
             if (proto->Class == ITEM_CLASS_CONTAINER && proto->SubClass == ITEM_SUBCLASS_CONTAINER && wantsBag)
             {
                 if (!bestBag || auction->buyout < bestBag->buyout)
                     bestBag = auction;
-                continue;
+                return true;
             }
 
             if ((proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR) ||
                 bot->CanUseItem(proto) != EQUIP_ERR_OK)
-                continue;
+                return true;
             if (++scanned > settings.maxScan)
-                break;
+                return false;
 
             Item* item = sAuctionMgr->GetAItem(auction->item_guid);
             float const gain = CoaGearScore::UpgradeGain(bot, proto->ItemId, item ? item->GetItemRandomPropertyId() : 0);
@@ -807,7 +811,8 @@ namespace
                 bestGain = gain;
                 best = auction;
             }
-        }
+            return true;
+        });
 
         AuctionEntry const* pick = best ? best : bestBag;
         if (remote)
