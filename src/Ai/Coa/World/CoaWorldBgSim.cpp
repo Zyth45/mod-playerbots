@@ -664,6 +664,7 @@ private:
                 _round = Round{ now, uint32(_shopQueue.size()) };
             }
         }
+        uint32 const start = getMSTime();
         uint32 done = ShopAfterBattlegrounds(now);
         for (; done < settings.shopBotsPerTick && !_shopQueue.empty(); ++done)
         {
@@ -687,10 +688,15 @@ private:
             else
                 _nothingAt[guid.GetCounter()] = { bot->GetHonorPoints() + bot->GetArenaPoints(), bot->GetLevel(), now };
         }
+        uint32 const ms = GetMSTimeDiffToNow(start);
+        _round.ms += ms;
+        _round.worstMs = std::max(_round.worstMs, ms);
         if (_round.queued && _shopQueue.empty())
         {
-            LOG_INFO("playerbots.coa", "CoA World: honor shop round: {} bots queued, {} busy, {} looked at, {} bought, {} min",
-                     _round.queued, _round.busy, _round.looked, _round.bought, (now - _round.start + 59) / 60);
+            LOG_INFO("playerbots.coa", "CoA World: honor shop round: {} bots queued, {} busy, {} looked at, {} bought, {} min, "
+                     "{} ms in all, {} ms the longest check",
+                     _round.queued, _round.busy, _round.looked, _round.bought, (now - _round.start + 59) / 60, _round.ms,
+                     _round.worstMs);
             _round = Round{};
         }
     }
@@ -1128,6 +1134,7 @@ private:
     {
         time_t start = 0;
         uint32 queued = 0, busy = 0, looked = 0, bought = 0;
+        uint32 ms = 0, worstMs = 0;  // of the world thread
     };
     Round _round;                                   // counted for the round's closing line
     std::unordered_map<uint32, time_t> _goldBoughtAt;  // bot -> its last gold piece (read back at the first shop)
