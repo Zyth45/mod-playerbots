@@ -3431,6 +3431,15 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 
 AiPlayerbot.CoaWorld.Population.Rerolls = 0
 
+#    AiPlayerbot.CoaWorld.Population.RerollXpRateBelow20
+#        Description: With Rerolls on: the experience rate, under level 20, of the characters the bots started, in
+#                     place of AiPlayerbot.RandomBotXPRate: 1 is the server's own pace. They stay longer in the
+#                     low levels and fewer are needed. No other bot and no player is touched; none while grouped
+#                     with a player (as RandomBotXPRate). 0: RandomBotXPRate for them too.
+#        Default:     1
+
+AiPlayerbot.CoaWorld.Population.RerollXpRateBelow20 = 1
+
 #    AiPlayerbot.CoaWorld.Population.LowLevelPct
 #    AiPlayerbot.CoaWorld.Population.Top60KeepPct
 #    AiPlayerbot.CoaWorld.Population.RerollsPerDayPct

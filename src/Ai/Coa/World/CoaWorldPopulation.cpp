@@ -28,6 +28,7 @@
  *  - 1-19 is one band and keeps LowLevelPct online. While it has fewer characters, online and offline, a new one is
  *    made, one a pass at most, RerollsPerDayPct of MaxRandomBots a day at most. Its level 60 goes offline at the next
  *    pass if it still may, the new one logs in; the level 60 comes back in turn.
+ *  - under level 20 it gains experience at RerollXpRateBelow20 in place of AiPlayerbot.RandomBotXPRate;
  *  - the end is the places of the accounts, the server's CharactersPerAccount (RerollsPerAccount: fewer), or
  *    MaxRerolls in all.
  *  - to make room the ordinary level 60 bots go offline first. Also kept online: the bots of an arena team, of an
@@ -95,6 +96,7 @@ namespace
         uint32 rerollsPerDayPct = Rules::RerollsPerDayPct;
         uint32 rerollsPerAccount = 0;
         uint32 maxRerolls = Rules::MaxRerolls;
+        float xpRateBelow20 = 1.0f;  // 0: the bots' own rate
         uint32 swapPerMinute = Rules::SwapPerMinute;
         uint32 checkMinutes = Rules::CheckMinutes;
     };
@@ -198,6 +200,15 @@ namespace
         return false;
     }
 
+    // The living rerolls, read by the map threads too (XP). The mark of a bot born of a reroll is its row in
+    // coa_world_population_reroll, with its account.
+    struct Reroll
+    {
+        uint32 account = 0;
+    };
+    std::mutex livingLock;
+    std::unordered_map<uint32, Reroll> living;
+
     // The rerolls: one new character at a time, on the account of the level 60 bot chosen by the pass.
     class Rerolls
     {
@@ -214,15 +225,19 @@ namespace
                 "`offline` INT UNSIGNED NOT NULL, `made` INT UNSIGNED NOT NULL, "
                 "PRIMARY KEY (`at`, `level_min`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
             if (QueryResult result = CharacterDatabase.Query(
-                    "SELECT `account`, COUNT(*), MAX(`at`) FROM `coa_world_population_reroll` GROUP BY `account`"))
+                    "SELECT `guid`, `account`, `at` FROM `coa_world_population_reroll`"))
+            {
+                std::lock_guard<std::mutex> guard(livingLock);
                 do
                 {
                     Field* fields = result->Fetch();
-                    uint32 const count = uint32(fields[1].Get<uint64>());
-                    _perAccount[fields[0].Get<uint32>()] = count;
-                    _made += count;
+                    uint32 const account = fields[1].Get<uint32>();
+                    living[fields[0].Get<uint32>()] = { account };
+                    ++_perAccount[account];
+                    ++_made;
                     _last = std::max(_last, time_t(fields[2].Get<uint32>()));
                 } while (result->NextRow());
+            }
             _loaded = true;
         }
 
@@ -364,6 +379,10 @@ namespace
                 return;
             CharacterDatabase.Execute("INSERT INTO `coa_world_population_reroll` (`guid`, `parent`, `account`, `at`) "
                                       "VALUES ({}, {}, {}, {})", guid, _parent, _account, uint32(_last));
+            {
+                std::lock_guard<std::mutex> guard(livingLock);
+                living[guid] = { _account };
+            }
             ++_perAccount[_account];
             ++_made;
             _yields.insert(_parent);
@@ -690,6 +709,8 @@ namespace
             Rules::ClampTop60KeepPct(sConfigMgr->GetOption<uint32>(key("Top60KeepPct"), Rules::Top60KeepPct, false));
         settings.rerollsPerDayPct = Rules::ClampRerollsPerDayPct(
             sConfigMgr->GetOption<uint32>(key("RerollsPerDayPct"), Rules::RerollsPerDayPct, false));
+        settings.xpRateBelow20 =
+            std::clamp(sConfigMgr->GetOption<float>(key("RerollXpRateBelow20"), 1.0f, false), 0.0f, 100.0f);
         settings.maxRerolls = sConfigMgr->GetOption<uint32>(key("MaxRerolls"), Rules::MaxRerolls, false);
         settings.rerollsPerAccount = sConfigMgr->GetOption<uint32>(key("RerollsPerAccount"), 0, false);
         settings.floorPct = Rules::ClampFloorPct(sConfigMgr->GetOption<uint32>(key("FloorPct"), Rules::FloorPct, false));
@@ -733,6 +754,14 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
         }
     }
     return Rules::LoginOrder(levels, recent, online, TheFloors(), back, settings.rerolls);
+}
+
+float CoaWorldPopulationXpRate(Player* bot, float rate)
+{
+    if (!settings.rerolls || settings.xpRateBelow20 <= 0.0f || !bot || bot->GetLevel() >= 20)
+        return rate;
+    std::lock_guard<std::mutex> guard(livingLock);
+    return living.contains(bot->GetGUID().GetCounter()) ? settings.xpRateBelow20 : rate;
 }
 
 bool CoaWorldPopulationStillBusy(Player* bot)
