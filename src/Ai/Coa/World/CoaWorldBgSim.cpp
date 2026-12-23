@@ -960,6 +960,17 @@ private:
         ++t.matches;
         ++t.wins[m.winner == TEAM_ALLIANCE ? 0 : 1];
         t.honor += m.honorTotal;
+        CoaWorldState::RunRow row;
+        row.kind = CoaWorldState::RUN_BATTLEGROUND;
+        row.map = m.bg->mapId;
+        row.levelMin = m.minLevel;
+        row.levelMax = m.maxLevel;
+        row.alliance = m.sides[0];
+        row.horde = m.sides[1];
+        row.winner = m.winner == TEAM_ALLIANCE ? 1 : 2;
+        row.duration = uint32(m.playUntil - m.startedAt);
+        row.honor = m.honorTotal;
+        CoaWorldState::Run(row, now);
         _last.push_front({ m.bg, m.minLevel, m.maxLevel, uint32(m.members.size()), m.winner,
                            uint32(m.playUntil - m.startedAt), m.honorTotal, now });
         if (_last.size() > 8)

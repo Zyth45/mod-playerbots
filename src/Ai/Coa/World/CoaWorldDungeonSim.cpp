@@ -809,6 +809,15 @@ namespace
             for (auto const& [guid, reward] : run.rewards)
                 items += uint32(reward.items.size());
             _today.items += items;
+            CoaWorldState::RunRow row;
+            row.map = run.dungeon->mapId;
+            row.levelMin = row.levelMax = run.level;
+            row.tier = uint32(run.tier);
+            (run.team == TEAM_ALLIANCE ? row.alliance : row.horde) = uint32(run.members.size());
+            row.duration = uint32(run.insideUntil - run.enteredAt);
+            row.bosses = uint32(run.killed.size());
+            row.items = items;
+            CoaWorldState::Run(row, now);
             _last.push_front({ run.dungeon, uint32(run.members.size()), uint32(run.insideUntil - run.enteredAt),
                                uint32(run.killed.size()), run.level, now, run.tier });
             if (_last.size() > 8)

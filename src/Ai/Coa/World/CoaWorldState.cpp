@@ -11,6 +11,7 @@
 #include "CoaWorldCapitalRaid.h"
 #include "CoaWorldStateRules.h"
 #include "Config.h"
+#include "DatabaseEnv.h"
 #include "GameTime.h"
 #include "Guild.h"
 #include "GuildMgr.h"
@@ -40,6 +41,7 @@ namespace
 constexpr uint32 WATCH_CHECK_MS = 5000;
 constexpr uint32 EVERY_S = 30;
 constexpr size_t KEEP = 20;
+constexpr int64 RUN_KEEP_DAYS = 30;
 
 std::atomic<bool> g_on{ false };
 std::filesystem::path g_dir;
@@ -248,6 +250,35 @@ void Recovery(uint32 botLowGuid, bool unstuck)
     list.emplace_back(now, botLowGuid);
     while (!list.empty() && now - list.front().first >= 86400)
         list.pop_front();
+}
+
+void Run(RunRow const& row, time_t now)
+{
+    static bool ready = false;
+    static time_t purgeAt = 0;
+    if (!ready)
+    {
+        ready = true;
+        // As data/sql/characters/updates/2026_12_24_00_coa_world_run.sql: the packages do not carry it.
+        CharacterDatabase.DirectExecute(
+            "CREATE TABLE IF NOT EXISTS `coa_world_run` (`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, "
+            "`at` INT UNSIGNED NOT NULL, `kind` TINYINT UNSIGNED NOT NULL, `map` SMALLINT UNSIGNED NOT NULL, "
+            "`level_min` TINYINT UNSIGNED NOT NULL, `level_max` TINYINT UNSIGNED NOT NULL, `tier` TINYINT UNSIGNED NOT NULL, "
+            "`alliance` TINYINT UNSIGNED NOT NULL, `horde` TINYINT UNSIGNED NOT NULL, `winner` TINYINT UNSIGNED NOT NULL, "
+            "`duration` INT UNSIGNED NOT NULL, `bosses` TINYINT UNSIGNED NOT NULL, `items` SMALLINT UNSIGNED NOT NULL, "
+            "`honor` INT UNSIGNED NOT NULL, PRIMARY KEY (`id`), KEY `kind_at` (`kind`, `at`)) "
+            "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    if (now >= purgeAt)
+    {
+        purgeAt = now + DAY;
+        CharacterDatabase.Execute("DELETE FROM `coa_world_run` WHERE `at` < {}", uint32(now - RUN_KEEP_DAYS * DAY));
+    }
+    CharacterDatabase.Execute(
+        "INSERT INTO `coa_world_run` (`at`, `kind`, `map`, `level_min`, `level_max`, `tier`, `alliance`, `horde`, `winner`, "
+        "`duration`, `bosses`, `items`, `honor`) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+        uint32(now), uint32(row.kind), row.map, row.levelMin, row.levelMax, row.tier, row.alliance, row.horde, row.winner,
+        row.duration, row.bosses, row.items, row.honor);
 }
 
 int64 TodaySince(time_t now)
