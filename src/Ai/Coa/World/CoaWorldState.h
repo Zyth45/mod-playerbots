@@ -31,7 +31,8 @@ void First(std::string const& what, std::string const& by, std::string const& gu
 enum RunKind : uint8
 {
     RUN_DUNGEON = 1,
-    RUN_BATTLEGROUND = 2
+    RUN_BATTLEGROUND = 2,
+    RUN_RAID = 3
 };
 struct RunRow
 {

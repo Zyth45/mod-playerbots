@@ -17,15 +17,27 @@ int main()
     assert(DayIndex(monday * DAY_SECONDS - 3600) == monday && DayIndex(monday * DAY_SECONDS) == monday);
 
     // The evening: from its hour, once a day; a weekly one on its weekday only.
-    assert(!EveningDue(20, 21, monday, monday - 1, 7));
-    assert(EveningDue(21, 21, monday, monday - 1, 7));
+    assert(!EveningDue(20, 21, monday, monday - 1, EVERY_DAY));
+    assert(EveningDue(21, 21, monday, monday - 1, EVERY_DAY));
     // Each side needs half its seats: 6 Horde and 0 Alliance is not over before 23.
     assert(!EveningDone(0, 6, 10, 22) && EveningDone(0, 6, 10, 23));
     assert(EveningDone(5, 6, 10, 21) && !EveningDone(4, 10, 10, 21));
     assert(SideWants(4, 10) && !SideWants(5, 10) && !SideWants(10, 10));
-    assert(!EveningDue(23, 21, monday, monday, 7));      // already ran today
-    assert(EveningDue(22, 21, monday + 5, monday, 5));   // Saturday, the weekly day
-    assert(!EveningDue(22, 21, monday + 4, monday, 5));  // Friday: not its day
+    assert(!EveningDue(23, 21, monday, monday, EVERY_DAY));      // already ran today
+    assert(EveningDue(22, 21, monday + 5, monday, 1 << 5));   // Saturday, the weekly day
+    assert(!EveningDue(22, 21, monday + 4, monday, 1 << 5));  // Friday: not its day
+
+    // The days.
+    uint8_t days = 0;
+    assert(ParseDays("0,1,2,3,4,5,6", 0, days) && days == EVERY_DAY);
+    assert(ParseDays("", 1 << 5, days) && days == 1 << 5);
+    assert(ParseDays(" 2, 5 ", EVERY_DAY, days) && days == (1 << 2 | 1 << 5));
+    assert(!ParseDays("2,7", EVERY_DAY, days) && days == 1 << 2);
+    assert(!ParseDays("friday", EVERY_DAY, days) && days == 0);
+    // Several raids: 40 bots a side in Molten Core are two raids of 20; a short one ends it past half.
+    assert(RaidGroup(40) == 20 && RaidGroup(20) == 10);
+    assert(SideWants(20, 40, true) && !SideWants(20, 40, false) && !SideWants(40, 40, true) && SideWants(6, 40, false));
+    assert(EveningDone(25, 40, 40, 21) && EveningDone(10, 10, 10, 21) && !EveningDone(19, 40, 40, 21));
 
     // The loot: the bots' seats in the raid.
     uint32_t toBots = 0;

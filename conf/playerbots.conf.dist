@@ -2952,12 +2952,19 @@ AiPlayerbot.CoaWorld.ResourceRush.BotsReturnHome = 1
 AiPlayerbot.CoaWorld.DungeonSim.Enable = 1
 
 #    AiPlayerbot.CoaWorld.DungeonSim.GroupsPerFaction
-#        Description: Simulated runs going on at once for each side (at most 10). 0 = proportional: one run a side
+#        Description: Simulated runs going on at once for each side (at most 40, 200 bots). 0 = proportional: one run a side
 #                     for every 250 bots online, at least 1 (500 bots = 2, 1 000 = 4, 2 000 = 8, about 4 % of the
-#                     bots in a simulated dungeon). 1 to 10 = that many, whatever the bots online.
+#                     bots in a simulated dungeon). 1 to 40 = that many, whatever the bots online.
 #        Default:     0 - proportional (3.2.3; was 2)
 
 AiPlayerbot.CoaWorld.DungeonSim.GroupsPerFaction = 0
+
+#    AiPlayerbot.CoaWorld.DungeonSim.MaxLevel
+#        Description: no simulated dungeon whose levels go above this one (42: up to the Scarlet Monastery's, by
+#                     the dungeons' own level bands). 0: all of them, up to level 60.
+#        Default:     0
+
+AiPlayerbot.CoaWorld.DungeonSim.MaxLevel = 0
 
 #    AiPlayerbot.CoaWorld.DungeonSim.FactionIntervalSeconds
 #        Description: Seconds between two new runs of the same side.
@@ -3014,10 +3021,10 @@ AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 58
 
 #    AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay
 #        Description: runs a day for each level 60 bot: beyond GroupsPerFaction, more level 60 runs a side
-#                     (at most 20 level 60 runs at once, those of GroupsPerFaction included; a start every 2
-#                     minutes) until the online level 60 get this many a day; and a level 60 does no more
+#                     (at most 20 level 60 runs at once, those of GroupsPerFaction included, 40 with
+#                     Level60AwayPercent above 25; a start every 2 minutes) until the online level 60 get this many a day; and a level 60 does no more
 #                     than this many a day. 0 - only GroupsPerFaction.
-#        Default:     3 (at most 6)
+#        Default:     3 (at most 12)
 
 AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay = 3
 
@@ -3025,7 +3032,7 @@ AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay = 3
 #        Description: at most this share of a side's level 60 bots online away in a simulated dungeon at
 #                     once (Level60RunsPerDay's extra runs): the world keeps its level 60. The level 60 with
 #                     the fewest runs of the day go first. Kept across a restart: the runs of the day.
-#        Default:     12 (0 to 25)
+#        Default:     12 (0 to 50)
 
 AiPlayerbot.CoaWorld.DungeonSim.Level60AwayPercent = 12
 
@@ -3883,30 +3890,59 @@ AiPlayerbot.CoaWorld.Events.Addon = 1
 #                     side were in Molten Core with the raid each evening, and once a week the best geared were
 #                     in Zul'Gurub: the bosses' own loot tables rolled once for the raid, the bots' share for
 #                     their seats in it (10 of 40, 10 of 20), each piece to one it is an upgrade for. A bot is
-#                     locked to a raid for its week (from Monday), no gold is given, nobody leaves the world.
-#                     Only a raid the realm's release stage has opened.
+#                     locked to a raid for its week (from Monday), no gold is given. The raiders are away for the
+#                     time of the raid (AwayMinutes). Only a raid the realm's release stage has opened.
 #        Default:     1 - on
 #                     0 - off
 
 AiPlayerbot.CoaWorld.RaidSim.Enable = 1
 
 #    AiPlayerbot.CoaWorld.RaidSim.Hour
-#    AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots
-#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots
-#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday
 #    AiPlayerbot.CoaWorld.RaidSim.MinItemLevel
-#        Description: the realm's hour of the raids (0-23); the bots of a side each evening in Molten Core
-#                     (0-20, 0: none) and once a week in Zul'Gurub (0-10, 0: none, the best geared first);
-#                     the day of Zul'Gurub (0 Monday ... 6 Sunday); the mean worn item level (15 pieces) a bot
-#                     needs to go (50 to 300). The realm's local hour: a realm down all evening has no raid.
-#                     A piece goes only to a bot that can wear it; one its bags cannot take stays with the raid.
-#        Default:     21, 10, 10, 5, 58
+#    AiPlayerbot.CoaWorld.RaidSim.AwayMinutes
+#        Description: the realm's hour of the raids (0-23); the mean worn item level (15 pieces) a bot needs to go
+#                     (50 to 300); how long the raiders are out of the world (0 to 180, 0: they stay in it). Those of a
+#                     guild with a real player online stay, to talk of the raid in its chat. The realm's local hour:
+#                     a realm down all evening has no raid.
+#        Default:     21, 58, 60
 
 AiPlayerbot.CoaWorld.RaidSim.Hour = 21
-AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots = 10
-AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
-AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
 AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
+AiPlayerbot.CoaWorld.RaidSim.AwayMinutes = 60
+
+#    AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots
+#    AiPlayerbot.CoaWorld.RaidSim.OnyxiaBots
+#    AiPlayerbot.CoaWorld.RaidSim.BlackwingLairBots
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots
+#        Description: the bots OF EACH SIDE an evening (0: none): 0 to 80 for the raids of 40, 0 to 40 for Zul'Gurub. More
+#                     than half a raid's seats make several raids: 40 in Molten Core are two groups of 20 a side, one
+#                     group a minute. Above the maximum, the maximum is used and the log says so. A bot goes once a week
+#                     to each raid: 40 a side every evening take 280 geared level 60 bots a side, else fewer go. Each
+#                     group rolls the bosses' loot: more bots gear up faster. Zul'Gurub and Blackwing Lair take the best
+#                     geared first, and not the same two weeks running. A piece goes only to a bot that can wear it.
+#                     Onyxia: her loot in this world database is mostly item level 232, which is never given: for now
+#                     her raid brings nearly nothing.
+#        Default:     10, 0, 0, 10
+
+AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots = 10
+AiPlayerbot.CoaWorld.RaidSim.OnyxiaBots = 0
+AiPlayerbot.CoaWorld.RaidSim.BlackwingLairBots = 0
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
+
+#    AiPlayerbot.CoaWorld.RaidSim.MoltenCoreDays
+#    AiPlayerbot.CoaWorld.RaidSim.OnyxiaDays
+#    AiPlayerbot.CoaWorld.RaidSim.BlackwingLairDays
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubDays
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday
+#        Description: the days of each raid, 0 Monday to 6 Sunday, separated by commas ("2,6": Wednesday and Sunday).
+#                     Empty: every day; for Zul'Gurub, the day of ZulGurubWeekday (0 to 6).
+#        Default:     "0,1,2,3,4,5,6" for the raids of 40, "" for Zul'Gurub, 5
+
+AiPlayerbot.CoaWorld.RaidSim.MoltenCoreDays = "0,1,2,3,4,5,6"
+AiPlayerbot.CoaWorld.RaidSim.OnyxiaDays = "0,1,2,3,4,5,6"
+AiPlayerbot.CoaWorld.RaidSim.BlackwingLairDays = "0,1,2,3,4,5,6"
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubDays = ""
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
 
 #    AiPlayerbot.CoaWorld.SimExcludeGuilds
 #    AiPlayerbot.CoaWorld.SimExcludeBots

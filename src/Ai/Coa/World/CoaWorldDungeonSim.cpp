@@ -108,6 +108,7 @@ namespace
     struct Settings
     {
         bool enabled = false;
+        uint32 maxLevel = 0;          // no dungeon for levels above it (0: all)
         uint32 groupsPerFaction = 0;  // 0: one a side for every 250 bots online
         uint32 factionIntervalSeconds = 600;
         uint32 botCooldownMinutes = 120;
@@ -406,7 +407,8 @@ namespace
 
             std::vector<DungeonDef const*> order;
             for (DungeonDef const& d : DUNGEONS)
-                if ((!only || &d == only) && (!level60Only || d.maxLevel >= SIM_TIER_LEVEL))
+                if ((!only || &d == only) && (!level60Only || d.maxLevel >= SIM_TIER_LEVEL) &&
+                    (only || !settings.maxLevel || d.maxLevel <= settings.maxLevel))
                     order.push_back(&d);
             std::shuffle(order.begin(), order.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
             std::vector<Player*> freeAtTier;
@@ -1015,7 +1017,16 @@ namespace
         settings.enabled = sConfigMgr->GetOption<bool>(key("Enable"), true, false);
         LoadSimExclude();  // shared with RaidSim: a second call with the same lists does nothing
         // 3.2.3: 0 (the default) = one group a side for every 250 bots online (500 = 2, 1 000 = 4, 2 000 = 8).
-        settings.groupsPerFaction = std::min<uint32>(10, sConfigMgr->GetOption<uint32>(key("GroupsPerFaction"), 0, false));
+        // Above its maximum: the maximum, and told.
+        auto capped = [&key](char const* name, uint32 byDefault, uint32 most)
+        {
+            uint32 const value = sConfigMgr->GetOption<uint32>(key(name), byDefault, false);
+            if (value > most)
+                LOG_WARN("playerbots.coa", "{} = {}: {} is the most, taken as {}", key(name), value, most, most);
+            return std::min(value, most);
+        };
+        settings.groupsPerFaction = capped("GroupsPerFaction", 0, CoaWorldDungeonSimRules::MAX_GROUPS_SET);
+        settings.maxLevel = sConfigMgr->GetOption<uint32>(key("MaxLevel"), 0, false);
         settings.factionIntervalSeconds = sConfigMgr->GetOption<uint32>(key("FactionIntervalSeconds"), 600, false);
         settings.botCooldownMinutes = sConfigMgr->GetOption<uint32>(key("BotCooldownMinutes"), 120, false);
         settings.gatherMinutes = std::clamp<uint32>(sConfigMgr->GetOption<uint32>(key("GatherMinutes"), 6, false), 1, 30);
@@ -1025,11 +1036,11 @@ namespace
         settings.announce = sConfigMgr->GetOption<bool>(key("Announce"), true, false);
         settings.heroicMinItemLevel = sConfigMgr->GetOption<uint32>(key("HeroicMinItemLevel"), 52, false);
         settings.mythicMinItemLevel = sConfigMgr->GetOption<uint32>(key("MythicMinItemLevel"), 58, false);
-        settings.level60RunsPerDay = std::min<uint32>(6, sConfigMgr->GetOption<uint32>(key("Level60RunsPerDay"), 3, false));
+        settings.level60RunsPerDay = capped("Level60RunsPerDay", 3, 12);
         settings.maxBossesPerRun = sConfigMgr->GetOption<uint32>(key("MaxBossesPerRun"), 12, false);
         if (settings.maxBossesPerRun)
             settings.maxBossesPerRun = std::clamp<uint32>(settings.maxBossesPerRun, 4, 30);
-        settings.level60AwayPct = std::min<uint32>(25, sConfigMgr->GetOption<uint32>(key("Level60AwayPercent"), 12, false));
+        settings.level60AwayPct = capped("Level60AwayPercent", 12, 50);
         settings.reputation = sConfigMgr->GetOption<bool>(key("Reputation"), true, false);
     }
 

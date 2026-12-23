@@ -1,9 +1,9 @@
--- CoA World: one row per simulated dungeon or battleground that ended (DungeonSim, BgSim), for the CoA Dashboard.
+-- CoA World: one row per simulated dungeon, battleground or evening raid (DungeonSim, BgSim, RaidSim), for the CoA Dashboard.
 -- No name nor guid; the server deletes the rows older than 30 days.
 CREATE TABLE IF NOT EXISTS `coa_world_run` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `at` INT UNSIGNED NOT NULL,            -- end, unix time
-  `kind` TINYINT UNSIGNED NOT NULL,      -- 1 simulated dungeon, 2 simulated battleground
+  `at` INT UNSIGNED NOT NULL,            -- end, unix time (raid: start)
+  `kind` TINYINT UNSIGNED NOT NULL,      -- 1 simulated dungeon, 2 simulated battleground, 3 evening raid
   `map` SMALLINT UNSIGNED NOT NULL,
   `level_min` TINYINT UNSIGNED NOT NULL, -- dungeon: the group's mean level in both
   `level_max` TINYINT UNSIGNED NOT NULL,

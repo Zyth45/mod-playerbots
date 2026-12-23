@@ -14,7 +14,7 @@ int main()
     assert(GroupsPerFaction(0, 0) == 1 && GroupsPerFaction(0, 249) == 1 && GroupsPerFaction(0, 749) == 2);
     assert(GroupsPerFaction(0, 100000) == MAX_GROUPS);
     // An edited value stays as it is (at most 10).
-    assert(GroupsPerFaction(2, 2000) == 2 && GroupsPerFaction(3, 0) == 3 && GroupsPerFaction(50, 0) == 10);
+    assert(GroupsPerFaction(2, 2000) == 2 && GroupsPerFaction(3, 0) == 3 && GroupsPerFaction(30, 0) == 30 && GroupsPerFaction(50, 0) == 40);
 
     // Tiers: all of level 60, the worst geared member decides; heroic from 52, mythic from 61.
     assert(WornItemLevel(15 * 57) == 57 && WornItemLevel(14 * 57) == 53);  // an empty slot counts 0
@@ -43,6 +43,7 @@ int main()
     // them away: 550 * 12 / 100 / 5 = 13 groups. Capped at 20.
     assert(Level60Groups(550, 3, 12) == 13);
     assert(Level60Groups(550, 3, 25) == 14);
+    assert(Level60Groups(5000, 12, 25) == 20 && Level60Groups(5000, 12, 50) == 40);
     assert(Level60Groups(0, 3, 12) == 0 && Level60Groups(550, 0, 12) == 0 && Level60Groups(550, 3, 0) == 0);
     assert(Level60Groups(40, 1, 25) == 1);          // 40 * 60 / 7200 = 0.3, so 1; 25 % of 40 = 10 bots, 2 groups
     assert(Level60Groups(40, 3, 12) == 0);          // 12 % of 40 = 4 bots: not a group
