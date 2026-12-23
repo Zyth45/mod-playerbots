@@ -86,6 +86,7 @@
 #include "RandomPlayerbotFactory.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
+#include "SocialMgr.h"
 #include "TravelMgr.h"
 #include "Unit.h"
 #include "World.h"
@@ -3237,6 +3238,15 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
                  regulars, bots);
     }
 
+    // A player's friend, or a bot in the Dungeon Finder or offered by it: somebody counts on it.
+    auto const isCountedOn = [this](Player* bot)
+    {
+        if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE || CoaLfgOfferedToOther(bot, nullptr))
+            return true;
+        return std::any_of(players.begin(), players.end(), [bot](Player* player)
+                           { return player && player->GetSocial() && player->GetSocial()->HasFriend(bot->GetGUID()); });
+    };
+
     // Makes room for a member of that side: the last of the free bots that nobody would miss.
     auto const makeRoom = [&](TeamId side)
     {
@@ -3250,7 +3260,7 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
             if (bot->GetTeamId() != side || !currentBots.contains(low) || !CoaWorld::IsFreeBot(bot) ||
                 CoaWorldIsBotHeld(low) || CoaBotLoan::IsWorldBotLent(bot->GetGUID()) ||
                 RandomBotLevelMgr::IsHeld(bot->GetGUID()) || sCoaMissionMgr.IsOnMission(bot) || botAI->IsInRealGuild() ||
-                botAI->HasPlayerNearby(150.0f))
+                botAI->HasPlayerNearby(150.0f) || isCountedOn(bot))
                 continue;
             free.erase(free.begin() + (i - 1));
             SetEventValue(low, "add", 0, 0);

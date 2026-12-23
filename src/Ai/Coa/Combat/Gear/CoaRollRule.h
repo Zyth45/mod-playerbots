@@ -53,8 +53,11 @@ namespace CoaRollRule
 
     // Whether a passive that asks for these armor types (a bit for each, cloth 1 to plate 4) is for this type at the
     // heaviest: a spec that has it wears that type by choice, whatever its class may wear.
-    inline bool AsksForLighter(unsigned typesMask, unsigned type)
+    // proficiency: the spell that lets a class wear a type (Cloth, Leather, Mail), known by all who wear a heavier one.
+    inline bool AsksForLighter(unsigned typesMask, unsigned type, bool proficiency)
     {
+        if (proficiency)
+            return false;
         unsigned const armor = typesMask & 0x1E;
         return type >= 1 && type <= 4 && (armor & (1u << type)) && !(armor >> (type + 1));
     }

@@ -73,7 +73,8 @@ static bool WearsArmorTypeByChoice(Player* bot, uint32 type)
         if (spell->State != PLAYERSPELL_REMOVED && spell->Active)
             if (SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
                 info && info->IsPassive() && info->EquippedItemClass == ITEM_CLASS_ARMOR &&
-                info->EquippedItemSubClassMask > 0 && CoaRollRule::AsksForLighter(info->EquippedItemSubClassMask, type))
+                info->EquippedItemSubClassMask > 0 &&
+                CoaRollRule::AsksForLighter(info->EquippedItemSubClassMask, type, info->HasEffect(SPELL_EFFECT_PROFICIENCY)))
                 return true;
     return false;
 }

@@ -20,8 +20,11 @@ int main()
 
     // A passive for cloth only (mask 2) makes cloth its kind; one for cloth and leather, leather; one for shields, none.
     using CoaRollRule::AsksForLighter;
-    assert(AsksForLighter(2, 1) && !AsksForLighter(2, 2) && AsksForLighter(6, 2) && !AsksForLighter(6, 1));
-    assert(!AsksForLighter(96, 4) && !AsksForLighter(30, 1) && !AsksForLighter(0, 1));
+    assert(AsksForLighter(2, 1, false) && !AsksForLighter(2, 2, false) && AsksForLighter(6, 2, false));
+    assert(!AsksForLighter(6, 1, false) && !AsksForLighter(96, 4, false) && !AsksForLighter(30, 1, false));
+    assert(!AsksForLighter(0, 1, false));
+    // The proficiencies Cloth 9078, Leather 9077 and Mail 8737, which a plate bot knows too: no choice of its spec.
+    assert(!AsksForLighter(2, 1, true) && !AsksForLighter(4, 2, true) && !AsksForLighter(8, 3, true));
     // An off-hand item: a caster with one hand free, never a spec of two hands, two weapons or a shield.
     using CoaRollRule::HoldsInOffHand;
     assert(HoldsInOffHand("caster", true) && HoldsInOffHand("", true) && !HoldsInOffHand("caster", false));
