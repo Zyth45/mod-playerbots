@@ -14,7 +14,8 @@
 // AiPlayerbot.CoaWorld.Pvp.RegularsPct of the level 60 random bots, the same ones from one day to the next. Any thread.
 bool CoaWorldIsPvpRegular(uint32 guid);
 
-// A battleground of bots only: a level 60 bot that is not one of them leaves its place two times in three. Any thread.
+// A battleground of bots only: a level 60 bot that is not one of them waits for its turn,
+// one minute in five. Any thread.
 bool CoaWorldPvpRegularsFirst(uint32 guid, uint32 level);
 
 void AddSC_coa_world_pvp_regulars();

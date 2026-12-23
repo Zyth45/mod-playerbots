@@ -18,7 +18,7 @@
 namespace CoaWorldPvpRegularsRules
 {
 constexpr std::uint32_t DefaultPct = 5;
-constexpr std::uint32_t OthersPassPct = 33;  // of the other level 60 bots, for a place in a battleground of bots
+constexpr std::uint32_t OthersPassPct = 20;  // of the other level 60 bots, each minute, for a battleground of bots
 constexpr std::uint32_t MinItemLevel = 65;   // the pieces under it are not worth a regular's honor
 
 struct Candidate
@@ -75,10 +75,14 @@ inline std::vector<std::uint32_t> Pick(std::vector<Candidate> const& all, std::u
     return picked;
 }
 
-// Does the bot take a place in a battleground of bots only? roll: 0 to 99.
-inline bool TakesPlace(bool anyRegular, bool regular, std::uint32_t level, std::uint32_t roll)
+// The others' turn, 0 to 99: the same for a whole minute and for every queue. The bots ask every few seconds and for each
+// battleground: drawn at each ask, nearly all of them passed at once.
+inline std::uint32_t Turn(std::uint32_t guid, std::uint32_t minute) { return Rank(Rank(guid) + minute) % 100; }
+
+// Does the bot take a place in a battleground of bots only? turn: Turn().
+inline bool TakesPlace(bool anyRegular, bool regular, std::uint32_t level, std::uint32_t turn)
 {
-    return !anyRegular || regular || level < 60 || roll < OthersPassPct;
+    return !anyRegular || regular || level < 60 || turn < OthersPassPct;
 }
 
 // A regular keeps its honor for the better pieces; an empty slot takes anything.

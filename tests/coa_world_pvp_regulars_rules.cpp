@@ -43,7 +43,21 @@ int main()
 
     assert(TakesPlace(false, false, 60, 99));  // off: as before
     assert(TakesPlace(true, true, 60, 99) && TakesPlace(true, false, 59, 99));
-    assert(TakesPlace(true, false, 60, 32) && !TakesPlace(true, false, 60, 33));
+    assert(TakesPlace(true, false, 60, 19) && !TakesPlace(true, false, 60, 20));
+
+    // One in five each minute, others the next one, and every bot within the hour: a battleground always fills.
+    std::uint32_t now = 0, both = 0, never = 0;
+    for (std::uint32_t guid = 1; guid <= 10000; ++guid)
+    {
+        bool const first = Turn(guid, 29000000) < OthersPassPct;
+        now += first;
+        both += first && Turn(guid, 29000001) < OthersPassPct;
+        bool any = false;
+        for (std::uint32_t m = 0; m < 60; ++m)
+            any = any || Turn(guid, 29000000 + m) < OthersPassPct;
+        never += !any;
+    }
+    assert(now > 1800 && now < 2200 && both > 250 && both < 550 && never < 5);
 
     assert(WorthHonor(false, 57, false) && WorthHonor(true, 57, true));
     assert(!WorthHonor(true, 57, false) && WorthHonor(true, 65, false) && WorthHonor(true, 68, false));

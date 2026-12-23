@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <ctime>
 #include <mutex>
 #include <shared_mutex>
 #include <unordered_set>
@@ -152,7 +153,7 @@ bool CoaWorldIsPvpRegular(uint32 guid)
 
 bool CoaWorldPvpRegularsFirst(uint32 guid, uint32 level)
 {
-    return Rules::TakesPlace(anyRegular, CoaWorldIsPvpRegular(guid), level, urand(0, 99));
+    return Rules::TakesPlace(anyRegular, CoaWorldIsPvpRegular(guid), level, Rules::Turn(guid, uint32(time(nullptr) / MINUTE)));
 }
 
 void AddSC_coa_world_pvp_regulars() { new CoaWorldPvpRegularsWorldScript(); }
