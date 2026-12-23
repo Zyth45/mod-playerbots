@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS `coa_world_run` (
   `bosses` TINYINT UNSIGNED NOT NULL,    -- battleground: 0
   `items` SMALLINT UNSIGNED NOT NULL,    -- battleground: 0
   `honor` INT UNSIGNED NOT NULL,         -- all bots together; dungeon: 0
+  `group_no` TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- raid: 1, 2... of its side that evening; others: 0
   PRIMARY KEY (`id`),
   KEY `kind_at` (`kind`, `at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

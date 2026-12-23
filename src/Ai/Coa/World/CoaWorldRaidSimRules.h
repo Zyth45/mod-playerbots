@@ -59,6 +59,22 @@ inline bool ParseDays(std::string const& text, uint8_t ifEmpty, uint8_t& days)
     return good;
 }
 
+// The number, from 1, of a side's next group of an evening on which `gone` bots of it already went, by groups of `group`.
+inline uint32_t GroupNumber(uint32_t gone, uint32_t group)
+{
+    return group ? (gone + group - 1) / group + 1 : 1;
+}
+
+// The days as a JSON array, 0 Monday to 6 Sunday.
+inline std::string DaysJson(uint8_t days)
+{
+    std::string out;
+    for (int day = 0; day < 7; ++day)
+        if (days >> day & 1)
+            out += (out.empty() ? "" : ",") + std::to_string(day);
+    return "[" + out + "]";
+}
+
 // The evening's raid is due: from its hour, once a day (lastDay: the day it last ran), on its days (ParseDays).
 inline bool EveningDue(uint32_t hourNow, uint32_t hour, int64_t today, int64_t lastDay, uint8_t days)
 {

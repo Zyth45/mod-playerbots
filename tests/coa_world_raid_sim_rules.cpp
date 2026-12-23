@@ -53,5 +53,7 @@ int main()
     assert((PickRaiders(list, 58, true, 2) == std::vector<uint32_t>{ 2, 5 }));
     assert((PickRaiders(list, 0, true, 10) == std::vector<uint32_t>{ 2, 5, 4, 1 }));
     assert(PickRaiders(list, 70, true, 10).empty());
+    assert(GroupNumber(0, 20) == 1 && GroupNumber(20, 20) == 2 && GroupNumber(34, 20) == 3 && GroupNumber(5, 0) == 1);
+    assert(DaysJson(0x7F) == "[0,1,2,3,4,5,6]" && DaysJson(1u << 5) == "[5]" && DaysJson(0) == "[]");
     return 0;
 }

@@ -287,7 +287,7 @@ namespace
                     uint32& gone = tonight.bots[team];
                     if (!SideWants(gone, bots, tonight.full[team]))
                         continue;
-                    uint32 const went = Raid(raid, team, std::min(group, bots - gone), week, today);
+                    uint32 const went = Raid(raid, team, std::min(group, bots - gone), week, today, GroupNumber(gone, group));
                     gone += went;
                     tonight.full[team] = went == group;
                     if (went)
@@ -333,7 +333,7 @@ namespace
         }
 
         // A side's raid: returns its bots.
-        uint32 Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week, int64 today)
+        uint32 Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week, int64 today, uint32 number)
         {
             std::vector<RaidCandidate> candidates;
             std::unordered_map<uint32, Player*> byId;
@@ -450,6 +450,7 @@ namespace
             row.duration = settings.awayMinutes * MINUTE;
             row.bosses = uint32(raid.bosses.size());
             row.items = given - lost;
+            row.group = number;
             CoaWorldState::Run(row, time(nullptr));
             uint32 const went = uint32(raiders.size());
             SendAway(raiders);  // last: these players are gone after it
@@ -521,5 +522,22 @@ namespace
         }
     };
 }  // namespace
+
+namespace CoaWorld
+{
+// The evening raids as set, with their days; "open": the release stage lets it.
+std::string RaidSimJson()
+{
+    if (!settings.enabled)
+        return "null";
+    std::string raids;
+    for (auto const& [raid, plan] : { std::pair{ &MOLTEN_CORE, &settings.moltenCore }, std::pair{ &ONYXIAS_LAIR, &settings.onyxia },
+                                      std::pair{ &BLACKWING_LAIR, &settings.blackwingLair }, std::pair{ &ZUL_GURUB, &settings.zulGurub } })
+        raids += Acore::StringFormat("{}{{\"map\":{},\"bots\":{},\"days\":{},\"open\":{}}}", raids.empty() ? "" : ",", raid->mapId,
+                                     plan->bots, DaysJson(plan->days),
+                                     RaidRelease::IsRaidReleased(raid->mapId, RaidRelease::ReleasedStage()));
+    return Acore::StringFormat("{{\"hour\":{},\"away_minutes\":{},\"raids\":[{}]}}", settings.hour, settings.awayMinutes, raids);
+}
+}  // namespace CoaWorld
 
 void AddSC_coa_world_raid_sim() { new CoaWorldRaidSimWorldScript(); }

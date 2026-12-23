@@ -44,6 +44,7 @@ struct RunRow
     uint32 winner = 0;                  // battleground: 1 Alliance, 2 Horde
     uint32 duration = 0;                // seconds
     uint32 bosses = 0, items = 0, honor = 0;
+    uint32 group = 0;                   // raid: 1, 2... of its side that evening
 };
 void Run(RunRow const& row, time_t now);
 // The start of "today": 00:00 server time, or the server's start when more recent.
@@ -58,6 +59,7 @@ std::string RushesJson(time_t now);
 // JSON objects, or "null" when the brick is off.
 std::string DungeonSimJson(time_t now);
 std::string BgSimJson(time_t now);
+std::string RaidSimJson();
 }  // namespace CoaWorld
 
 // The SquidBots Lite world protocol, WEV? (CoaWorldAddon.cpp), world thread.

@@ -162,6 +162,7 @@ std::string Build(time_t now)
            ",\"stuck_events\":" + std::to_string(stuckEvents) + ",\"unstuck_events\":" + std::to_string(unstuckEvents) +
            ",\"since\":" + std::to_string(std::max<int64>(g_started, int64(now) - 86400)) +
            "},\"dungeon_sim\":" + CoaWorld::DungeonSimJson(now) + ",\"bg_sim\":" + CoaWorld::BgSimJson(now) +
+           ",\"raid_sim\":" + CoaWorld::RaidSimJson() +
            ",\"capital_raid\":" + CoaWorldCapitalRaidJson() + "}";
 }
 
@@ -266,7 +267,7 @@ void Run(RunRow const& row, time_t now)
             "`level_min` TINYINT UNSIGNED NOT NULL, `level_max` TINYINT UNSIGNED NOT NULL, `tier` TINYINT UNSIGNED NOT NULL, "
             "`alliance` TINYINT UNSIGNED NOT NULL, `horde` TINYINT UNSIGNED NOT NULL, `winner` TINYINT UNSIGNED NOT NULL, "
             "`duration` INT UNSIGNED NOT NULL, `bosses` TINYINT UNSIGNED NOT NULL, `items` SMALLINT UNSIGNED NOT NULL, "
-            "`honor` INT UNSIGNED NOT NULL, PRIMARY KEY (`id`), KEY `kind_at` (`kind`, `at`)) "
+            "`honor` INT UNSIGNED NOT NULL, `group_no` TINYINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `kind_at` (`kind`, `at`)) "
             "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     if (now >= purgeAt)
@@ -276,9 +277,9 @@ void Run(RunRow const& row, time_t now)
     }
     CharacterDatabase.Execute(
         "INSERT INTO `coa_world_run` (`at`, `kind`, `map`, `level_min`, `level_max`, `tier`, `alliance`, `horde`, `winner`, "
-        "`duration`, `bosses`, `items`, `honor`) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+        "`duration`, `bosses`, `items`, `honor`, `group_no`) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
         uint32(now), uint32(row.kind), row.map, row.levelMin, row.levelMax, row.tier, row.alliance, row.horde, row.winner,
-        row.duration, row.bosses, row.items, row.honor);
+        row.duration, row.bosses, row.items, row.honor, row.group);
 }
 
 int64 TodaySince(time_t now)
