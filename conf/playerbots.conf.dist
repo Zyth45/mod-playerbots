@@ -7105,6 +7105,13 @@ AiPlayerbot.CoaCombat.Basalthane.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.WakingTears.Enable = 0
+# AiPlayerbot.CoaCombat.WorldBossShrines.Enable
+#     Description: The bots within 80 yd of a CoA world boss' shrine touch it after the player they follow, to enter
+#                  the boss' map and to leave it. Without it, call them with "summon".
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.WorldBossShrines.Enable = 0
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).

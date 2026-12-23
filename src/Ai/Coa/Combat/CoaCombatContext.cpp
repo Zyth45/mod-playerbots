@@ -13,6 +13,7 @@
 #include "CoaStuckCombat.h"
 #include "CoaStuckCombatStrategy.h"
 #include "CoaPursuitStrategy.h"
+#include "CoaShrines.h"
 #include "CoaTelegraph.h"
 #include "Curse/CoaGraveCurse.h"
 
@@ -25,6 +26,7 @@ CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strate
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaTelegraphStrategy(ai); };
     creators["coa combat fight cues"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaFightCuesStrategy(ai); };
     creators["coa combat greench"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaGreenchStrategy(ai); };
+    creators["coa combat shrines"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaShrinesStrategy(ai); };
     creators["coa combat pursuit stop"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaPursuitStrategy(ai); };
     creators["coa combat call of the grave"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaGraveCurseStrategy(ai); };
     creators["coa combat boss lust"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaBossLustStrategy(ai); };
@@ -36,6 +38,7 @@ CoaCombatTriggerContext::CoaCombatTriggerContext() : NamedObjectContext<Trigger>
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaTelegraphTrigger(ai); };
     creators["coa combat fight cues"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaFightCuesTrigger(ai); };
     creators["coa combat greench"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaGreenchTrigger(ai); };
+    creators["coa combat shrines"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaShrinesTrigger(ai); };
     creators["coa combat grave curse dispel"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaGraveCurseDispelTrigger(ai); };
     creators["coa combat grave curse leave"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaGraveCurseLeaveTrigger(ai); };
     creators["coa combat boss lust heroism"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaBossLustTrigger(ai, "heroism"); };
@@ -49,6 +52,7 @@ CoaCombatActionContext::CoaCombatActionContext() : NamedObjectContext<Action>(fa
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Action* { return new CoaTelegraphAction(ai); };
     creators["coa combat fight cues"] = [](PlayerbotAI* ai) -> Action* { return new CoaFightCuesAction(ai); };
     creators["coa combat greench"] = [](PlayerbotAI* ai) -> Action* { return new CoaGreenchAction(ai); };
+    creators["coa combat shrines"] = [](PlayerbotAI* ai) -> Action* { return new CoaShrinesAction(ai); };
     creators["coa combat grave curse dispel"] = [](PlayerbotAI* ai) -> Action* { return new CoaGraveCurseDispelAction(ai); };
     creators["coa combat grave curse leave"] = [](PlayerbotAI* ai) -> Action* { return new CoaGraveCurseLeaveAction(ai); };
     creators["coa combat boss lust burst"] = [](PlayerbotAI* ai) -> Action* { return new CoaBossLustBurstAction(ai); };
