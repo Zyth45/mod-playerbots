@@ -72,7 +72,8 @@ namespace
         bool found = false;
         ForEachBagItem(botAI->GetBot(), [&](Item* item)
         {
-            if (!found && !item->IsSoulBound() && UsageOf(botAI, item) == ITEM_USAGE_AH)
+            if (!found && !item->IsSoulBound() && UsageOf(botAI, item) == ITEM_USAGE_AH &&
+                !BotAuctions::IsLeftForVendor(item->GetGUID()))
                 found = true;
         });
         return found;
@@ -105,7 +106,11 @@ namespace
                                   Artisans::KeepsForEnchanting(bot, item, plan.enchanting)))
             return false;
         ItemUsage const usage = UsageOf(botAI, item);
-        return CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, plan.botAuctions,
+        // 3.7.0: what its turn at the house left for a vendor is a vendor good, a rare recipe or gem too; not a piece the
+        // bot has found a use for since.
+        bool const left = plan.botAuctions && (usage == ITEM_USAGE_AH || plan.stock.count(proto->ItemId)) &&
+                          !item->IsSoulBound() && BotAuctions::IsLeftForVendor(item->GetGUID());
+        return CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR || left, usage == ITEM_USAGE_AH, plan.botAuctions,
                                               plan.bagUsed, proto->Quality,
                                               CoaEconomyRules::ProtectedBoe(proto->Bonding == BIND_WHEN_EQUIPPED,
                                                                             item->IsSoulBound(), proto->Quality));
@@ -202,7 +207,7 @@ namespace
                 return;
             // 3.4 (final 8): with the bots' house on, a green piece bound when equipped goes last, only to make room.
             ItemTemplate const* proto = item->GetTemplate();
-            if (plan.botAuctions &&
+            if (plan.botAuctions && !BotAuctions::IsLeftForVendor(item->GetGUID()) &&
                 CoaEconomyRules::GreenBoe(proto->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(), proto->Quality))
                 greens.push_back(item);
             else
@@ -223,6 +228,7 @@ namespace
             WorldPackets::Item::SellItem sell(std::move(packet));
             sell.Read();
             CoaEconomy::ItemTrail::VendorSale trail(bot, item);
+            BotAuctions::ForgetLeftForVendor(item->GetGUID());
             ItemTemplate const* soldProto = item->GetTemplate();
             uint64 const moneyBefore = bot->GetMoney();
             bot->GetSession()->HandleSellItemOpcode(sell);

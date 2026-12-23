@@ -1084,16 +1084,17 @@ public:
 
     bool Done() const { return !left || next >= turns.size(); }
 
-    // Serves one bot: serve(guid) is false when that bot cannot trade now, and the next one is called.
+    // Serves one bot: serve(guid) is false when that bot cannot trade now, and the next one is called. False: nobody left.
     template <typename Serve>
-    void ServeOne(Serve&& serve)
+    bool ServeOne(Serve&& serve)
     {
         while (!Done())
             if (serve(turns[next++].guid))
             {
                 --left;
-                return;
+                return true;
             }
+        return false;
     }
 
 private:

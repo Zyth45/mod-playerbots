@@ -190,6 +190,12 @@ namespace
         double gain = 0.0;
     } remoteCounters;
     uint32 remoteTimer = 0;
+    // 3.7.0: pieces a turn left for a vendor (item guid). Written on the world thread, read by the bots' AI: the price
+    // itself is only worked out on the world thread. Lost at a restart, found again at the next turn.
+    std::mutex leftLock;
+    std::unordered_set<ObjectGuid::LowType> leftForVendor;
+    constexpr std::size_t MaxLeftForVendor = 100000;
+
     CoaEconomyRules::RemotePass remotePass;  // 3.7.0: the pass's bots not served yet, one per world update
     std::unordered_map<ObjectGuid::LowType, uint32> nextRemoteBuy, nextRemoteSell;  // world thread
 
@@ -621,8 +627,17 @@ namespace
                 {
                     if (remote)
                         ++remoteCounters.vendorBetter;
+                    // A rare or an epic that is no protected piece (a recipe, a gem) included: nothing else sold it.
+                    if (!isProtected && itemProto->SellPrice)
+                    {
+                        std::lock_guard<std::mutex> guard(leftLock);
+                        if (leftForVendor.size() >= MaxLeftForVendor)
+                            leftForVendor.clear();
+                        leftForVendor.insert(item->GetGUID().GetCounter());
+                    }
                     return;
                 }
+                ForgetLeftForVendor(item->GetGUID());  // its price is up again
             }
             if (underCap(item))
             {
@@ -1031,12 +1046,12 @@ namespace
             remoteCounters.waiting = std::max<uint32>(remoteCounters.waiting, uint32(turns.size()));
             remotePass.Start(std::move(turns), settings.remoteMaxBots);
         }
-        else
-            remotePass.ServeOne([&](uint64 guid)
+        else if (!remotePass.ServeOne([&](uint64 guid)
             {
                 Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(guid));
                 return MayTradeFromAfar(bot) && ServeRemoteBot(bot, now);
-            });
+            }))
+            return;  // the bots left are all gone: nobody served
         uint64 const us = uint64(std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - start).count());
         if (pick)
@@ -1156,6 +1171,18 @@ Traits TraitsFor(ObjectGuid guid)
     traits.thrift = Hash01(guid, 1);
     traits.patience = Hash01(guid, 2);
     return traits;
+}
+
+bool IsLeftForVendor(ObjectGuid item)
+{
+    std::lock_guard<std::mutex> guard(leftLock);
+    return leftForVendor.count(item.GetCounter()) != 0;
+}
+
+void ForgetLeftForVendor(ObjectGuid item)
+{
+    std::lock_guard<std::mutex> guard(leftLock);
+    leftForVendor.erase(item.GetCounter());
 }
 
 bool IsOnCooldown(ObjectGuid bot)

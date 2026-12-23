@@ -105,6 +105,8 @@ int main()
     assert(!SellsAtVendor(false, true, true, 94));
     assert(SellsAtVendor(false, true, true, 95));
     assert(!SellsAtVendor(false, false, false, 100));
+    assert(SellsAtVendor(true, true, true, 10, 3));    // a rare recipe left for the vendor by the house: sold, as a vendor good
+    assert(!SellsAtVendor(true, true, true, 10, 3, true));  // a protected piece: never
     // 3.4: full bags never send a rare or epic piece of auction loot to the vendor while bots use the house.
     assert(SellsAtVendor(false, true, true, 95, 2));   // a green: still
     assert(!SellsAtVendor(false, true, true, 99, 3));  // a rare: listed instead
@@ -210,14 +212,14 @@ int main()
             {
                 assert(guard < 100);
                 std::size_t const before = order.size();
-                pass.ServeOne([&](std::uint64_t guid)
+                bool const one = pass.ServeOne([&](std::uint64_t guid)
                 {
                     if (std::find(gone.begin(), gone.end(), guid) != gone.end())
                         return false;
                     order.push_back(guid);
                     return true;
                 });
-                assert(order.size() <= before + 1);  // one bot per world update
+                assert(order.size() == before + (one ? 1 : 0));  // one bot per world update, or nobody left
             }
             return order;
         };
