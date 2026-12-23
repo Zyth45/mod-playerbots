@@ -1,5 +1,6 @@
 #define COA_RULES_TEST
 #include "CoaSpecStatWeights.h"
+#include "CoaSpecStatWeightFixes.h"
 
 #include <cassert>
 
@@ -59,5 +60,10 @@ int main()
     assert(Weight(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f);
     assert(Weight(sentinel, STATS_TYPE_SPELL_POWER) > 0.0f);
 
+    // The specs geared again once in 3.6.2 are exactly those whose table changed, and each has a row.
+    assert(CoaSpecWeightsChanged362(25, 40) && CoaSpecWeightsChanged362(26, 44));
+    assert(!CoaSpecWeightsChanged362(25, 42) && !CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(0, 0));
+    for (CoaSpecWeightFix const& fix : CoaSpecWeightFixes362)
+        assert(GetCoaSpecStats(fix.classId, fix.specId));
     return 0;
 }

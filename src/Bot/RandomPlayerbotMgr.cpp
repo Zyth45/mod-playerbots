@@ -61,6 +61,8 @@
 #include "PlayerbotFactory.h"
 #include "Ai/Coa/Combat/Mount/CoaMountRule.h"
 #include "CoaSpecialization.h"
+#include "CoaSpecLookup.h"
+#include "CoaSpecStatWeightFixes.h"
 #include "AscensionSpecialization.h"
 #include "SpellMgr.h"
 #include "Spell.h"
@@ -4557,6 +4559,25 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
         if (PlayerbotFactory::GearCoaNakedSelfFoundBot(bot))
             LOG_INFO("playerbots", "coa repair: {} (level {}) wore its starting weapon alone: geared once for its level",
                      bot->GetName(), bot->GetLevel());
+    }
+
+    // Once per bot: the stat weights of a few specializations changed in 3.6.2 (CoaSpecStatWeightFixes.h); a random bot
+    // of one of them still wore what the old weights chose. Its gear target is cleared, so CoaUpdateGear gears it again
+    // at its own level and item level, one bot at a time. A self-found bot keeps what it found; a player's alt is no
+    // random bot.
+    if (IsRandomBot(bot) && !GetValue(bot, "coaWeights362") && GET_PLAYERBOT_AI(bot))
+    {
+        uint32 const botId = bot->GetGUID().GetCounter();
+        SetEventValue(botId, "coaWeights362", 1, 365 * DAY);
+        CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot);
+        if (coa && CoaSpecWeightsChanged362(coa->classId, coa->specId) &&
+            !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot) &&
+            GetValue(botId, "coaGearScore"))
+        {
+            SetEventValue(botId, "coaGearScore", 0, 30 * DAY);
+            LOG_INFO("playerbots", "coa repair: {} (level {}) wore gear of the old {} weights: geared again once",
+                     bot->GetName(), bot->GetLevel(), coa->specName ? coa->specName : "");
+        }
     }
 
     // The core resets at login the talents of a character that spent more than its level allows (bots made by older
