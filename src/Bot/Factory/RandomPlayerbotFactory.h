@@ -61,6 +61,11 @@ public:
     static void AssignBotToArenaTeam(Player* bot);
     static uint32 ArenaTeamMinLevel();
     static void DeleteBotArenaTeams();
+    // The places left in the teams of bots, those still to make included (AiPlayerbot.RandomBotArenaTeam*Count).
+    static uint32 MissingArenaSeats();
+    // Whether the bot is in an arena team. The 2v2, 3v3 and 5v5 slots only: the core's MAX_ARENA_SLOT is 4, and the
+    // fourth reads the field that follows them, the honor points, so a bot with honor passed for a team member.
+    static bool InArenaTeam(Player* bot);
     static uint32 GetBotArenaTeamCount(ArenaType type);
     static void GetBotArenaTeamCaptains(ArenaType type, std::vector<ObjectGuid>& out);
     static void LoadArenaTeamData();

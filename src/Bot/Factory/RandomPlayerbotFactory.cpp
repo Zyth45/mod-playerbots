@@ -1044,6 +1044,9 @@ void RandomPlayerbotFactory::LoadArenaTeamData()
             continue;
 
         ArenaType type = static_cast<ArenaType>(team->GetType());
+        // The personal team of the rated solo queue ("<name> 2v2", the core's) is no team to fill, nor one of the count.
+        if (_configTargets[type] && team->GetMembersSize() == 1 && team->GetName().starts_with(entry->Name + " "))
+            continue;
         _botArenaTeamRegistry[type].push_back(id);
     }
 
@@ -1096,6 +1099,32 @@ uint32 RandomPlayerbotFactory::ArenaTeamMinLevel()
     return std::min<uint32>(70, sPlayerbotAIConfig.randomBotMaxLevel);
 }
 
+bool RandomPlayerbotFactory::InArenaTeam(Player* bot)
+{
+    for (uint8 slot : {ARENA_SLOT_2v2, ARENA_SLOT_3v3, ARENA_SLOT_5v5})
+        if (bot->GetArenaTeamId(slot) || sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), slot))
+            return true;
+    return false;
+}
+
+uint32 RandomPlayerbotFactory::MissingArenaSeats()
+{
+    uint32 missing = 0;
+    for (auto const& [type, target] : _configTargets)
+    {
+        std::vector<uint32>& teams = _botArenaTeamRegistry[type];
+        std::erase_if(teams, [](uint32 teamId) { return !sArenaTeamMgr->GetArenaTeamById(teamId); });
+        for (uint32 teamId : teams)
+        {
+            uint32 const members = sArenaTeamMgr->GetArenaTeamById(teamId)->GetMembersSize();
+            missing += members < uint32(type) ? uint32(type) - members : 0;
+        }
+        if (teams.size() < target)
+            missing += (target - teams.size()) * uint32(type);
+    }
+    return missing;
+}
+
 void RandomPlayerbotFactory::AssignBotToArenaTeam(Player* bot)
 {
     if (!sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()))
@@ -1107,11 +1136,8 @@ void RandomPlayerbotFactory::AssignBotToArenaTeam(Player* bot)
     if (bot->GetLevel() < ArenaTeamMinLevel())
         return;
 
-    for (uint32 arena_slot = 0; arena_slot < MAX_ARENA_SLOT; ++arena_slot)
-    {
-        if (bot->GetArenaTeamId(arena_slot))
-            return;
-    }
+    if (InArenaTeam(bot))
+        return;
 
     PlayerbotWorldThreadProcessor::instance().QueueOperation(
         std::make_unique<ArenaTeamAssignOperation>(bot->GetGUID()));
@@ -1120,12 +1146,8 @@ void RandomPlayerbotFactory::AssignBotToArenaTeam(Player* bot)
 void RandomPlayerbotFactory::AssignBotToArenaTeamInternal(Player* bot)
 {
     // Check if bot has team, only one per bot to avoid queue conflicts
-    for (uint32 arena_slot = 0; arena_slot < MAX_ARENA_SLOT; ++arena_slot)
-    {
-        if (bot->GetArenaTeamId(arena_slot) ||
-            sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), arena_slot))
-            return;
-    }
+    if (InArenaTeam(bot))
+        return;
 
     TeamId const botTeam = bot->GetTeamId();
 

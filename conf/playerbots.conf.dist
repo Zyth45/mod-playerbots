@@ -5202,7 +5202,7 @@ AiPlayerbot.AutoTeleportForLevel = 1
 AiPlayerbot.RandomBotJoinBG = 1
 
 # Enable auto-joining of battlegrounds - have bots start battlegrounds and arenas on their own
-# CoA Bots 1.9 (PvP): on by default, with one Warsong Gulch, one Arathi Basin, one rated 2v2 and one rated 3v3
+# CoA Bots 1.9 (PvP): on by default, with one Warsong Gulch, one Arathi Basin, two rated 2v2 and three rated 3v3
 # kept going at level 60 (the counts below), and since 3.7.0 one Akhen City Ruins and one Eye of the Storm where
 # enough bots are online. 0 = bots only fill the queues of players.
 AiPlayerbot.RandomBotAutoJoinBG = 1
@@ -5258,8 +5258,8 @@ AiPlayerbot.RandomBotAutoJoinBGICCount = 0
 AiPlayerbot.RandomBotAutoJoinBGAkhenCount = 1
 
 # Akhen City Ruins, then the Eye of the Storm, start only while the battlegrounds bots keep going in the bracket hold
-# at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds come first and
-# are not held back. At level 60 and 40 %: Akhen City Ruins from about 430 bots, the Eye of the Storm from about 650.
+# at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds and the
+# rated arenas come first. At level 60 and 40 %: Akhen City Ruins from about 620 bots, the Eye of the Storm from about 830.
 # A battleground held back is said in the log. A count above 1 in RandomBotAutoJoinBGAkhenCount or
 # RandomBotAutoJoinBGEYCount is your own choice and is never held back.
 # 0 = no limit. Default: 40
@@ -5271,19 +5271,20 @@ AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
 AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 
 # Arena battles count:
-# CoA: one rated 2v2 and one rated 3v3 kept going by the bots by default (1.9, PvP).
-AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 1
-AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 1
+# Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
+# they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket: all five from 65 level 60 bots,
+# fewer on a smaller server (said in the log). Any other count is your own choice and is never held back; 0 = none.
+# Default: 2 (2v2), 3 (3v3)
+AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
+AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
 AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 
 # Randombot arena team count
-# Teams are created when bots are initialized on server restart.
-# You may need to first delete all arena teams, then reinitialize bots.
-# Warning: Reinitializing bots completely resets them (command in game: .playerbots rndbot init)
+# Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# Default: 2v2: 10 (20 Bots), 3v3: 10 (30 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
-AiPlayerbot.RandomBotArenaTeam2v2Count = 10
-AiPlayerbot.RandomBotArenaTeam3v3Count = 10
+# Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
+AiPlayerbot.RandomBotArenaTeam2v2Count = 12
+AiPlayerbot.RandomBotArenaTeam3v3Count = 16
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 
 # Arena rating is randomized on team creation.

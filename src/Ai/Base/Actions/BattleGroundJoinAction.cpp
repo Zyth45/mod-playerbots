@@ -76,7 +76,8 @@ bool BGJoinAction::Execute(Event /*event*/)
         for (uint32 listed : bgList)
             if (FactionMissing(BattlegroundQueueTypeId(listed)))
                 wanted.push_back(listed);
-        std::vector<uint32> const& pool = wanted.empty() ? bgList : wanted;
+        // Then a captain's rated arena: only it can queue its team, anyone fills the battlegrounds.
+        std::vector<uint32> const& pool = !wanted.empty() ? wanted : !ratedList.empty() ? ratedList : bgList;
         BattlegroundQueueTypeId queueTypeId = (BattlegroundQueueTypeId)pool[urand(0, pool.size() - 1)];
         BattlegroundTypeId bgTypeId = BattlegroundMgr::BGTemplateId(queueTypeId);
         bool isRated = false;
@@ -287,7 +288,7 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
         {
             // The personal team of a rated solo queue has no one else to gather.
             ArenaTeam* captainTeam = sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type);
-            if (captainTeam && captainTeam->GetMembersSize() > 1)
+            if (captainTeam && captainTeam->GetMembersSize() > 1 && captainTeam->GetMembersSize() >= uint32(type))
             {
                 sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaBotCount += TeamSize;
                 ratedList.push_back(queueTypeId);
@@ -754,7 +755,7 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
         {
             // The personal team of a rated solo queue has no one else to gather.
             ArenaTeam* captainTeam = sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type);
-            if (captainTeam && captainTeam->GetMembersSize() > 1)
+            if (captainTeam && captainTeam->GetMembersSize() > 1 && captainTeam->GetMembersSize() >= uint32(type))
             {
                 sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaBotCount += TeamSize;
                 ratedList.push_back(queueTypeId);
