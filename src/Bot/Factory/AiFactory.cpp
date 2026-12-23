@@ -319,6 +319,7 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
         engine->addStrategy("coa combat stuck combat", false);
         engine->addStrategy("coa combat telegraph", false);
         engine->addStrategy("coa combat fight cues", false);
+        engine->addStrategy("coa combat greench", false);
         engine->addStrategy("coa combat pursuit stop", false);
         // Only with its option on (restart): with it off, no bot evaluates its triggers.
         if (sPlayerbotAIConfig.coaCombatCallOfTheGraveEnable)
@@ -715,6 +716,7 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
         // CoA Combat guards (src/Ai/Coa/Combat).
         nonCombatEngine->addStrategy("coa combat escape leap nc", false);
         nonCombatEngine->addStrategy("coa combat stuck combat nc", false);
+        nonCombatEngine->addStrategy("coa combat greench", false);
     }
 
     if (sPlayerbotAIConfig.autoSaveMana && PlayerbotAI::IsHeal(player, true))
