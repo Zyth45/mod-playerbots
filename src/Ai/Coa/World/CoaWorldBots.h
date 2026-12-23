@@ -27,6 +27,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Player;
@@ -35,6 +36,8 @@ struct QuestStatusData;
 
 namespace CoaWorld
 {
+    std::unordered_set<std::string> GoneNames();  // CoaWorldPopulation.cpp: names of deleted rerolls, not given again
+
     enum BotOwner : uint32
     {
         BOT_OWNER_INVASION_BASE = 100,  // + invasion index

@@ -103,6 +103,7 @@
 #include <mutex>
 #include <random>
 #include <set>
+#include <shared_mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -181,6 +182,59 @@ namespace
     }
 
     // The characters on a real player's friend list (the player online or not).
+    // Bot accounts that are a player's all the same: logged into by hand once (no bot login touches `last_login`), or of the
+    // addclass pool (a player's alts). Read by the map threads too.
+    std::shared_mutex playersAccountsLock;
+    std::unordered_set<uint32> playersAccounts;
+
+    // Every random bot account, those included, for an SQL list. Not 0: the account of a character deleted with
+    // CharDelete.Method = 1, which may have been a player's.
+    std::string PoolAccounts()
+    {
+        std::string list = "4294967295";
+        for (uint32 account : sPlayerbotAIConfig.randomBotAccounts)
+            list += "," + std::to_string(account);
+        return list;
+    }
+
+    // Read again from the databases. False: a query failed, the list is as before and nothing may be deleted on it.
+    bool ReadPlayersAccounts()
+    {
+        std::string const logins = "FROM `account` WHERE `last_login` IS NOT NULL AND `id` IN (" + PoolAccounts() + ")";
+        std::string const pool = "FROM `playerbots_account_type` WHERE `account_type` = 2";
+        std::unordered_set<uint32> accounts;
+        auto read = [&accounts](auto& database, std::string const& column, std::string const& from)
+        {
+            // An empty result and a failure look the same: counted first.
+            QueryResult count = database.Query("{}", "SELECT COUNT(*) " + from);
+            if (!count)
+                return false;
+            if (!count->Fetch()[0].template Get<uint64>())
+                return true;
+            QueryResult result = database.Query("{}", "SELECT `" + column + "` " + from);
+            if (!result)
+                return false;
+            do
+                accounts.insert(result->Fetch()[0].template Get<uint32>());
+            while (result->NextRow());
+            return true;
+        };
+        if (!read(LoginDatabase, "id", logins) || !read(PlayerbotsDatabase, "account_id", pool))
+            return false;
+        std::unique_lock<std::shared_mutex> guard(playersAccountsLock);
+        playersAccounts = std::move(accounts);
+        return true;
+    }
+
+    // A real player's account: not a bot account, or one of playersAccounts.
+    bool IsPlayersAccount(uint32 account)
+    {
+        if (!account || !sPlayerbotAIConfig.IsInRandomAccountList(account))
+            return true;
+        std::shared_lock<std::shared_mutex> guard(playersAccountsLock);
+        return playersAccounts.contains(account);
+    }
+
     std::unordered_set<uint32> FriendsOfPlayers()
     {
         std::unordered_set<uint32> friends;
@@ -190,7 +244,7 @@ namespace
             do
             {
                 Field* fields = result->Fetch();
-                if (!sPlayerbotAIConfig.IsInRandomAccountList(fields[1].Get<uint32>()))
+                if (IsPlayersAccount(fields[1].Get<uint32>()))
                     friends.insert(fields[0].Get<uint32>());
             } while (result->NextRow());
         return friends;
@@ -232,7 +286,8 @@ namespace
         return false;
     }
 
-    std::unordered_map<uint32, std::int64_t> topGearAt;  // level 60 bot -> last pass it was among the best geared
+    std::unordered_map<uint32, std::int64_t> topGearAt;  // level 60 bot -> last pass it was among the best geared, for the recycling
+    std::unordered_map<uint32, std::int64_t> restGearAt;  // the same for Top60KeepPct: never sent offline
 
     // The living rerolls, read by the map threads too (XP, links with real players). The mark of a bot born of a reroll is its row in
     // coa_world_population_reroll, with its account.
@@ -256,17 +311,18 @@ namespace
     // A character that is not a random bot's (a real player's, an alt bot's, a service account's), or one played by hand.
     bool IsPlayersGuid(ObjectGuid guid)
     {
-        uint32 const account = sCharacterCache->GetCharacterAccountIdByGuid(guid);
-        return !account || !sPlayerbotAIConfig.IsInRandomAccountList(account) ||
+        return IsPlayersAccount(sCharacterCache->GetCharacterAccountIdByGuid(guid)) ||
                IsRealSession(ObjectAccessor::FindConnectedPlayer(guid));
     }
 
-    // The random bot accounts, for an SQL list. None: every character counts as a player's.
+    // The accounts of bots only (not playersAccounts), for an SQL list. None: every character counts as a player's.
     std::string BotAccounts()
     {
-        std::string list = "0";
+        std::string list = "4294967295";
+        std::shared_lock<std::shared_mutex> guard(playersAccountsLock);
         for (uint32 account : sPlayerbotAIConfig.randomBotAccounts)
-            list += "," + std::to_string(account);
+            if (!playersAccounts.contains(account))
+                list += "," + std::to_string(account);
         return list;
     }
 
@@ -280,7 +336,7 @@ namespace
     }
 
     // True for the character `guid` (SQL) if the database links it with one that is not on a bot account, online or not: a
-    // guild with such a member (or one of no known account), a friend or ignore list, a mail, a group, a signed charter. None of the marks (tied) is
+    // guild with such a member (or one of no known account), a friend or ignore list, a mail, a group, a charter signed either way. None of the marks (tied) is
     // read: this holds when a mark was missed.
     std::string LinkedSql(std::string const& guid, std::string const& bots, bool sentMail)
     {
@@ -296,6 +352,8 @@ namespace
             "OR EXISTS (SELECT 1 FROM `group_member` me JOIN `group_member` gm ON gm.`guid` = me.`guid` LEFT JOIN `characters` p ON "
             "p.`guid` = gm.`memberGuid` WHERE me.`memberGuid` = {0} AND (p.`guid` IS NULL OR p.`account` NOT IN ({1}))) "
             "OR EXISTS (SELECT 1 FROM `petition_sign` t LEFT JOIN `characters` p ON p.`guid` = t.`ownerguid` WHERE t.`playerguid` = {0} "
+            "AND (p.`guid` IS NULL OR p.`account` NOT IN ({1}))) "
+            "OR EXISTS (SELECT 1 FROM `petition_sign` t LEFT JOIN `characters` p ON p.`guid` = t.`playerguid` WHERE t.`ownerguid` = {0} "
             "AND (p.`guid` IS NULL OR p.`account` NOT IN ({1})))", guid, bots);
         if (sentMail)  // no index on the sender: for one character only
             sql += Acore::StringFormat(
@@ -407,6 +465,11 @@ namespace
                 "`level_min` TINYINT UNSIGNED NOT NULL, `online` INT UNSIGNED NOT NULL, "
                 "`offline` INT UNSIGNED NOT NULL, `made` INT UNSIGNED NOT NULL, "
                 "`recycled` INT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (`at`, `level_min`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            CharacterDatabase.DirectExecute(
+                "CREATE TABLE IF NOT EXISTS `coa_world_population_gone` (`name` VARCHAR(12) NOT NULL, `at` INT UNSIGNED NOT NULL, "
+                "PRIMARY KEY (`name`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            _goneNames = CoaWorld::GoneNames();
+            ReadPlayersAccounts();
             // Tables made by a version before the recycling.
             for (auto const& [table, column, type] : std::initializer_list<std::array<char const*, 3>>{
                      { "coa_world_population_reroll", "tied", "TINYINT UNSIGNED NOT NULL DEFAULT 1" },
@@ -418,7 +481,7 @@ namespace
                                                 "DATABASE() AND table_name = '{}' AND column_name = '{}'", table, column), 1))
                     CharacterDatabase.DirectExecute("ALTER TABLE `{}` ADD COLUMN `{}` {}", table, column, type);
             if (QueryResult result = CharacterDatabase.Query(
-                    "SELECT r.`guid`, r.`account`, r.`at`, r.`tied`, r.`retired`, r.`cleaned`, c.`guid`, r.`parent`, r.`name` FROM `coa_world_population_reroll` r "
+                    "SELECT r.`guid`, r.`account`, r.`at`, r.`tied`, r.`retired`, r.`cleaned`, c.`guid`, r.`parent` FROM `coa_world_population_reroll` r "
                     "LEFT JOIN `characters` c ON c.`guid` = r.`guid` AND c.`account` = r.`account` AND "
                     "ABS(CAST(UNIX_TIMESTAMP(c.`creation_date`) AS SIGNED) - CAST(r.`at` AS SIGNED)) <= 3600 ORDER BY r.`retired`"))
             {
@@ -441,7 +504,6 @@ namespace
                     {
                         ++_recycled;
                         _recycledAt.push_back(retired);
-                        _goneNames.insert(fields[8].Get<std::string>());
                         _unclean += !fields[5].Get<uint8>();
                         continue;
                     }
@@ -564,6 +626,8 @@ namespace
                 LOG_INFO("playerbots.coa", "CoA World population: real players were on while the rerolls were off: none of "
                          "the characters made so far will be recycled");
             }
+            if (!ReadPlayersAccounts())  // tried again at the next pass; the watch did not take place
+                return;
             _gap = false;
             _watched = now;
             CharacterDatabase.Execute("REPLACE INTO `coa_world_population_reroll` (`guid`, `parent`, `account`, `at`) "
@@ -605,6 +669,11 @@ namespace
                 _retryAt = _recycledAt.back() + time_t(Rules::RecycleSpacingWithPlayers);
                 return;
             }
+            if (!ReadPlayersAccounts())
+            {
+                Postpone(now, false);
+                return;
+            }
             _step = Step::Choosing;
             _callbacks.AddCallback(
                 CharacterDatabase
@@ -632,9 +701,11 @@ namespace
         static bool PlayerSeenSince(time_t since)
         {
             for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
-                if (player && player->GetSession() && IsPlayersGuid(player->GetGUID()))
+                if (player && (IsRealSession(player) || (player->GetSession() &&
+                               !sPlayerbotAIConfig.IsInRandomAccountList(player->GetSession()->GetAccountId()))))
                     return true;
-            std::string const bots = BotAccounts();
+            // The bots of an account logged into by hand once log out all day: only its own `last_login` tells.
+            std::string const bots = PoolAccounts();
             return CountOf(CharacterDatabase, Acore::StringFormat("SELECT COUNT(*) FROM `characters` WHERE `logout_time` > {} AND `account` "
                                               "NOT IN ({})", uint32(since), bots), 1) ||
                    CountOf(LoginDatabase, Acore::StringFormat("SELECT COUNT(*) FROM `account` WHERE `last_login` > FROM_UNIXTIME({}) AND "
@@ -793,6 +864,8 @@ namespace
             if (parent == _parents.end())
                 return;
             uint32 const start = getMSTime();
+            if (!ReadPlayersAccounts() || IsPlayersAccount(account))
+                return;
             // The database itself, whatever the marks say. Each count fails to the side that keeps the character.
             std::string const guid = std::to_string(r.guid);
             std::string const bots = BotAccounts();
@@ -840,12 +913,15 @@ namespace
             CharacterDatabase.DirectExecute("UPDATE `coa_world_population_reroll` SET `retired` = {}, `name` = '{}' WHERE `guid` = {}",
                                             uint32(now), name, r.guid);
             uint32 const withdrawn = WithdrawAuctions(full);
+            // Apart from the row above: that one is written over when the core gives the guid again.
+            CharacterDatabase.Execute("REPLACE INTO `coa_world_population_gone` (`name`, `at`) VALUES ('{}', {})", name, uint32(now));
             // As WorldSession::HandleCharDeleteOpcode.
             sScriptMgr->OnPlayerDelete(full, account);
             sCalendarMgr->RemoveAllPlayerEventsAndInvites(full);
             Player::DeleteFromDB(r.guid, account, true, false);
             sRandomPlayerbotMgr.CoaForgetBot(r.guid);
             topGearAt.erase(r.guid);
+            restGearAt.erase(r.guid);
             {
                 std::lock_guard<std::mutex> guard(timesLock);
                 hibernating.erase(r.guid);
@@ -978,8 +1054,8 @@ namespace
             if (!guid)
                 return;
             // REPLACE: after a restart the core may give the guid of a deleted character again.
-            CharacterDatabase.Execute("REPLACE INTO `coa_world_population_reroll` (`guid`, `parent`, `account`, `at`) "
-                                      "VALUES ({}, {}, {}, {})", guid, _parent, _account, uint32(_last));
+            CharacterDatabase.Execute("REPLACE INTO `coa_world_population_reroll` (`guid`, `parent`, `account`, `at`, `tied`, `retired`, "
+                                      "`cleaned`, `name`) VALUES ({}, {}, {}, {}, 0, 0, 0, '')", guid, _parent, _account, uint32(_last));
             {
                 std::lock_guard<std::mutex> guard(livingLock);
                 living[guid] = { _account };
@@ -1061,7 +1137,7 @@ namespace
             do
             {
                 Field* fields = result->Fetch();
-                if (!sPlayerbotAIConfig.IsInRandomAccountList(fields[1].Get<uint32>()))
+                if (IsPlayersAccount(fields[1].Get<uint32>()))
                     guilds.insert(fields[0].Get<uint32>());
             } while (result->NextRow());
         return guilds;
@@ -1200,14 +1276,20 @@ namespace
                 if (auto itr = gear.find(id); itr != gear.end())
                 {
                     ties.gear = itr->second;
-                    std::int64_t last = 0;
-                    if (auto top = topGearAt.find(id); top != topGearAt.end())
-                        last = top->second;
-                    ties.topGear = Rules::KeptForGear(ties.gear, topGear, now, last);
-                    if (ties.topGear)
-                        topGearAt[id] = last;
-                    else
-                        topGearAt.erase(id);
+                    // Two lines: the recycling keeps its own (recycleGear), Top60KeepPct at 0 too.
+                    auto kept = [id, now, worn = itr->second](std::unordered_map<uint32, std::int64_t>& at, uint32 from)
+                    {
+                        auto const top = at.find(id);
+                        std::int64_t last = top == at.end() ? 0 : top->second;
+                        bool const keep = Rules::KeptForGear(worn, from, now, last);
+                        if (keep)
+                            at[id] = last;
+                        else
+                            at.erase(id);
+                        return keep;
+                    };
+                    kept(topGearAt, recycleGear);
+                    ties.topGear = kept(restGearAt, topGear);
                 }
                 if (!Rules::MayRest(ties, topKeep, topGear))
                     continue;
@@ -1304,7 +1386,13 @@ namespace
             if (parent)
                 rerolls.Begin(parent->GetGUID().GetCounter(), parent->GetSession()->GetAccountId(), now);
             else if (settings.recycle && !full.empty())
-                rerolls.AskRecycle(std::move(full), recycleGear, !humans.empty(), now);
+            {
+                // Anyone at the keyboard, a game master too.
+                bool playersOn = false;
+                for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
+                    playersOn = playersOn || IsRealSession(player);
+                rerolls.AskRecycle(std::move(full), recycleGear, playersOn, now);
+            }
             else
                 rerolls.Postpone(now, places.empty());
         }
@@ -1390,6 +1478,23 @@ namespace
                  recycle, settings.recycle ? "on" : !settings.rerolls ? "off (Rerolls off)" : "off");
     }
 }
+
+namespace CoaWorld
+{
+// The names of the rerolls recycled in the last HistoryDays: not given to a new bot meanwhile.
+std::unordered_set<std::string> GoneNames()
+{
+    std::unordered_set<std::string> names;
+    if (!TableExists("coa_world_population_gone"))
+        return names;
+    if (QueryResult result = CharacterDatabase.Query("SELECT `name` FROM `coa_world_population_gone` WHERE `at` > {}",
+                                                     uint32(time(nullptr) - time_t(Rules::HistoryDays) * DAY)))
+        do
+            names.insert(result->Fetch()[0].Get<std::string>());
+        while (result->NextRow());
+    return names;
+}
+}  // namespace CoaWorld
 
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
                                                       std::vector<uint32> const& guids)
@@ -1498,7 +1603,14 @@ public:
     void OnPlayerLogin(Player* player) override
     {
         if (settings.rerolls && IsRealSession(player))
+        {
             Tie(player->GetGUID().GetCounter());  // played by hand
+            if (sPlayerbotAIConfig.IsInRandomAccountList(player->GetSession()->GetAccountId()))
+            {
+                std::unique_lock<std::shared_mutex> guard(playersAccountsLock);
+                playersAccounts.insert(player->GetSession()->GetAccountId());
+            }
+        }
         if (!settings.on || !player || !sRandomPlayerbotMgr.IsRandomBot(player))
             return;
         uint32 const guid = player->GetGUID().GetCounter();
@@ -1525,11 +1637,11 @@ public:
             Met(player1->GetGUID(), player2->GetGUID());
     }
 
-    // A whisper, either way.
+    // A whisper of a player. One of the bot's alone is no link: the player's answer is.
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 language, std::string& /*msg*/, Player* receiver) override
     {
-        if (settings.rerolls && language != LANG_ADDON && player && receiver)
-            Met(player->GetGUID(), receiver->GetGUID());
+        if (settings.rerolls && anyLiving && language != LANG_ADDON && player && receiver && IsPlayersGuid(player->GetGUID()))
+            Tie(receiver->GetGUID().GetCounter());
         return true;
     }
 

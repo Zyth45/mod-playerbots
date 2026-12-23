@@ -13,6 +13,7 @@
 #include "CoaBotRaces.h"
 #include "CoaReborn.h"
 #include "CoaWildcard.h"
+#include "CoaWorldBots.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "DatabaseEnv.h"
@@ -872,6 +873,7 @@ void RandomPlayerbotFactory::CreateRandomBots()
         {
             nameCached = true;
             LOG_INFO("playerbots", "Creating cache for names per gender and race...");
+            std::unordered_set<std::string> const gone = CoaWorld::GoneNames();
             QueryResult result = CharacterDatabase.Query("SELECT name, gender FROM playerbots_names");
             if (!result)
             {
@@ -883,7 +885,7 @@ void RandomPlayerbotFactory::CreateRandomBots()
                 Field* fields = result->Fetch();
                 std::string name = fields[0].Get<std::string>();
                 NameRaceAndGender raceAndGender = static_cast<NameRaceAndGender>(fields[1].Get<uint8>());
-                if (sObjectMgr->CheckPlayerName(name) == CHAR_NAME_SUCCESS)
+                if (!gone.contains(name) && sObjectMgr->CheckPlayerName(name) == CHAR_NAME_SUCCESS)
                 {
                     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
                     stmt->SetData(0, name);

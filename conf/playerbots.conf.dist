@@ -3439,7 +3439,8 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 #                     empty again as the last ones level up.
 #                     The bots by ten levels are written once an hour in the table coa_world_population.
 #                     -1, 0 or 1 only: any other value is taken as 0, with an error in the log.
-#        Default:     -1 - automatic: on on a self-found realm
+#        Default:     -1 - automatic: OFF IN THIS VERSION, on every realm; a later one will turn it on on a
+#                          self-found realm
 #                      0 - off: no character made nor deleted, nothing written, Population.Enable works as before
 #                      1 - on (on a self-found realm)
 
@@ -3487,21 +3488,21 @@ AiPlayerbot.CoaWorld.Population.MaxRerolls = -1
 #                     level bots then has no end and the database stops growing.
 #                     Only characters made by Rerolls: never one that was there before. NEVER ONE OF A GUILD WITH A
 #                     REAL PLAYER IN IT, even offline or with another character. Never one linked to a player, now or
-#                     before: guild, friend list, group, duel, whisper, mail, trade, auction sold, memory, or a time the
+#                     before: guild, friend list, group, duel, a whisper of the player, guild charter, mail, trade, auction sold, memory, or a time the
 #                     realm ran with Rerolls = 0 and a player on it. This is looked up in the database again right
 #                     before each deletion, and any doubt keeps the bot. Nor one online, lent, on an account someone
-#                     logged into by hand, in an arena team, in an evening raid of the last 7 days, leading a guild,
+#                     logged into by hand (its characters count as a player's, as those of the addclass accounts), in an arena team, in an evening raid of the last 7 days, leading a guild,
 #                     with an epic bound when equipped at the auction house or an auction a player bids on or sells,
 #                     exalted, among the best geared (Top60KeepPct, 30 at least, and for 24 hours after), or
 #                     that played less than 24 hours at 60 or went offline less than 3 hours ago. The worst geared goes
 #                     first, then the least played. Each deletion is followed at once by a new character on the same
-#                     account, under a name not used before. What the deleted one had at the auction house is taken off,
+#                     account, under a name not used in the last 180 days. What the deleted one had at the auction house is taken off,
 #                     a bot's bid on it is paid back. With a player online, one every 15 minutes at most.
 #                     With self-found up to 59, rerolls get their gear at 60 and are more often among the best geared:
 #                     fewer of them may go, and the flow of new ones is slower.
 #                     RecyclePerDayPct: deletions a day at most, in percent of MaxRandomBots (0: none, to 1000). One line
 #                     each in the log. CharDelete.Method of worldserver.conf applies: 0 (the CoA
-#                     packages) deletes at once, WITH NO WAY BACK; 1 (the default of the core) keeps the character
+#                     packages) deletes at once, WITH NO WAY BACK, back up your database first; 1 (the default of the core) keeps the character
 #                     CharDelete.KeepDays days (it can be restored, and takes its space until then).
 #                     To delete nothing, set 0.
 #        Default:     -1, 10
