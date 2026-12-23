@@ -29,6 +29,9 @@
 
 #include "CoaRulesetPvpRules.h"  // CoA World: High Risk / War Mode bots keep PvP on
 #include "CoaBotLoan.h"  // CoA Live: a bot lent to another module is left alone
+#if __has_include("CoaWorldPvpRegulars.h")
+#include "CoaWorldPvpRegulars.h"
+#endif
 #include "CoaWorldBots.h"  // CoA World: CoaWorldIsBotHeld, CoaWorldHearthInstead, CoaWorldDensityOrderAccounts
 #include "CoaWorldLfgLevelRules.h"  // CoA World: bots near the player's level first
 #include "AscensionRulesets.h"
@@ -1670,11 +1673,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     ++bots;
             arenas = CoaArenaRules::Share(asked, bots, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
 
-            uint32 const seats = (arenas.two ? 2 * sPlayerbotAIConfig.randomBotArenaTeam2v2Count : 0) +
-                                 (arenas.three ? 3 * sPlayerbotAIConfig.randomBotArenaTeam3v3Count : 0);
-            arenaTeamsKeepFree =
-                CoaArenaRules::TeamsKeepFree(seats, bots, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
-
             static CoaArenaRules::Matches said;
             static bool saidOnce = false;
             if (!saidOnce || !(said == arenas))
@@ -3221,7 +3219,7 @@ void RandomPlayerbotMgr::KeepArenaCaptainsOnline()
 
     // A captain queues its team by itself, so it stays awake (AllowActive). And the teams fill up here: only a login
     // gave a bot its team, so one that reached level 60 in the world waited for its next.
-    uint32 seats = std::min<uint32>(RandomPlayerbotFactory::MissingArenaSeats(), 10);
+    uint32 bots = 0;
     std::vector<Player*> free;
     for (auto const& entry : playerBots)
     {
@@ -3230,14 +3228,52 @@ void RandomPlayerbotMgr::KeepArenaCaptainsOnline()
         if (!botAI || !IsRandomBot(bot))
             continue;
         botAI->coaArenaCaptain = allCaptains.contains(bot->GetGUID());
-        if (seats && bot->GetLevel() >= RandomPlayerbotFactory::ArenaTeamMinLevel() &&
-            !RandomPlayerbotFactory::InArenaTeam(bot))
+        if (bot->GetLevel() < RandomPlayerbotFactory::ArenaTeamMinLevel())
+            continue;
+        ++bots;
+        if (!RandomPlayerbotFactory::InArenaTeam(bot))
             free.push_back(bot);
     }
+
+    // As many teams as the server has bots for.
+    uint32 const pct = sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct;
+    CoaArenaRules::Matches const matches = CoaArenaRules::Share(
+        {sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count},
+        bots, pct);
+    uint32 const teams2v2 = CoaArenaRules::Teams(sPlayerbotAIConfig.randomBotArenaTeam2v2Count, CoaArenaRules::TEAMS_2V2,
+                                                 matches.two, CoaArenaRules::TEAMS_SEATS, bots, pct);
+    uint32 const teams3v3 = CoaArenaRules::Teams(sPlayerbotAIConfig.randomBotArenaTeam3v3Count, CoaArenaRules::TEAMS_3V3,
+                                                 matches.three, CoaArenaRules::TEAMS_SEATS, bots, pct);
+    RandomPlayerbotFactory::SetArenaTeamTargets(teams2v2, teams3v3);
+
+    static time_t saidAt = 0;
+    if (time(nullptr) >= saidAt + HOUR)
+    {
+        saidAt = time(nullptr);
+        auto const running = [this](BattlegroundQueueTypeId queue)
+        { return BattlegroundData[queue][sPlayerbotAIConfig.randomBotAutoJoinArenaBracket].ratedArenaInstanceCount; };
+        LOG_INFO("playerbots.coa", "arenas: {} matches 2v2, {} matches 3v3, teams {}/{}", running(BATTLEGROUND_QUEUE_2v2),
+                 running(BATTLEGROUND_QUEUE_3v3),
+                 RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2) +
+                     RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3),
+                 teams2v2 + teams3v3);
+    }
+
+    // The bots that live for PvP first (AiPlayerbot.CoaWorld.Pvp.RegularsPct), wherever that part is built in; the world
+    // picks them two minutes after the start, so nobody is drawn before that.
+    static uint32 passes = 0;
+    if (++passes < 4)
+        return;
+    uint32 seats = std::min<uint32>(RandomPlayerbotFactory::MissingArenaSeats(), 10);
+    std::size_t regulars = 0;
+#if __has_include("CoaWorldPvpRegulars.h")
+    regulars = std::partition(free.begin(), free.end(), [](Player* bot)
+                              { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); }) - free.begin();
+#endif
     for (; seats && !free.empty(); --seats)
     {
-        std::size_t const drawn = urand(0, free.size() - 1);
-        RandomPlayerbotFactory::AssignBotToArenaTeam(free[drawn]);
+        std::size_t const drawn = regulars ? --regulars : urand(0, free.size() - 1);
+        RandomPlayerbotFactory::AssignBotToArenaTeam(free[drawn], true);
         free[drawn] = free.back();
         free.pop_back();
     }

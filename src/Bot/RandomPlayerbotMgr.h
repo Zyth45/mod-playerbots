@@ -196,8 +196,6 @@ public:
     // The bot map in place, no copy (2000 nodes allocated per call otherwise): for a caller that only reads it.
     // World thread only, and nothing in the loop may log a bot in or out.
     PlayerBotMap const& GetAllBotsRef() const { return playerBots; }
-    // The members of the bots' arena teams leave the battlegrounds of bots to the others (CoaArenaRules::TeamsKeepFree).
-    std::atomic<bool> arenaTeamsKeepFree{false};
     void InitArenaTeams();
     void PrintStats();
     double GetBuyMultiplier(Player* bot);

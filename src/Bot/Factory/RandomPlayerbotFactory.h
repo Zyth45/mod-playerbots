@@ -58,7 +58,10 @@ public:
     static uint32 CalculateAvailableCharsPerAccount();
 
     // Arena team management
-    static void AssignBotToArenaTeam(Player* bot);
+    // drawn: by the pass that fills the teams; without it, nothing while that pass runs (AiPlayerbot.RandomBotJoinBG).
+    static void AssignBotToArenaTeam(Player* bot, bool drawn = false);
+    // The teams this server has bots for (CoaArenaRules::Teams), never more than the configuration asks.
+    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3);
     static uint32 ArenaTeamMinLevel();
     static void DeleteBotArenaTeams();
     // The places left in the teams of bots, those still to make included (AiPlayerbot.RandomBotArenaTeam*Count).
@@ -84,7 +87,9 @@ private:
 
     static inline std::vector<std::string> _availableArenaTeamNames;
     static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
+    static uint32 ArenaTeamTarget(ArenaType type);
     static inline std::map<ArenaType, uint32> _configTargets;
+    static inline std::map<ArenaType, uint32> _teamTargets;
 };
 
 #endif

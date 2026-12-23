@@ -7,6 +7,7 @@
 #ifndef COA_ARENA_RULES_H
 #define COA_ARENA_RULES_H
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -17,6 +18,9 @@ namespace CoaArenaRules
 // Our defaults, the only counts the share of bots holds back: another count is the server owner's own choice.
 inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
+inline constexpr std::uint32_t TEAMS_2V2 = 12;
+inline constexpr std::uint32_t TEAMS_3V3 = 16;
+inline constexpr std::uint32_t TEAMS_SEATS = TEAMS_2V2 * 2 + TEAMS_3V3 * 3;
 
 // The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
 // field after them, the honor points: a bot with honor passed for a team member, and got no team.
@@ -50,7 +54,7 @@ struct Matches
 };
 
 // The matches kept going, one more of each in turn while the players in them stay under maxPct of the bots online of
-// the bracket (0: no limit): a small server has one 2v2, then one 3v3, before two of either.
+// the bracket (0: no limit). Every server with the ten bots for it has one 2v2 and one 3v3.
 inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
 {
     Matches kept;
@@ -58,6 +62,12 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
         kept.two = asked.two;
     if (!maxPct || asked.three != DEFAULT_3V3)
         kept.three = asked.three;
+
+    if (bots >= Matches{1, 1}.Places())
+    {
+        kept.two = std::max(kept.two, std::min<std::uint32_t>(asked.two, 1));
+        kept.three = std::max(kept.three, std::min<std::uint32_t>(asked.three, 1));
+    }
 
     auto const fits = [&](Matches const& matches)
     { return std::uint64_t(matches.Places()) * 100 <= std::uint64_t(bots) * maxPct; };
@@ -88,12 +98,23 @@ inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool p
     return playerWaits ? 2 : 0;
 }
 
-// Whether the members of the teams stay out of the battlegrounds bots play among themselves: one of them in there, or in
-// its queue, and its team does not play. Only where the seats of the teams are a small part of the bots of the bracket,
-// or a small server would have no one left for its battlegrounds.
-inline bool TeamsKeepFree(std::uint32_t seats, std::uint32_t bots, std::uint32_t maxPct)
+// Places still open in the matches of a format, running and waiting. A team of that format comes first to them: while
+// there are some, its members take no place in a battleground of bots, where they would keep it from playing.
+inline bool PlacesOpen(std::uint32_t taken, std::uint32_t teamSize, std::uint32_t waiting, std::uint32_t running)
 {
-    return seats && std::uint64_t(seats) * 100 <= std::uint64_t(bots) * (maxPct ? maxPct : 40);
+    return taken < 2 * teamSize * (waiting + running);
+}
+
+// The teams of a format. Our default count is for a server whose level 60 bots fill it with maxPct of them; a smaller
+// one has its share of it, and always enough for the matches it keeps going. A count of the owner's own is kept.
+// seats: of all the formats at their default count.
+inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::uint32_t matches, std::uint32_t seats,
+                           std::uint32_t bots, std::uint32_t maxPct)
+{
+    if (configured != ours || !maxPct || std::uint64_t(seats) * 100 <= std::uint64_t(bots) * maxPct)
+        return configured;
+    std::uint32_t const share = std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
+    return std::min(configured, std::max(share, 2 * matches));
 }
 
 // Whether the random bots are in, so that battles of their own may start. 95 % of the count asked was the only rule,

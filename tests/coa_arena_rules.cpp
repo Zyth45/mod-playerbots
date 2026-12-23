@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <utility>
 #include <vector>
 
 using namespace CoaArenaRules;
@@ -11,9 +12,9 @@ int main()
 {
     Matches const ours{DEFAULT_2V2, DEFAULT_3V3};
     assert(ours.Places() == 26);
-    // 65 level 60 bots hold them all at 40 %; fewer hold a part, one of each first; none without bots.
+    // 65 level 60 bots hold them all at 40 %; fewer hold a part, one of each from ten bots; none without bots.
     assert(Share(ours, 65, 40) == ours && !(Share(ours, 64, 40) == ours));
-    assert(Share(ours, 25, 40) == (Matches{1, 1}) && Share(ours, 10, 40) == (Matches{1, 0}));
+    assert(Share(ours, 25, 40) == (Matches{1, 1}) && Share(ours, 10, 40) == (Matches{1, 1}));
     assert(Share(ours, 0, 40) == (Matches{0, 0}));
     assert(Share(ours, 0, 0) == ours);
     // A count of the owner's own is kept, and takes its places first.
@@ -54,9 +55,22 @@ int main()
     assert(Waiting(2, 2, false) == 0 && Waiting(0, 0, false) == 0);
     assert(Waiting(2, 2, true) == 2 && Waiting(0, 0, true) == 2);
 
-    // 12 teams of two and 16 of three: 72 seats, kept free from 180 bots of the bracket.
-    assert(TeamsKeepFree(72, 180, 40) && !TeamsKeepFree(72, 179, 40) && !TeamsKeepFree(0, 500, 40));
-    assert(TeamsKeepFree(72, 180, 0));
+    // 12 teams of two and 16 of three from 180 bots of the bracket. With 65, just those of the five matches; with 10,
+    // two of each.
+    auto const teams = [](std::uint32_t bots)
+    {
+        Matches const kept = Share({DEFAULT_2V2, DEFAULT_3V3}, bots, 40);
+        return std::pair(Teams(TEAMS_2V2, TEAMS_2V2, kept.two, TEAMS_SEATS, bots, 40),
+                         Teams(TEAMS_3V3, TEAMS_3V3, kept.three, TEAMS_SEATS, bots, 40));
+    };
+    assert(TEAMS_SEATS == 72 && teams(180) == std::pair(12u, 16u) && teams(1000) == std::pair(12u, 16u));
+    assert(teams(65) == std::pair(4u, 6u) && teams(10) == std::pair(2u, 2u) && teams(0) == std::pair(0u, 0u));
+    for (std::uint32_t bots = 10; bots < 400; ++bots)
+        assert(teams(bots).first >= 2 * Share(ours, bots, 40).two && teams(bots).second >= 2 * Share(ours, bots, 40).three);
+    assert(Teams(20, TEAMS_2V2, 2, TEAMS_SEATS, 10, 40) == 20 && Teams(TEAMS_2V2, TEAMS_2V2, 2, TEAMS_SEATS, 10, 0) == 12);
+
+    // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
+    assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
 
     assert(BotsAreIn(950, 1000, 0) && !BotsAreIn(916, 1000, 299) && BotsAreIn(916, 1000, 300));
     assert(BotsAreIn(1394, 1500, 300) && !BotsAreIn(499, 1000, 9999));

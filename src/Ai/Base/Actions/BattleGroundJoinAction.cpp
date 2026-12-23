@@ -6,6 +6,7 @@
 
 #include "BattleGroundJoinAction.h"
 #include "ArenaTeam.h"
+#include "CoaArenaRules.h"
 #include "CoaSeasonalBg.h"
 #include "CoaSpecialization.h"
 #include "ArenaTeamMgr.h"
@@ -55,6 +56,39 @@ uint32 BotBattles(BattlegroundQueueTypeId queueTypeId, uint32 activeBgQueue, uin
     if (players)
         return battles;
     return std::min(battles, std::max(AutoJoinBgCount(queueTypeId), activeBgQueue));
+}
+
+// Whether the matches of the bot's arena team have places open (CoaArenaRules::PlacesOpen).
+bool ArenaTeamIsNeeded(Player* bot)
+{
+    for (auto const& [queue, type] : {std::pair(BATTLEGROUND_QUEUE_2v2, ARENA_TYPE_2v2),
+                                      std::pair(BATTLEGROUND_QUEUE_3v3, ARENA_TYPE_3v3),
+                                      std::pair(BATTLEGROUND_QUEUE_5v5, ARENA_TYPE_5v5)})
+    {
+        uint32 const teamId = bot->GetArenaTeamId(ArenaTeam::GetSlotByType(type));
+        ArenaTeam* team = teamId ? sArenaTeamMgr->GetArenaTeamById(teamId) : nullptr;
+        if (!team || team->GetMembersSize() < uint32(type))
+            continue;
+        BattlegroundInfo const& info =
+            sRandomPlayerbotMgr.BattlegroundData[queue][sPlayerbotAIConfig.randomBotAutoJoinArenaBracket];
+        if (CoaArenaRules::PlacesOpen(info.ratedArenaBotCount + info.ratedArenaPlayerCount, type,
+                                      info.activeRatedArenaQueue, info.ratedArenaInstanceCount))
+            return true;
+    }
+    return false;
+}
+
+// Whether the team is whole and none of its members is in a battleground or a queue. One that is not took the place in
+// the count of a team that could play.
+bool MembersAreFree(ArenaTeam* team, ArenaType type)
+{
+    if (team->GetMembersSize() < uint32(type))
+        return false;
+    for (ArenaTeamMember const& member : team->GetMembers())
+        if (Player* player = ObjectAccessor::FindConnectedPlayer(member.Guid);
+            player && (player->InBattleground() || player->InBattlegroundQueue()))
+            return false;
+    return true;
 }
 }
 
@@ -288,7 +322,7 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
         {
             // The personal team of a rated solo queue has no one else to gather.
             ArenaTeam* captainTeam = sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type);
-            if (captainTeam && captainTeam->GetMembersSize() > 1 && captainTeam->GetMembersSize() >= uint32(type))
+            if (captainTeam && captainTeam->GetMembersSize() > 1 && MembersAreFree(captainTeam, type))
             {
                 sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaBotCount += TeamSize;
                 ratedList.push_back(queueTypeId);
@@ -326,8 +360,8 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
     if (LevelUnbalances(queueTypeId, bracketId))
         return false;
 
-    // Its arena team plays only with all its members: this battleground has other bots to fill it.
-    if (sRandomPlayerbotMgr.arenaTeamsKeepFree && RandomPlayerbotFactory::InArenaTeam(bot))
+    // Its arena team first: it plays only with all its members, and a battleground has other bots to fill it.
+    if (ArenaTeamIsNeeded(bot))
         return false;
 
     // Check if bots should join Battleground
@@ -759,7 +793,7 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
         {
             // The personal team of a rated solo queue has no one else to gather.
             ArenaTeam* captainTeam = sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type);
-            if (captainTeam && captainTeam->GetMembersSize() > 1 && captainTeam->GetMembersSize() >= uint32(type))
+            if (captainTeam && captainTeam->GetMembersSize() > 1 && MembersAreFree(captainTeam, type))
             {
                 sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaBotCount += TeamSize;
                 ratedList.push_back(queueTypeId);
@@ -793,9 +827,8 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
     if (!FactionMissing(queueTypeId) && LevelUnbalances(queueTypeId, bracketId))
         return false;
 
-    // Its arena team plays only with all its members: this battleground has other bots to fill it.
-    if (sRandomPlayerbotMgr.arenaTeamsKeepFree && !FactionMissing(queueTypeId) &&
-        RandomPlayerbotFactory::InArenaTeam(bot))
+    // Its arena team first: it plays only with all its members, and a battleground has other bots to fill it.
+    if (!FactionMissing(queueTypeId) && ArenaTeamIsNeeded(bot))
         return false;
 
     // Check if bots should join Battleground

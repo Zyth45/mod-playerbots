@@ -1119,7 +1119,7 @@ static bool HasPlayerMember(ArenaTeam* team)
 uint32 RandomPlayerbotFactory::MissingArenaSeats()
 {
     uint32 missing = 0;
-    for (auto const& [type, target] : _configTargets)
+    for (auto const& [type, configured] : _configTargets)
     {
         std::vector<uint32>& teams = _botArenaTeamRegistry[type];
         std::erase_if(teams, [](uint32 teamId) { return !sArenaTeamMgr->GetArenaTeamById(teamId); });
@@ -1129,13 +1129,28 @@ uint32 RandomPlayerbotFactory::MissingArenaSeats()
             ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId);
             members.push_back(HasPlayerMember(team) ? uint32(type) : uint32(team->GetMembersSize()));
         }
-        missing += CoaArenaRules::MissingSeats(members, target, type);
+        missing += CoaArenaRules::MissingSeats(members, ArenaTeamTarget(type), type);
     }
     return missing;
 }
 
-void RandomPlayerbotFactory::AssignBotToArenaTeam(Player* bot)
+uint32 RandomPlayerbotFactory::ArenaTeamTarget(ArenaType type)
 {
+    auto const set = _teamTargets.find(type);
+    return set != _teamTargets.end() ? std::min(set->second, _configTargets[type]) : _configTargets[type];
+}
+
+void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3)
+{
+    _teamTargets = {{ARENA_TYPE_2v2, teams2v2}, {ARENA_TYPE_3v3, teams3v3}};
+}
+
+void RandomPlayerbotFactory::AssignBotToArenaTeam(Player* bot, bool drawn)
+{
+    // RandomPlayerbotMgr::KeepArenaCaptainsOnline draws them each minute, in its order; a login no longer comes first.
+    if (!drawn && sPlayerbotAIConfig.randomBotJoinBG)
+        return;
+
     if (!sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()))
         return;
 
@@ -1202,7 +1217,7 @@ void RandomPlayerbotFactory::AssignBotToArenaTeamInternal(Player* bot)
     // No joinable team available, create one if under target count
     for (ArenaType type : order)
     {
-        if (GetBotArenaTeamCount(type) < _configTargets[type])
+        if (GetBotArenaTeamCount(type) < ArenaTeamTarget(type))
         {
             CreateBotArenaTeam(bot, type);
             return;
