@@ -526,10 +526,27 @@ inline std::uint32_t FloorStacksToList(std::uint32_t listedStacks, std::uint32_t
 }
 
 // The house's price per item of a floor material: its market price, never under the lowest price per item another
-// seller asks (the floor does not undercut players).
+// seller asks (the floor does not undercut players), up to FLOOR_FOLLOW_TIMES the market price: a potion asked at 500
+// gold by its only seller had the house ask 500 gold too (3.7.0).
+constexpr std::uint64_t FLOOR_FOLLOW_TIMES = 2;
 inline std::uint64_t FloorUnitPrice(std::uint64_t marketPerItem, std::uint64_t lowestOtherPerItem)
 {
-    return std::max(marketPerItem, lowestOtherPerItem);
+    return std::max(marketPerItem, std::min(lowestOtherPerItem, marketPerItem * FLOOR_FOLLOW_TIMES));
+}
+
+struct AskedPrice
+{
+    std::uint64_t bid = 0;
+    std::uint64_t buyout = 0;
+};
+// 3.7.0: what the house asks per item, bid and buyout never under what a vendor pays: a fixed price of the .conf close to
+// it (Greater Mana Potion, 283 for 300 at a vendor), less the random variation, was bought to be sold to a vendor.
+inline AskedPrice HouseAskAboveVendor(std::uint64_t bid, std::uint64_t buyout, std::uint64_t vendorPrice)
+{
+    AskedPrice asked;
+    asked.buyout = std::max(buyout, vendorPrice);
+    asked.bid = std::min(std::max(bid, vendorPrice), asked.buyout);
+    return asked;
 }
 
 // 3.1.4: what the house buyer pays per item for a common crafting material another seller lists (a farmer's
@@ -1001,11 +1018,6 @@ void WalkFrom(Map const& map, typename Map::key_type from, Visit&& visit)
 
 // 3.7.0: what a bot asks at the auctioneer, never under what a vendor pays for the stack. The learned price of a few
 // white pieces had fallen to 1 copper (Amani Scimitar, 7 silver 80 at a vendor): a player bought them to sell them on.
-struct AskedPrice
-{
-    std::uint64_t bid = 0;
-    std::uint64_t buyout = 0;
-};
 inline AskedPrice AskAboveVendor(std::uint64_t buyout, std::uint64_t vendorPrice, std::uint64_t maxPrice)
 {
     AskedPrice asked;
@@ -1045,6 +1057,55 @@ inline bool RemoteSellBeatsVendor(std::uint64_t buyout, std::uint32_t cutPercent
 inline std::uint32_t FirstRemoteTurn(std::uint32_t now, float spread01, std::uint32_t intervalSeconds)
 {
     return now + std::uint32_t(std::clamp(spread01, 0.0f, 0.999f) * float(intervalSeconds));
+}
+
+// 3.7.0: the bots of a pass from afar, the longest waiting first: taken in the order of the players' table, those at its
+// end were never reached once more turns came than a pass serves (3,000 bots: up to 4,500 turns an hour for 2,400). As
+// many again are kept as spares: a bot gone when its turn is called gives it to the next one, not to nobody.
+struct RemoteTurn
+{
+    std::uint32_t due = 0;   // when its turn came
+    std::uint64_t guid = 0;
+};
+class RemotePass
+{
+public:
+    void Start(std::vector<RemoteTurn> due, std::uint32_t most)
+    {
+        auto const before = [](RemoteTurn const& a, RemoteTurn const& b)
+        { return a.due != b.due ? a.due < b.due : a.guid < b.guid; };
+        std::size_t const kept = std::min<std::size_t>(due.size(), std::size_t(most) * 2);
+        std::partial_sort(due.begin(), due.begin() + kept, due.end(), before);
+        due.resize(kept);
+        turns = std::move(due);
+        next = 0;
+        left = most;
+    }
+
+    bool Done() const { return !left || next >= turns.size(); }
+
+    // Serves one bot: serve(guid) is false when that bot cannot trade now, and the next one is called.
+    template <typename Serve>
+    void ServeOne(Serve&& serve)
+    {
+        while (!Done())
+            if (serve(turns[next++].guid))
+            {
+                --left;
+                return;
+            }
+    }
+
+private:
+    std::vector<RemoteTurn> turns;
+    std::size_t next = 0;
+    std::uint32_t left = 0;
+};
+
+// 3.7.0 (BotItemRecovery): is what this character sells or destroys archived? Everyone's but a random bot's.
+inline bool ArchivesItems(bool archiveBots, bool randomBot)
+{
+    return archiveBots || !randomBot;
 }
 
 // 3.2: a wander lasts 5 minutes from its start, whatever its target: an auctioneer picked late in it was never

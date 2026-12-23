@@ -161,7 +161,22 @@ int main()
         // Never under another seller's lowest price per item; the market price when nobody else sells.
         assert(FloorUnitPrice(400, 0) == 400);
         assert(FloorUnitPrice(400, 350) == 400);
-        assert(FloorUnitPrice(400, 900) == 900);
+        assert(FloorUnitPrice(400, 700) == 700);
+        // Nor after a seller asking any price: twice the market price at most.
+        assert(FloorUnitPrice(400, 900) == 800 && FloorUnitPrice(400, 5000000) == 800);
+        // No price of the house under what a vendor pays, bid included, whatever the market price, the variation or the
+        // other sellers (Greater Mana Potion: fixed price 283, -15 % to +25 %, 300 at a vendor).
+        for (std::uint64_t vendor : {0, 1, 300, 5000})
+            for (std::uint64_t market = 1; market <= 6000; market += 7)
+                for (std::uint64_t other : {std::uint64_t(0), std::uint64_t(250), market * 3})
+                {
+                    AskedPrice const asked = HouseAskAboveVendor(market * 3 / 4, FloorUnitPrice(market, other), vendor);
+                    assert(asked.buyout >= vendor && asked.bid >= std::min(vendor, asked.buyout) && asked.bid <= asked.buyout);
+                }
+        AskedPrice const potion = HouseAskAboveVendor(180, 240, 300);
+        assert(potion.bid == 300 && potion.buyout == 300);
+        AskedPrice const usual = HouseAskAboveVendor(700, 1000, 300);
+        assert(usual.bid == 700 && usual.buyout == 1000);
         // The faction houses only.
         assert(FloorServesHouse(2) && FloorServesHouse(6) && !FloorServesHouse(7) && !FloorServesHouse(1));
         // The list: Silver Bar and Linen Cloth in it, no duplicate, about ninety materials.

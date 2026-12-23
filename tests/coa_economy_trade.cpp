@@ -198,6 +198,59 @@ int main()
         assert(capped.buyout == 4000 && capped.bid == 4000);
     }
 
+    // From afar: the longest waiting first, a spare when one is gone, never more than the pass serves.
+    {
+        auto const served = [](std::vector<RemoteTurn> turns, std::uint32_t most, std::vector<std::uint64_t> const& gone)
+        {
+            RemotePass pass;
+            assert(pass.Done());
+            pass.Start(std::move(turns), most);
+            std::vector<std::uint64_t> order;
+            for (int guard = 0; !pass.Done(); ++guard)
+            {
+                assert(guard < 100);
+                std::size_t const before = order.size();
+                pass.ServeOne([&](std::uint64_t guid)
+                {
+                    if (std::find(gone.begin(), gone.end(), guid) != gone.end())
+                        return false;
+                    order.push_back(guid);
+                    return true;
+                });
+                assert(order.size() <= before + 1);  // one bot per world update
+            }
+            return order;
+        };
+        std::vector<RemoteTurn> const turns = {{50, 1}, {10, 2}, {40, 3}, {20, 4}, {30, 5}, {20, 6}};
+        assert((served(turns, 9, {}) == std::vector<std::uint64_t>{2, 4, 6, 5, 3, 1}));
+        assert((served(turns, 2, {}) == std::vector<std::uint64_t>{2, 4}));
+        assert((served(turns, 2, {2}) == std::vector<std::uint64_t>{4, 6}));
+        assert((served(turns, 2, {2, 4, 6, 5}).empty()));  // the spares gone too: the pass ends
+        assert(served({}, 5, {}).empty() && served(turns, 0, {}).empty());
+
+        // More turns than a pass serves: every bot is reached, none waits for ever.
+        std::map<std::uint64_t, std::uint32_t> due, times;
+        for (std::uint64_t guid = 1; guid <= 300; ++guid)
+            due[guid] = 0;
+        for (std::uint32_t now = 1; now <= 100; ++now)
+        {
+            std::vector<RemoteTurn> waiting;
+            for (auto const& [guid, when] : due)
+                if (now >= when)
+                    waiting.push_back({when, guid});
+            for (std::uint64_t guid : served(waiting, 10, {}))
+            {
+                due[guid] = now + 5;
+                ++times[guid];
+            }
+        }
+        assert(times.size() == 300);
+        for (auto const& [guid, count] : times)
+            assert(count >= 3 && count <= 4);
+    }
+    // What a random bot sells is not archived; anyone else's is, whatever the setting.
+    assert(!ArchivesItems(false, true) && ArchivesItems(true, true) && ArchivesItems(false, false) && ArchivesItems(true, false));
+
     // Budget: 30 % of its gold, down to 9 % for the most thrifty.
     assert(BotBudget(100000, 30, 0.0f) == 30000);
     assert(BotBudget(100000, 30, 1.0f) == 9000);

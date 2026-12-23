@@ -185,12 +185,12 @@ namespace
     // 3.2 (BuyLog): what the bots bought and listed from afar, and what the passes cost (world thread).
     struct RemoteCounters
     {
-        uint32 buyTurns = 0, bought = 0, sellTurns = 0, listed = 0, vendorBetter = 0, passes = 0;
-        uint64 spent = 0, listedValue = 0, passUs = 0, maxPassUs = 0;
+        uint32 buyTurns = 0, bought = 0, sellTurns = 0, listed = 0, vendorBetter = 0, served = 0, waiting = 0;
+        uint64 spent = 0, listedValue = 0, serveUs = 0, maxServeUs = 0, maxPickUs = 0;
         double gain = 0.0;
     } remoteCounters;
     uint32 remoteTimer = 0;
-    std::deque<ObjectGuid> remoteQueue;  // 3.7.0: the pass's bots not served yet, one per world update
+    CoaEconomyRules::RemotePass remotePass;  // 3.7.0: the pass's bots not served yet, one per world update
     std::unordered_map<ObjectGuid::LowType, uint32> nextRemoteBuy, nextRemoteSell;  // world thread
 
     void BuySummary()
@@ -318,12 +318,12 @@ namespace
         buyCounters = BuyCounters();
         if (settings.buyLog && (settings.remoteBuy || settings.remoteSell))
             LOG_INFO("playerbots.loot", "remote trade (last hour): {} buy turns, {} bought for {}c (gain {:.1f}); {} sell "
-                     "turns, {} listed for {}c, {} kept for the vendor; {} steps, {:.2f} ms each on average, {:.2f} ms "
-                     "at most", remoteCounters.buyTurns, remoteCounters.bought, remoteCounters.spent,
+                     "turns, {} listed for {}c, {} kept for the vendor; {} bots served, {:.2f} ms each on average, "
+                     "{:.2f} ms at most; {:.2f} ms at most to pick them, {} waiting at most", remoteCounters.buyTurns, remoteCounters.bought, remoteCounters.spent,
                      remoteCounters.gain, remoteCounters.sellTurns, remoteCounters.listed, remoteCounters.listedValue,
-                     remoteCounters.vendorBetter, remoteCounters.passes,
-                     remoteCounters.passes ? remoteCounters.passUs / 1000.0 / remoteCounters.passes : 0.0,
-                     remoteCounters.maxPassUs / 1000.0);
+                     remoteCounters.vendorBetter, remoteCounters.served,
+                     remoteCounters.served ? remoteCounters.serveUs / 1000.0 / remoteCounters.served : 0.0,
+                     remoteCounters.maxServeUs / 1000.0, remoteCounters.maxPickUs / 1000.0, remoteCounters.waiting);
         remoteCounters = RemoteCounters();
     }
 
@@ -543,6 +543,8 @@ namespace
                     Item* crafted, Item* held, RemoteHouse const* remote = nullptr)
     {
         uint32 const maxItems = remote ? settings.remoteSellMax : settings.listPerVisit;
+        AuctionHouseEntry const* const houseEntry = remote ? remote->entry
+            : npc ? AuctionHouseMgr::GetAuctionHouseEntryFromFactionTemplate(npc->GetFaction()) : nullptr;
         std::vector<Item*> loot;
         std::unordered_set<Item*> surplusItems;  // 3.1.4: stock materials beyond the stock, logged when listed
         std::unordered_set<uint32> const stock = Materials::StockReagents(bot);
@@ -609,14 +611,16 @@ namespace
                 return;
             // 3.4: from afar, what the vendor pays better is left before it takes one of the MaxItems places: two cheap
             // pieces at the front of the bags no longer keep an epic behind them out of the house turn after turn.
-            if (remote)
+            // 3.7.0: at the auctioneer too, but the protected ones, which never go to a vendor.
+            if (remote || (houseEntry && !isProtected))
             {
                 uint64 const buyout = std::min<uint64>(MAX_MONEY_AMOUNT, CoaEconomyRules::BotListingPrice(
                     ReferencePrice(item->GetTemplate()), traits.patience, item->GetCount()));
-                if (!CoaEconomyRules::RemoteSellBeatsVendor(buyout, remote->entry->cutPercent,
+                if (!CoaEconomyRules::RemoteSellBeatsVendor(buyout, houseEntry->cutPercent,
                                                             uint64(item->GetTemplate()->SellPrice) * item->GetCount()))
                 {
-                    ++remoteCounters.vendorBetter;
+                    if (remote)
+                        ++remoteCounters.vendorBetter;
                     return;
                 }
             }
@@ -638,27 +642,25 @@ namespace
         {
             uint64 const buyout = std::min<uint64>(MAX_MONEY_AMOUNT,
                 CoaEconomyRules::BotListingPrice(ReferencePrice(item->GetTemplate()), traits.patience, item->GetCount()));
-            uint64 const bid = std::max<uint64>(1, buyout * 3 / 4);
+            uint64 const vendor = uint64(item->GetTemplate()->SellPrice) * item->GetCount();
+            CoaEconomyRules::AskedPrice const asked = CoaEconomyRules::AskAboveVendor(buyout, vendor, MAX_MONEY_AMOUNT);
 
             if (remote)
             {
                 // From afar only what the house pays better than the vendor, after its cut.
-                uint64 const vendor = uint64(item->GetTemplate()->SellPrice) * item->GetCount();
                 if (!CoaEconomyRules::RemoteSellBeatsVendor(buyout, remote->entry->cutPercent, vendor))
                 {
                     ++remoteCounters.vendorBetter;
                     continue;
                 }
-                if (PostDirect(bot, remote->house, remote->entry, remote->id, item, bid, buyout))
+                if (PostDirect(bot, remote->house, remote->entry, remote->id, item, asked.bid, asked.buyout))
                 {
                     ++remoteCounters.listed;
-                    remoteCounters.listedValue += buyout;
+                    remoteCounters.listedValue += asked.buyout;
                 }
                 continue;
             }
             WorldPacket packet(CMSG_AUCTION_SELL_ITEM);
-            CoaEconomyRules::AskedPrice const asked = CoaEconomyRules::AskAboveVendor(
-                buyout, uint64(item->GetTemplate()->SellPrice) * item->GetCount(), MAX_MONEY_AMOUNT);
             packet << auctioneer << uint32(1) << item->GetGUID() << uint32(item->GetCount())
                    << uint32(asked.bid) << uint32(asked.buyout) << uint32(settings.durationMinutes);
             if (surplusItems.count(item))
@@ -949,12 +951,15 @@ namespace
         return true;
     }
 
-    // Is the bot's turn here? Its first turn is drawn at the first look; the turn itself is taken by RemoteDue.
-    bool RemoteWaiting(std::unordered_map<ObjectGuid::LowType, uint32>& next, ObjectGuid guid, uint32 now,
-                       uint32 interval, uint32 salt)
+    // When the bot's turn came, 0 when it has not. Its first turn is drawn at the first look; the turn itself is taken
+    // by RemoteDue.
+    uint32 RemoteDueSince(std::unordered_map<ObjectGuid::LowType, uint32>& next, ObjectGuid guid, uint32 now,
+                          uint32 interval, uint32 salt)
     {
         auto const found = next.find(guid.GetCounter());
-        return found == next.end() ? RemoteDue(next, guid, now, interval, salt) : now >= found->second;
+        if (found == next.end())
+            return RemoteDue(next, guid, now, interval, salt) ? now : 0;
+        return now >= found->second ? found->second : 0;
     }
 
     // Never a player's bot or alt, never in combat, in a dungeon or a battleground.
@@ -968,16 +973,17 @@ namespace
     }
 
     // One bot's turn: its mail, then what it lists (RemoteSell) and buys (RemoteBuy) at its faction's house.
-    void ServeRemoteBot(Player* bot, uint32 now)
+    // False when it has nothing to do after all.
+    bool ServeRemoteBot(Player* bot, uint32 now)
     {
         RemoteHouse const remote = RemoteHouseOf(bot);
         if (!remote.house || !remote.entry)
-            return;
+            return false;
         bool const buy = settings.remoteBuy && RemoteDue(nextRemoteBuy, bot->GetGUID(), now, settings.remoteBuySeconds, 3);
         bool const sell = settings.remoteSell && !sCoaMissionMgr.IsOnMission(bot) &&
                           RemoteDue(nextRemoteSell, bot->GetGUID(), now, settings.remoteSellSeconds, 4);
         if (!buy && !sell)
-            return;
+            return false;
         Traits const traits = TraitsFor(bot->GetGUID());
         CollectAuctionMail(bot);
         if (sell)
@@ -990,52 +996,57 @@ namespace
             ++remoteCounters.buyTurns;
             BuyOne(bot, ObjectGuid::Empty, remote.house, traits, true);
         }
+        return true;
     }
 
     // 3.2: every 30 s, at most RemoteTrade.MaxBotsPerPass random bots whose turn has come buy or list at their
     // faction's house from where they are. A bot left out by the cap keeps its turn for the next pass.
-    // 3.7.0: the pass only picks them, and each world update serves one: served together, they held the world thread
-    // for 50 ms, 111 ms at worst. One that can no longer trade when it is called keeps its turn too.
+    // 3.7.0: the pass only picks them, the longest waiting first, and each world update serves one: served together,
+    // they held the world thread for 50 ms, 111 ms at worst. One that can no longer trade when called keeps its turn.
     void RemoteTrade(uint32 diff)
     {
         if (!settings.remoteBuy && !settings.remoteSell)
             return;
         remoteTimer += diff;
-        bool const pick = remoteQueue.empty() && remoteTimer >= 30 * IN_MILLISECONDS;
-        if (remoteQueue.empty() && !pick)
+        bool const pick = remotePass.Done() && remoteTimer >= 30 * IN_MILLISECONDS;
+        if (remotePass.Done() && !pick)
             return;
         auto const start = std::chrono::steady_clock::now();
         uint32 const now = uint32(GameTime::GetGameTime().count());
         if (pick)
         {
             remoteTimer = 0;
+            std::vector<CoaEconomyRules::RemoteTurn> turns;
             for (auto const& [guid, bot] : ObjectAccessor::GetPlayers())
             {
-                if (remoteQueue.size() >= settings.remoteMaxBots)
-                    break;
                 if (!MayTradeFromAfar(bot))
                     continue;
-                bool const buy = settings.remoteBuy &&
-                                 RemoteWaiting(nextRemoteBuy, bot->GetGUID(), now, settings.remoteBuySeconds, 3);
-                bool const sell = settings.remoteSell && !sCoaMissionMgr.IsOnMission(bot) &&
-                                  RemoteWaiting(nextRemoteSell, bot->GetGUID(), now, settings.remoteSellSeconds, 4);
+                uint32 const buy = settings.remoteBuy ?
+                    RemoteDueSince(nextRemoteBuy, bot->GetGUID(), now, settings.remoteBuySeconds, 3) : 0;
+                uint32 const sell = settings.remoteSell && !sCoaMissionMgr.IsOnMission(bot) ?
+                    RemoteDueSince(nextRemoteSell, bot->GetGUID(), now, settings.remoteSellSeconds, 4) : 0;
                 if (buy || sell)
-                    remoteQueue.push_back(bot->GetGUID());
+                    turns.push_back({buy && sell ? std::min(buy, sell) : std::max(buy, sell), bot->GetGUID().GetRawValue()});
             }
+            remoteCounters.waiting = std::max<uint32>(remoteCounters.waiting, uint32(turns.size()));
+            remotePass.Start(std::move(turns), settings.remoteMaxBots);
         }
         else
-        {
-            ObjectGuid const guid = remoteQueue.front();
-            remoteQueue.pop_front();
-            Player* bot = ObjectAccessor::FindPlayer(guid);
-            if (MayTradeFromAfar(bot))
-                ServeRemoteBot(bot, now);
-        }
+            remotePass.ServeOne([&](uint64 guid)
+            {
+                Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(guid));
+                return MayTradeFromAfar(bot) && ServeRemoteBot(bot, now);
+            });
         uint64 const us = uint64(std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - start).count());
-        ++remoteCounters.passes;
-        remoteCounters.passUs += us;
-        remoteCounters.maxPassUs = std::max(remoteCounters.maxPassUs, us);
+        if (pick)
+        {
+            remoteCounters.maxPickUs = std::max(remoteCounters.maxPickUs, us);
+            return;
+        }
+        ++remoteCounters.served;
+        remoteCounters.serveUs += us;
+        remoteCounters.maxServeUs = std::max(remoteCounters.maxServeUs, us);
     }
 
     void ProcessQueue(uint32 diff)

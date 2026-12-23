@@ -11,6 +11,7 @@
 
 #include "AscensionItemRecovery.h"
 #include "CoaEconomyConf.h"
+#include "CoaEconomyRules.h"
 #include "Player.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
@@ -26,7 +27,8 @@ namespace
                           std::uint32_t price)
     {
         // "true": taken care of. "false" would have the core write the item to its older table, recovery_item.
-        if (!archiveBots.load(std::memory_order_relaxed) && player && sRandomPlayerbotMgr.IsRandomBot(player))
+        bool const archive = archiveBots.load(std::memory_order_relaxed);
+        if (!archive && player && !CoaEconomyRules::ArchivesItems(archive, sRandomPlayerbotMgr.IsRandomBot(player)))
             return true;
         return coreCapture(player, item, count, source, price);
     }

@@ -1579,6 +1579,10 @@ void AuctionHouseBot::AddNewAuctions(std::vector<Player*> AHBPlayers, FactionSpe
             uint64 buyoutPrice = 0;
             uint64 bidPrice = 0;
             CalculateItemValue(prototype, bidPrice, buyoutPrice);
+            CoaEconomyRules::AskedPrice const asked =
+                CoaEconomyRules::HouseAskAboveVendor(bidPrice, buyoutPrice, prototype->SellPrice);
+            bidPrice = asked.bid;
+            buyoutPrice = asked.buyout;
 
             // Define a duration
             uint32 etime = urand(ListingExpireTimeInSecondsMin, ListingExpireTimeInSecondsMax);
@@ -1792,8 +1796,10 @@ uint32 AuctionHouseBot::ListMaterialFloor(std::vector<Player*> const& AHBPlayers
             uint64 bidPrice = 0;
             uint64 buyoutPrice = 0;
             CalculateItemValue(proto, bidPrice, buyoutPrice);
-            buyoutPrice = CoaEconomyRules::FloorUnitPrice(buyoutPrice, lowest);
-            bidPrice = std::min(bidPrice, buyoutPrice);
+            CoaEconomyRules::AskedPrice const asked = CoaEconomyRules::HouseAskAboveVendor(
+                bidPrice, CoaEconomyRules::FloorUnitPrice(buyoutPrice, lowest), proto->SellPrice);
+            bidPrice = asked.bid;
+            buyoutPrice = asked.buyout;
 
             Player* seller = AHBPlayers[urand(0, AHBPlayers.size() - 1)];
             Item* item = Item::CreateItem(itemId, 1, seller);
