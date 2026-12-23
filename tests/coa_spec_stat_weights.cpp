@@ -51,5 +51,13 @@ int main()
     assert(Weight(heretic, STATS_TYPE_SPELL_POWER) < Weight(heretic, STATS_TYPE_INTELLECT));
     assert(Weight(heretic, STATS_TYPE_HEAL_POWER) > 0.0f);
 
+    // Starcaller / Sentinel (class 26, spec 44): the bow's damage first; ranged attack power counts (Moon Arrow 0.48,
+    // the shots' weapon damage), spell power stays (Moon Arrow, Lunar Lance, Huntress Shot, Starcall).
+    CoaSpecStats const* sentinel = GetCoaSpecStats(26, 44);
+    assert(sentinel);
+    assert(Weight(sentinel, STATS_TYPE_RANGED_DPS) > Weight(sentinel, STATS_TYPE_INTELLECT));
+    assert(Weight(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f);
+    assert(Weight(sentinel, STATS_TYPE_SPELL_POWER) > 0.0f);
+
     return 0;
 }

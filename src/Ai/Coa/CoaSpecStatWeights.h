@@ -218,7 +218,12 @@ static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_INTELLECT, 1.4f
 // Starcaller / Sentinel (zauber)
 // Corrected by hand on 02/10 (the generator is not in this repository): Starfire Shot, Huntress Shot and
 // Trueshot are weapon damage, so the bow's damage counts; without it every bow scored the same.
-static constexpr CoaStatWeight CoaStats_26_44[] = { { STATS_TYPE_RANGED_DPS, 5.0f }, { STATS_TYPE_INTELLECT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_HIT, 0.92f }, { STATS_TYPE_AGILITY, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// Corrected by hand on 23/12 (a player's report, Discord): attack power weighed -1, so a Sentinel turned down ranged
+// attack power, which its shots add to the bow's damage. The server's Starcaller coefficients
+// (AscensionStarcallerData.h): Moon Arrow 0.33 spell power + 0.48 ranged attack power + 0.15 Intellect, Lunar Lance
+// 0.35 spell power + 0.21 attack power, Huntress Shot 0.25 spell power + 3.85% of mana, Starcall 0.33 spell power,
+// Starfire Shot's arcane part 9% of mana and no spell power. Spell power stays as it was, attack power now counts.
+static constexpr CoaStatWeight CoaStats_26_44[] = { { STATS_TYPE_RANGED_DPS, 5.0f }, { STATS_TYPE_INTELLECT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_HIT, 0.92f }, { STATS_TYPE_AGILITY, 0.7f } };
 // Starcaller / Moon Guard (tank)
 static constexpr CoaStatWeight CoaStats_26_100[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_EXPERTISE, 1.38f }, { STATS_TYPE_BLOCK_RATING, 1.04f }, { STATS_TYPE_AGILITY, 0.93f }, { STATS_TYPE_INTELLECT, 0.81f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Starcaller / Moon Priest (heilung)
