@@ -25,6 +25,8 @@ namespace CoaTelegraph
     // A live marker cast by the bot's target or one of its attackers whose hold range (CoaTelegraphRule::HoldApproach)
     // covers the bot, or nullptr.
     DynamicObject* MarkerToHoldFor(Player* bot, Unit* target, GuidVector const& attackers);
+    // Whether the action walks the bot towards its target or its group.
+    bool IsApproachMove(Action* action);
 }
 
 // While such a marker lies under the bot's target, no melee approach: melee reach of the boss ends inside the 4 yd

@@ -318,6 +318,7 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
         engine->addStrategy("coa combat escape leap", false);
         engine->addStrategy("coa combat stuck combat", false);
         engine->addStrategy("coa combat telegraph", false);
+        engine->addStrategy("coa combat fight cues", false);
         engine->addStrategy("coa combat pursuit stop", false);
         // Only with its option on (restart): with it off, no bot evaluates its triggers.
         if (sPlayerbotAIConfig.coaCombatCallOfTheGraveEnable)

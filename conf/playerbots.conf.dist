@@ -7038,6 +7038,14 @@ AiPlayerbot.CoaCombat.SunkenTemple.Enable = 1
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.Telegraph.Enable = 0
+# AiPlayerbot.CoaCombat.FightCues.Enable
+#     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
+#                  off (Thaurissan, Mother Smolderweb, Kazzak, Soggoth), the group gathers on a shared hit (Setis,
+#                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
+#     Default:     1 - (Enabled)
+#                  0 - (Disabled)
+
+AiPlayerbot.CoaCombat.FightCues.Enable = 1
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).
