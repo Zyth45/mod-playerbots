@@ -121,6 +121,8 @@ namespace CoaWorld
     // The bots speak French: AiPlayerbot.BotTextLocale = 2, or -1 with French first among the players' locales
     // (as CoaLive's lines). Tr: the text in that language.
     bool BotsFrench();
+    // The bots speak German: AiPlayerbot.BotTextLocale = 3 (the launcher's German, 3.6.1).
+    bool BotsGerman();
     // The bots' chat is on (AiPlayerbot.CoaLive.Chat.Enable, the launcher's "Bot chat"): the lines CoA World writes
     // itself are said only then; the actions around them (events, mails) go on either way.
     bool BotChatOn();

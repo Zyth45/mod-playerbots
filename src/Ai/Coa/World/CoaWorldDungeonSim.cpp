@@ -531,8 +531,14 @@ namespace
                 "qui pour {} ? groupe complet, on part dans pas longtemps",
                 "{} avec un groupe complet, \u00e0 tout' dedans",
             };
+            static std::vector<char const*> const linesDe = {
+                "LFM {}, tank und heal sind da, treffpunkt am stein",
+                "{} gruppe steht, alle rollen da, gehen jetzt los",
+                "wer hat bock auf {}? gruppe voll, gehen gleich rein",
+                "{} mit voller gruppe, bis gleich drin",
+            };
             bool const fr = BotsFrench();
-            auto const& pool = fr ? linesFr : lines;
+            auto const& pool = fr ? linesFr : BotsGerman() ? linesDe : lines;
             std::string line = Acore::StringFormat(pool[urand(0, pool.size() - 1)], DungeonName(*run.dungeon, fr));
             // The bank's line when it has one.
             if (!BotLine(leader, "dsim_lfm", { { "dungeon", run.dungeon->name }, { "need", "1 dps" } }) && BotChatOn())
@@ -958,8 +964,13 @@ namespace
                 "{} fini, et enfin un bleu", "bon run {}, merci \u00e0 tous" };
             static std::vector<char const*> const plainFr = { "gg", "{} fini, gg \u00e0 tous", "merci pour le run {}",
                 "{} clean, encore rien pour moi", "gg, c'\u00e9tait long {}" };
+            static std::vector<char const*> const happyDe = { "endlich ein drop in {}", "gg, {} war heute gro\u00dfz\u00fcgig",
+                "{} durch, und endlich was blaues", "guter {} run, danke an alle" };
+            static std::vector<char const*> const plainDe = { "gg", "{} durch, gg an alle", "danke f\u00fcr den {} run",
+                "{} clear, wieder nix f\u00fcr mich", "gg, das war ein langes {}" };
             bool const fr = BotsFrench();
-            auto const& pool = goodDrop ? (fr ? happyFr : happy) : (fr ? plainFr : plain);
+            bool const de = !fr && BotsGerman();
+            auto const& pool = goodDrop ? (fr ? happyFr : de ? happyDe : happy) : (fr ? plainFr : de ? plainDe : plain);
             std::string line = Acore::StringFormat(pool[urand(0, pool.size() - 1)], DungeonName(*run.dungeon, fr));
             // The bank's line first, with the run's best item for %item.
             std::string item;

@@ -384,6 +384,8 @@ namespace CoaWorld
         return locale == LOCALE_frFR;
     }
 
+    bool BotsGerman() { return sPlayerbotAIConfig.botTextLocale == LOCALE_deDE; }
+
     // System lines to a real player: in that player's own language (not the bots').
     std::string EventName(Player* reader, std::string const& key)
     {
