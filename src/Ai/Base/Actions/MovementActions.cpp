@@ -3306,6 +3306,15 @@ bool MoveOutOfHarmfulLiquidAction::Execute(Event /*event*/)
         return false;
     }
 
+    // One line for a way out: a move started again on the same way is not another one.
+    constexpr uint32 SAME_WAY_OUT_MS = 5 * IN_MILLISECONDS;
+    if (!_lastMoveMs || GetMSTimeDiffToNow(_lastMoveMs) > SAME_WAY_OUT_MS)
+        LOG_INFO("playerbots", "coa lava: {} leaves it, map {} at {:.1f} {:.1f} {:.1f} to {:.1f} {:.1f} {:.1f}{}",
+                 bot->GetName(), bot->GetMapId(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                 _dryGround.GetPositionX(), _dryGround.GetPositionY(), _dryGround.GetPositionZ(),
+                 bot->IsInCombat() ? " (in a fight)" : "");
+    _lastMoveMs = getMSTime();
+
     // Hold the AI for the move. Otherwise, a rotation or facing action can stop the bot in the lava.
     constexpr uint32 MAX_ESCAPE_HOLD_MS = 2 * IN_MILLISECONDS;
     float const delay = MoveDelay(bot->GetExactDist(_dryGround));

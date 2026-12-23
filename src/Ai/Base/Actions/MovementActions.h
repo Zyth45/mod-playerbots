@@ -310,6 +310,7 @@ private:
     Position _searchOrigin;
     uint32 _lastFoundMs = 0;
     uint32 _lastFailedMs = 0;
+    uint32 _lastMoveMs = 0;
 };
 
 class MoveRandomAction : public MovementAction
