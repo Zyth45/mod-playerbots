@@ -1,8 +1,8 @@
 # CoA Bots — changelog
 
-## v3.6.2 (December 2026)
+## v3.7.0 (December 2026)
 
-- **New low level bots on self-found servers**: on a server where bots earn their levels, they all end up at 60 and the starting zones empty. I added a flow of new level 1 bots: levels 1-19 keep about 10% of the bots online, and ordinary level 60 bots take turns resting to make room. The number of bots online does not change and no character is deleted. The bots of your guild, your friends, arena teams, recent raiders and the best geared level 60 bots never rest. At most 1000 new bots are made (`AiPlayerbot.CoaWorld.Population.MaxBirths`), ten every 5 hours. Off by default for now: `AiPlayerbot.CoaWorld.Population.Enable`.
+- **New low level bots on self-found servers**: on a server where bots earn their levels, they all end up at 60 and the starting zones empty. Now an ordinary level 60 bot can reroll: it starts a new level 1 character on its own account and rests while the new one plays, then comes back in turn, so levels 1-19 keep about 10% of the bots online. The number of bots online does not change and no character is deleted. The bots of your guild, your friends, arena teams, recent raiders and the best geared level 60 bots never rest. New characters stay in the database (up to 0.3 GB for 1000 of them once grown up). Off by default for now: `AiPlayerbot.CoaWorld.Population.Rerolls`.
 
 ## v3.6.1 (December 2026)
 

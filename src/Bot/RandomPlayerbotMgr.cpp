@@ -759,17 +759,6 @@ void RandomPlayerbotMgr::AssignAccountTypes()
     CoaHomeOfflineFromOutland(rndBotTypeAccounts);  // CoA 3.2.2
 }
 
-void RandomPlayerbotMgr::CoaAddLoginAccount(uint32 accountId)
-{
-    PlayerbotsDatabase.Execute("INSERT INTO playerbots_account_type (account_id, account_type, assignment_date) VALUES "
-                               "({}, 1, NOW()) ON DUPLICATE KEY UPDATE account_type = 1", accountId);
-    _coaAccountTypes.Set(accountId, 1);
-    if (std::find(rndBotTypeAccounts.begin(), rndBotTypeAccounts.end(), accountId) == rndBotTypeAccounts.end())
-        rndBotTypeAccounts.push_back(accountId);
-    if (!sPlayerbotAIConfig.IsInRandomAccountList(accountId))
-        sPlayerbotAIConfig.randomBotAccounts.push_back(accountId);
-}
-
 bool RandomPlayerbotMgr::IsAccountType(uint32 accountId, uint8 accountType)
 {
     // CoA 3.5.2: asked at every experience gain of a bot, on the map threads: from memory once the types are assigned.

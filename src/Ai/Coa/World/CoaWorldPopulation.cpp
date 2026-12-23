@@ -10,26 +10,33 @@
  * On a self-found realm (AiPlayerbot.CoaSelfFound) the random bots level in one wave and, after some days, the
  * levels behind it have no bot online. A bot's level and gear are never touched: only which characters are online
  * changes, the number of bots online (MaxRandomBots) stays. Every CheckMinutes:
- *  - the band 1-19 should have LowLevelPct of MaxRandomBots online, each band 20-29, ..., 50-59 FloorPct;
- *  - while a band is below it and its offline reserve has characters, a few bots go offline (SwapPerMinute x
- *    CheckMinutes a pass at most): ordinary level 60 bots first, then the band furthest above its floor (never a
- *    band below its floor);
+ *  - each leveling band (1-9, 10-19, ..., 50-59) should have FloorPct of MaxRandomBots online;
+ *  - while a band is below it and its offline reserve has characters, a few bots of the band furthest above its
+ *    floor go offline (SwapPerMinute x CheckMinutes a pass at most, never a band below its floor); the level 60
+ *    bots only when the leveling bands have none to spare;
  *  - RandomPlayerbotMgr::AddRandomBots then logs in the missing bands' characters first (CoaWorldPopulationLoginOrder);
  *  - in a pass with no floor to fill, the bots sent offline more than HibernateHours ago come back in turns: one a
  *    minute at most, each in place of a bot online of its band, which goes offline in its turn.
- * Births: while 1-19 has fewer characters, online and offline, than its floor, a new bot account of ten level 1
- * characters is made every BirthMinutes, up to MaxBirths characters on the realm (all starts together: the accounts
- * are in characters.coa_world_population_birth). They join the reserve above. One step every few seconds on the
- * world thread, the names read by an asynchronous query. At the cap the births stop, with one line in the log.
- * Never sent offline (CoaWorldPopulationRules::MayRest): a bot grouped, with a master, in a battleground, an
- * instance or a fight, borrowed or held by an event, near a player, on a real player's friend list, in a guild with
- * a real player, in an arena team, in an evening raid of the last 7 days, exalted with a faction, among the
- * TopKeepPct highest bots under 60 or the Top60KeepPct best geared level 60 bots online, or logged in less than 30
- * minutes ago. A bot sent offline is logged in again before 30 minutes only when no other character can be. No
- * character is deleted. Several characters of a bot account may be online at once (RandomPlayerbotMgr's login checks
- * the character, not its account).
+ * Never sent offline: a bot grouped, with a master, in a battleground, an instance or a fight, borrowed or held by
+ * an event, near a player, on a real player's friend list, in a guild with a real player, among the TopKeepPct
+ * highest bots under 60, or logged in less than 30 minutes ago. A bot sent offline is logged in again before 30
+ * minutes only when no other character can be. None is deleted. Several characters of a bot account may be online at
+ * once (RandomPlayerbotMgr's login checks the character, not its account).
+ *
+ * Rerolls (Population.Rerolls, which turns all of the above on too): the realm's low level characters run out, so
+ * an ordinary level 60 bot starts a new level 1 character on its own account, as a player would.
+ *  - 1-19 is one band and keeps LowLevelPct online. While it has fewer characters, online and offline, a new one is
+ *    made, one a pass at most, RerollsPerDayPct of MaxRandomBots a day at most. Its level 60 goes offline at the next
+ *    pass if it still may, the new one logs in; the level 60 comes back in turn.
+ *  - the end is the places of the accounts: the server's CharactersPerAccount (RerollsPerAccount: fewer).
+ *  - to make room the ordinary level 60 bots go offline first. Also kept online: the bots of an arena team, of an
+ *    evening raid of the last 7 days, exalted with a faction, the Top60KeepPct best geared level 60 bots online, and
+ *    the friends of a player who is offline.
+ *  - the names are read by an asynchronous query (0.3 s on a realm of 3000), the character is made on the world
+ *    thread as the core makes a player's. characters.coa_world_population_reroll keeps who made whom;
+ *    characters.coa_world_population the bots by ten levels, once an hour (the dashboard's chart).
+ * Rerolls = 0: none of this, no character made, nothing written.
  * One line a pass in playerbots.coa: bots online by band before and after the pass, the floors, the bots sent off.
- * Once an hour, characters.coa_world_population gets the bots by ten levels (the dashboard's chart).
  * World thread. Config: AiPlayerbot.CoaWorld.Population.*, no effect off a self-found realm.
  */
 
@@ -37,13 +44,13 @@
 #include "CoaWorldBots.h"
 #include "CoaWorldPopulationRules.h"
 
-#include "AccountMgr.h"
 #include "AsyncCallbackProcessor.h"
 #include "CharacterCache.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
 #include "Log.h"
+#include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -54,12 +61,13 @@
 #include "RandomPlayerbotMgr.h"
 #include "ReputationMgr.h"
 #include "ScriptMgr.h"
+#include "SocialMgr.h"
 #include "StringFormat.h"
 #include "Timer.h"
 #include "World.h"
+#include "WorldSession.h"
 
 #include <algorithm>
-#include <charconv>
 #include <ctime>
 #include <mutex>
 #include <random>
@@ -76,14 +84,15 @@ namespace
 
     struct Settings
     {
-        bool on = false;  // Enable and a self-found realm
-        bool births = false;  // on, and a new bot stays at level 1 here
-        uint32 lowLevelPct = Rules::LowLevelPct;
+        bool on = false;       // Enable or Rerolls, and a self-found realm
+        bool rerolls = false;  // Rerolls, and a self-found realm
+        bool create = false;   // rerolls, and a new bot stays at level 1 here
         uint32 floorPct = Rules::FloorPct;
         uint32 topKeepPct = Rules::TopKeepPct;
+        uint32 lowLevelPct = Rules::LowLevelPct;
         uint32 top60KeepPct = Rules::Top60KeepPct;
-        uint32 maxBirths = Rules::MaxBirths;
-        uint32 birthMinutes = Rules::BirthMinutes;
+        uint32 rerollsPerDayPct = Rules::RerollsPerDayPct;
+        uint32 rerollsPerAccount = 0;
         uint32 swapPerMinute = Rules::SwapPerMinute;
         uint32 checkMinutes = Rules::CheckMinutes;
     };
@@ -116,9 +125,17 @@ namespace
         return itr != hibernating.end() && now < itr->second.at + time_t(Rules::RejoinGuardSeconds);
     }
 
+    bool IsHumanPlayer(Player* player)
+    {
+        return player && player->IsInWorld() && !GET_PLAYERBOT_AI(player) && !player->IsGameMaster() &&
+               player->GetSession() && !player->GetSession()->IsBot() && !IsTestDriver(player);
+    }
+
+    std::size_t BandOf(uint32 level) { return Rules::BandOf(level, settings.rerolls); }
+
     Rules::Counts TheFloors()
     {
-        return Rules::Floors(sPlayerbotAIConfig.maxRandomBots, settings.lowLevelPct, settings.floorPct);
+        return Rules::Floors(sPlayerbotAIConfig.maxRandomBots, settings.floorPct, settings.rerolls, settings.lowLevelPct);
     }
 
     bool TableExists(char const* name)
@@ -178,153 +195,125 @@ namespace
         return false;
     }
 
-    // The births: an account, then its ten characters, one step at a time.
-    class Births
+    // The rerolls: one new character at a time, on the account of the level 60 bot chosen by the pass.
+    class Rerolls
     {
     public:
         void Start()
         {
             CharacterDatabase.DirectExecute(
-                "CREATE TABLE IF NOT EXISTS `coa_world_population_birth` (`account` INT UNSIGNED NOT NULL, "
-                "`at` INT UNSIGNED NOT NULL, PRIMARY KEY (`account`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                "CREATE TABLE IF NOT EXISTS `coa_world_population_reroll` (`guid` INT UNSIGNED NOT NULL, "
+                "`parent` INT UNSIGNED NOT NULL, `account` INT UNSIGNED NOT NULL, `at` INT UNSIGNED NOT NULL, "
+                "PRIMARY KEY (`guid`), KEY `account` (`account`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
             CharacterDatabase.DirectExecute(
                 "CREATE TABLE IF NOT EXISTS `coa_world_population` (`at` INT UNSIGNED NOT NULL, "
                 "`level_min` TINYINT UNSIGNED NOT NULL, `online` INT UNSIGNED NOT NULL, "
                 "`offline` INT UNSIGNED NOT NULL, `made` INT UNSIGNED NOT NULL, "
                 "PRIMARY KEY (`at`, `level_min`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            _made = 0;
-            _last = 0;
             if (QueryResult result = CharacterDatabase.Query(
-                    "SELECT COUNT(c.`guid`), IFNULL(MAX(b.`at`), 0) FROM `coa_world_population_birth` b "
-                    "LEFT JOIN `characters` c ON c.`account` = b.`account`"))
-            {
-                Field* fields = result->Fetch();
-                _made = uint32(fields[0].Get<uint64>());
-                _last = time_t(fields[1].Get<uint64>());
-            }
+                    "SELECT `account`, COUNT(*), MAX(`at`) FROM `coa_world_population_reroll` GROUP BY `account`"))
+                do
+                {
+                    Field* fields = result->Fetch();
+                    uint32 const count = uint32(fields[1].Get<uint64>());
+                    _perAccount[fields[0].Get<uint32>()] = count;
+                    _made += count;
+                    _last = std::max(_last, time_t(fields[2].Get<uint32>()));
+                } while (result->NextRow());
             _loaded = true;
         }
 
         bool Loaded() const { return _loaded; }
         uint32 Made() const { return _made; }
 
-        // A pass found 1-19 short: a birth starts when one is due.
-        void Ask(uint32 lowOnline, uint32 lowReserve, uint32 lowFloor, time_t now)
+        bool Due(uint32 lowOnline, uint32 lowReserve, uint32 lowFloor, time_t now) const
         {
-            if (!settings.births || _step != Step::Idle || lowOnline + lowReserve >= lowFloor)
-                return;
-            if (Rules::CapReached(_made, settings.maxBirths))
-            {
-                if (settings.maxBirths && !_capTold)
-                    LOG_INFO("playerbots.coa", "CoA World population: {} characters made, the realm's cap ({}) is reached: "
-                             "no more new bots (AiPlayerbot.CoaWorld.Population.MaxBirths)", _made, settings.maxBirths);
-                _capTold = true;
-                return;
-            }
-            if (!Rules::WantsBirth(lowOnline, lowReserve, lowFloor, _made, settings.maxBirths, now - _last,
-                                   settings.birthMinutes))
-                return;
-
-            _classes = RandomPlayerbotFactory::CoaBirthClasses();
-            if (_classes.empty())
-                return;
-            // The lowest free number of the bot accounts.
-            std::string const& prefix = sPlayerbotAIConfig.randomBotAccountPrefix;
-            std::vector<uint32> used;
-            if (QueryResult result =
-                    LoginDatabase.Query("SELECT `username` FROM `account` WHERE `username` LIKE '{}%'", prefix))
-                do
-                {
-                    std::string const name = result->Fetch()[0].Get<std::string>();
-                    uint32 number = 0;
-                    char const* const end = name.data() + name.size();
-                    if (name.size() > prefix.size())
-                        if (auto [ptr, ec] = std::from_chars(name.data() + prefix.size(), end, number);
-                            ec == std::errc() && ptr == end)
-                            used.push_back(number);
-                } while (result->NextRow());
-            _name = prefix + std::to_string(Rules::FreeNumber(used));
-            _last = now;  // a failure waits for the next turn too
-            std::string password = _name;
-            if (sPlayerbotAIConfig.randomBotRandomPassword)
-            {
-                password.clear();
-                for (int i = 0; i < 10; ++i)
-                    password += char(urand('!', 'z'));
-            }
-            if (sAccountMgr->CreateAccount(_name, password) != AOR_OK)
-            {
-                LOG_ERROR("playerbots.coa", "CoA World population: bot account {} not made", _name);
-                return;
-            }
-            _tries = 0;
-            _step = Step::Account;
+            return settings.create && _loaded && _step == Step::Idle &&
+                   Rules::WantsReroll(lowOnline, lowReserve, lowFloor, now - _last,
+                                      Rules::RerollSeconds(sPlayerbotAIConfig.maxRandomBots, settings.rerollsPerDayPct));
         }
 
-        void Update(uint32 diff)
+        // The free places of each account of the rotation (one query a reroll, on the characters' account index).
+        std::unordered_map<uint32, uint32> Places()
+        {
+            std::unordered_map<uint32, uint32> places;
+            std::vector<uint32> const& accounts = sRandomPlayerbotMgr.CoaLoginAccounts();
+            std::unordered_set<uint32> const loginAccounts(accounts.begin(), accounts.end());
+            uint32 const limit = sWorld->getIntConfig(CONFIG_CHARACTERS_PER_ACCOUNT);
+            uint32 total = 0;
+            if (QueryResult result = CharacterDatabase.Query("SELECT `account`, COUNT(*) FROM `characters` GROUP BY `account`"))
+                do
+                {
+                    Field* fields = result->Fetch();
+                    uint32 const account = fields[0].Get<uint32>();
+                    if (!loginAccounts.contains(account))
+                        continue;
+                    auto itr = _perAccount.find(account);
+                    uint32 const free = Rules::FreePlaces(uint32(fields[1].Get<uint64>()),
+                                                          itr == _perAccount.end() ? 0 : itr->second, limit,
+                                                          settings.rerollsPerAccount);
+                    if (free)
+                        places[account] = free;
+                    total += free;
+                } while (result->NextRow());
+            if (!total && !_fullTold)
+                LOG_INFO("playerbots.coa", "CoA World population: {} rerolls made, no place left on the bot accounts "
+                         "(CharactersPerAccount {}, Population.RerollsPerAccount {}): no more new bots", _made, limit,
+                         settings.rerollsPerAccount);
+            _fullTold = !total;
+            _places = total;
+            return places;
+        }
+
+        void Begin(uint32 parent, uint32 account, time_t now)
+        {
+            _parent = parent;
+            _account = account;
+            _last = now;  // a failure waits for the next one's time too
+            _tries = 0;
+            _step = Step::Make;
+        }
+
+        // The level 60 bot whose new character waits: first to go offline, if it still may.
+        bool Yields(uint32 guid) const { return _yields.contains(guid); }
+        void Yielded(uint32 guid) { _yields.erase(guid); }
+
+        void Update()
         {
             _callbacks.ProcessReadyCallbacks();
-            if (_step == Step::Idle || _step == Step::Names)
-                return;
-            _timer += diff;
-            if (_timer < STEP_MS)
-                return;
-            _timer = 0;
-            if (_step == Step::Account)
-                WaitAccount();
-            else
-                MakeOne();
+            if (_step == Step::Make)
+                Make();
         }
 
     private:
-        enum class Step { Idle, Account, Names, Characters };
-        static constexpr uint32 STEP_MS = 3 * IN_MILLISECONDS;
-        static constexpr uint32 MAX_TRIES = 40;
+        enum class Step { Idle, Names, Make };
+        static constexpr uint32 MAX_TRIES = 5;
 
-        // The account's row is written by the database thread: looked for until it is there.
-        void WaitAccount()
+        void AskNames()
         {
-            _account = AccountMgr::GetId(_name);
-            if (!_account)
-            {
-                if (++_tries < MAX_TRIES)
-                    return;
-                LOG_ERROR("playerbots.coa", "CoA World population: bot account {} not found after its creation", _name);
-                _step = Step::Idle;
-                return;
-            }
-            CharacterDatabase.Execute("REPLACE INTO `coa_world_population_birth` (`account`, `at`) VALUES ({}, {})",
-                                      _account, uint32(_last));
-            sRandomPlayerbotMgr.CoaAddLoginAccount(_account);
             _step = Step::Names;
-            // The whole table against the characters: 0.3 s on a realm of 3 000, never on the world thread.
             _callbacks.AddCallback(
                 CharacterDatabase
                     .AsyncQuery("SELECT n.`name`, n.`gender` FROM `playerbots_names` n LEFT JOIN `characters` c ON "
                                 "c.`name` = n.`name` WHERE c.`guid` IS NULL ORDER BY RAND() LIMIT 2000")
-                    .WithCallback([this](QueryResult result) { GotNames(result); }));
+                    .WithCallback([this](QueryResult result)
+                    {
+                        _names.clear();
+                        if (result)
+                            do
+                            {
+                                Field* fields = result->Fetch();
+                                std::string name = fields[0].Get<std::string>();
+                                if (ObjectMgr::CheckPlayerName(name) == CHAR_NAME_SUCCESS)
+                                    _names[static_cast<RandomPlayerbotFactory::NameRaceAndGender>(fields[1].Get<uint8>())]
+                                        .push_back(std::move(name));
+                            } while (result->NextRow());
+                        _step = Step::Make;
+                    }));
         }
 
-        void GotNames(QueryResult result)
-        {
-            _names.clear();
-            if (result)
-                do
-                {
-                    Field* fields = result->Fetch();
-                    std::string name = fields[0].Get<std::string>();
-                    if (ObjectMgr::CheckPlayerName(name) == CHAR_NAME_SUCCESS)
-                        _names[static_cast<RandomPlayerbotFactory::NameRaceAndGender>(fields[1].Get<uint8>())]
-                            .push_back(std::move(name));
-                } while (result->NextRow());
-            _bornNow = 0;
-            _tries = 0;
-            _slowest = 0;
-            std::shuffle(_classes.begin(), _classes.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
-            _step = Step::Characters;
-        }
-
-        void MakeOne()
+        // One try an update.
+        void Make()
         {
             // An empty list would send CreateRandomBot to its own query on this thread; a name taken since is dropped.
             std::size_t left = 0;
@@ -333,50 +322,60 @@ namespace
                 std::erase_if(names, [](std::string const& n) { return !sCharacterCache->GetCharacterGuidByName(n).IsEmpty(); });
                 left += names.size();
             }
-            if (!left || _tries >= MAX_TRIES)
+            if (_tries >= MAX_TRIES)
             {
-                LOG_ERROR("playerbots.coa", "CoA World population: account {} stops at {} characters ({} names left)", _name,
-                          _bornNow, left);
-                Done();
+                LOG_ERROR("playerbots.coa", "CoA World population: no new character made on account {}, {} names left",
+                          _account, left);
+                _names.clear();  // read again next time
+                _step = Step::Idle;
                 return;
             }
-            uint8 const cls = _classes[_tries++ % _classes.size()];
-            uint32 const start = getMSTime();
-            if (RandomPlayerbotFactory::CoaCreateCharacter(_account, cls, _names))
+            ++_tries;
+            if (left < 500)
             {
-                ++_bornNow;
-                ++_made;
+                if (_tries == 1)
+                {
+                    AskNames();
+                    return;
+                }
+                if (!left)
+                    return;
             }
-            _slowest = std::max(_slowest, GetMSTimeDiffToNow(start));
-            if (_bornNow >= Rules::BirthBatch)
-                Done();
-        }
-
-        void Done()
-        {
-            LOG_INFO("playerbots.coa", "CoA World population: {} new level 1 bots on account {} ({} made of {} at most, {} ms "
-                     "for the slowest)", _bornNow, _name, _made, settings.maxBirths, _slowest);
-            _names.clear();
+            std::vector<uint8> const classes = RandomPlayerbotFactory::CoaBirthClasses();
+            if (classes.empty())
+                return;
+            uint32 const start = getMSTime();
+            uint32 const guid = RandomPlayerbotFactory::CoaCreateCharacter(
+                _account, classes[urand(0, uint32(classes.size()) - 1)], _names);
+            if (!guid)
+                return;
+            CharacterDatabase.Execute("INSERT INTO `coa_world_population_reroll` (`guid`, `parent`, `account`, `at`) "
+                                      "VALUES ({}, {}, {}, {})", guid, _parent, _account, uint32(_last));
+            ++_perAccount[_account];
+            ++_made;
+            _yields.insert(_parent);
+            LOG_INFO("playerbots.coa", "CoA World population: bot {} starts a new level 1 character ({}) on its account {}: "
+                     "{} made, {} places left, {} ms", _parent, guid, _account, _made, _places ? _places - 1 : 0,
+                     GetMSTimeDiffToNow(start));
             _step = Step::Idle;
         }
 
         QueryCallbackProcessor _callbacks;
         std::unordered_map<RandomPlayerbotFactory::NameRaceAndGender, std::vector<std::string>> _names;
-        std::vector<uint8> _classes;
-        std::string _name;
+        std::unordered_map<uint32, uint32> _perAccount;  // rerolls made on each account
+        std::unordered_set<uint32> _yields;
         Step _step = Step::Idle;
         time_t _last = 0;
-        uint32 _timer = 0;
+        uint32 _parent = 0;
         uint32 _account = 0;
         uint32 _tries = 0;
-        uint32 _bornNow = 0;
         uint32 _made = 0;
-        uint32 _slowest = 0;
+        uint32 _places = 0;
         bool _loaded = false;
-        bool _capTold = false;
+        bool _fullTold = false;
     };
 
-    Births births;
+    Rerolls rerolls;
 
     // The dashboard's chart: the rotation's characters by ten levels, once an hour.
     void WriteHistory(time_t now)
@@ -398,7 +397,7 @@ namespace
         std::string rows;
         for (std::size_t b = 0; b < online.size(); ++b)
             rows += Acore::StringFormat("{}({}, {}, {}, {}, {})", b ? ", " : "", uint32(now), b ? b * 10 : 1, online[b],
-                                        offline[b], births.Made());
+                                        offline[b], rerolls.Made());
         CharacterDatabase.Execute("REPLACE INTO `coa_world_population` (`at`, `level_min`, `online`, `offline`, `made`) "
                                   "VALUES {}", rows);
     }
@@ -438,7 +437,7 @@ namespace
                                       sPlayerbotAIConfig.disableDeathKnightLogin) ||
                     IsHeld(guid) || RecentlySent(guid, now))
                     continue;
-                ++reserve[Rules::BandOf(fields[2].Get<uint8>())];
+                ++reserve[BandOf(fields[2].Get<uint8>())];
             } while (result->NextRow());
         }
         return reserve;
@@ -446,7 +445,7 @@ namespace
 
     std::string Line(Rules::Counts const& c)
     {
-        return Acore::StringFormat("{}/{}/{}/{}/{}/{}", c[0], c[1], c[2], c[3], c[4], c[5]);
+        return Acore::StringFormat("{}/{}/{}/{}/{}/{}/{}", c[0], c[1], c[2], c[3], c[4], c[5], c[6]);
     }
 
     void Pass()
@@ -469,7 +468,7 @@ namespace
         for (auto const& [guid, bot] : RandomBots())
             if (bot && bot->IsInWorld())
             {
-                ++online[Rules::BandOf(bot->GetLevel())];
+                ++online[BandOf(bot->GetLevel())];
                 levels.push_back(bot->GetLevel());
             }
         Rules::Counts const floors = TheFloors();
@@ -490,20 +489,29 @@ namespace
             for (std::size_t b = 0; b < Rules::LevelingBands; ++b)
                 if (online[b] < floors[b])
                     need += std::min(floors[b] - online[b], reserve[b]);
-            births.Ask(online[0], reserve[0], floors[0], now);
         }
-        if (!need && !dueTotal)
+        bool const reroll = missing && rerolls.Due(online[0], reserve[0], floors[0], now);
+        if (!need && !dueTotal && !reroll)
             return;
 
         uint32 const topKeep = Rules::TopKeepLevel(levels, settings.topKeepPct);
         std::unordered_set<uint32> const realGuilds = RealPlayerGuilds();
-        std::unordered_set<uint32> const friends = FriendsOfPlayers();
-        std::unordered_set<uint32> const raiders = RecentRaiders(now);
+        std::vector<Player*> humans;
+        for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
+            if (IsHumanPlayer(player))
+                humans.push_back(player);
+        // With the rerolls on only.
+        std::unordered_set<uint32> friends, raiders;
         std::unordered_map<uint32, uint32> gear;  // of the level 60 bots online
         std::vector<uint32> gears;
-        for (auto const& [guid, bot] : RandomBots())
-            if (bot && bot->IsInWorld() && bot->GetLevel() >= 60)
-                gears.push_back(gear[guid.GetCounter()] = WornGear(bot));
+        if (settings.rerolls)
+        {
+            friends = FriendsOfPlayers();
+            raiders = RecentRaiders(now);
+            for (auto const& [guid, bot] : RandomBots())
+                if (bot && bot->IsInWorld() && bot->GetLevel() >= 60)
+                    gears.push_back(gear[guid.GetCounter()] = WornGear(bot));
+        }
         uint32 const topGear = Rules::KeepFrom(std::move(gears), settings.top60KeepPct);
 
         std::array<std::vector<Player*>, Rules::Bands> candidates;
@@ -523,17 +531,23 @@ namespace
                             bot->InBattlegroundQueue() || bot->IsInCombat() || !IsFreeBot(bot) || IsHeld(id);
                 ties.nearPlayer = !ties.busy && botAI->HasPlayerNearby(150.0f);
                 ties.friendOfPlayer = friends.contains(id);
+                for (Player* human : humans)
+                    if (PlayerSocial* social = human->GetSocial(); social && social->HasFriend(bot->GetGUID()))
+                        ties.friendOfPlayer = true;
                 ties.playerGuild = bot->GetGuildId() && realGuilds.contains(bot->GetGuildId());
-                ties.arenaTeam = InArenaTeam(bot);
                 ties.recentLogin = RecentLogin(id, now);
-                ties.recentRaid = raiders.contains(id);
-                ties.exalted = bot->GetReputationMgr().GetExaltedFactionCount() > 0;
+                if (settings.rerolls)
+                {
+                    ties.arenaTeam = InArenaTeam(bot);
+                    ties.recentRaid = raiders.contains(id);
+                    ties.exalted = bot->GetReputationMgr().GetExaltedFactionCount() > 0;
+                }
                 ties.level = bot->GetLevel();
                 if (auto itr = gear.find(id); itr != gear.end())
                     ties.gear = itr->second;
                 if (!Rules::MayRest(ties, topKeep, topGear))
                     continue;
-                std::size_t const band = Rules::BandOf(ties.level);
+                std::size_t const band = BandOf(ties.level);
                 candidates[band].push_back(bot);
                 ++spare[band];
             }
@@ -542,7 +556,8 @@ namespace
         // The floors first; the turns only in a pass with none to fill, one a minute.
         Rules::Counts plan{};
         if (need)
-            plan = Rules::PlanPass(online, reserve, spare, floors, settings.swapPerMinute * settings.checkMinutes);
+            plan = Rules::PlanPass(online, reserve, spare, floors, settings.swapPerMinute * settings.checkMinutes,
+                                   settings.rerolls);
         uint32 planned = 0;
         for (uint32 n : plan)
             planned += n;
@@ -571,11 +586,16 @@ namespace
         for (std::size_t b = 0; b < Rules::Bands; ++b)
         {
             std::shuffle(candidates[b].begin(), candidates[b].end(), rng);
+            // Those whose new character waits go first.
+            if (settings.rerolls)
+                std::stable_partition(candidates[b].begin(), candidates[b].end(),
+                                      [](Player* bot) { return rerolls.Yields(bot->GetGUID().GetCounter()); });
             uint32 const go = plan[b] + turns[b];
             for (uint32 i = 0; i < go && i < candidates[b].size(); ++i)
             {
                 uint32 const guid = candidates[b][i]->GetGUID().GetCounter();
                 sRandomPlayerbotMgr.CoaRetireBot(guid);
+                rerolls.Yielded(guid);
                 {
                     std::lock_guard<std::mutex> guard(timesLock);
                     hibernating[guid] = { now, b };
@@ -589,6 +609,25 @@ namespace
                     ++turned;
             }
         }
+        // The bot that starts a new character: a level 60 one free to go; with none, one of a band above its floor.
+        if (reroll)
+        {
+            std::unordered_map<uint32, uint32> const places = rerolls.Places();
+            Player* parent = nullptr;
+            for (std::size_t b = Rules::Bands; !places.empty() && b-- > 2 && !parent;)
+            {
+                if (b != Rules::CapBand && online[b] <= floors[b])
+                    continue;
+                for (Player* bot : candidates[b])
+                    if (places.contains(bot->GetSession()->GetAccountId()) && !rerolls.Yields(bot->GetGUID().GetCounter()))
+                    {
+                        parent = bot;
+                        break;
+                    }
+            }
+            if (parent)
+                rerolls.Begin(parent->GetGUID().GetCounter(), parent->GetSession()->GetAccountId(), now);
+        }
         if (!sent && !turned)
             return;
         // The logins of the next minutes, as AddRandomBots orders them: the missing bands first.
@@ -599,22 +638,25 @@ namespace
             after[b] += take;
             logins -= take;
         }
-        LOG_INFO("playerbots.coa", "CoA World population: online by band (1-19/20-29/30-39/40-49/50-59/60) {} -> {} "
-                 "(floors {}), {} sent offline, {} back in turn, offline reserve {}", Line(online), Line(after), Line(floors),
+        LOG_INFO("playerbots.coa", "CoA World population: online by band (1-9/10-19/20-29/30-39/40-49/50-59/60) {} -> {} "
+                 "(floors {}{}), {} sent offline, {} back in turn, offline reserve {}", Line(online), Line(after), Line(floors),
+                 settings.rerolls ? ", 1-19 counted together" : "",
                  sent, turned, Line(reserve));
     }
 
     void LoadSettings()
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
-        settings.on = sConfigMgr->GetOption<bool>(key("Enable"), false, false) && sPlayerbotAIConfig.coaSelfFound;
+        settings.rerolls = sConfigMgr->GetOption<bool>(key("Rerolls"), false, false) && sPlayerbotAIConfig.coaSelfFound;
+        settings.on = settings.rerolls ||
+                      (sConfigMgr->GetOption<bool>(key("Enable"), false, false) && sPlayerbotAIConfig.coaSelfFound);
         settings.lowLevelPct =
             Rules::ClampLowLevelPct(sConfigMgr->GetOption<uint32>(key("LowLevelPct"), Rules::LowLevelPct, false));
         settings.top60KeepPct =
             Rules::ClampTop60KeepPct(sConfigMgr->GetOption<uint32>(key("Top60KeepPct"), Rules::Top60KeepPct, false));
-        settings.maxBirths = sConfigMgr->GetOption<uint32>(key("MaxBirths"), Rules::MaxBirths, false);
-        settings.birthMinutes =
-            Rules::ClampBirthMinutes(sConfigMgr->GetOption<uint32>(key("BirthMinutes"), Rules::BirthMinutes, false));
+        settings.rerollsPerDayPct = Rules::ClampRerollsPerDayPct(
+            sConfigMgr->GetOption<uint32>(key("RerollsPerDayPct"), Rules::RerollsPerDayPct, false));
+        settings.rerollsPerAccount = sConfigMgr->GetOption<uint32>(key("RerollsPerAccount"), 0, false);
         settings.floorPct = Rules::ClampFloorPct(sConfigMgr->GetOption<uint32>(key("FloorPct"), Rules::FloorPct, false));
         settings.topKeepPct =
             Rules::ClampTopKeepPct(sConfigMgr->GetOption<uint32>(key("TopKeepPct"), Rules::TopKeepPct, false));
@@ -625,25 +667,25 @@ namespace
         // A new bot keeps its level at its first login only while every level it could be given is self-found
         // (RandomPlayerbotMgr::RandomizeFirst), and is of use here only if it starts low.
         uint32 const top = std::min(sPlayerbotAIConfig.randomBotMaxLevel, sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
-        settings.births = settings.on && settings.maxBirths && sPlayerbotAIConfig.coaSelfFoundMaxLevel >= top &&
+        settings.create = settings.rerolls && sPlayerbotAIConfig.coaSelfFoundMaxLevel >= top &&
                           sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL) < 10;
-        if (settings.on && settings.maxBirths && !settings.births)
-            LOG_INFO("playerbots.coa", "CoA World population: no new bots: CoaSelfFoundMaxLevel is below RandomBotMaxLevel, or "
+        if (settings.rerolls && !settings.create)
+            LOG_INFO("playerbots.coa", "CoA World population: no rerolls: CoaSelfFoundMaxLevel is below RandomBotMaxLevel, or "
                      "StartPlayerLevel is 10 or more");
-        if (settings.on && !births.Loaded())
-            births.Start();
+        if (settings.rerolls && !rerolls.Loaded())
+            rerolls.Start();
     }
 }
 
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
                                                       std::vector<uint32> const& guids)
 {
-    if (!settings.on || (!settings.floorPct && !settings.lowLevelPct) || levels.empty())
+    if (!settings.on || (!settings.floorPct && !settings.rerolls) || levels.empty())
         return {};
     Rules::Counts online{};
     for (auto const& [guid, bot] : RandomBots())
         if (bot && bot->IsInWorld())
-            ++online[Rules::BandOf(bot->GetLevel())];
+            ++online[BandOf(bot->GetLevel())];
     time_t const now = time(nullptr);
     std::vector<bool> recent(guids.size(), false), back(guids.size(), false);
     {
@@ -677,14 +719,17 @@ public:
     {
         if (!settings.on)
             return;
-        births.Update(diff);
-        _history += diff;
-        if (_history >= HOUR * IN_MILLISECONDS)
+        if (settings.rerolls)
         {
-            _history = 0;
-            WriteHistory(time(nullptr));
+            rerolls.Update();
+            _history += diff;
+            if (_history >= HOUR * IN_MILLISECONDS)
+            {
+                _history = 0;
+                WriteHistory(time(nullptr));
+            }
         }
-        if ((!settings.floorPct && !settings.lowLevelPct) || !settings.swapPerMinute)
+        if ((!settings.floorPct && !settings.rerolls) || !settings.swapPerMinute)
             return;
         _timer += diff;
         if (_timer < settings.checkMinutes * MINUTE * IN_MILLISECONDS)

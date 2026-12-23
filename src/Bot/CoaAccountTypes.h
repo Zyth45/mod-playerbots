@@ -24,13 +24,6 @@ public:
         _loaded = true;
     }
 
-    // One account made while the realm runs (CoaWorldPopulation).
-    void Set(std::uint32_t accountId, std::uint8_t accountType)
-    {
-        std::unique_lock lock(_mutex);
-        _types[accountId] = accountType;
-    }
-
     // Nothing before the first Store: the caller asks the database. Afterwards an account without a row has no type,
     // not even 0 (unassigned), as the query answered.
     std::optional<bool> Is(std::uint32_t accountId, std::uint8_t accountType) const

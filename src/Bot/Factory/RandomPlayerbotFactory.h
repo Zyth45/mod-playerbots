@@ -53,7 +53,7 @@ public:
 
     Player* CreateRandomBot(WorldSession* session, uint8 cls, std::unordered_map<NameRaceAndGender, std::vector<std::string>>& names);
     static void CreateRandomBots();
-    // CoaWorldPopulation: the classes a new bot may have here (CreateRandomBots' own choice, Death Knights left out:
+    // CoaWorldPopulation (rerolls): the classes a new bot may have here (CreateRandomBots' own choice, Death Knights left out:
     // they start at 55), and one character made and saved while the realm runs; 0: not made. World thread.
     static std::vector<uint8> CoaBirthClasses();
     static uint32 CoaCreateCharacter(uint32 accountId, uint8 cls,
