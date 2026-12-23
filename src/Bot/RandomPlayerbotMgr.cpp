@@ -926,11 +926,51 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
         // Bots away for more than ten days, in the place of others of their faction and level band.
         if (startDraw)
         {
+            // Two reads for the whole draw: asked bot by bot, the events are one query each for thousands of them.
+            // tryLoginBot still asks for those it logs in.
+            static std::unordered_set<uint32> busy;    // "add" or "logout" still running
+            static std::unordered_set<uint32> guarded;  // members of a guild with a character that is no random bot
+            static bool loaded = false;
+            if (!loaded)
+            {
+                loaded = true;
+                if (QueryResult result = PlayerbotsDatabase.Query(
+                        "SELECT DISTINCT bot FROM playerbots_random_bots WHERE owner = 0 AND event IN ('add', 'logout') "
+                        "AND value <> 0 AND (COALESCE(validIn, 0) = 0 OR time + validIn > {})", NowSeconds()))
+                    do
+                        busy.insert(result->Fetch()[0].Get<uint32>());
+                    while (result->NextRow());
+
+                if (QueryResult result = CharacterDatabase.Query(
+                        "SELECT gm.guildid, gm.guid, c.account FROM guild_member gm JOIN characters c ON c.guid = gm.guid"))
+                {
+                    std::unordered_set<uint32> const botAccounts(sPlayerbotAIConfig.randomBotAccounts.begin(),
+                                                                 sPlayerbotAIConfig.randomBotAccounts.end());
+                    std::unordered_set<uint32> playerGuilds;
+                    std::vector<std::pair<uint32, uint32>> members;
+                    do
+                    {
+                        Field* fields = result->Fetch();
+                        members.emplace_back(fields[0].Get<uint32>(), fields[1].Get<uint32>());
+                        if (!botAccounts.contains(fields[2].Get<uint32>()))
+                            playerGuilds.insert(members.back().first);
+                    } while (result->NextRow());
+                    for (auto const& [guildId, guid] : members)
+                        if (playerGuilds.contains(guildId))
+                            guarded.insert(guid);
+                }
+            }
+            auto const mayBeDrawn = [&](CharacterInfo const& info)
+            {
+                return CoaBotRaces::Allowed(info.rRace) && !busy.contains(info.guid) &&
+                       !currentBots.contains(info.guid) && !GetPlayerBot(info.guid) &&
+                       !(sPlayerbotAIConfig.disableDeathKnightLogin && info.rClass == CLASS_DEATH_KNIGHT);
+            };
             std::vector<CoaLongAbsentRules::Candidate> candidates;
             candidates.reserve(allCharacters.size());
             for (CharacterInfo const& info : allCharacters)
                 candidates.push_back({CoaLongAbsentRules::GroupOf(IsAlliance(info.rRace), info.level), info.absence,
-                                      CoaBotRaces::Allowed(info.rRace) && mayLogin(info)});
+                                      mayBeDrawn(info), guarded.contains(info.guid)});
             std::vector<bool> ahead;
             std::vector<std::size_t> const order = CoaLongAbsentRules::Order(candidates, startShares, ahead);
             std::vector<CharacterInfo> ordered;
@@ -1632,9 +1672,17 @@ void RandomPlayerbotMgr::CheckBgQueue()
                 for (std::array<uint32, 3> const& other : planned)
                     if (other[0] <= range->maxLevel && other[1] >= range->minLevel)
                         taken += other[2];
-                if (!CoaBgAutoJoinRules::Fits(alliance, horde, taken, bg->GetMaxPlayersPerTeam(), count,
-                                              sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct))
+                uint32 const limit = CoaBgAutoJoinRules::LimitFor(count, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
+                if (!CoaBgAutoJoinRules::Fits(alliance, horde, taken, bg->GetMaxPlayersPerTeam(), count, limit))
+                {
+                    static std::set<std::pair<uint32, uint32>> said;  // once per start
+                    if (said.emplace(uint32(queueType), bracket).second)
+                        LOG_INFO("playerbots", "coa battlegrounds: {} not opened for levels {} to {}: only {} bots online "
+                                 "on the smaller side, needs {}; set AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 0 to "
+                                 "force it", bg->GetName(), range->minLevel, range->maxLevel, std::min(alliance, horde),
+                                 CoaBgAutoJoinRules::Needed(taken, bg->GetMaxPlayersPerTeam(), count, limit));
                     continue;
+                }
                 updateBGInstanceCount(queueType, {bracket}, count);
                 planned.push_back({range->minLevel, range->maxLevel, bg->GetMaxPlayersPerTeam() * count});
             }

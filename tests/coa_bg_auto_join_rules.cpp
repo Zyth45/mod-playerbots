@@ -18,5 +18,10 @@ int main()
     // The limit itself is allowed; 0 is no limit.
     assert(Fits(75, 75, 25, 5, 1, 40) && !Fits(74, 75, 25, 5, 1, 40));
     assert(Fits(0, 0, 0, 5, 1, 0));
+    // What the log says is needed is the first count that fits.
+    assert(Needed(25, 5, 1, 40) == 75 && Needed(30, 15, 1, 40) == 113 && Needed(30, 15, 1, 0) == 0);
+    assert(Fits(113, 113, 30, 15, 1, 40) && !Fits(112, 112, 30, 15, 1, 40));
+    // More battles than our default are the owner's choice.
+    assert(LimitFor(1, 40) == 40 && LimitFor(2, 40) == 0);
     return 0;
 }

@@ -4469,8 +4469,9 @@ AiPlayerbot.CoaStatWeights.Enable = 1
 #    AiPlayerbot.CoaLongAbsentFirst.Enable
 #        Description: Which bots come online is drawn by chance when the server starts. Up to one in four
 #                     places of that draw goes to a bot away for ten days or more, in the place of another
-#                     of the same faction and level band, so that its mail does not expire. The number of
-#                     bots online does not change. Read at the server's start.
+#                     of the same faction and level band, so that its mail does not expire. A bot of a
+#                     guild with a real player in it never gives its place. The number of bots online does
+#                     not change. Read at the server's start.
 #        Default:     1 - on
 #                     0 - off (chance alone)
 
@@ -5248,6 +5249,8 @@ AiPlayerbot.RandomBotAutoJoinBGAkhenCount = 1
 # Akhen City Ruins, then the Eye of the Storm, start only while the battlegrounds bots keep going in the bracket hold
 # at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds come first and
 # are not held back. At level 60 and 40 %: Akhen City Ruins from about 430 bots, the Eye of the Storm from about 650.
+# A battleground held back is said once in the log. A count above 1 in RandomBotAutoJoinBGAkhenCount or
+# RandomBotAutoJoinBGEYCount is your own choice and is never held back.
 # 0 = no limit. Default: 40
 AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
 

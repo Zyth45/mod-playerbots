@@ -61,5 +61,14 @@ int main()
     shares[0] = { 4, 1 };
     order = Order(two, shares, ahead);
     assert(order[1] == 1);
+    // A member of a real player's guild keeps its place; the next one gives its own.
+    std::vector<Candidate> guild{ { 0, 0, true }, { 0, 0, true }, { 0, 0, true }, { 0, 0, true, true }, { 0, 0, true },
+                                  { 0, 12 * Day, true } };
+    order = Order(guild, Shares{}, ahead);
+    assert((order == std::vector<std::size_t>{ 0, 1, 2, 3, 5, 4 }));
+    for (Candidate& one : guild)
+        one.kept = true;
+    order = Order(guild, Shares{}, ahead);
+    assert((order == std::vector<std::size_t>{ 0, 1, 2, 3, 4, 5 }));
     return 0;
 }

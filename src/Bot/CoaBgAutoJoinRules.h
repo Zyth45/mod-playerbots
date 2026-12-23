@@ -25,6 +25,22 @@ inline bool Fits(std::uint32_t alliance, std::uint32_t horde, std::uint32_t take
     std::uint64_t const places = std::uint64_t(taken) + std::uint64_t(teamSize) * battles;
     return places * 100 <= std::uint64_t(std::min(alliance, horde)) * maxPct;
 }
+
+// The bots a side needs for Fits() to agree.
+inline std::uint32_t Needed(std::uint32_t taken, std::uint32_t teamSize, std::uint32_t battles, std::uint32_t maxPct)
+{
+    if (!maxPct)
+        return 0;
+    std::uint64_t const places = std::uint64_t(taken) + std::uint64_t(teamSize) * battles;
+    return std::uint32_t((places * 100 + maxPct - 1) / maxPct);
+}
+
+// The limit holds back our default of one battle. More than one is the server owner's own choice: no limit. A 1 they
+// wrote themselves reads as the default.
+inline std::uint32_t LimitFor(std::uint32_t battles, std::uint32_t maxPct)
+{
+    return battles > 1 ? 0 : maxPct;
+}
 }  // namespace CoaBgAutoJoinRules
 
 #endif

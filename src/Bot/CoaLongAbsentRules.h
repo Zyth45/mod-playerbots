@@ -46,6 +46,7 @@ struct Candidate
     std::size_t group = 0;
     std::int64_t absence = 0;  // Absence()
     bool available = false;    // may be logged in now
+    bool kept = false;         // never gives its place: a member of a guild that has a real player
 };
 
 // What the batches of this start drew so far in a group, and how many of these came ahead of their turn.
@@ -82,7 +83,7 @@ inline std::vector<std::size_t> Order(std::vector<Candidate> const& all, Shares 
         for (std::size_t const place : places[g])
         {
             ++share.drawn;
-            if (all[order[place]].absence || (share.ahead + 1) * OneIn > share.drawn)
+            if (all[order[place]].absence || all[order[place]].kept || (share.ahead + 1) * OneIn > share.drawn)
                 continue;
             while (next < absent[g].size() && absent[g][next] <= place)
                 ++next;  // its turn came already
