@@ -8,6 +8,7 @@
 #include "MovementActions.h"
 #include "Ai/Coa/Combat/PullGuard/CoaPullGuardSightRule.h"
 #include "Ai/Coa/Combat/PullGuard/CoaReachPathRule.h"
+#include "CoaLava.h"
 #include <algorithm>
 #include "SpellMgr.h"
 #include "GridNotifiersImpl.h"
@@ -1074,6 +1075,8 @@ bool MovementAction::ReachCombatTo(Unit* target, float distance)
     if (WaitsForPackOnWay(target, path))
         return false;
     G3D::Vector3 endPos = path.GetPath().back();
+    if (CoaLava::StaysOutOf(bot, endPos.x, endPos.y, endPos.z))
+        return false;
     return MoveTo(target->GetMapId(), endPos.x, endPos.y, endPos.z, false, false, false, false,
                   MovementPriority::MOVEMENT_COMBAT, true);
 }

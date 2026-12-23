@@ -18,6 +18,8 @@ namespace CoaLava
     bool Burns(Unit const* unit);
     // Whether it would hurt a unit of this size there.
     bool BurnsAt(Unit const* unit, float x, float y, float z);
+    // Whether the bot left lava in this fight not long ago, and this place would put it back in.
+    bool StaysOutOf(Player* bot, float x, float y, float z);
 }
 
 class CoaLavaTrigger : public Trigger
@@ -35,9 +37,16 @@ public:
     bool Execute(Event event) override;
 
 private:
+    void Pause(uint32 ms);
+
     CoaLavaRule::Spot bank;       // where the last way out led
-    uint32 leftAtMs = 0;          // when it was taken
-    uint32 noBankAtMs = 0;        // when none was found
+    CoaLavaRule::Spot leftFrom;   // where it was taken
+    uint32 leftAtMs = 0;          // and when
+    uint32 pausedAtMs = 0;        // no bank was found, or none could be reached
+    uint32 pauseMs = 0;
+    uint32 burningAtMs = 0;       // since when it burns
+    uint32 seenAtMs = 0;          // and was last seen to
+    std::vector<CoaLavaRule::Spot> refused;  // banks it could not reach, this time in the lava
 };
 
 #endif

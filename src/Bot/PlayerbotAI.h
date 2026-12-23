@@ -458,6 +458,8 @@ public:
     bool coaCastOrdered = false;
     // Last time the bot was seen in a battleground, an arena or their queue (RandomPlayerbotMgr::CoaUpdateGear).
     uint32 coaGearPvpSeenAt = 0;
+    // When it last left lava in a fight (CoaLava::StaysOutOf); 0: never.
+    uint32 coaLeftLavaAtMs = 0;
     // It leads an arena team of bots that play on their own (RandomPlayerbotMgr::KeepArenaCaptainsOnline).
     bool coaArenaCaptain = false;
     // When the random bots' timer first saw it aboard a boat or a zeppelin; 0: not aboard (CoaBusyBotRules).

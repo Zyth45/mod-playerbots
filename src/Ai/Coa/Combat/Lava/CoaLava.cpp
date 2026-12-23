@@ -17,6 +17,8 @@
 namespace
 {
 constexpr uint32 NO_BANK_RETRY_MS = 3 * IN_MILLISECONDS;
+constexpr uint32 GIVE_UP_MS = 15 * IN_MILLISECONDS;
+constexpr uint32 NEW_BATH_MS = 5 * IN_MILLISECONDS;
 constexpr uint32 SAME_WAY_OUT_MS = 5 * IN_MILLISECONDS;
 constexpr float FLOOR_SEARCH = 50.0f;
 
@@ -47,9 +49,22 @@ bool CoaLava::BurnsAt(Unit const* unit, float x, float y, float z)
     return unit && unit->IsInWorld() && Hurts(LiquidAt(unit, x, y, z));
 }
 
+bool CoaLava::StaysOutOf(Player* bot, float x, float y, float z)
+{
+    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+    return sPlayerbotAIConfig.coaAvoidLava && botAI && botAI->coaLeftLavaAtMs && bot->IsInCombat() &&
+           GetMSTimeDiffToNow(botAI->coaLeftLavaAtMs) < CoaLavaRule::STAYS_OUT_MS && BurnsAt(bot, x, y, z);
+}
+
 bool CoaLavaTrigger::IsActive()
 {
     return sPlayerbotAIConfig.coaAvoidLava && bot->IsAlive() && CoaLava::Burns(bot);
+}
+
+void CoaLeaveLavaAction::Pause(uint32 ms)
+{
+    pausedAtMs = getMSTime();
+    pauseMs = ms;
 }
 
 bool CoaLeaveLavaAction::isUseful()
@@ -57,10 +72,20 @@ bool CoaLeaveLavaAction::isUseful()
     if (!sPlayerbotAIConfig.coaAvoidLava || !CoaLava::Burns(bot) || !botAI->CanMove() || bot->GetVehicle() ||
         bot->GetTransport() || bot->IsInFlight() || IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED))
         return false;
-    if (noBankAtMs && GetMSTimeDiffToNow(noBankAtMs) < NO_BANK_RETRY_MS)
+    if (!seenAtMs || GetMSTimeDiffToNow(seenAtMs) > NEW_BATH_MS + pauseMs)
+    {
+        burningAtMs = getMSTime();
+        leftAtMs = 0;
+        pauseMs = 0;
+        refused.clear();
+    }
+    seenAtMs = getMSTime();
+    if (pauseMs && GetMSTimeDiffToNow(pausedAtMs) < pauseMs)
         return false;
+    pauseMs = 0;
 
     CoaLavaRule::Now now;
+    now.burningMs = GetMSTimeDiffToNow(burningAtMs);
     now.inCombat = bot->IsInCombat();
     now.moving = bot->movespline->Initialized() && !bot->movespline->Finalized();
     if (now.moving)
@@ -97,14 +122,44 @@ bool CoaLeaveLavaAction::Execute(Event /*event*/)
 
     CoaLavaRule::Spot const here{bot->GetPositionX(), bot->GetPositionY(),
                                  std::max(bot->GetPositionZ(), bot->GetLiquidData().Level)};
-    std::vector<CoaLavaRule::Spot> banks;
-    for (int i = 0; i < CoaLavaRule::HEADINGS; ++i)
+    // The last way out led nowhere (a rock, a grate): another one, and after a few none for a while.
+    if (leftAtMs && CoaLavaRule::Stuck(leftFrom, here, GetMSTimeDiffToNow(leftAtMs)))
     {
-        float const heading = bot->GetOrientation() + 2.0f * float(M_PI) * i / CoaLavaRule::HEADINGS;
-        if (std::optional<CoaLavaRule::Spot> const spot = CoaLavaRule::Bank(here, heading, probe))
-            if (bot->IsWithinLOS(spot->x, spot->y, spot->z))
-                banks.push_back(*spot);
+        refused.push_back(bank);
+        leftAtMs = 0;
+        if (refused.size() >= CoaLavaRule::MOST_REFUSED)
+        {
+            refused.clear();
+            Pause(GIVE_UP_MS);
+            LOG_INFO("playerbots.coa", "coa lava: {} finds no way out it can take, map {} at {:.1f} {:.1f} {:.1f}",
+                     bot->GetName(), bot->GetMapId(), here.x, here.y, here.z);
+            return false;
+        }
     }
+
+    // Seen from the surface, where it will swim: from its feet, the side of the basin hides every bank.
+    float const eyes = bot->GetCollisionHeight();
+    auto const seen = [&](CoaLavaRule::Spot const& spot)
+    {
+        return map->isInLineOfSight(here.x, here.y, here.z + eyes, spot.x, spot.y, spot.z + eyes, bot->GetPhaseMask(),
+                                    LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing);
+    };
+    std::vector<CoaLavaRule::Spot> banks;
+    std::vector<CoaLavaRule::Spot> guarded;  // by an idle pack: only when there is no other
+    for (float climb : CoaLavaRule::CLIMBS)
+    {
+        for (int i = 0; i < CoaLavaRule::HEADINGS; ++i)
+        {
+            float const heading = bot->GetOrientation() + 2.0f * float(M_PI) * i / CoaLavaRule::HEADINGS;
+            std::optional<CoaLavaRule::Spot> const spot = CoaLavaRule::Bank(here, heading, climb, probe);
+            if (spot && !CoaLavaRule::Refused(*spot, refused) && seen(*spot))
+                (IsBodyPullRisk(spot->x, spot->y, spot->z) ? guarded : banks).push_back(*spot);
+        }
+        if (!banks.empty())
+            break;
+    }
+    if (banks.empty())
+        banks = std::move(guarded);
 
     std::optional<CoaLavaRule::Spot> goal;
     if (Player* master = botAI->GetMaster(); master && master != bot && master->IsInMap(bot))
@@ -113,7 +168,7 @@ bool CoaLeaveLavaAction::Execute(Event /*event*/)
     std::optional<CoaLavaRule::Spot> const chosen = CoaLavaRule::Choose(here, banks, bot->IsInCombat(), goal);
     if (!chosen || !IsMovingAllowed())
     {
-        noBankAtMs = getMSTime();
+        Pause(NO_BANK_RETRY_MS);
         return false;
     }
     if (bot->IsNonMeleeSpellCast(true))
@@ -135,7 +190,10 @@ bool CoaLeaveLavaAction::Execute(Event /*event*/)
                  bot->GetName(), bot->GetMapId(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
                  chosen->x, chosen->y, chosen->z, bot->IsInCombat() ? " (in a fight)" : "");
     leftAtMs = getMSTime();
+    leftFrom = here;
     bank = *chosen;
+    if (bot->IsInCombat())
+        botAI->coaLeftLavaAtMs = leftAtMs;
     WaitForReach(CoaLavaRule::Yards(here, bank));
     return true;
 }
