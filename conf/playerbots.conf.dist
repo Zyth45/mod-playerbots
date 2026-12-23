@@ -6391,8 +6391,10 @@ AiPlayerbot.CoaEconomy.AHBot.EmptyOldAuctions = 0
 # reach yet. Read again by ".reload config" and ".ahbot reload".
 #    Enable  1 = on (default), 0 = off.
 #    Stacks  Auctions of each material the house makes sure of, 1 to 5 (default 2).
+#    Consumables  1 = the healing and mana potions and the bandages of levels 1 to 60 too (default), 0 = materials only.
 AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Enable = 1
 AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Stacks = 2
+AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Consumables = 1
 
 # Auction house bot, buyer of crafting materials (3.1.4): the house buyer (AuctionHouseBot.Buyer.Enabled) looks first at
 # the materials of the floor above that players and bots list, and pays up to PricePercent of the house's own value

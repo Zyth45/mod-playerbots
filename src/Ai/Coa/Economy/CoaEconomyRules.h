@@ -499,6 +499,23 @@ inline std::vector<std::uint32_t> const& MaterialFloorItems()
     return items;
 }
 
+// 3.7.0 (AHBot.MaterialFloor.Consumables): the healing and mana potions and the bandages of levels 1 to 60, on the same
+// floor. Bots keep theirs (a vendor good to them) and the house seller drew them among hundreds of consumables: a
+// player of level 20 to 39 found no healing potion at all. Apart from MaterialFloorItems: the house buyer and the
+// gatherers' stock use that list.
+inline std::vector<std::uint32_t> const& FloorConsumables()
+{
+    static std::vector<std::uint32_t> const items = {
+        // Healing potions
+        118, 858, 929, 1710, 3928, 13446,
+        // Mana potions
+        2455, 3385, 3827, 6149, 13443, 13444,
+        // Bandages
+        1251, 2581, 3530, 3531, 6450, 6451, 8544, 8545, 14529, 14530,
+    };
+    return items;
+}
+
 // Stacks the house lists of a floor material: what is missing to reach the floor, nothing when players and bots
 // already offer that many stacks, never more than the room left in the house seller's quota.
 inline std::uint32_t FloorStacksToList(std::uint32_t listedStacks, std::uint32_t floorStacks, std::uint32_t quotaRoom)

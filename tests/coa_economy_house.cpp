@@ -170,6 +170,12 @@ int main()
             std::set<std::uint32_t> const unique(floor.begin(), floor.end());
             assert(unique.size() == floor.size() && floor.size() >= 80 && floor.size() <= 100);
             assert(unique.count(2842) && unique.count(2589));
+            // The potions and bandages: no duplicate, none in the materials' list (the house buyer buys from that one).
+            auto const& consumables = FloorConsumables();
+            std::set<std::uint32_t> const both(consumables.begin(), consumables.end());
+            assert(both.size() == consumables.size() && both.size() == 22);
+            for (std::uint32_t id : consumables)
+                assert(!unique.count(id));
         }
     }
     // Bots' auctions per item and house: an upgrade kit at most 3 ("2-3 OK, not 50"), anything else at most 10.
