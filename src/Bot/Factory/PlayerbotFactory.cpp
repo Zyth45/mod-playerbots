@@ -270,13 +270,31 @@ uint16 PlayerbotFactory::GetTrainerSpellTradeSkill(Trainer::Spell const* trainer
     return 0;
 }
 
+PlayerbotFactory::BotTrades::BotTrades(Player* bot) : randomBot(sRandomPlayerbotMgr.IsRandomBot(bot))
+{
+    if (!randomBot)
+        return;
+    firstSkill = sRandomPlayerbotMgr.GetValue(bot, "firstSkill");
+    secondSkill = sRandomPlayerbotMgr.GetValue(bot, "secondSkill");
+}
+
 bool PlayerbotFactory::IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
                                                      Trainer::Spell const* trainerSpell)
 {
     if (!bot || !trainer || !trainerSpell)
         return false;
 
-    if (trainer->GetTrainerType() != Trainer::Type::Tradeskill || !sRandomPlayerbotMgr.IsRandomBot(bot))
+    return trainer->GetTrainerType() != Trainer::Type::Tradeskill ||
+           IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell, BotTrades(bot));
+}
+
+bool PlayerbotFactory::IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
+                                                     Trainer::Spell const* trainerSpell, BotTrades const& trades)
+{
+    if (!bot || !trainer || !trainerSpell)
+        return false;
+
+    if (trainer->GetTrainerType() != Trainer::Type::Tradeskill || !trades.randomBot)
         return true;
 
     uint16 const skillId = GetTrainerSpellTradeSkill(trainerSpell);
@@ -289,8 +307,8 @@ bool PlayerbotFactory::IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer
     if (!IsPrimaryTradeSkill(skillId))
         return false;
 
-    uint16 const firstSkill = sRandomPlayerbotMgr.GetValue(bot, "firstSkill");
-    uint16 const secondSkill = sRandomPlayerbotMgr.GetValue(bot, "secondSkill");
+    uint16 const firstSkill = trades.firstSkill;
+    uint16 const secondSkill = trades.secondSkill;
 
     if ((IsPrimaryTradeSkill(firstSkill) && skillId == firstSkill) ||
         (IsPrimaryTradeSkill(secondSkill) && skillId == secondSkill))
@@ -4223,11 +4241,13 @@ uint32 PlayerbotFactory::CountTeachableSpells(Player* bot)
         trainerIds = it->second;
     }
     std::unordered_set<uint32> teachable;
+    BotTrades const trades(bot);
     for (uint32 trainerId : trainerIds)
         if (Trainer::Trainer const* trainer = RebornTrainerFor(sObjectMgr->GetTrainer(trainerId), bot))
             for (auto& spell : trainer->GetSpells())
                 if (Trainer::Spell const* trainerSpell = trainer->GetSpell(spell.SpellId))
-                    if (IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell) && trainer->CanTeachSpell(bot, trainerSpell))
+                    if (IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell, trades) &&
+                        trainer->CanTeachSpell(bot, trainerSpell))
                         teachable.insert(trainerSpell->SpellId);
     return uint32(teachable.size());
 }
@@ -4270,6 +4290,8 @@ void PlayerbotFactory::InitAvailableSpells()
     }
     std::vector<uint32> const trainerIds = trainerIdCache[bot->getClass()];
     cacheLock.unlock();
+    // 3.7.0: read once: they were searched again for each of the thousands of recipes the trainers have.
+    BotTrades const trades(bot);
 
     // CoA (AiPlayerbot.CoaLive.TrainerDedup): the cache holds creature entries, and the many creatures of one trainer
     // (every class trainer of a class) walked the same spell list again and again. Each trainer is walked once per
@@ -4302,7 +4324,7 @@ void PlayerbotFactory::InitAvailableSpells()
                 for (auto& spell : trainer->GetSpells())
                 {
                     Trainer::Spell const* trainerSpell = trainer->GetSpell(spell.SpellId);
-                    if (!trainerSpell || !IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell) ||
+                    if (!trainerSpell || !IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell, trades) ||
                         !trainer->CanTeachSpell(bot, trainerSpell))
                         continue;
                     if (trainerSpell->IsCastable())
@@ -4334,7 +4356,7 @@ void PlayerbotFactory::InitAvailableSpells()
             if (!trainerSpell)
                 continue;
 
-            if (!IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell))
+            if (!IsTrainerSpellAllowedForBot(bot, trainer, trainerSpell, trades))
                 continue;
 
             if (!trainer->CanTeachSpell(bot, trainerSpell))

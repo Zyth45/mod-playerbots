@@ -78,8 +78,18 @@ public:
     // The trainer spells InitAvailableSpells would still teach this bot now, without teaching them (the check of
     // AiPlayerbot.CoaLive.TrainerDedup, ".bot trainercheck"). 0 when the class's trainers are not cached yet.
     static uint32 CountTeachableSpells(Player* bot);
+    // What IsTrainerSpellAllowedForBot reads of the bot, once for a whole list of spells. Not kept past that list.
+    struct BotTrades
+    {
+        explicit BotTrades(Player* bot);
+        bool randomBot;
+        uint16 firstSkill = 0;
+        uint16 secondSkill = 0;
+    };
     static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
                                              Trainer::Spell const* trainerSpell);
+    static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
+                                             Trainer::Spell const* trainerSpell, BotTrades const& trades);
     void InitClassSpells();
     void InitSpecialSpells();
     // onlySlot: with an EquipmentSlots value, that slot alone is looked at.
