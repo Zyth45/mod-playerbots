@@ -41,6 +41,15 @@ namespace
         Creature* reindeer = nullptr;
     };
 
+    // With full bags the sack gives nothing: another bot throws.
+    bool CanHoldLasso(Player* member)
+    {
+        if (member->HasItemCount(ITEM_LASSO, 1))
+            return true;
+        ItemPosCountVec dest;
+        return member->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, ITEM_LASSO, 1) == EQUIP_ERR_OK;
+    }
+
     bool Throws(Player* bot)
     {
         std::vector<Rule::Candidate> candidates;
@@ -49,7 +58,7 @@ namespace
             Player* member = ref->GetSource();
             if (!member || !member->IsInWorld() || member->FindMap() != bot->FindMap() || !member->IsAlive() ||
                 !GET_PLAYERBOT_AI(member) || PlayerbotAI::IsTank(member) || PlayerbotAI::IsHeal(member) ||
-                !bot->IsWithinDist(member, SEARCH))
+                !bot->IsWithinDist(member, SEARCH) || !CanHoldLasso(member))
                 continue;
             candidates.push_back({member->GetGUID().GetRawValue(), PlayerbotAI::IsRanged(member)});
         }
