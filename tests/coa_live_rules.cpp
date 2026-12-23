@@ -470,6 +470,12 @@ int main()
     assert(NightSelfLfg("idle_lfg", "zul'farrak lfg, anyone need a lvl 48 druid") ==
            "zul'farrak lfg, anyone need a %level %class");
     assert(NightSelfLfg("idle_lfg", "53 warr lfg 40+ group") == "%level %class lfg 40+ group");
+    // 3.6.2: the class first ("druid lvl 50", the night bank's lines 5035 and 5042).
+    assert(NightSelfLfg("idle_lfg", "lfg blackrock depths, druid lvl 50, hi there everyone") ==
+           "lfg blackrock depths, %level %class, hi there everyone");
+    assert(NightSelfLfg("idle_lfg", "hi, hunter lvl 50 lfg, need healers") == "hi, %level %class lfg, need healers");
+    assert(NightSelfLfg("idle_lfg", "lfg, mage level 30 here") == "lfg, %level %class here");
+    assert(NightSelfLfg("idle_lfg", "lfg, rogue lvl, need tank") == "lfg, rogue lvl, need tank");
     // Counts and other events stay: "3 dps", "2 heals", someone else's level and class.
     assert(NightSelfLfg("idle_lfg", "lfg deadmines, need 3 dps") == "lfg deadmines, need 3 dps");
     assert(NightSelfLfg("idle_server", "just lost a duel to a level 5 rogue") == "just lost a duel to a level 5 rogue");

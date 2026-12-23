@@ -1032,8 +1032,9 @@ inline std::string NightSelfLfg(std::string const& event, std::string const& tex
     if (event != "idle_lfg")
         return text;
     static std::regex const self(
-        R"(\b(?:(?:lvl|level|lv)\s*)?\d{1,2}\s+(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|mage|warlock|)"
-        R"(lock|druid|shaman|death knight|dk)\b(?:\s+lvl\b)?)",
+        R"(\b(?:(?:(?:lvl|level|lv)\s*)?\d{1,2}\s+(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|mage|warlock|)"
+        R"(lock|druid|shaman|death knight|dk)\b(?:\s+lvl\b)?|(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|)"
+        R"(mage|warlock|lock|druid|shaman|death knight|dk)\s+(?:lvl|level|lv)\s*\d{1,2}\b))",  // or "druid lvl 50"
         std::regex::icase);
     return std::regex_replace(text, self, "%level %class");
 }
