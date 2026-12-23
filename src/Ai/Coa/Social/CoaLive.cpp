@@ -3845,6 +3845,18 @@ uint32 SessionSeconds() { return SessionsEnabled() ? CoaSessions::SessionSeconds
 
 uint32 OfflineSeconds() { return SessionsEnabled() ? CoaSessions::OfflineSeconds(rng.between) : 0; }
 
+bool HasLines(std::string const& situation)
+{
+    if (!Enabled())
+        return false;
+    std::shared_ptr<Bank const> current;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        current = bank;
+    }
+    return current && current->RuleOf(situation) && current->LinesOf(situation, BotLocale());
+}
+
 bool SayLine(Player* bot, std::string const& situation, std::unordered_map<std::string, std::string> const& slots)
 {
     if (!ChatFeature(true) || !bot)  // AiPlayerbot.CoaLive.Chat.Enable = 0: no line

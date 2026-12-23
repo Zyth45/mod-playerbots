@@ -5,6 +5,7 @@
  */
 
 #include "CoaWorldBots.h"
+#include "CoaWorldBgTalk.h"
 
 #include "CoaLive.h"
 #include "WorldSession.h"
@@ -348,6 +349,14 @@ namespace CoaWorld
     bool BotLine(Player* bot, char const* situation, Slots const& slots)
     {
         return bot && CoaLive::SayLine(bot, situation, slots);
+    }
+
+    bool BankHas(char const* situation) { return CoaLive::HasLines(situation); }
+
+    Slots BgSlots(uint32 mapId)
+    {
+        using CoaWorldBgTalk::Lang;
+        return CoaWorldBgTalk::SlotsOf(mapId, BotsFrench() ? Lang::Fr : BotsGerman() ? Lang::De : Lang::En);
     }
 
     void BorrowedSay(uint32 owner, size_t from, char const* situation, Slots const& slots, uint32 most)

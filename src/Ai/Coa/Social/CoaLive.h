@@ -91,6 +91,8 @@ bool IsGathering(Player* bot);
 // the slots ("city" fills %city), and says it on the line's channel after a human typing delay. False when the rule
 // or the chance says no, or the bank has nothing to say. Any thread; played by the world thread.
 bool SayLine(Player* bot, std::string const& situation, std::unordered_map<std::string, std::string> const& slots);
+// HasLines: CoA Live is on and the bank has a rule and lines for the situation. SayLine's refusal is then its pace.
+bool HasLines(std::string const& situation);
 // BeforeBotLogout: a random bot's goodbye to its guild, said while it is still whole, just before its logout
 // (PlayerbotHolder::LogoutPlayerBot). World thread. Never from OnPlayerLogout: its social list is freed by then.
 void BeforeBotLogout(Player* bot);

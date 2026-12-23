@@ -116,6 +116,10 @@ namespace CoaWorld
     using Slots = std::unordered_map<std::string, std::string>;
     std::string WorldLine(Player* reader, char const* situation, Slots const& slots, std::string const& fallback);
     bool BotLine(Player* bot, char const* situation, Slots const& slots);
+    // The bank has lines for the situation: BotLine refused by the pace then stays silent, no fixed text instead (3.7).
+    bool BankHas(char const* situation);
+    // The bank's placeholders for a battleground, its name as the bots say it in their language (CoaWorldBgTalk.h).
+    Slots BgSlots(uint32 mapId);
     // A few of owner's bots borrowed since index "from" say a line of the situation (at most "most" of them).
     void BorrowedSay(uint32 owner, size_t from, char const* situation, Slots const& slots, uint32 most);
     // The bots speak French: AiPlayerbot.BotTextLocale = 2 (-1: English, as CoaLive's BotLocale). Tr: the text in

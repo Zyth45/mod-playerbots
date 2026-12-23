@@ -541,7 +541,7 @@ namespace
             auto const& pool = fr ? linesFr : BotsGerman() ? linesDe : lines;
             std::string line = Acore::StringFormat(pool[urand(0, pool.size() - 1)], DungeonName(*run.dungeon, fr));
             // The bank's line when it has one.
-            if (!BotLine(leader, "dsim_lfm", { { "dungeon", run.dungeon->name }, { "need", "1 dps" } }) && BotChatOn())
+            if (!BotLine(leader, "dsim_lfm", { { "dungeon", run.dungeon->name }, { "need", "1 dps" } }) && !BankHas("dsim_lfm") && BotChatOn())
                 botAI->SayToChannel(line, LOOKING_FOR_GROUP);
         }
 
