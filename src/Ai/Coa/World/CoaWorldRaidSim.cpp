@@ -23,6 +23,7 @@
 #include "CoaWorldDungeonSimRules.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaWorldRaidSimRules.h"
+#include "CoaWorldRaidTalk.h"
 #include "CoaWorldSimExclude.h"
 
 #include "Config.h"
@@ -352,9 +353,12 @@ namespace
             CharacterDatabase.DirectCommitTransaction(trans);
 
             uint32 lost = 0;
+            std::vector<ObjectGuid> went;
+            std::vector<std::pair<ObjectGuid, uint32>> epics;
             for (size_t i = 0; i < raiders.size(); ++i)
             {
                 Player* bot = raiders[i];
+                went.push_back(bot->GetGUID());
                 CoaQuietAchievements::Scope quiet(bot);
                 std::string names;
                 for (auto const& [itemId, count] : got[i])
@@ -372,12 +376,16 @@ namespace
                         continue;
                     NoteItemOrigin(item, "raidsim", raid.mapId);
                     if (item->GetTemplate()->Quality >= ITEM_QUALITY_EPIC)
+                    {
                         names += (names.empty() ? "" : ", ") + item->GetTemplate()->Name1;
+                        epics.emplace_back(bot->GetGUID(), itemId);
+                    }
                 }
                 LogEvent("pve", bot->GetName(),
                          names.empty() ? Acore::StringFormat("raided {} with the raid", raid.name)
                                        : Acore::StringFormat("raided {} with the raid: {}", raid.name, names));
             }
+            TellRaid(raid.mapId, went, epics);
             LOG_INFO("playerbots.coa",
                      "CoA World: evening raid {} for {}: {} bots (guild {}), {} of {} pieces to them ({} not stored)",
                      raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), guild, given,
