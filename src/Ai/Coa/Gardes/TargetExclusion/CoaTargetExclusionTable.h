@@ -121,9 +121,51 @@ namespace CoaTargetExclusion
         {TrialOfTheChampion::MAP_ID, TrialOfTheChampion::NPC_PALETRESS, Gate::PaletressShielded, false},
     };
 
+    // CoA rows (not in Dungeon Clear 2.9.4).
+    inline constexpr Row kCoaRows[] = {
+        // Shadows of Obsidius (Blackrock Caverns): no damage touches them, and they turn on whoever strikes them.
+        {645, 40817, Gate::Always, true},
+    };
+
+    // The order of a fight: `entry` is not to be shot while a `before` lives. The tank still holds it.
+    struct OrderRow
+    {
+        std::uint32_t mapId;
+        std::uint32_t entry;
+        std::uint32_t before;
+    };
+
+    inline constexpr OrderRow kOrderRows[] = {
+        // Beauty (39700) goes berserk when one of her pups dies: Lucky, Spot and Runty come after her.
+        {645, 40008, 39700},
+        {645, 40011, 39700},
+        {645, 40015, 39700},
+        // The bug trio of Ahn'Qiraj: at the first death the two others heal in full, so everyone on one. Yauj, who
+        // heals, then Vem, who rages if he is the last, then Kri.
+        {531, 15544, 15543},
+        {531, 15511, 15543},
+        {531, 15511, 15544},
+    };
+
+    // Whether a row of the fight order bars `entry` now; `alive(before)` answers for the world.
+    template <class Alive>
+    inline bool OrderHolds(std::uint32_t mapId, std::uint32_t entry, Alive&& alive)
+    {
+        for (OrderRow const& r : kOrderRows)
+            if (r.mapId == mapId && r.entry == entry && alive(r.before))
+                return true;
+        return false;
+    }
+
     // Does this map have any rows at all? The fast gate behind Strategy::HasTargetExclusions.
     inline bool HasRowsFor(std::uint32_t mapId)
     {
+        for (Row const& r : kCoaRows)
+            if (r.mapId == mapId)
+                return true;
+        for (OrderRow const& r : kOrderRows)
+            if (r.mapId == mapId)
+                return true;
         for (Row const& r : kRows)
             if (r.mapId == mapId)
                 return true;
@@ -142,6 +184,9 @@ namespace CoaTargetExclusion
                     return false;
                 return r.gate == Gate::Always || inForce(r.gate);
             }
+        for (Row const& r : kCoaRows)
+            if (r.mapId == mapId && r.entry == entry)
+                return (!forTank || r.alsoTank) && (r.gate == Gate::Always || inForce(r.gate));
         return false;
     }
 

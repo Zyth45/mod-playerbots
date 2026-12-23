@@ -118,5 +118,8 @@ void CoaTargetExclusion::SetRunHooks(RunHooks hooks)
 
 bool CoaTargetExclusion::IsExcluded(Player* bot, uint32 mapId, uint32 entry, bool forTank)
 {
-    return Decide(mapId, entry, forTank, [bot](Gate gate) { return InForce(bot, gate); });
+    if (Decide(mapId, entry, forTank, [bot](Gate gate) { return InForce(bot, gate); }))
+        return true;
+    return !forTank && bot && OrderHolds(mapId, entry, [bot](uint32 before)
+        { Creature* first = bot->FindNearestCreature(before, 100.0f, true); return first && first->IsInCombat(); });
 }

@@ -99,6 +99,15 @@ int main()
     assert(PaletressShielded(true, true, true, true) && !PaletressShielded(true, true, false, true) &&
            !PaletressShielded(true, false, true, true) && !PaletressShielded(true, true, true, false));
 
+    // ---- the CoA rows ----
+    Gates const none{0};
+    assert(HasRowsFor(645) && Decide(645, 40817, false, none) && Decide(645, 40817, true, none));
+    assert(!Decide(531, 40817, false, none));
+    auto const all = [](std::uint32_t) { return true; };
+    auto const onlyVem = [](std::uint32_t entry) { return entry == 15544; };
+    assert(OrderHolds(645, 40008, all) && !OrderHolds(645, 39700, all) && !OrderHolds(531, 15543, all));
+    assert(OrderHolds(531, 15511, onlyVem) && !OrderHolds(531, 15544, onlyVem));
+
     // ---- NON-REGRESSION against Dungeon Clear 2.9.4: same rows, same order, same verdict for every input ----
     static_assert(sizeof(kRows) / sizeof(kRows[0]) == 22);
     assert(sizeof(kDc294) / sizeof(kDc294[0]) == sizeof(kRows) / sizeof(kRows[0]));
