@@ -855,6 +855,13 @@ size_t Forget(uint32 player, uint32 bot)
             uint32 const b = uint32(it->first >> 32), p = uint32(it->first & 0xFFFFFFFF);
             it = p == player && (!bot || b == bot) ? talks.erase(it) : std::next(it);
         }
+        // A summary on its way (the talk just over) would write the memory again: its answer is dropped (3.7).
+        for (auto it = asks.begin(); it != asks.end();)
+        {
+            uint32 const b = uint32(it->second.pair >> 32), p = uint32(it->second.pair & 0xFFFFFFFF);
+            bool const drop = it->second.kind == Kind::Condense && p == player && (!bot || b == bot);
+            it = drop ? asks.erase(it) : std::next(it);
+        }
         // The language orders: all of the player's, whatever bot is told (defect 23, ForgetOrders).
         ForgetOrders(pairOrders, playerOrders, pairHomes, playerHomes, player);
         // And the player's last language: a later order's home is the lines after "forget me" (3.4.2-b).
@@ -1524,7 +1531,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     // Not a slow model but no Ollama at all (refused, unreachable, no such model): the bank takes every line now.
     if (d.status == 404 || (d.status == 0 && d.error != "timeout" && d.error != "cancelled"))
         SetReachable(false, d.error.empty() ? "http " + std::to_string(d.status) : d.error);
-    else
+    else if (d.status == 200)  // a timeout or an HTTP 500 keeps its own reason, never "filter" (3.7)
     {
         raw = Content(d.body);
         r = Clean(raw);
