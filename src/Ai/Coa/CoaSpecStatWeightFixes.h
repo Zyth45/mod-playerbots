@@ -34,6 +34,8 @@ inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
     { 14, 7 },   // Felsworn / Infernal
     { 12, 3 },   // Barbarian / Ancestry
     { 12, 1 },   // Barbarian / Headhunting
+    { 13, 4 },   // Witch Doctor / Shadowhunting
+    { 13, 5 },   // Witch Doctor / Voodoo
 };
 
 inline bool CoaSpecWeightsChanged362(uint8_t classId, uint16_t specId)

@@ -87,11 +87,15 @@ static constexpr CoaStatWeight CoaStats_12_3[] = { { STATS_TYPE_MELEE_DPS, 7.5f 
 // or parried (Unit::MeleeSpellHitResult), so expertise does nothing, as for the Houndmaster.
 static constexpr CoaStatWeight CoaStats_12_1[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_ARMOR_PENETRATION, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Witch Doctor / Shadowhunting (physisch_fern)
-static constexpr CoaStatWeight CoaStats_13_4[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_CRIT, 2.08f }, { STATS_TYPE_AGILITY, 1.87f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_SPELL_POWER, 1.43f }, { STATS_TYPE_HIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Agility is 1 ranged attack power plus crit, so it cannot weigh
+// less than attack power.
+static constexpr CoaStatWeight CoaStats_13_4[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_CRIT, 2.08f }, { STATS_TYPE_AGILITY, 2.4f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_SPELL_POWER, 1.43f }, { STATS_TYPE_HIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f } };
 // Witch Doctor / Brewing (heilung)
 static constexpr CoaStatWeight CoaStats_13_6[] = { { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_SPELL_POWER, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_HASTE, 0.62f }, { STATS_TYPE_INTELLECT, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Witch Doctor / Voodoo (zauber)
-static constexpr CoaStatWeight CoaStats_13_5[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPIRIT, 1.58f }, { STATS_TYPE_SPELL_POWER, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Hex of Malice and Malefic Wrath add 0.1 ranged attack power
+// (server coefficients), about a tenth of the spell power part: a little, not a penalty.
+static constexpr CoaStatWeight CoaStats_13_5[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPIRIT, 1.58f }, { STATS_TYPE_SPELL_POWER, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.1f } };
 // Felsworn / Slayer (physisch_nah)
 // Corrected by hand on 03/10: Strength is 1 attack power for a Felsworn (StatSystem.cpp, Rogue base), so it
 // weighs at least as much as an attack power point; it had no weight at all.

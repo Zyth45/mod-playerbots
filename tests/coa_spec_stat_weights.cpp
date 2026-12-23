@@ -71,10 +71,9 @@ int main()
         assert(ap > 0.0f && ap < sp && ap > sp / 4.0f);
         assert(CoaSpecWeightsChanged362(uint8_t(h[0]), uint16_t(h[1])));
     }
-    // Moon Priest and Voodoo keep their weights.
+    // Moon Priest keeps its weights.
     assert(Weight(GetCoaSpecStats(26, 43), STATS_TYPE_ATTACK_POWER) < 0.0f);
-    assert(Weight(GetCoaSpecStats(13, 5), STATS_TYPE_ATTACK_POWER) < 0.0f);
-    assert(!CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(13, 5));
+    assert(!CoaSpecWeightsChanged362(26, 43));
 
     // Barbarian / Ancestry
     assert(Weight(GetCoaSpecStats(12, 3), STATS_TYPE_EXPERTISE) == 2.04f);
@@ -84,6 +83,14 @@ int main()
     // Barbarian / Headhunting
     assert(Weight(GetCoaSpecStats(12, 1), STATS_TYPE_EXPERTISE) == 0.0f);
     assert(CoaSpecWeightsChanged362(12, 1));
+
+    // Witch Doctor / Shadowhunting
+    assert(Weight(GetCoaSpecStats(13, 4), STATS_TYPE_AGILITY) == 2.4f);
+    assert(CoaSpecWeightsChanged362(13, 4));
+
+    // Witch Doctor / Voodoo
+    assert(Weight(GetCoaSpecStats(13, 5), STATS_TYPE_ATTACK_POWER) == 0.1f);
+    assert(CoaSpecWeightsChanged362(13, 5));
 
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
