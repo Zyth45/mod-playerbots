@@ -227,6 +227,7 @@ public:
     bool IsSpecPvp(uint32 bot, uint8 cls);
     // AiPlayerbot.CoaGearByContent: PvP or PvE gear for what the random bot does, at its grouping player's item level.
     void CoaUpdateGear(Player* bot);
+    void CoaReportWeightRegear();
     void Remove(Player* bot);
     ObjectGuid GetBattleMasterGUID(Player* bot, BattlegroundTypeId bgTypeId);
     CreatureData const* GetCreatureDataByEntry(uint32 entry);

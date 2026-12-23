@@ -91,6 +91,7 @@
 #include <utility>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 
 // --- CoA World (CoA Monde session) ---
 static void CoaSyncBotRulesetPvp(Player* bot);
@@ -426,6 +427,7 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
 
     GetBots();
     CoaTrimBotsForPlayers(maxAllowedBotCount);
+    CoaReportWeightRegear();
     // Copied deliberately: ProcessBot() erases from currentBots while this is
     // being iterated below, so the loops must run over a snapshot. A vector in
     // the same order: one allocation per tick instead of one per bot (2000 at the bench target).
@@ -4251,6 +4253,58 @@ void RandomPlayerbotMgr::CoaApplyRuleset(Player* bot)
     CoaSyncBotRulesetPvp(bot);
 }
 
+namespace
+{
+// The one-time regear of the 3.7.0 stat weights: who of the bots online still waits for it, and what it cost, for the
+// line that says it is over. Marked in the world thread, geared in the maps' threads.
+struct WeightRegear
+{
+    std::mutex lock;
+    std::unordered_set<uint32> waiting;
+    uint32 done = 0;
+    uint32 totalMs = 0;
+    uint32 maxMs = 0;
+    time_t firstAt = 0;
+    time_t lastAt = 0;
+};
+WeightRegear weightRegear;
+
+void WeightRegearWaits(uint32 bot)
+{
+    std::lock_guard<std::mutex> guard(weightRegear.lock);
+    weightRegear.waiting.insert(bot);
+}
+
+void WeightRegearDone(uint32 bot, uint32 ms)
+{
+    std::lock_guard<std::mutex> guard(weightRegear.lock);
+    weightRegear.waiting.erase(bot);
+    weightRegear.lastAt = time(nullptr);
+    if (!weightRegear.done++)
+        weightRegear.firstAt = weightRegear.lastAt;
+    weightRegear.totalMs += ms;
+    weightRegear.maxMs = std::max(weightRegear.maxMs, ms);
+}
+}  // namespace
+
+// The end of the one-time regear: nobody online waits any more, a minute after the last one (bots still log in). The
+// bots offline have theirs, and a line of their own, when they come back.
+void RandomPlayerbotMgr::CoaReportWeightRegear()
+{
+    std::lock_guard<std::mutex> guard(weightRegear.lock);
+    if (!weightRegear.done || time(nullptr) - weightRegear.lastAt < MINUTE)
+        return;
+    std::erase_if(weightRegear.waiting,
+                  [this](uint32 bot) { return !GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot)); });
+    if (!weightRegear.waiting.empty())
+        return;
+    LOG_INFO("playerbots", "coa gear: new stat weights: {} bots re-geared in {} min ({} ms each on average, {} ms at "
+             "most), none left among the bots online", weightRegear.done,
+             (weightRegear.lastAt - weightRegear.firstAt + 59) / MINUTE, weightRegear.totalMs / weightRegear.done,
+             weightRegear.maxMs);
+    weightRegear.done = weightRegear.totalMs = weightRegear.maxMs = 0;
+}
+
 void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
 {
     // Any bot of a random bot account, those the LFG recruits out of the active list included; never a player's own
@@ -4345,6 +4399,7 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
         return;
 
     uint32 const startedAt = getMSTime();
+    bool const newWeights = GetValue(botId, "coaGearScore") == COA_GEAR_SCORE_REGEAR;
     SetEventValue(botId, "coaGearPvp", pvp, 30 * DAY);
     SetEventValue(botId, "coaGearScore", itemLevel, 30 * DAY);
     // The gear worn before is no longer destroyed first: a search that found nothing left the bot with its weapon
@@ -4390,8 +4445,11 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         factory.ApplyEnchantAndGemsNew();
     CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
-    LOG_INFO("playerbots", "coa gear: {} {} gear, item level limit {}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
-             itemLevel, master ? " (grouped)" : "", GetMSTimeDiffToNow(startedAt));
+    uint32 const took = GetMSTimeDiffToNow(startedAt);
+    if (newWeights)
+        WeightRegearDone(botId, took);
+    LOG_INFO("playerbots", "coa gear: {} {} gear, item level limit {}{}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
+             itemLevel, master ? " (grouped)" : "", newWeights ? " (new stat weights)" : "", took);
 }
 
 void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
@@ -4523,6 +4581,9 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
                      bot->GetName(), bot->GetLevel(), coa->specName ? coa->specName : "");
         }
     }
+    // Marked now or in an earlier session; under level 10 CoaUpdateGear leaves it for later.
+    if (IsRandomBot(bot) && bot->GetLevel() >= 10 && GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR)
+        WeightRegearWaits(bot->GetGUID().GetCounter());
 
     // The core resets at login the talents of a character that spent more than its level allows (bots made by older
     // versions): the bot then stood without talents until its next randomize, up to 14 days later. It picks them now.
