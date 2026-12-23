@@ -8,6 +8,7 @@
 
 #include "CoaBlackrockCavernsRules.h"
 #include "Creature.h"
+#include "Group.h"
 #include "Map.h"
 #include "Player.h"
 #include "Playerbots.h"
@@ -15,9 +16,12 @@
 #include "SpellAuras.h"
 #include "Timer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <list>
 #include <unordered_map>
+#include <vector>
 
 namespace Rules = CoaBlackrockCavernsRules;
 
@@ -35,6 +39,12 @@ constexpr uint32 NPC_KARSH = 39698;
 constexpr uint32 SPELL_SUPERHEATED_ARMOR = 5011102;
 constexpr float FOUNTAIN_X = 237.2951f;
 constexpr float FOUNTAIN_Y = 784.7761f;
+
+constexpr uint32 NPC_CORLA = 39679;
+constexpr uint32 NPC_KNEELING_ZEALOT = 50284;  // an evolved one changes entry
+constexpr uint32 SPELL_EVOLUTION_STACK = 5011069;
+constexpr float BEAM_SOURCE_X = 573.602f;
+constexpr float BEAM_SOURCE_Y = 910.006f;
 
 constexpr float BOSS_RANGE = 80.0f;
 constexpr uint32 CACHE_MS = 250;  // the multiplier asks for every action; the room is read four times a second
@@ -142,6 +152,99 @@ Order KarshOrder(Player* bot, Creature* karsh)
     return order;
 }
 
+Order CorlaOrder(Player* bot, Creature* corla)
+{
+    std::list<Creature*> found;
+    corla->GetCreatureListWithEntryInGrid(found, NPC_KNEELING_ZEALOT, BOSS_RANGE);
+    std::vector<Creature*> zealots;
+    for (Creature* zealot : found)
+        if (zealot->IsAlive())
+            zealots.push_back(zealot);
+    if (zealots.empty())
+        return {};
+    std::sort(zealots.begin(), zealots.end(),
+              [](Creature* a, Creature* b) { return a->GetGUID().GetCounter() < b->GetGUID().GetCounter(); });
+
+    std::vector<uint32> stacks;
+    for (Creature* zealot : zealots)
+        stacks.push_back(zealot->GetAuraCount(SPELL_EVOLUTION_STACK));
+
+    auto const project = [&](size_t beam, Position const& who)
+    {
+        return Rules::Project(BEAM_SOURCE_X, BEAM_SOURCE_Y, zealots[beam]->GetPositionX(),
+                              zealots[beam]->GetPositionY(), who.GetPositionX(), who.GetPositionY());
+    };
+
+    size_t self = 0;
+    bool seen = false;
+    std::vector<Rules::Member> members;
+    for (auto const& ref : bot->GetMap()->GetPlayers())
+    {
+        Player* player = ref.GetSource();
+        if (!player || !player->IsInWorld() || !player->IsAlive())
+            continue;
+        if (player == bot)
+        {
+            self = members.size();
+            seen = true;
+        }
+        Rules::Member member;
+        member.guid = player->GetGUID().GetRawValue();
+        member.role = PlayerbotAI::IsTank(player)     ? Rules::ROLE_TANK
+                      : PlayerbotAI::IsHeal(player)   ? Rules::ROLE_HEALER
+                      : PlayerbotAI::IsRanged(player) ? Rules::ROLE_RANGED
+                                                      : Rules::ROLE_MELEE;
+        member.bot = GET_PLAYERBOT_AI(player) && !IsRealPlayer(player) && player->GetGroup() == bot->GetGroup() &&
+                     player->IsWithinDist(corla, BOSS_RANGE);
+        member.stacks = player->GetAuraCount(SPELL_EVOLUTION_STACK);
+        member.beam = -1;
+        for (size_t beam = 0; beam < zealots.size() && member.beam < 0; ++beam)
+            if (Rules::InBeam(project(beam, *player)))
+                member.beam = int(beam);
+        members.push_back(member);
+    }
+    if (!seen)
+        return {};
+
+    Order order;
+    Rules::BeamOrder const decided =
+        Rules::Corla(self, members, stacks, corla->GetMap()->GetDifficulty() != DUNGEON_DIFFICULTY_NORMAL);
+    if (decided.action == Rules::BeamAction::NONE)
+        return order;
+
+    order.hold = true;
+    Creature* zealot = zealots[decided.beam];
+    float const toZealot = std::atan2(zealot->GetPositionY() - BEAM_SOURCE_Y, zealot->GetPositionX() - BEAM_SOURCE_X);
+    if (decided.action == Rules::BeamAction::ENTER)
+    {
+        order.move = true;
+        order.spot.Relocate(zealot->GetPositionX() - std::cos(toZealot) * Rules::BEAM_BEFORE_ZEALOT,
+                            zealot->GetPositionY() - std::sin(toZealot) * Rules::BEAM_BEFORE_ZEALOT,
+                            zealot->GetPositionZ());
+    }
+    else if (decided.action == Rules::BeamAction::LEAVE)
+    {
+        // Straight aside, to the side farther from the other beams, or the other one if a wall blocks it.
+        Rules::OnLine const at = project(decided.beam, *bot);
+        float const footX = BEAM_SOURCE_X + std::cos(toZealot) * at.along;
+        float const footY = BEAM_SOURCE_Y + std::sin(toZealot) * at.along;
+        float const left = toZealot + float(M_PI) / 2.0f;
+        auto const room = [&](float angle)
+        {
+            Position const spot(footX + std::cos(angle) * Rules::BEAM_STEP_ASIDE,
+                                footY + std::sin(angle) * Rules::BEAM_STEP_ASIDE);
+            float nearest = 1000.0f;
+            for (size_t beam = 0; beam < zealots.size(); ++beam)
+                if (int(beam) != decided.beam)
+                    nearest = std::min(nearest, std::fabs(project(beam, spot).aside));
+            return nearest;
+        };
+        float const first = room(left) >= room(left + float(M_PI)) ? left : left + float(M_PI);
+        order.move = SpotAround(bot, footX, footY, first, Rules::BEAM_STEP_ASIDE, { 0.0f, float(M_PI) }, order.spot);
+    }
+    return order;
+}
+
 Order ComputeOrder(Player* bot)
 {
     if (!bot->IsAlive() || !bot->IsInCombat())
@@ -150,6 +253,8 @@ Order ComputeOrder(Player* bot)
         return RomoggOrder(bot, romogg);
     if (Creature* karsh = FightingBoss(bot, NPC_KARSH))
         return KarshOrder(bot, karsh);
+    if (Creature* corla = FightingBoss(bot, NPC_CORLA))
+        return CorlaOrder(bot, corla);
     return {};
 }
 

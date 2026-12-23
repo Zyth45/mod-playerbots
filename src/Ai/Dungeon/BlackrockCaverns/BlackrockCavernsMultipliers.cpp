@@ -12,8 +12,8 @@
 
 using namespace BlackrockCavernsShared;
 
-// While a bot has a spot, reaching its target, following or regrouping would walk it straight back: only the move of the
-// order goes through, and it keeps fighting from there. While it has a creature to break, nothing picks another target.
+// While a bot has a spot, reaching its target, following or regrouping would walk it straight back: only the move of
+// the order goes through, and it keeps fighting from there. While it has a creature to break, nothing picks another target.
 float BlackrockCavernsOrderMultiplier::GetValue(Action* action)
 {
     if (bot->GetMapId() != BLACKROCK_CAVERNS_MAP_ID)

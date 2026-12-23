@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -73,6 +74,134 @@ inline KarshOrder KarshTank(uint32_t stacks, int32_t leftMs, float karshToFounta
 inline bool LeaveGrate(uint32_t stacks, int32_t leftMs, float karshToFountain, float botToFountain)
 {
     return stacks && leftMs <= GRATE_LEAVE_MS && karshToFountain >= KARSH_CLEAR && botToFountain < GRATE_SAFE;
+}
+
+// ---- Corla, Herald of Twilight ----
+// A nether beam feeds each kneeling zealot: 4 stacks of Evolution a second (8 in Heroic and Mythic), and at 100 it
+// rises as a Twilight Draconid. A player on the line, closer to the source, takes the stacks in its place, and turns on
+// the group at 100. The stacks of either fade 15 s after the last one: a zealot covered for 15 s starts again.
+// Normal (2 zealots): one player stays those 15 s, at some 60 stacks, and has time to lose them before the next turn.
+// Heroic and Mythic (3 zealots): nobody can stay 15 s, so two take turns at each beam, which a group of five cannot do
+// for the three of them: the last one summoned is left to rise, and the group fights it.
+constexpr float BEAM_HALF_WIDTH = 1.5f;      // the core's own
+constexpr float BEAM_BEFORE_ZEALOT = 4.0f;   // where the bot stands on the line
+constexpr float BEAM_STEP_ASIDE = 5.0f;      // the beams are some 11 yards apart at the zealots
+constexpr uint32_t ZEALOT_ENTER = 40;        // stacks of an uncovered zealot that call a bot
+constexpr uint32_t BEAM_CALL_RELIEF = 40;    // Heroic and Mythic: stacks of the one in the beam that call the next
+constexpr uint32_t BEAM_RELIEVED = 56;       // it leaves from here on, once the next one is there
+constexpr uint32_t BEAM_LEAVE = 80;          // it leaves, relieved or not
+constexpr uint32_t BEAM_TANK_LEAVE = 40;     // a tank only stands in a beam by accident
+
+enum Role : uint8_t
+{
+    ROLE_RANGED = 0,  // first: they lose nothing by standing there
+    ROLE_MELEE = 1,
+    ROLE_HEALER = 2,
+    ROLE_TANK = 3,    // never sent
+};
+
+struct Member  // a living player of the room
+{
+    uint64_t guid;
+    Role role;
+    bool bot;         // one of the group's bots: it can be sent
+    uint32_t stacks;
+    int beam;         // the beam it stands in, or -1
+};
+
+enum class BeamAction : uint8_t
+{
+    NONE,
+    ENTER,
+    HOLD,
+    LEAVE,
+};
+
+struct BeamOrder
+{
+    BeamAction action = BeamAction::NONE;
+    int beam = -1;
+};
+
+// Where (x, y) lies on the line from a beam's source to its zealot: yards along it, and yards to its left (negative: to
+// its right).
+struct OnLine
+{
+    float along;
+    float aside;
+    float length;
+};
+
+inline OnLine Project(float sourceX, float sourceY, float zealotX, float zealotY, float x, float y)
+{
+    float const dx = zealotX - sourceX;
+    float const dy = zealotY - sourceY;
+    float const length = std::max(0.1f, std::hypot(dx, dy));
+    float const px = x - sourceX;
+    float const py = y - sourceY;
+    return { (px * dx + py * dy) / length, (py * dx - px * dy) / length, length };
+}
+
+inline bool InBeam(OnLine const& line)
+{
+    return line.along > 0.0f && std::hypot(line.along, line.aside) < line.length &&
+           std::fabs(line.aside) <= BEAM_HALF_WIDTH;
+}
+
+// What the member `self` does. zealots: the stacks of each zealot still kneeling, in the order they were summoned.
+// Every bot reads the same room and finds the same answer, so two bots never go to the same beam.
+inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vector<uint32_t> const& zealots,
+                       bool heroic)
+{
+    Member const& me = members[self];
+    if (me.beam >= 0 && size_t(me.beam) < zealots.size())
+    {
+        bool relieved = false;
+        for (size_t i = 0; i < members.size(); ++i)
+            relieved |= i != self && members[i].beam == me.beam && members[i].stacks < BEAM_RELIEVED;
+        if (me.stacks >= BEAM_LEAVE || (me.stacks >= BEAM_RELIEVED && relieved) || (me.stacks && !zealots[me.beam]) ||
+            (me.role == ROLE_TANK && me.stacks >= BEAM_TANK_LEAVE))
+            return { BeamAction::LEAVE, me.beam };
+        return { me.role == ROLE_TANK ? BeamAction::NONE : BeamAction::HOLD, me.beam };
+    }
+    if (!me.bot || me.role == ROLE_TANK || me.stacks)
+        return {};
+
+    size_t workers = 0;
+    std::vector<size_t> free;
+    for (size_t i = 0; i < members.size(); ++i)
+    {
+        if (!members[i].bot || members[i].role == ROLE_TANK)
+            continue;
+        ++workers;
+        if (members[i].beam < 0 && !members[i].stacks)
+            free.push_back(i);
+    }
+    std::sort(free.begin(), free.end(), [&](size_t a, size_t b)
+    {
+        if (members[a].role != members[b].role)
+            return members[a].role < members[b].role;
+        return members[a].guid < members[b].guid;
+    });
+
+    size_t const beams = heroic ? std::min(zealots.size(), (workers + 1) / 2) : zealots.size();
+    size_t next = 0;
+    for (size_t beam = 0; beam < beams && next < free.size(); ++beam)
+    {
+        size_t inside = 0;
+        uint32_t stacks = 0;
+        for (Member const& member : members)
+            if (member.beam == int(beam))
+            {
+                ++inside;
+                stacks = member.stacks;
+            }
+        bool const relief = heroic && inside == 1 && stacks >= BEAM_CALL_RELIEF;
+        bool const called = inside ? relief : zealots[beam] >= ZEALOT_ENTER;
+        if (called && free[next++] == self)
+            return { BeamAction::ENTER, int(beam) };
+    }
+    return {};
 }
 }  // namespace CoaBlackrockCavernsRules
 
