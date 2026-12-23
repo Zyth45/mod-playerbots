@@ -3430,18 +3430,21 @@ AiPlayerbot.CoaWorld.Population.Rerolls = 0
 #    AiPlayerbot.CoaWorld.Population.Top60KeepPct
 #    AiPlayerbot.CoaWorld.Population.RerollsPerDayPct
 #    AiPlayerbot.CoaWorld.Population.RerollsPerAccount
+#    AiPlayerbot.CoaWorld.Population.MaxRerolls
 #        Description: With Rerolls on: percent of MaxRandomBots kept online at levels 1-19 (0 to 30); percent of
 #                     the best geared level 60 bots online never sent offline (0 to 100); new characters a day at
 #                     most, in percent of MaxRandomBots (1 to 1000), only while 1-19 has too few and one a pass
 #                     (CheckMinutes) at most; new characters at most on each bot account (0: as many as
-#                     CharactersPerAccount of worldserver.conf leaves). With no place left no more are made and
-#                     the log says so once.
-#        Default:     10, 30, 10, 0
+#                     CharactersPerAccount of worldserver.conf leaves); new characters in all (0: no limit but
+#                     the accounts' places). At the limit no more are made and the log says so once. A bot
+#                     among the best geared stays protected for 24 hours after it no longer is.
+#        Default:     10, 30, 10, 0, 1000
 
 AiPlayerbot.CoaWorld.Population.LowLevelPct = 10
 AiPlayerbot.CoaWorld.Population.Top60KeepPct = 30
 AiPlayerbot.CoaWorld.Population.RerollsPerDayPct = 10
 AiPlayerbot.CoaWorld.Population.RerollsPerAccount = 0
+AiPlayerbot.CoaWorld.Population.MaxRerolls = 1000
 
 #    AiPlayerbot.CoaWorld.QuestTriggers.Enable
 #        Description: A quest objective given by walking into an area trigger (an exploration, or a kill credit

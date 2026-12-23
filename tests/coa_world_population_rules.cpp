@@ -162,7 +162,8 @@ int main()
         free.gear = 800;
         assert(MayRest(free, 0, 0) && MayRest(free, 40, 801) && !MayRest(free, 0, 800));
         for (bool Ties::*tie : { &Ties::busy, &Ties::nearPlayer, &Ties::friendOfPlayer, &Ties::playerGuild,
-                                 &Ties::arenaTeam, &Ties::recentLogin, &Ties::recentRaid, &Ties::exalted })
+                                 &Ties::arenaTeam, &Ties::recentLogin, &Ties::recentRaid, &Ties::exalted,
+                                 &Ties::topGear })
         {
             Ties kept = free;
             kept.*tie = true;
@@ -172,6 +173,17 @@ int main()
         leveling.level = 45;
         assert(MayRest(leveling, 46, 1) && !MayRest(leveling, 45, 0));  // the gear rule is for level 60 only
         assert(KeepFrom({ 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 }, 30) == 80 && KeepFrom({ 1, 2 }, 30) == 0);
+    }
+
+    // A bot at the edge of the best geared stays kept for a day after the last pass it was among them.
+    {
+        std::int64_t const hour = 3600, start = 1000000;
+        std::int64_t last = 0;
+        assert(!KeptForGear(799, 800, start, last) && last == 0);
+        assert(KeptForGear(800, 800, start, last) && last == start);
+        assert(KeptForGear(799, 800, start + 23 * hour, last) && last == start);
+        assert(!KeptForGear(799, 800, start + 24 * hour, last));
+        assert(!KeptForGear(900, 0, start, last));  // Top60KeepPct 0: none
     }
 
     // The ordinary level 60 bots go first, then the band furthest above its floor.

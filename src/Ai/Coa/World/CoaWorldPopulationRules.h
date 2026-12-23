@@ -50,6 +50,8 @@ constexpr std::uint32_t TopKeepPct = 10;     // the highest bots under 60 never 
 // With the rerolls on.
 constexpr std::uint32_t LowLevelPct = 10;       // of the bots online, for 1-19
 constexpr std::uint32_t Top60KeepPct = 30;      // the best geared level 60 bots never go offline
+constexpr std::uint32_t MaxRerolls = 1000;      // new characters in all (0: no limit but the accounts' places)
+constexpr std::uint32_t TopGearKeepHours = 24;  // a level 60 bot once among the best geared stays so this long
 constexpr std::uint32_t RerollsPerDayPct = 10;  // new characters a day at most, in percent of the bots online
 constexpr std::uint32_t SwapPerMinute = 5;
 constexpr std::uint32_t CheckMinutes = 5;
@@ -132,6 +134,7 @@ struct Ties
     bool recentLogin = false;
     bool recentRaid = false;     // an evening raid within RaidKeepDays
     bool exalted = false;        // with any faction
+    bool topGear = false;        // among the best geared level 60 bots within TopGearKeepHours
     std::uint32_t level = 1;
     std::uint32_t gear = 0;      // the item levels it wears, added up
 };
@@ -141,7 +144,7 @@ constexpr std::uint32_t RaidKeepDays = 7;
 inline bool MayRest(Ties const& t, std::uint32_t topLevel, std::uint32_t topGear)
 {
     if (t.busy || t.nearPlayer || t.friendOfPlayer || t.playerGuild || t.arenaTeam || t.recentLogin || t.recentRaid ||
-        t.exalted)
+        t.exalted || t.topGear)
         return false;
     if (t.level >= 60)
         return !topGear || t.gear < topGear;
@@ -156,6 +159,17 @@ inline std::uint32_t KeepFrom(std::vector<std::uint32_t> values, std::uint32_t p
         return 0;
     std::nth_element(values.begin(), values.begin() + (keep - 1), values.end(), std::greater<std::uint32_t>());
     return values[keep - 1];
+}
+
+// A bot at the edge of the best geared does not change sides at each pass: once above the line (topGear, 0: none
+// kept) it is kept TopGearKeepHours after the last pass it was. lastTop: that pass, 0 for never; updated here.
+inline bool KeptForGear(std::uint32_t gear, std::uint32_t topGear, std::int64_t now, std::int64_t& lastTop)
+{
+    if (!topGear)
+        return false;
+    if (gear >= topGear)
+        lastTop = now;
+    return lastTop && now - lastTop < std::int64_t(TopGearKeepHours) * 3600;
 }
 
 // KeepFrom of the levels under 60 (every level given, any order).

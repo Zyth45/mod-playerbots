@@ -28,7 +28,8 @@
  *  - 1-19 is one band and keeps LowLevelPct online. While it has fewer characters, online and offline, a new one is
  *    made, one a pass at most, RerollsPerDayPct of MaxRandomBots a day at most. Its level 60 goes offline at the next
  *    pass if it still may, the new one logs in; the level 60 comes back in turn.
- *  - the end is the places of the accounts: the server's CharactersPerAccount (RerollsPerAccount: fewer).
+ *  - the end is the places of the accounts, the server's CharactersPerAccount (RerollsPerAccount: fewer), or
+ *    MaxRerolls in all.
  *  - to make room the ordinary level 60 bots go offline first. Also kept online: the bots of an arena team, of an
  *    evening raid of the last 7 days, exalted with a faction, the Top60KeepPct best geared level 60 bots online, and
  *    the friends of a player who is offline.
@@ -93,6 +94,7 @@ namespace
         uint32 top60KeepPct = Rules::Top60KeepPct;
         uint32 rerollsPerDayPct = Rules::RerollsPerDayPct;
         uint32 rerollsPerAccount = 0;
+        uint32 maxRerolls = Rules::MaxRerolls;
         uint32 swapPerMinute = Rules::SwapPerMinute;
         uint32 checkMinutes = Rules::CheckMinutes;
     };
@@ -226,8 +228,15 @@ namespace
         bool Loaded() const { return _loaded; }
         uint32 Made() const { return _made; }
 
-        bool Due(uint32 lowOnline, uint32 lowReserve, uint32 lowFloor, time_t now) const
+        bool Due(uint32 lowOnline, uint32 lowReserve, uint32 lowFloor, time_t now)
         {
+            bool const capped = settings.maxRerolls && _made >= settings.maxRerolls;
+            if (capped && !_cappedTold)
+                LOG_INFO("playerbots.coa", "CoA World population: {} rerolls made (Population.MaxRerolls {}): no more new bots",
+                         _made, settings.maxRerolls);
+            _cappedTold = capped;
+            if (capped)
+                return false;
             return settings.create && _loaded && _step == Step::Idle &&
                    Rules::WantsReroll(lowOnline, lowReserve, lowFloor, now - _last,
                                       Rules::RerollSeconds(sPlayerbotAIConfig.maxRandomBots, settings.rerollsPerDayPct));
@@ -373,9 +382,11 @@ namespace
         uint32 _places = 0;
         bool _loaded = false;
         bool _fullTold = false;
+        bool _cappedTold = false;
     };
 
     Rerolls rerolls;
+    std::unordered_map<uint32, std::int64_t> topGearAt;  // level 60 bot -> last pass it was among the best geared
 
     // The dashboard's chart: the rotation's characters by ten levels, once an hour.
     void WriteHistory(time_t now)
@@ -544,7 +555,17 @@ namespace
                 }
                 ties.level = bot->GetLevel();
                 if (auto itr = gear.find(id); itr != gear.end())
+                {
                     ties.gear = itr->second;
+                    std::int64_t last = 0;
+                    if (auto top = topGearAt.find(id); top != topGearAt.end())
+                        last = top->second;
+                    ties.topGear = Rules::KeptForGear(ties.gear, topGear, now, last);
+                    if (ties.topGear)
+                        topGearAt[id] = last;
+                    else
+                        topGearAt.erase(id);
+                }
                 if (!Rules::MayRest(ties, topKeep, topGear))
                     continue;
                 std::size_t const band = BandOf(ties.level);
@@ -656,6 +677,7 @@ namespace
             Rules::ClampTop60KeepPct(sConfigMgr->GetOption<uint32>(key("Top60KeepPct"), Rules::Top60KeepPct, false));
         settings.rerollsPerDayPct = Rules::ClampRerollsPerDayPct(
             sConfigMgr->GetOption<uint32>(key("RerollsPerDayPct"), Rules::RerollsPerDayPct, false));
+        settings.maxRerolls = sConfigMgr->GetOption<uint32>(key("MaxRerolls"), Rules::MaxRerolls, false);
         settings.rerollsPerAccount = sConfigMgr->GetOption<uint32>(key("RerollsPerAccount"), 0, false);
         settings.floorPct = Rules::ClampFloorPct(sConfigMgr->GetOption<uint32>(key("FloorPct"), Rules::FloorPct, false));
         settings.topKeepPct =
