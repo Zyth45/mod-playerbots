@@ -61,7 +61,7 @@ void CoaStatWeightsAction::Show(bool chat)
         std::string const spec = coa ? coa->specName : std::to_string(CoaStatWeights::SpecKey(bot));
         for (std::string const& line : Rules::KeyLines())
             CoaAltAddon::SendToMaster(botAI, line);
-        for (std::string const& line : Rules::WeightLines(spec, !own.empty(), shown))
+        for (std::string const& line : Rules::WeightLines(spec, shown, own))
             CoaAltAddon::SendToMaster(botAI, line);
     }
     if (!chat)

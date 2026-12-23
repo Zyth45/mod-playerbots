@@ -60,9 +60,10 @@ int main()
     assert(Number(1.4f) == "1.4" && Number(20.0f) == "20" && Number(-0.5f) == "-0.5" && Number(-0.001f) == "0");
 
     // The addon's lines.
-    std::vector<std::string> lines = WeightLines("Heretic", true, {{STATS_TYPE_INTELLECT, 0.7f}, {STATS_TYPE_HIT, 0.0f}});
-    assert(lines.size() == 1 && lines[0] == "WEIGHTS\tHeretic\tcustom\tint=0.7,hit=0");
-    assert(WeightLines("Heretic", false, {})[0] == "WEIGHTS\tHeretic\tdefault\t");
+    std::vector<std::string> lines = WeightLines("Heretic", {{STATS_TYPE_INTELLECT, 1.4f}, {STATS_TYPE_HIT, 0.9f}},
+                                                 {{STATS_TYPE_INTELLECT, 1.4f}});
+    assert(lines.size() == 1 && lines[0] == "WEIGHTS\tHeretic\tcustom\tint=1.4*,hit=0.9");
+    assert(WeightLines("Heretic", {}, {})[0] == "WEIGHTS\tHeretic\tdefault\t");
     lines = KeyLines();
     assert(lines.size() == 1 && lines[0].rfind("WEIGHTKEYS\t-10\t20\tagi,str,int", 0) == 0);
 
@@ -71,7 +72,7 @@ int main()
     for (uint8_t i = 0; i < STATS_TYPE_MAX; ++i)
         if (WordOf(StatsType(i)))
             every.emplace_back(StatsType(i), -10.25f);
-    lines = WeightLines("Heretic", true, every);
+    lines = WeightLines("Heretic", every, every);
     assert(lines.size() == 2 && lines[0].ends_with("\t1/2") && lines[1].ends_with("\t2/2"));
     std::size_t found = 0;
     for (std::string const& line : lines)

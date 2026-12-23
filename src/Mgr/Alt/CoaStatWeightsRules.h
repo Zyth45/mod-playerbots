@@ -234,14 +234,22 @@ inline std::vector<std::string> Lines(std::string const& head, std::vector<std::
 }
 
 // WEIGHTS <spec> <default|custom> <key=value,...>: the fixed English keys, those not named weigh nothing.
-inline std::vector<std::string> WeightLines(std::string const& spec, bool custom,
-                                            std::vector<std::pair<StatsType, float>> const& weights)
+// `own`: what the player set, a star after each ("int=1.4*,hit=0.9"), custom as soon as there is one.
+inline std::vector<std::string> WeightLines(std::string const& spec, std::vector<std::pair<StatsType, float>> const& weights,
+                                            std::vector<std::pair<StatsType, float>> const& own)
 {
+    auto isOwn = [&own](StatsType stat)
+    {
+        for (auto const& entry : own)
+            if (entry.first == stat)
+                return true;
+        return false;
+    };
     std::vector<std::string> items;
     for (auto const& [stat, weight] : weights)
         if (char const* word = WordOf(stat))
-            items.push_back(std::string(word) + "=" + Number(weight));
-    return Lines("WEIGHTS\t" + spec + "\t" + (custom ? "custom" : "default"), items);
+            items.push_back(std::string(word) + "=" + Number(weight) + (isOwn(stat) ? "*" : ""));
+    return Lines("WEIGHTS\t" + spec + "\t" + (own.empty() ? "default" : "custom"), items);
 }
 
 // WEIGHTKEYS <min> <max> <key,...>: every key the command takes.
