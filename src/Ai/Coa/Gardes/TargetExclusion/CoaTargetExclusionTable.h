@@ -145,6 +145,9 @@ namespace CoaTargetExclusion
         {531, 15544, 15543},
         {531, 15511, 15543},
         {531, 15511, 15544},
+        // Jarien and Sothos (Stratholme): at the first death the other heals in full and rages. Jarien first, she strikes
+        // the harder.
+        {329, 16102, 16101},
     };
 
     // Whether a row of the fight order bars `entry` now; `alive(before)` answers for the world.

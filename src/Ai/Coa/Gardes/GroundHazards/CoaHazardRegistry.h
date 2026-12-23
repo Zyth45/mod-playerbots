@@ -101,13 +101,14 @@ namespace CoaHazardRegistry
     }
 
     // The rows with a switch of their own (AiPlayerbot.CoaCombat.BossPools.Enable): Aku'mai's pools, the spills of
-    // the Crown Chemical Co.
+    // the Crown Chemical Co., VanCleef's cannon fire, Ouro's mounds.
     inline bool IsBossPool(std::uint32_t mapId, std::uint32_t id)
     {
-        return (mapId == 48 && (id == 9604829 || id == 9504829)) || (mapId == 33 && (id == 68798 || id == 68614));
+        return (mapId == 48 && (id == 9604829 || id == 9504829)) || (mapId == 33 && (id == 68798 || id == 68614)) ||
+               (mapId == 36 && id == 9780600) || (mapId == 531 && id == 15712);
     }
 
-    inline bool HasBossPools(std::uint32_t mapId) { return mapId == 48 || mapId == 33; }
+    inline bool HasBossPools(std::uint32_t mapId) { return mapId == 48 || mapId == 33 || mapId == 36 || mapId == 531; }
 
     inline CoaHazardEmitter const* Find(std::uint32_t mapId, std::uint32_t creatureEntry)
     {

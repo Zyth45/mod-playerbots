@@ -218,10 +218,14 @@ int main()
             SameRow(R::FindTrap(dc.mapId, dc.key), dc);
     }
     // The module's own rows past Dungeon Clear 2.9.4: Aku'mai's Shadow Pools, Geddon's Burning Ground D0..D3, the
-    // Crown Chemical Co. spills.
-    unsigned const moduleEmitterRows = 2;
+    // Crown Chemical Co. spills, VanCleef's cannon markers, Ouro's mounds.
+    unsigned const moduleEmitterRows = 4;
     unsigned const moduleGroundRows = 6;
     assert(R::Find(48, 9604829) && R::Find(48, 9504829));
+    assert(R::Find(36, 9780600) && R::Find(531, 15712));
+    for (auto const& e : CoaHazardData::kEmitters)
+        assert(!R::IsBossPool(e.mapId, e.creatureEntry) || (R::HasBossPools(e.mapId) && e.retreatSlack > e.holdBand));
+    assert(R::IsBossPool(36, 9780600) && R::IsBossPool(531, 15712) && !R::IsBossPool(349, 12222));
     assert(R::FindGround(33, 68798) && R::FindGround(33, 68614));
     for (unsigned spellId = 2105713; spellId <= 2105716; ++spellId)
         assert(R::FindGround(409, spellId));

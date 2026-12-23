@@ -316,7 +316,7 @@ namespace CoaHazardData
     // (2105418) until it despawns. Nothing to fight (copied from the WotLK Flame Orb 30702,
     // unselectable): leave it once, every role. The pulse radius is not read here; 6yd
     // vacate plus the default bands is a guess to check on the bench.
-    inline constexpr std::array<CoaHazardEmitter, 16> kEmitters = {{
+    inline constexpr std::array<CoaHazardEmitter, 18> kEmitters = {{
         //                    radius  zBand  vacate  hold  slack
         { 578, 28166, /*Unstable Sphere    (leave once)  */  6.0f,  8.0f,  8.0f, 2.0f, 6.0f },
         { 668, 36954, /*Lich King, Remorseless Winter    */ 12.0f, 10.0f,  0.0f, 2.0f, 6.0f },
@@ -336,6 +336,11 @@ namespace CoaHazardData
         // unselectable creature that casts Consumption (64208, 5yd) every second from its script.
         { 48, 9604829, /*Shadow Pool, Heroic (leave)     */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
         { 48, 9504829, /*Shadow Pool, Mythic (leave)     */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
+        // CoA: VanCleef's cannon fire (Heroic, Mythic): a marker under each player, a shot of about 4,400 within 5yd
+        // three seconds later (2116582).
+        { 36, 9780600, /*Cannonball Target  (leave)      */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
+        // Ouro's dirt mounds: Quake (26093), about 750 within 8yd every second while they roam.
+        { 531, 15712, /*Dirt Mound          (leave)      */ 10.0f,  8.0f,  8.0f, 2.0f, 6.0f },
     }};
 
     // ---- the ground-pool table ------------------------------------------

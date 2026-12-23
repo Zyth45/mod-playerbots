@@ -7040,7 +7040,7 @@ AiPlayerbot.CoaCombat.SunkenTemple.Enable = 1
 AiPlayerbot.CoaCombat.Telegraph.Enable = 0
 # AiPlayerbot.CoaCombat.FightCues.Enable
 #     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
-#                  off (Thaurissan, Mother Smolderweb, Kazzak, Soggoth), the group gathers on a shared hit (Setis,
+#                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth), the group gathers on a shared hit (Setis,
 #                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
@@ -7049,20 +7049,21 @@ AiPlayerbot.CoaCombat.FightCues.Enable = 0
 # AiPlayerbot.CoaCombat.KillFirst.Enable
 #     Description: Adds named by the module die before the boss: Ayamiss' larva, Thermaplugg's bombs, the Spawns
 #                  of Fankriss, Rivendare's skeletons, Willey's riflemen, Kaldros' witches, Mar'li's hatching eggs,
-#                  Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities.
+#                  Moam's fiends, Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.KillFirst.Enable = 0
 # AiPlayerbot.CoaCombat.BossPools.Enable
-#     Description: The bots leave Aku'mai's Shadow Pools (Heroic, Mythic) and the spills of the Crown Chemical Co.
+#     Description: The bots leave Aku'mai's Shadow Pools (Heroic, Mythic), the spills of the Crown Chemical Co.,
+#                  VanCleef's cannon fire (Heroic, Mythic) and Ouro's mounds.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.BossPools.Enable = 0
 # AiPlayerbot.CoaCombat.KillOrder.Enable
 #     Description: Whom the bots do not shoot yet, or at all: Beauty's pups while she lives, the bug trio one after the
-#                  other (Yauj, Vem, Kri), the Shadows of Obsidius.
+#                  other (Yauj, Vem, Kri), Sothos while Jarien lives, the Shadows of Obsidius.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 

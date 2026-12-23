@@ -106,6 +106,7 @@ int main()
     auto const all = [](std::uint32_t) { return true; };
     auto const onlyVem = [](std::uint32_t entry) { return entry == 15544; };
     assert(OrderHolds(645, 40008, all) && !OrderHolds(645, 39700, all) && !OrderHolds(531, 15543, all));
+    assert(OrderHolds(329, 16102, all) && !OrderHolds(329, 16101, all));
     assert(OrderHolds(531, 15511, onlyVem) && !OrderHolds(531, 15544, onlyVem));
 
     // ---- NON-REGRESSION against Dungeon Clear 2.9.4: same rows, same order, same verdict for every input ----
