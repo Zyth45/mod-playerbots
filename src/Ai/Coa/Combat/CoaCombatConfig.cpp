@@ -27,7 +27,15 @@ void PlayerbotAIConfig::LoadCoaCombatConfig()
         sConfigMgr->GetOption<int64>("DungeonClear.UnreachableCombatPurgeSecs", -1, false));
     coaCombatSunkenTempleEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.SunkenTemple.Enable", true);
     coaCombatTelegraphEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Telegraph.Enable", false);
-    coaCombatFightCuesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.FightCues.Enable", true);
+    coaCombatFightCuesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.FightCues.Enable", false);
+    coaCombatKillFirstEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.KillFirst.Enable", false);
+    coaCombatBossPoolsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BossPools.Enable", false);
+    coaCombatKillOrderEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.KillOrder.Enable", false);
+    coaCombatLongConesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.LongCones.Enable", false);
+    coaCombatGreenchEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Greench.Enable", false);
+    coaCombatBlackrockCavernsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BlackrockCaverns.Enable", false);
+    coaCombatBuruEggsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BuruEggs.Enable", false);
+    coaCombatBasalthaneEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Basalthane.Enable", false);
     coaCombatPursuitStopEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.PursuitStop.Enable", false);
     coaCombatOffTankEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.OffTank.Enable", false);
     coaCombatGearScoreEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.GearScore.Enable", true);

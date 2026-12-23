@@ -23,6 +23,12 @@
 
 namespace
 {
+    // A row of the boss pools counts only with its switch on.
+    bool InUse(uint32 mapId, uint32 id)
+    {
+        return sPlayerbotAIConfig.coaCombatBossPoolsEnable || !CoaHazardRegistry::IsBossPool(mapId, id);
+    }
+
     float HazardRange() { return sPlayerbotAIConfig.sightDistance; }
 
     struct RegisteredHazardInRangeCheck
@@ -32,7 +38,7 @@ namespace
         bool operator()(Unit* u) const
         {
             return u && u->IsCreature() && CoaHazardRegistry::Find(u->GetMapId(), u->GetEntry()) != nullptr &&
-                   u->IsAlive() && _source->IsWithinDistInMap(u, _range);
+                   InUse(u->GetMapId(), u->GetEntry()) && u->IsAlive() && _source->IsWithinDistInMap(u, _range);
         }
 
         WorldObject const* _source;
@@ -71,7 +77,8 @@ void CoaHazardsValue::FindUnits(std::list<Unit*>& targets)
 
 bool CoaHazardsValue::AcceptUnit(Unit* unit)
 {
-    return unit && unit->IsCreature() && CoaHazardRegistry::Find(unit->GetMapId(), unit->GetEntry()) != nullptr;
+    return unit && unit->IsCreature() && CoaHazardRegistry::Find(unit->GetMapId(), unit->GetEntry()) != nullptr &&
+           InUse(unit->GetMapId(), unit->GetEntry());
 }
 
 CoaGroundHazardsValue::CoaGroundHazardsValue(PlayerbotAI* botAI)
@@ -97,7 +104,8 @@ GuidVector CoaGroundHazardsValue::Calculate()
             continue;
 
         DynamicObject* dynObj = obj->ToDynObject();
-        if (!dynObj || !CoaHazardRegistry::FindGround(bot->GetMapId(), dynObj->GetSpellId()))
+        if (!dynObj || !CoaHazardRegistry::FindGround(bot->GetMapId(), dynObj->GetSpellId()) ||
+            !InUse(bot->GetMapId(), dynObj->GetSpellId()))
             continue;
 
         results.push_back(dynObj->GetGUID());

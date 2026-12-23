@@ -7042,10 +7042,62 @@ AiPlayerbot.CoaCombat.Telegraph.Enable = 0
 #     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
 #                  off (Thaurissan, Mother Smolderweb, Kazzak, Soggoth), the group gathers on a shared hit (Setis,
 #                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
-#     Default:     1 - (Enabled)
-#                  0 - (Disabled)
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
 
-AiPlayerbot.CoaCombat.FightCues.Enable = 1
+AiPlayerbot.CoaCombat.FightCues.Enable = 0
+# AiPlayerbot.CoaCombat.KillFirst.Enable
+#     Description: Adds named by the module die before the boss: Ayamiss' larva, Thermaplugg's bombs, the Spawns
+#                  of Fankriss, Rivendare's skeletons, Willey's riflemen, Kaldros' witches, Mar'li's hatching eggs,
+#                  Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.KillFirst.Enable = 0
+# AiPlayerbot.CoaCombat.BossPools.Enable
+#     Description: The bots leave Aku'mai's Shadow Pools (Heroic, Mythic) and the spills of the Crown Chemical Co.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.BossPools.Enable = 0
+# AiPlayerbot.CoaCombat.KillOrder.Enable
+#     Description: Whom the bots do not shoot yet, or at all: Beauty's pups while she lives, the bug trio one after the
+#                  other (Yauj, Vem, Kri), the Shadows of Obsidius.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.KillOrder.Enable = 0
+# AiPlayerbot.CoaCombat.LongCones.Enable
+#     Description: The bots walk out of a channelled cone up to 45 yd long (Verdan the Everliving), not only 15 yd.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.LongCones.Enable = 0
+# AiPlayerbot.CoaCombat.Greench.Enable
+#     Description: Winter Veil: three bots of the raid lasso the reindeer of the Greench's sleigh.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.Greench.Enable = 0
+# AiPlayerbot.CoaCombat.BlackrockCaverns.Enable
+#     Description: Blackrock Caverns: Rom'ogg's chains, Karsh's lava fountain, Corla's nether beams.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.BlackrockCaverns.Enable = 0
+# AiPlayerbot.CoaCombat.BuruEggs.Enable
+#     Description: Buru the Gorger: his prey leads him to his eggs, the ranged bots burst them. Needs
+#                  AiPlayerbot.CoaCombat.AhnQiraj.Enable.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.BuruEggs.Enable = 0
+# AiPlayerbot.CoaCombat.Basalthane.Enable
+#     Description: Basalthane, in Onyxia's Lair: his Molten Bloods, his pillars, and the change of tank.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.Basalthane.Enable = 0
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).

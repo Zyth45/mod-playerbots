@@ -16,6 +16,7 @@
 #include "Action.h"
 #include "AttackAction.h"
 #include "CoaDungeonPriorities.h"
+#include "CoaBossMoves.h"
 #include "CoaKillFirstRules.h"
 #include "CoaReborn.h"
 #include "CoaHealerHeavyAttackRules.h"
@@ -4587,12 +4588,15 @@ bool SortsAdds(Player* bot)
 {
     if (bot->GetMap()->IsDungeon())
         return true;
-    return bot->GetGroup() && bot->GetGroup()->isRaidGroup() && CoaKillFirst::HasRowsFor(bot->GetMapId());
+    return sPlayerbotAIConfig.coaCombatKillFirstEnable && bot->GetGroup() && bot->GetGroup()->isRaidGroup() &&
+           CoaKillFirst::HasRowsFor(bot->GetMapId());
 }
 
 // Whether the kill first table names this creature for this bot now.
 bool KillsFirst(Player* bot, Creature* creature)
 {
+    if (!sPlayerbotAIConfig.coaCombatKillFirstEnable)
+        return false;
     CoaKillFirst::Row const* row = CoaKillFirst::Find(bot->GetMapId(), creature->GetEntry());
     if (!row || (row->rangedOnly && !PlayerbotAI::IsRanged(bot)))
         return false;
@@ -4700,6 +4704,8 @@ public:
         if (!Attack(add))
             return false;
 
+        if (Creature* first = add->ToCreature(); first && KillsFirst(bot, first))
+            CoaBossMoves::Sign(bot, "kills first " + first->GetName());
         if (CoaDungeonPriorities::LogDue(CoaDungeonPriorities::Decision::Add))
             LOG_INFO("playerbots", "coa dungeon: {} switched from {} to {} ({}{})", bot->GetName(),
                      previous ? previous->GetName() : "nothing", add->GetName(), add->GetEntry(),
@@ -5857,6 +5863,10 @@ bool CoaCarriesBotAway(Player* bot, SpellInfo const* info)
 {
     if (!bot || !info)
         return false;
+    // A boss rule has put it where it stands.
+    if (CoaBossMoves::HoldsPlace(GET_PLAYERBOT_AI(bot)) &&
+        (MovesCaster(info) || ForcesCasterForward(info) || SendsCasterAhead(info)))
+        return true;
     // In an instance, no leap, charge or dash across an enemy ground effect: Vault and Flame Step, cast as buffs, carried
     // bots back into the pools they had just left, 48 times for one tank at Hakkar (ladiabale, ZG 22/10).
     if (bot->IsInCombat() && bot->GetMap()->IsDungeon() &&

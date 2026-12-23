@@ -5,6 +5,7 @@
  */
 
 #include "CoaBossKnowledge.h"
+#include "CoaBossMoves.h"
 
 #include "CellImpl.h"
 #include "DatabaseEnv.h"
@@ -373,7 +374,8 @@ private:
             SpellInfo const* info = spell->GetSpellInfo();
             Danger const danger = Classify(info);
             // A channelled cone leaves the time to walk out of it, however long it is (Verdan's acid, 40 yd for 15 s).
-            float const widest = danger.shape == Shape::Cone && info->IsChanneled()
+            float const widest = sPlayerbotAIConfig.coaCombatLongConesEnable && danger.shape == Shape::Cone &&
+                                         info->IsChanneled()
                                      ? 45.0f
                                      : float(sPlayerbotAIConfig.maxAoeAvoidRadius);
             if (danger.radius <= 0.0f || danger.radius > widest)
@@ -387,7 +389,15 @@ private:
                     return false;
                 case Shape::Cone:
                     if (!tank && distance < danger.radius + reach && enemy->isInFront(bot, danger.arc + 0.5f))
-                        return dryRun || SideStep(enemy, danger.arc, info);
+                    {
+                        if (dryRun)
+                            return true;
+                        if (!SideStep(enemy, danger.arc, info))
+                            return false;
+                        if (danger.radius > float(sPlayerbotAIConfig.maxAoeAvoidRadius))
+                            CoaBossMoves::Sign(bot, "walks out of a long cone");
+                        return true;
+                    }
                     // within the bot's boundary (at least 2 yd) a cone hits at any angle, behind the caster too
                     if (!tank && bot->GetExactDist(enemy) < std::max(bot->GetBoundaryRadius(), MIN_MELEE_REACH) + 0.5f)
                         return dryRun || Dodge(enemy->GetPosition(), std::max(bot->GetBoundaryRadius(), MIN_MELEE_REACH) + 1.0f, info);

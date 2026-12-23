@@ -6,6 +6,7 @@
 
 #include "CoaFightCues.h"
 
+#include "CoaBossMoves.h"
 #include "CoaFightCuesRule.h"
 #include "CoaTelegraph.h"
 #include "Group.h"
@@ -127,14 +128,9 @@ bool CoaFightCuesTrigger::IsActive()
 
 bool CoaFightCuesAction::StepTo(float x, float y)
 {
-    float const wantedX = x;
-    float const wantedY = y;
     float z = bot->GetPositionZ();
-    if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                        bot->GetPositionZ(), x, y, z))
+    if (!CoaBossMoves::WalksTo(bot, x, y, z))
         return false;
-    if (std::hypot(x - wantedX, y - wantedY) > 1.5f)
-        return false;  // a wall in between
     return MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_FORCED);
 }
 
@@ -147,7 +143,12 @@ bool CoaFightCuesAction::Execute(Event /*event*/)
     float const x = bot->GetPositionX();
     float const y = bot->GetPositionY();
     if (cue.kind == Cue::Kind::Stack)
-        return MoveNear(cue.unit, cue.distance * 0.5f, MovementPriority::MOVEMENT_FORCED);
+    {
+        if (!MoveNear(cue.unit, cue.distance * 0.5f, MovementPriority::MOVEMENT_FORCED))
+            return false;
+        CoaBossMoves::Sign(bot, "joins " + cue.unit->GetName());
+        return true;
+    }
 
     std::vector<Rule::Spot> others;
     if (cue.kind == Cue::Kind::KeepAway)
@@ -165,18 +166,27 @@ bool CoaFightCuesAction::Execute(Event /*event*/)
     {
         if (++tries > 12)
             break;
-        if (StepTo(spot.x, spot.y))
-            return true;
+        if (!StepTo(spot.x, spot.y))
+            continue;
+        CoaBossMoves::Sign(bot, cue.kind == Cue::Kind::KeepAway ? "keeps away from " + cue.unit->GetName()
+                                                                : "takes its mark away from the group");
+        return true;
     }
     return false;
 }
 
 float CoaFightCuesMultiplier::GetValue(Action* action)
 {
-    if (!action || !sPlayerbotAIConfig.coaCombatFightCuesEnable || !CoaTelegraph::IsApproachMove(action))
+    if (!action || !sPlayerbotAIConfig.coaCombatFightCuesEnable)
+        return 1.0f;
+    bool const approach = CoaTelegraph::IsApproachMove(action);
+    if (!approach && !dynamic_cast<CastSpellAction*>(action) && action->getName().rfind("coa ", 0) != 0)
         return 1.0f;
     Cue const cue = CurrentCue(botAI, bot);
-    return cue.kind == Cue::Kind::KeepAway || cue.kind == Cue::Kind::Spread ? 0.0f : 1.0f;
+    if (cue.kind != Cue::Kind::KeepAway && cue.kind != Cue::Kind::Spread)
+        return 1.0f;
+    CoaBossMoves::HoldPlace(botAI);  // a charge would bring it back as well
+    return approach ? 0.0f : 1.0f;
 }
 
 void CoaFightCuesStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

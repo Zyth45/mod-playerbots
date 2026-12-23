@@ -10,13 +10,16 @@
 
 #include "CoaTargetExclusion.h"
 
+#include "CoaBossMoves.h"
 #include "Creature.h"
 #include "GameObject.h"
 #include "InstanceScript.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
+#include "PlayerbotAIConfig.h"
 
 #include <list>
+#include <string>
 
 namespace
 {
@@ -118,8 +121,19 @@ void CoaTargetExclusion::SetRunHooks(RunHooks hooks)
 
 bool CoaTargetExclusion::IsExcluded(Player* bot, uint32 mapId, uint32 entry, bool forTank)
 {
-    if (Decide(mapId, entry, forTank, [bot](Gate gate) { return InForce(bot, gate); }))
+    bool const coaRow = IsCoaRow(mapId, entry);
+    if (coaRow && !sPlayerbotAIConfig.coaCombatKillOrderEnable)
+        return false;
+    bool barred = Decide(mapId, entry, forTank, [bot](Gate gate) { return InForce(bot, gate); });
+    if (barred && !coaRow)
         return true;
-    return !forTank && bot && OrderHolds(mapId, entry, [bot](uint32 before)
-        { Creature* first = bot->FindNearestCreature(before, 100.0f, true); return first && first->IsInCombat(); });
+    if (!barred && !forTank && bot && sPlayerbotAIConfig.coaCombatKillOrderEnable)
+        barred = OrderHolds(mapId, entry, [bot](uint32 before)
+        {
+            Creature* first = bot->FindNearestCreature(before, 100.0f, true);
+            return first && first->IsInCombat();
+        });
+    if (barred && bot && bot->IsInCombat())
+        CoaBossMoves::Sign(bot, "leaves creature " + std::to_string(entry) + " alone for now");
+    return barred;
 }

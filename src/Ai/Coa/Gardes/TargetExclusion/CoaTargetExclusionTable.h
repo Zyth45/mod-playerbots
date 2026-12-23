@@ -172,6 +172,15 @@ namespace CoaTargetExclusion
         return false;
     }
 
+    // Whether a CoA row names it: those have a switch of their own (AiPlayerbot.CoaCombat.KillOrder.Enable).
+    inline bool IsCoaRow(std::uint32_t mapId, std::uint32_t entry)
+    {
+        for (Row const& r : kCoaRows)
+            if (r.mapId == mapId && r.entry == entry)
+                return true;
+        return false;
+    }
+
     // Is `entry` excluded right now? The FIRST row matching (map, entry) decides: a tank pick is only barred by an
     // `alsoTank` row, and the row's live gate (`inForce(gate)`) must hold.
     template <class InForce>

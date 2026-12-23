@@ -6,6 +6,7 @@
 
 #include "CoaGreenchLasso.h"
 
+#include "CoaBossMoves.h"
 #include "CoaGreenchRule.h"
 #include "Creature.h"
 #include "CreatureAI.h"
@@ -57,7 +58,8 @@ namespace
 
     Order CurrentOrder(Player* bot)
     {
-        if (!bot || !bot->IsAlive() || bot->GetZoneId() != ZONE_WINTERSPRING || !bot->GetGroup())
+        if (!sPlayerbotAIConfig.coaCombatGreenchEnable ||
+            !bot || !bot->IsAlive() || bot->GetZoneId() != ZONE_WINTERSPRING || !bot->GetGroup())
             return {};
         Creature* greench = bot->FindNearestCreature(NPC_GREENCH, SEARCH);
         if (!greench || !greench->AI() || greench->AI()->GetData(DATA_PHASE) != PHASE_SLEIGH || !Throws(bot))
@@ -116,7 +118,10 @@ bool CoaGreenchAction::Fetch()
     WorldPacket packet(CMSG_GAMEOBJ_USE);
     packet << sack->GetGUID();
     bot->GetSession()->HandleGameObjectUseOpcode(packet);
-    return bot->HasItemCount(ITEM_LASSO, 1);
+    if (!bot->HasItemCount(ITEM_LASSO, 1))
+        return false;
+    CoaBossMoves::Sign(bot, "took a lasso");
+    return true;
 }
 
 bool CoaGreenchAction::Throw(Unit* reindeer)
@@ -137,6 +142,7 @@ bool CoaGreenchAction::Throw(Unit* reindeer)
     packet << lasso->GetBagSlot() << lasso->GetSlot() << castCount << SPELL_LASSO << lasso->GetGUID() << glyphIndex
            << castFlags << uint32(TARGET_FLAG_UNIT) << reindeer->GetGUID().WriteAsPacked();
     bot->GetSession()->HandleUseItemOpcode(packet);
+    CoaBossMoves::Sign(bot, "throws the lasso at a reindeer");
     return true;
 }
 
