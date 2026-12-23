@@ -7042,6 +7042,8 @@ AiPlayerbot.CoaCombat.Telegraph.Enable = 0
 #     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
 #                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth, Emeriss), the group gathers on a shared hit (Setis,
 #                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
+#                  Not covered: Kazzak's mark on a bot without mana explodes at once, and a tank or melee
+#                  infected by Emeriss stays in the fight, beside the others.
 #                  Read when a bot logs in: restart after a change.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
@@ -7108,7 +7110,8 @@ AiPlayerbot.CoaCombat.Basalthane.Enable = 0
 AiPlayerbot.CoaCombat.WakingTears.Enable = 0
 # AiPlayerbot.CoaCombat.WorldBossShrines.Enable
 #     Description: The bots within 80 yd of a CoA world boss' shrine touch it after the player they follow, to enter
-#                  the boss' map and to leave it. Without it, call them with "summon".
+#                  the boss' map and to leave it. A shrine that refuses a bot three times (the difficulty, a closed
+#                  raid) is left alone. Without it, call them with "summon".
 #                  Read when a bot logs in: restart after a change.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)

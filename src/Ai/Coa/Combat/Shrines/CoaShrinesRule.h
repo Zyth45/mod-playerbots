@@ -43,6 +43,57 @@ namespace CoaShrinesRule
         }
         return 0;
     }
+
+    // Who goes through after whom.
+    struct Follower
+    {
+        bool ready = false;          // alive, out of combat, not on its way elsewhere
+        bool ownCharacter = false;   // a player's own character run as a bot
+        bool toldToStay = false;
+    };
+
+    struct Leader
+    {
+        bool player = false;         // a real one, not a bot
+        bool arrived = false;        // in the world, its own passage over
+        bool sameGroup = false;
+    };
+
+    inline bool Follows(Follower const& bot, Leader const& leader)
+    {
+        return bot.ready && !bot.ownCharacter && !bot.toldToStay && leader.player && leader.arrived &&
+               leader.sameGroup;
+    }
+
+    // A shrine that refuses (the difficulty, a closed raid) is left alone after a few tries, until the bot has had
+    // nothing to follow through it for a while: the player came back, or left for elsewhere.
+    inline constexpr std::uint32_t RETRY_MS = 10000;
+    inline constexpr std::uint32_t MAX_REFUSALS = 3;
+    inline constexpr std::uint32_t FORGET_MS = 30000;
+
+    struct Tries
+    {
+        std::uint32_t shrine = 0;
+        std::uint32_t refusals = 0;
+        std::uint32_t touchedMs = 0;
+        std::uint32_t wantedMs = 0;
+    };
+
+    // Asked for as long as the bot wants through; whether it may touch the shrine now.
+    inline bool MayTouch(Tries& tries, std::uint32_t shrine, std::uint32_t nowMs)
+    {
+        if (tries.shrine != shrine || nowMs - tries.wantedMs > FORGET_MS)
+            tries = {shrine, 0, 0, nowMs};
+        tries.wantedMs = nowMs;
+        return tries.refusals < MAX_REFUSALS && (!tries.refusals || nowMs - tries.touchedMs >= RETRY_MS);
+    }
+
+    // Touched, and still there. True on the refusal that ends it.
+    inline bool Refused(Tries& tries, std::uint32_t nowMs)
+    {
+        tries.touchedMs = nowMs;
+        return ++tries.refusals == MAX_REFUSALS;
+    }
 }
 
 #endif

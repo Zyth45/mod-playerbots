@@ -189,7 +189,7 @@ bool CoaFightCuesAction::Execute(Event /*event*/)
             ? Rule::StackSpots(cue.unit->GetPositionX(), cue.unit->GetPositionY(), x, y, cue.distance * 0.5f)
             : Rule::SpreadSpots(others, x, y, cue.distance + 0.5f);
     // A forced move skips the two guards of MoveTo: no pack pulled on the way out of a blast, no walk into a pool.
-    std::vector<CoaGround> const ground = CoaHostileGround(bot);
+    std::vector<CoaGround> const ground = CoaHostileGround(bot, true);
     bool const burning = CoaInGround(ground, x, y, 0.0f);
     for (Rule::Spot const& spot : spots)
     {

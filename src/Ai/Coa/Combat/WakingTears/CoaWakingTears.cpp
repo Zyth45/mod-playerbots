@@ -8,6 +8,7 @@
 
 #include "Config.h"
 #include "Map.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "ScriptMgr.h"
@@ -73,8 +74,19 @@ std::vector<CoaWakingTearsRule::Tear> CoaWakingTears::Around(Player* bot)
 {
     if (!InUse(bot))
         return {};
-    std::lock_guard<std::mutex> guard(TearsLock);
-    return Rule::Of(Tears, bot->GetInstanceId(), getMSTime());
+    std::vector<Rule::Tear> tears;
+    {
+        std::lock_guard<std::mutex> guard(TearsLock);
+        tears = Rule::Of(Tears, bot->GetInstanceId(), getMSTime());
+    }
+    // The boss closes its tears when the fight ends, won or lost.
+    std::erase_if(tears,
+                  [&](Rule::Tear const& tear)
+                  {
+                      Unit* caster = ObjectAccessor::GetUnit(*bot, ObjectGuid(tear.caster));
+                      return !caster || !caster->IsAlive() || !caster->IsInCombat();
+                  });
+    return tears;
 }
 
 void CoaWakingTears::AddScripts()

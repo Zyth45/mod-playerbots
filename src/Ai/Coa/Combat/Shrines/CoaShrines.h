@@ -6,6 +6,7 @@
 #ifndef PLAYERBOTS_COA_SHRINES_H
 #define PLAYERBOTS_COA_SHRINES_H
 
+#include "CoaShrinesRule.h"
 #include "MovementActions.h"
 #include "Strategy.h"
 #include "Trigger.h"
@@ -26,7 +27,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    uint32 nextTouchMs = 0;  // refused (Heroic, a lock): not again at once
+    CoaShrinesRule::Tries tries;
 };
 
 class CoaShrinesStrategy : public Strategy

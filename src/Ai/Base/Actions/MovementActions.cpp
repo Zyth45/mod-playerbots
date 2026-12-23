@@ -195,10 +195,10 @@ bool CoaHakkarSiphon(Player* bot)
            (sPlayerbotAIConfig.coaCombatZulGurubEnable && bot->FindNearestCreature(92005, 200.0f) != nullptr);
 }
 
-std::vector<CoaGround> CoaHostileGround(Player* bot)
+std::vector<CoaGround> CoaHostileGround(Player* bot, bool openWorld)
 {
     std::vector<CoaGround> zones;
-    if (!sPlayerbotAIConfig.autoAvoidAoe || !bot->GetMap()->IsDungeon())
+    if (!sPlayerbotAIConfig.autoAvoidAoe || (!openWorld && !bot->GetMap()->IsDungeon()))
         return zones;
 
     constexpr float searchRadius = 50.0f;
@@ -265,11 +265,11 @@ bool CoaSegmentCrossesGround(std::vector<CoaGround> const& zones, float x0, floa
     return false;
 }
 
-// `tankToo`: a tank that flees does not mean to pull.
-bool MovementAction::IsBodyPullRisk(float x, float y, float z, bool tankToo)
+// `forcedAway`: a tank that flees does not mean to pull, and a world boss is met among the packs of the open world.
+bool MovementAction::IsBodyPullRisk(float x, float y, float z, bool forcedAway)
 {
-    if (!sPlayerbotAIConfig.coaBodyPullGuard || !bot->GetMap()->IsDungeon() ||
-        (!tankToo && PlayerbotAI::IsTank(bot)))
+    if (!sPlayerbotAIConfig.coaBodyPullGuard ||
+        (!forcedAway && (!bot->GetMap()->IsDungeon() || PlayerbotAI::IsTank(bot))))
         return false;
 
     // In a fight the healers and damage dealers keep out of every pack that is not part of it yet; only the tank
