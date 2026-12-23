@@ -4,8 +4,8 @@
  * or (at your option) any later version.
  */
 
-// The specializations whose stat weights (CoaSpecStatWeights.h) changed in 3.6.2. A random bot of one of them, out of
-// the self-found share, is geared again once at its next login (RandomPlayerbotMgr, mark "coaWeights362"): it wore
+// The specializations whose stat weights (CoaSpecStatWeights.h) changed in 3.7.0. A random bot of one of them, out of
+// the self-found share, is geared again once at its next login (RandomPlayerbotMgr, mark "coaWeights370"): it wore
 // what the old weights chose. Kept here alone, unit tested (tests/coa_spec_stat_weights.cpp).
 
 #ifndef PLAYERBOTS_COASPECSTATWEIGHTFIXES_H
@@ -23,7 +23,7 @@ struct CoaSpecWeightFix
     uint16_t specId;
 };
 
-inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
+inline constexpr CoaSpecWeightFix CoaSpecWeightFixes370[] = {
     { 25, 40 },  // Cultist / Heretic
     { 26, 44 },  // Starcaller / Sentinel
     { 20, 25 },  // Bloodmage / Fleshweaver
@@ -49,11 +49,27 @@ inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
     { 30, 56 },  // Reaper / Harvest
     { 28, 50 },  // Tinker / Mechanics
     { 29, 52 },  // Venomancer / Fortitude
+    { 14, 9 },  // Felsworn / Tyrant
+    { 12, 2 },  // Barbarian / Brutality
+    { 15, 12 },  // Witch Hunter / Inquisition
+    { 17, 16 },  // Knight of Xoroth / Hellfire
+    { 17, 17 },  // Knight of Xoroth / Defiance
+    { 18, 21 },  // Guardian / Vanguard
+    { 19, 22 },  // Templar / Oathkeeper
+    { 20, 99 },  // Bloodmage / Eternal
+    { 22, 33 },  // Chronomancer / Artificer
+    { 25, 96 },  // Cultist / Dreadnought
+    { 27, 48 },  // Sun Cleric / Seraphim
+    { 27, 47 },  // Sun Cleric / Valkyrie
+    { 30, 57 },  // Reaper / Domination
+    { 31, 95 },  // Primalist / Geomancy
+    { 31, 58 },  // Primalist / Grovekeeper
+    { 31, 60 },  // Primalist / Mountain King
 };
 
-inline bool CoaSpecWeightsChanged362(uint8_t classId, uint16_t specId)
+inline bool CoaSpecWeightsChanged370(uint8_t classId, uint16_t specId)
 {
-    for (CoaSpecWeightFix const& fix : CoaSpecWeightFixes362)
+    for (CoaSpecWeightFix const& fix : CoaSpecWeightFixes370)
         if (fix.classId == classId && fix.specId == specId)
             return true;
     return false;

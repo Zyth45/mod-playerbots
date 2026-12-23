@@ -368,6 +368,9 @@ void StatsWeightCalculator::GenerateBasicWeights(Player* player)
                     stats_weights_[stats->weights[i].stat] += stats->weights[i].weight;
                     shoots |= stats->weights[i].stat == STATS_TYPE_RANGED_DPS;
                 }
+                ForEachCoaPassiveWeight(
+                    stats->classId, stats->specId, [player](uint32 passive) { return player->HasSpell(passive); },
+                    [this](StatsType stat, float weight) { stats_weights_[stat] += weight; });
 
                 // A spec that never shoots judges a bow by its stats alone: the 0.01 per DPS point, scaled
                 // up by item level and quality, let a Defiance tank need Venomstrike, a bow with no stats,
