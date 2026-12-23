@@ -23,6 +23,7 @@ public:
     }
 
 public:
+    void FindUnits(std::list<Unit*>& targets) override;
     bool AcceptUnit(Unit* unit) override;
 };
 
