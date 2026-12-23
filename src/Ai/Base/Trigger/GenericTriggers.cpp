@@ -12,6 +12,7 @@
 #include "GenericBuffUtils.h"
 #include "ItemVisitors.h"
 #include "LastSpellCastValue.h"
+#include "LiquidUtils.h"
 #include "ObjectGuid.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -684,6 +685,8 @@ bool NoNonBotPlayersAroundTrigger::IsActive()
 bool NewPlayerNearbyTrigger::IsActive() { return AI_VALUE(ObjectGuid, "new player nearby"); }
 
 bool CollisionTrigger::IsActive() { return AI_VALUE2(bool, "collision", "self target"); }
+
+bool HarmfulLiquidTrigger::IsActive() { return bot->IsAlive() && ai::liquid::IsHarmful(bot->GetLiquidData()); }
 
 bool ReturnToStayPositionTrigger::IsActive()
 {

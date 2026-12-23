@@ -8,6 +8,7 @@
 #include "Arrow.h"
 #include "Group.h"
 #include "Event.h"
+#include "LiquidUtils.h"
 #include "Map.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -292,6 +293,38 @@ bool BotIsInFrontOfLivingTank(PlayerbotAI* botAI, Player* bot, Unit* target)
 }
 
 WorldLocation MoveAheadFormation::GetLocation()
+{
+    WorldLocation const spot = GetSpotLocation();
+    Player* master = GetMaster();
+    if (Formation::IsNullLocation(spot) || !master || !master->IsInWorld() || master->GetMapId() != spot.GetMapId())
+        return spot;
+
+    // The place of the formation lies in lava and the master does not: the master's own place is safe.
+    if (!ai::liquid::IsHarmful(master->GetLiquidData()) && IsInHarmfulLiquid(spot))
+        return WorldLocation(master->GetMapId(), master->GetPositionX(), master->GetPositionY(),
+                             master->GetPositionZ());
+
+    return spot;
+}
+
+bool MoveAheadFormation::IsInHarmfulLiquid(WorldLocation const& spot)
+{
+    // Follow asks for the place on each update: the terrain is read again once it moved, or after a short time.
+    constexpr float RECHECK_DISTANCE = 0.5f;
+    constexpr uint32 RECHECK_MS = 2 * IN_MILLISECONDS;
+
+    if (!checkedMs || checkedSpot.GetMapId() != spot.GetMapId() || checkedSpot.GetExactDist(spot) > RECHECK_DISTANCE ||
+        GetMSTimeDiffToNow(checkedMs) > RECHECK_MS)
+    {
+        checkedSpot = spot;
+        checkedMs = getMSTime();
+        checkedSpotHarmful =
+            ai::liquid::IsHarmfulAt(bot, spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ());
+    }
+    return checkedSpotHarmful;
+}
+
+WorldLocation MoveAheadFormation::GetSpotLocation()
 {
     // In combat only: out of it "behind" follows the tank's facing, so a following bot ran circles around
     // a tank player turning the camera.

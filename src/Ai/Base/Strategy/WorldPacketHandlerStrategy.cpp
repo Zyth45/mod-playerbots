@@ -70,6 +70,10 @@ void WorldPacketHandlerStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
 
     // loot roll
     triggers.push_back(new TriggerNode("very often", { NextAction("loot roll", relevance) }));
+
+    // Lava: this strategy is in both engines, in a fight and out of it. Above the healers' tether (95).
+    triggers.push_back(
+        new TriggerNode("harmful liquid", { NextAction("move out of harmful liquid", ACTION_EMERGENCY + 6) }));
 }
 
 WorldPacketHandlerStrategy::WorldPacketHandlerStrategy(PlayerbotAI* botAI) : PassThroughStrategy(botAI)
