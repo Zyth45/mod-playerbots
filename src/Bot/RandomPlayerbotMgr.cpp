@@ -4565,12 +4565,14 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
     // of one of them still wore what the old weights chose. Its gear target is cleared, so CoaUpdateGear gears it again
     // at its own level and item level, one bot at a time. A self-found bot keeps what it found; a player's alt is no
     // random bot.
-    if (IsRandomBot(bot) && !GetValue(bot, "coaWeights362") && GET_PLAYERBOT_AI(bot))
+    // The mark waits for a known specialization: a bot whose spec is not read yet is looked at again next login.
+    CoaSpecStrategy const* coaSpec = GetCoaSpecStrategyFor(bot);
+    if (coaSpec && IsRandomBot(bot) && !GetValue(bot, "coaWeights362") && GET_PLAYERBOT_AI(bot))
     {
         uint32 const botId = bot->GetGUID().GetCounter();
         SetEventValue(botId, "coaWeights362", 1, 365 * DAY);
-        CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot);
-        if (coa && CoaSpecWeightsChanged362(coa->classId, coa->specId) &&
+        CoaSpecStrategy const* coa = coaSpec;
+        if (CoaSpecWeightsChanged362(coa->classId, coa->specId) &&
             !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot) &&
             GetValue(botId, "coaGearScore"))
         {
