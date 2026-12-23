@@ -158,6 +158,13 @@ public:
     }
 };
 
+// Names looked up without a std::string made for it (a literal over 15 characters allocated one at each read).
+struct NameHash
+{
+    using is_transparent = void;
+    std::size_t operator()(std::string_view name) const { return std::hash<std::string_view>{}(name); }
+};
+
 template <class T>
 class NamedObjectContextList
 {
@@ -165,7 +172,8 @@ public:
     using ObjectCreator = std::function<T*(PlayerbotAI* ai)>;
     std::unordered_map<std::string, ObjectCreator> const& creators;
     std::vector<NamedObjectContext<T>*> const& contexts;
-    std::unordered_map<std::string, T*> created;
+    using CreatedMap = std::unordered_map<std::string, T*, NameHash, std::equal_to<>>;
+    CreatedMap created;
 
     NamedObjectContextList(SharedNamedObjectContextList<T> const& shared)
         : creators(shared.creators), contexts(shared.contexts)
@@ -174,7 +182,7 @@ public:
 
     ~NamedObjectContextList()
     {
-        for (typename std::unordered_map<std::string, T*>::const_iterator i = created.begin(); i != created.end(); i++)
+        for (typename CreatedMap::const_iterator i = created.begin(); i != created.end(); i++)
         {
             if (i->second)
                 delete i->second;
@@ -206,14 +214,14 @@ public:
         return object;
     }
 
-    T* GetContextObject(std::string const& name, PlayerbotAI* botAI)
+    T* GetContextObject(std::string_view name, PlayerbotAI* botAI)
     {
         auto const found = created.find(name);
         if (found != created.end())
             return found->second;
 
         // Unsupported qualified names must not accumulate a null entry per bot.
-        T* object = create(name, botAI);
+        T* object = create(std::string(name), botAI);
         if (object)
             created.emplace(name, object);
         return object;
@@ -254,7 +262,7 @@ public:
     std::set<std::string> GetCreated()
     {
         std::set<std::string> result;
-        for (typename std::unordered_map<std::string, T*>::const_iterator i = created.begin(); i != created.end(); i++)
+        for (typename CreatedMap::const_iterator i = created.begin(); i != created.end(); i++)
             result.insert(i->first);
 
         return result;
