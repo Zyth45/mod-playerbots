@@ -1123,10 +1123,11 @@ void RandomPlayerbotMgr::LoadBattleMastersCache()
         if (!bmaster)
             continue;
 
+        // A faction the client data lacks: neutral.
         FactionTemplateEntry const* bmFaction = sFactionTemplateStore.LookupEntry(bmaster->faction);
-        uint32 bmFactionId = bmFaction->faction;
+        uint32 bmFactionId = bmFaction ? bmFaction->faction : 0;
         FactionEntry const* bmParentFaction = sFactionStore.LookupEntry(bmFactionId);
-        uint32 bmParentTeam = bmParentFaction->team;
+        uint32 bmParentTeam = bmParentFaction ? bmParentFaction->team : 0;
         TeamId bmTeam = TEAM_NEUTRAL;
         if (bmParentTeam == 891)
             bmTeam = TEAM_ALLIANCE;
