@@ -33,11 +33,11 @@
 // Corrected by hand on 23/12 (a player's report, Discord; a review of the 26 specs that weighed attack power -1): six
 // hybrids whose spells take attack power had it counted against them. Attack power now weighs about a third of their
 // spell power, nothing else moves. Server coefficients (Ascension*Data.h) where they exist, else the client tooltip:
-//   Bloodmage Fleshweaver  Sanguine Mend SP .58 + AP .2, Blood Veil AP*.75 (tooltip only)
-//   Bloodmage Sanguine     Blood Veil AP*.75, Malediction SP .1 + AP .065 (tooltip only)
+//   Bloodmage Fleshweaver  Sanguine Mend SP .58 + AP .2, Blood Veil AP*.75 (server)
+//   Bloodmage Sanguine     taken back the same day: no damage spell of its rotation takes attack power (only Blood Veil)
 //   Venomancer Stalking    Widow's Kiss SP .5 + AP .3 (server)
-//   Cultist Corruption     Blade of the Empire SP .15 + AP .25 (server), Gaze of C'Thun SP .5 + AP .2 (tooltip)
-//   Runemaster Glyphic     Warpdagger SP .44 + AP .2, Primordial Blast SP .66 + AP .22 (tooltip only)
+//   Cultist Corruption     Blade of the Empire SP .15 + AP .25 (server), Gaze of C'Thun SP .5 + AP .2 (server)
+//   Runemaster Glyphic     Warpdagger SP .44 + AP .2, Primordial Blast SP .66 + AP .22 (server)
 //   Felsworn Infernal      Sargeron Smite SP .6 + AP .19 (server)
 
 #ifndef PLAYERBOTS_COASPECSTATWEIGHTS_H
@@ -175,7 +175,7 @@ static constexpr CoaStatWeight CoaStats_19_23[] = { { STATS_TYPE_MELEE_DPS, 7.5f
 // Bloodmage / Sanguine (zauber)
 // Corrected by hand on 23/12 (audit of every table): Cunning of Atherann (706599, level 20) turns 25% of Spirit
 // into spell power, as it does Stamina, and Blood Veil absorbs 1.5 a point of Spirit.
-static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_HASTE, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_STAMINA, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f }, { STATS_TYPE_SPIRIT, 0.7f } };
+static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_HASTE, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_STAMINA, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_SPIRIT, 0.7f } };
 // Bloodmage / Accursed (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): a Bloodmage gets 1 attack power per
 // Strength and per Agility (StatSystem.cpp, Rogue base), and 23% of Accursed's bench damage carries a spell power term
@@ -374,7 +374,7 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
     { 19,  24, "Crusader", "physisch_nah", "twoHand", true, CoaStats_19_24, 10 },
     { 19,  22, "Oathkeeper", "tank", "twoHand", true, CoaStats_19_22, 13 },
     { 19,  23, "Zealot", "physisch_nah", "dualWield", true, CoaStats_19_23, 9 },
-    { 20,  26, "Sanguine", "zauber", "caster", true, CoaStats_20_26, 8 },
+    { 20,  26, "Sanguine", "zauber", "caster", true, CoaStats_20_26, 7 },
     { 20,  27, "Accursed", "physisch_nah", "twoHand", true, CoaStats_20_27, 10 },
     { 20,  99, "Eternal", "tank", "any", true, CoaStats_20_99, 10 },
     { 20,  25, "Fleshweaver", "heilung", "any", true, CoaStats_20_25, 7 },

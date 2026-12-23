@@ -44,8 +44,8 @@ int main()
     assert(Weight(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f);
     assert(Weight(sentinel, STATS_TYPE_SPELL_POWER) > 0.0f);
 
-    // The six hybrids whose spells take attack power: positive, about a third of their spell power.
-    unsigned const hybrids[][2] = { { 20, 25 }, { 20, 26 }, { 29, 53 }, { 25, 41 }, { 32, 62 }, { 14, 7 } };
+    // The five hybrids whose spells take attack power: positive, about a third of their spell power.
+    unsigned const hybrids[][2] = { { 20, 25 }, { 29, 53 }, { 25, 41 }, { 32, 62 }, { 14, 7 } };
     for (auto const& h : hybrids)
     {
         CoaSpecStats const* spec = GetCoaSpecStats(uint8_t(h[0]), uint16_t(h[1]));
@@ -90,6 +90,7 @@ int main()
     assert(CoaSpecWeightsChanged362(18, 20));
 
     // Bloodmage / Sanguine
+    assert(Weight(GetCoaSpecStats(20, 26), STATS_TYPE_ATTACK_POWER) == 0.0f);
     assert(Weight(GetCoaSpecStats(20, 26), STATS_TYPE_SPIRIT) == 0.7f);
     assert(CoaSpecWeightsChanged362(20, 26));
 
