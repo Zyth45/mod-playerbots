@@ -108,6 +108,10 @@ int main()
     assert(Weight(GetCoaSpecStats(18, 20), STATS_TYPE_SPIRIT) == 0.0f);
     assert(CoaSpecWeightsChanged362(18, 20));
 
+    // Bloodmage / Sanguine
+    assert(Weight(GetCoaSpecStats(20, 26), STATS_TYPE_SPIRIT) == 0.7f);
+    assert(CoaSpecWeightsChanged362(20, 26));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);

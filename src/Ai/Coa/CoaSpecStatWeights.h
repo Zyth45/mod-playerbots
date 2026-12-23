@@ -173,7 +173,9 @@ static constexpr CoaStatWeight CoaStats_19_22[] = { { STATS_TYPE_STAMINA, 3.0f }
 // 51 hit rating. Kami: attack power about equal to Agility, after hit and expertise.
 static constexpr CoaStatWeight CoaStats_19_23[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 2.5f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 2.0f }, { STATS_TYPE_CRIT, 1.87f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.9f } };
 // Bloodmage / Sanguine (zauber)
-static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_HASTE, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_STAMINA, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f } };
+// Corrected by hand on 23/12 (audit of every table): Cunning of Atherann (706599, level 20) turns 25% of Spirit
+// into spell power, as it does Stamina, and Blood Veil absorbs 1.5 a point of Spirit.
+static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_HASTE, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_STAMINA, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f }, { STATS_TYPE_SPIRIT, 0.7f } };
 // Bloodmage / Accursed (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): a Bloodmage gets 1 attack power per
 // Strength and per Agility (StatSystem.cpp, Rogue base), and 23% of Accursed's bench damage carries a spell power term
@@ -348,7 +350,7 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
     { 19,  24, "Crusader", "physisch_nah", "twoHand", true, CoaStats_19_24, 10 },
     { 19,  22, "Oathkeeper", "tank", "twoHand", true, CoaStats_19_22, 13 },
     { 19,  23, "Zealot", "physisch_nah", "dualWield", true, CoaStats_19_23, 9 },
-    { 20,  26, "Sanguine", "zauber", "caster", true, CoaStats_20_26, 7 },
+    { 20,  26, "Sanguine", "zauber", "caster", true, CoaStats_20_26, 8 },
     { 20,  27, "Accursed", "physisch_nah", "twoHand", true, CoaStats_20_27, 10 },
     { 20,  99, "Eternal", "tank", "any", true, CoaStats_20_99, 10 },
     { 20,  25, "Fleshweaver", "heilung", "any", true, CoaStats_20_25, 7 },
