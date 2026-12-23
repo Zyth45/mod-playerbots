@@ -3632,8 +3632,8 @@ AiPlayerbot.CoaWorld.BotOnlyBgPace.IntervalMs = 500
 
 #    AiPlayerbot.CoaWorld.BgSim.Enable
 #        Description: Simulated battlegrounds. While no real player is queued for a battleground, free random bots
-#                     of one level bracket, Alliance against Horde, queue for Warsong Gulch or Arathi Basin and log out
-#                     unseen; after 10 to 25 minutes they come back with a win or a loss and the honor the core's
+#                     of one level bracket, Alliance against Horde, queue for a battleground (the weights below) and log out
+#                     unseen; after 8 to 40 minutes they come back with a win or a loss and the honor the core's
 #                     battleground gives. A bot may then buy one PvP piece that improves its gear, only from a vendor
 #                     spawned in the world that sells it for honor (none today: the honor waits). No instance is
 #                     loaded meanwhile.
@@ -3643,9 +3643,17 @@ AiPlayerbot.CoaWorld.BotOnlyBgPace.IntervalMs = 500
 #                     (AiPlayerbot.RandomBotAutoJoinBG is not used); real battles start for real players.
 #                     0: as before. In both cases, the bots look at the queues as soon as a real player queues.
 #        Default:     0
-#    AiPlayerbot.CoaWorld.BgSim.Matches            - simulated battlegrounds at the same time (2, at most 10)
+#    AiPlayerbot.CoaWorld.BgSim.Matches            - simulated battlegrounds at the same time (2, at most 20)
 #    AiPlayerbot.CoaWorld.BgSim.IntervalSeconds    - between two starts (300)
 #    AiPlayerbot.CoaWorld.BgSim.BotCooldownMinutes - before a bot goes again (60)
+#    AiPlayerbot.CoaWorld.BgSim.MatchesPerDay      - started in a day, from midnight (0: no limit)
+#    AiPlayerbot.CoaWorld.BgSim.MinLevel, MaxLevel - the levels of the bots that go (10, 60)
+#    AiPlayerbot.CoaWorld.BgSim.WarsongWeight, ArathiWeight, EyeOfTheStormWeight, AkhenWeight, AlteracWeight
+#                                                  - how often each is drawn against the others, 0 to 100, 0: never
+#                                                    (1, 1, 1, 1, 0). A side needs half its team: 5 bots of a bracket in
+#                                                    Warsong Gulch, 8 in Arathi Basin and the Eye of the Storm, 3 in Akhen
+#                                                    City Ruins, 20 of level 60 in Alterac Valley. With too few for the one
+#                                                    drawn, another is.
 #    AiPlayerbot.CoaWorld.BgSim.Shop               - buy PvP pieces with the honor (1)
 #    AiPlayerbot.CoaWorld.BgSim.Announce           - a word when they go (1)
 #    AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes   - also spend the honor of real battlegrounds: a round of purchases
@@ -3660,6 +3668,14 @@ AiPlayerbot.CoaWorld.BgSim.ReplaceAutoJoin = 0
 AiPlayerbot.CoaWorld.BgSim.Matches = 2
 AiPlayerbot.CoaWorld.BgSim.IntervalSeconds = 300
 AiPlayerbot.CoaWorld.BgSim.BotCooldownMinutes = 60
+AiPlayerbot.CoaWorld.BgSim.MatchesPerDay = 0
+AiPlayerbot.CoaWorld.BgSim.MinLevel = 10
+AiPlayerbot.CoaWorld.BgSim.MaxLevel = 60
+AiPlayerbot.CoaWorld.BgSim.WarsongWeight = 1
+AiPlayerbot.CoaWorld.BgSim.ArathiWeight = 1
+AiPlayerbot.CoaWorld.BgSim.EyeOfTheStormWeight = 1
+AiPlayerbot.CoaWorld.BgSim.AkhenWeight = 1
+AiPlayerbot.CoaWorld.BgSim.AlteracWeight = 0
 AiPlayerbot.CoaWorld.BgSim.Shop = 1
 AiPlayerbot.CoaWorld.BgSim.Announce = 1
 AiPlayerbot.CoaWorld.BgSim.ShopEveryMinutes = 20

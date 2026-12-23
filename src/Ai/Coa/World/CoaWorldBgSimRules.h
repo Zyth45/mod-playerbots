@@ -51,6 +51,24 @@ inline uint32_t MatchMinutes(uint32_t min, uint32_t max, uint32_t roll)
     return min + (max - min) * std::min<uint32_t>(roll, 100) / 100;
 }
 
+// The battleground of a draw (roll: any number) among these weights, -1 when all are 0.
+inline int PickWeighted(std::vector<uint32_t> const& weights, uint32_t roll)
+{
+    uint32_t total = 0;
+    for (uint32_t w : weights)
+        total += w;
+    if (!total)
+        return -1;
+    roll %= total;
+    for (int i = 0; i < int(weights.size()); ++i)
+    {
+        if (roll < weights[i])
+            return i;
+        roll -= weights[i];
+    }
+    return -1;
+}
+
 // A side has enough players: at least half of the team size, and at least 2.
 inline bool EnoughPerSide(uint32_t have, uint32_t teamSize) { return have >= std::max<uint32_t>(2, (teamSize + 1) / 2); }
 // An extended cost the honor shop pays: honor only (no arena points, no personal rating, no item asked).

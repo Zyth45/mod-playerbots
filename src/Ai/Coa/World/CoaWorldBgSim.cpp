@@ -8,7 +8,7 @@
  * CoA World: simulated battlegrounds of random bots (AiPlayerbot.CoaWorld.BgSim.*), on the model of DungeonSim.
  *
  * While no real player is queued for a battleground, free bots of one level bracket, Alliance against Horde, say
- * they queue for Warsong Gulch or Arathi Basin and log out where they stand (unseen by real players). No instance
+ * they queue for a battleground (Warsong Gulch, Arathi Basin, Eye of the Storm, Akhen City Ruins, Alterac Valley, by their weights) and log out where they stand (unseen by real players). No instance
  * is loaded. After a believable time they log back in with a win or a loss and the honor the core's battleground
  * would have given (end of match, flag captures or resource ticks, a few shared honorable kills). Back in the world,
  * a bot with enough honor may buy one PvP piece: only what a real player can buy today, from a vendor that is
@@ -55,6 +55,7 @@
 #include "ScriptMgr.h"
 #include "StatsWeightCalculator.h"
 #include "StringFormat.h"
+#include "Timer.h"
 #include "World.h"
 #include "WorldSession.h"
 
@@ -88,6 +89,9 @@ struct Settings
     uint32 matches = 2;               // at the same time
     uint32 intervalSeconds = 300;     // between two starts
     uint32 botCooldownMinutes = 60;
+    std::vector<uint32> weights;      // of each of BGS, in its order
+    uint32 matchesPerDay = 0;         // started in a day, 0: no limit
+    uint32 minLevel = 10, maxLevel = 60;
     bool shop = true;
     bool announce = true;
     uint32 shopEveryMinutes = 20;  // honor from real battlegrounds too: a round of purchases (0: after BgSim only)
@@ -101,17 +105,29 @@ struct Settings
 };
 Settings settings;
 
+enum BgHonor : uint8
+{
+    BG_HONOR_FLAGS,  // Warsong: 2 "kills" a capture
+    BG_HONOR_TICKS,  // Arathi, Eye of the Storm: one every 260 resources
+    BG_HONOR_TOWERS, // Alterac: 3 a tower and the captain, 4 the general
+    BG_HONOR_NONE    // Akhen: the end and the kills only
+};
 struct BgDef
 {
     char const* name;
     uint32 mapId;
     uint32 teamSize;
     uint32 minMinutes, maxMinutes;
-    bool flags;  // Warsong: captures; else Arathi: resource ticks
+    BgHonor honor;
+    char const* weightKey;
+    uint32 weight;  // by default
 };
 std::vector<BgDef> const BGS = {
-    { "Warsong Gulch", 489, 10, 12, 25, true },
-    { "Arathi Basin", 529, 15, 10, 20, false },
+    { "Warsong Gulch", 489, 10, 12, 25, BG_HONOR_FLAGS, "WarsongWeight", 1 },
+    { "Arathi Basin", 529, 15, 10, 20, BG_HONOR_TICKS, "ArathiWeight", 1 },
+    { "Eye of the Storm", 566, 15, 10, 20, BG_HONOR_TICKS, "EyeOfTheStormWeight", 1 },
+    { "Akhen City Ruins", 1911, 5, 8, 15, BG_HONOR_NONE, "AkhenWeight", 1 },
+    { "Alterac Valley", 30, 40, 20, 40, BG_HONOR_TOWERS, "AlteracWeight", 0 },
 };
 
 struct Match
@@ -142,7 +158,14 @@ std::string BgName(BgDef const& bg, bool fr)
 {
     if (!fr)
         return bg.name;
-    return bg.mapId == 489 ? "Goulet des Chanteguerres" : "bassin Arathi";
+    switch (bg.mapId)
+    {
+        case 489: return "Goulet des Chanteguerres";
+        case 529: return "bassin Arathi";
+        case 566: return "\u0152il du cyclone";
+        case 30: return "vall\u00e9e d'Alterac";
+        default: return "ruines d'Akhen";
+    }
 }
 
 bool IsHumanPlayer(Player* player)
@@ -176,8 +199,13 @@ public:
 
         if (!settings.enabled || _matches.size() >= settings.matches || now < _nextStart || HumansQueued())
             return;
+        if (settings.matchesPerDay && StartedToday(now) >= settings.matchesPerDay)
+            return;
         if (TryStart(now))
+        {
+            ++_startedToday;
             _nextStart = now + settings.intervalSeconds;
+        }
     }
 
     void StopAll()
@@ -208,10 +236,30 @@ private:
         return false;
     }
 
+    // The simulated battlegrounds started since midnight; those before a restart are read once in coa_world_run (written
+    // at their end: one cut by the restart does not count).
+    uint32 StartedToday(time_t now)
+    {
+        time_t const midnight = Acore::Time::GetLocalHourTimestamp(now, 0, false);
+        if (_startedDay != midnight)
+        {
+            bool const first = !_startedDay;
+            _startedDay = midnight;
+            _startedToday = 0;
+            if (first && CharacterDatabase.Query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND "
+                                                 "table_name = 'coa_world_run'"))
+                if (QueryResult result = CharacterDatabase.Query("SELECT COUNT(*) FROM `coa_world_run` WHERE `kind` = {} AND `at` >= {}",
+                                                                 uint32(CoaWorldState::RUN_BATTLEGROUND), uint32(midnight)))
+                    _startedToday = uint32(result->Fetch()[0].Get<uint64>()) + uint32(_matches.size());
+        }
+        return _startedToday;
+    }
+
     bool Free(Player* bot, time_t now) const
     {
         if (!bot || !IsFreeBot(bot) || IsHeld(bot->GetGUID().GetCounter()) || bot->IsInCombat() || !bot->IsAlive() ||
-            bot->InBattleground() || bot->InBattlegroundQueue() || bot->GetGroup())
+            bot->InBattleground() || bot->InBattlegroundQueue() || bot->GetGroup() || bot->GetLevel() < settings.minLevel ||
+            bot->GetLevel() > settings.maxLevel)
             return false;
         auto itr = _cooldown.find(bot->GetGUID().GetCounter());
         if (itr != _cooldown.end() && itr->second > now)
@@ -230,12 +278,25 @@ private:
             return false;
         std::shuffle(free.begin(), free.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
 
-        BgDef const& bg = BGS[urand(0, BGS.size() - 1)];
-        // The bracket of a random free bot, as the battleground's own (PvPDifficulty.dbc).
+        // One drawn by the weights; with too few bots for it, another of those left.
+        std::vector<uint32> weights = settings.weights;
+        for (int pick = PickWeighted(weights, urand(0, 0x7FFFFFFF)); pick >= 0; pick = PickWeighted(weights, urand(0, 0x7FFFFFFF)))
+        {
+            if (TryBattleground(BGS[pick], free, now))
+                return true;
+            weights[pick] = 0;
+        }
+        return false;
+    }
+
+    bool TryBattleground(BgDef const& bg, std::vector<Player*> const& free, time_t now)
+    {
+        // The bracket of a random free bot, as the battleground's own (PvPDifficulty.dbc); each bracket looked at once.
+        std::unordered_set<PvPDifficultyEntry const*> seen;
         for (Player* seed : free)
         {
             PvPDifficultyEntry const* bracket = GetBattlegroundBracketByLevel(bg.mapId, seed->GetLevel());
-            if (!bracket)
+            if (!bracket || !seen.insert(bracket).second)
                 continue;
             std::vector<Player*> sides[2];
             for (Player* bot : free)
@@ -300,14 +361,17 @@ private:
     void Roll(Match& match, std::vector<Player*> (&sides)[2])
     {
         uint32 const maxLevel = match.maxLevel;
-        uint32 objectives[2];
+        uint32 objectives[2] = { 0, 0 };
         for (int s = 0; s < 2; ++s)
         {
             bool const won = (s == 0) == (match.winner == TEAM_ALLIANCE);
-            if (match.bg->flags)
-                objectives[s] = 2 * (won ? 3 : urand(0, 2));
-            else
-                objectives[s] = ArathiTicks(won ? 1600 : urand(400, 1500));
+            switch (match.bg->honor)
+            {
+                case BG_HONOR_FLAGS: objectives[s] = 2 * (won ? 3 : urand(0, 2)); break;
+                case BG_HONOR_TICKS: objectives[s] = ArathiTicks(won ? 1600 : urand(400, 1500)); break;
+                case BG_HONOR_TOWERS: objectives[s] = won ? 4 + 3 * urand(2, 5) : 3 * urand(0, 3); break;
+                case BG_HONOR_NONE: objectives[s] = 0; break;
+            }
         }
         uint32 const today = uint32(time(nullptr) / DAY);
         for (int s = 0; s < 2; ++s)
@@ -1006,6 +1070,8 @@ private:
     uint32 _diagWritten = 0;
     time_t _nextShopRound = 0;
     time_t _nextStart = 0;
+    time_t _startedDay = 0;    // the midnight _startedToday counts from
+    uint32 _startedToday = 0;
     uint32 _timer = 0;
 };
 
@@ -1014,7 +1080,21 @@ void LoadSettings()
     auto key = [](char const* name) { return std::string(PREFIX) + name; };
     settings.enabled = sConfigMgr->GetOption<bool>(key("Enable"), false, false);
     settings.replaceAutoJoin = sConfigMgr->GetOption<bool>(key("ReplaceAutoJoin"), false, false);
-    settings.matches = std::min<uint32>(10, sConfigMgr->GetOption<uint32>(key("Matches"), 2, false));
+    // Above its maximum: the maximum, and told.
+    auto capped = [&key](char const* name, uint32 byDefault, uint32 most)
+    {
+        uint32 const value = sConfigMgr->GetOption<uint32>(key(name), byDefault, false);
+        if (value > most)
+            LOG_WARN("playerbots.coa", "{} = {}: {} is the most, taken as {}", key(name), value, most, most);
+        return std::min(value, most);
+    };
+    settings.matches = capped("Matches", 2, 20);
+    settings.weights.clear();
+    for (BgDef const& bg : BGS)
+        settings.weights.push_back(capped(bg.weightKey, bg.weight, 100));
+    settings.matchesPerDay = sConfigMgr->GetOption<uint32>(key("MatchesPerDay"), 0, false);
+    settings.minLevel = std::max<uint32>(10, sConfigMgr->GetOption<uint32>(key("MinLevel"), 10, false));
+    settings.maxLevel = sConfigMgr->GetOption<uint32>(key("MaxLevel"), 60, false);
     settings.intervalSeconds = sConfigMgr->GetOption<uint32>(key("IntervalSeconds"), 300, false);
     settings.botCooldownMinutes = sConfigMgr->GetOption<uint32>(key("BotCooldownMinutes"), 60, false);
     settings.shop = sConfigMgr->GetOption<bool>(key("Shop"), true, false);

@@ -1,6 +1,7 @@
 #include "CoaWorldBgSimRules.h"
 
 #include <cassert>
+#include <vector>
 #include <string>
 
 using namespace CoaWorldBgSimRules;
@@ -182,5 +183,15 @@ int main()
     assert(!GoldBuyAllowed(1000000, 1000000 - 86400, 7, 0, 20));  // a day ago
     assert(GoldBuyAllowed(1000000, 1000000 - 7 * 86400, 7, 0, 20));
     assert(!GoldBuyAllowed(1000000, 0, 7, 20, 20));               // the day's 20 sold
+
+    // The draw follows the weights; a weight of 0 never comes, all at 0: none.
+    {
+        std::vector<uint32_t> const weights{ 1, 0, 3 };
+        uint32_t drawn[3] = { 0, 0, 0 };
+        for (uint32_t roll = 0; roll < 400; ++roll)
+            ++drawn[PickWeighted(weights, roll)];
+        assert(drawn[0] == 100 && drawn[1] == 0 && drawn[2] == 300);
+        assert(PickWeighted({ 0, 0 }, 7) == -1 && PickWeighted({}, 7) == -1);
+    }
     return 0;
 }
