@@ -174,6 +174,9 @@ public:
     bool CoaSwapBot(uint32 in, uint32 out);
     // CoA World, population: the accounts AddRandomBots logs in (RNDbot type, not AddClass).
     std::vector<uint32> const& CoaLoginAccounts() const { return rndBotTypeAccounts; }
+    // CoaWorldPopulation: a bot account made while the realm runs joins the rotation (type 1). World thread, from a
+    // world script's update (no map thread runs then).
+    void CoaAddLoginAccount(uint32 accountId);
     bool IsRandomBot(ObjectGuid::LowType bot);
     bool IsAddclassBot(Player* bot);
     bool IsAddclassBot(ObjectGuid::LowType bot);

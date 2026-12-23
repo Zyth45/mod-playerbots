@@ -8,11 +8,11 @@
 // tests/coa_world_population_rules.cpp.
 //
 // A self-found realm's bots level in one wave and, after some days, the levels behind it have no bot online. A
-// bot's level and gear are never touched: only which bots are online changes. Each leveling band (1-9, 10-19, ...,
-// 50-59) keeps FloorPct of the bots online, taken from the offline reserve of that band; a band above its floor
-// sends a few bots offline (hibernation). The level 60 bots are one more band, sent offline only when the leveling
-// bands have no bot to spare. Once the floors hold, the hibernating bots come back in turns, each in place of a bot
-// of its band.
+// bot's level and gear are never touched: only which bots are online changes. The band 1-19 keeps LowLevelPct of the
+// bots online, each band 20-29, ..., 50-59 FloorPct, taken from the offline reserve of that band; when 1-19 has
+// neither bots nor reserve enough, new level 1 characters are made (WantsBirth). To make room, a few ordinary level
+// 60 bots go offline first (hibernation), then bots of the leveling bands above their floor. Once the floors hold,
+// the hibernating bots come back in turns, each in place of a bot of its band.
 
 #ifndef PLAYERBOTS_COAWORLDPOPULATIONRULES_H
 #define PLAYERBOTS_COAWORLDPOPULATIONRULES_H
@@ -22,27 +22,35 @@
 #include <cstdint>
 #include <cstddef>
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace CoaWorldPopulationRules
 {
-// 1-9, 10-19, 20-29, 30-39, 40-49, 50-59: leveling; 60 and above: the cap.
-constexpr std::size_t LevelingBands = 6;
+// 1-19, 20-29, 30-39, 40-49, 50-59: leveling; 60 and above: the cap.
+constexpr std::size_t LevelingBands = 5;
 constexpr std::size_t Bands = LevelingBands + 1;
 constexpr std::size_t CapBand = LevelingBands;
 using Counts = std::array<std::uint32_t, Bands>;
 
 inline std::size_t BandOf(std::uint32_t level)
 {
-    return level >= 60 ? CapBand : std::min<std::size_t>(level / 10, LevelingBands - 1);
+    return level >= 60 ? CapBand : level < 20 ? 0 : std::size_t(level / 10 - 1);
 }
 
 // Defaults of AiPlayerbot.CoaWorld.Population.* and their bounds.
-constexpr std::uint32_t FloorPct = 7;        // of the bots online, for each leveling band (6 x 7 = 42 %)
+constexpr std::uint32_t LowLevelPct = 10;    // of the bots online, for 1-19
+constexpr std::uint32_t FloorPct = 7;        // of the bots online, for each band 20-29 to 50-59 (4 x 7 = 28 %)
 constexpr std::uint32_t TopKeepPct = 10;     // the highest bots under 60 never go offline
+constexpr std::uint32_t Top60KeepPct = 30;   // the best geared level 60 bots never go offline
+constexpr std::uint32_t MaxBirths = 1000;    // characters made at most on a realm, all starts together
+constexpr std::uint32_t BirthMinutes = 300;  // between two birth accounts of BirthBatch characters
 constexpr std::uint32_t SwapPerMinute = 5;
 constexpr std::uint32_t CheckMinutes = 5;
+inline std::uint32_t ClampLowLevelPct(std::uint32_t v) { return std::min<std::uint32_t>(v, 30); }
 inline std::uint32_t ClampFloorPct(std::uint32_t v) { return std::min<std::uint32_t>(v, 15); }
+inline std::uint32_t ClampTop60KeepPct(std::uint32_t v) { return std::min<std::uint32_t>(v, 100); }
+inline std::uint32_t ClampBirthMinutes(std::uint32_t v) { return std::clamp<std::uint32_t>(v, 5, 10080); }
 inline std::uint32_t ClampTopKeepPct(std::uint32_t v) { return std::min<std::uint32_t>(v, 50); }
 inline std::uint32_t ClampSwapPerMinute(std::uint32_t v) { return std::min<std::uint32_t>(v, 100); }
 inline std::uint32_t ClampCheckMinutes(std::uint32_t v) { return std::clamp<std::uint32_t>(v, 1, 60); }
@@ -64,35 +72,106 @@ inline bool InReserve(bool loginAccount, bool raceAllowed, bool deathKnight, boo
     return loginAccount && raceAllowed && !(deathKnight && deathKnightLoginDisabled);
 }
 
-// The bots each leveling band keeps online: pct of the bots the realm has online (MaxRandomBots).
+// The bots a band keeps online: pct of the bots the realm has online (MaxRandomBots).
 inline std::uint32_t Floor(std::uint32_t target, std::uint32_t pct) { return target * pct / 100; }
 
-// The lowest level of the TopKeepPct highest bots under 60 (their levels given, any order); 0: none kept. Ties at
-// that level are all kept.
+// The floors of every band; the cap band has none.
+inline Counts Floors(std::uint32_t target, std::uint32_t lowPct, std::uint32_t pct)
+{
+    Counts floors{};
+    floors[0] = Floor(target, lowPct);
+    for (std::size_t b = 1; b < LevelingBands; ++b)
+        floors[b] = Floor(target, pct);
+    return floors;
+}
+
+// The characters of a birth: one new account of ten. Never fewer: RandomPlayerbotFactory completes, at the next
+// start, a bot account with less than ten characters.
+constexpr std::uint32_t BirthBatch = 10;
+
+inline bool CapReached(std::uint32_t made, std::uint32_t maxBirths) { return made + BirthBatch > maxBirths; }
+
+// A birth is due: 1-19 has fewer characters, online and in reserve, than its floor, the last birth is old enough and
+// the realm's cap leaves room for a whole account.
+inline bool WantsBirth(std::uint32_t lowOnline, std::uint32_t lowReserve, std::uint32_t lowFloor, std::uint32_t made,
+                       std::uint32_t maxBirths, std::int64_t sinceLast, std::uint32_t minutes)
+{
+    return lowOnline + lowReserve < lowFloor && !CapReached(made, maxBirths) &&
+           sinceLast >= std::int64_t(minutes) * 60;
+}
+
+// The number of a new bot account (prefix + number): the lowest free one. RandomPlayerbotFactory reads the numbers
+// from 0 to the count of accounts: one past a hole would be left out at the next start.
+inline std::uint32_t FreeNumber(std::vector<std::uint32_t> used)
+{
+    std::sort(used.begin(), used.end());
+    std::uint32_t next = 0;
+    for (std::uint32_t n : used)
+        if (n == next)
+            ++next;
+    return next;
+}
+
+// What keeps a bot online, whatever its band needs.
+struct Ties
+{
+    bool busy = false;           // a group, a master, a battleground or its queue, an instance, a fight, an event
+    bool nearPlayer = false;
+    bool friendOfPlayer = false;
+    bool playerGuild = false;    // a guild with a character of a real player
+    bool arenaTeam = false;
+    bool recentLogin = false;
+    bool recentRaid = false;     // an evening raid within RaidKeepDays
+    bool exalted = false;        // with any faction
+    std::uint32_t level = 1;
+    std::uint32_t gear = 0;      // the item levels it wears, added up
+};
+constexpr std::uint32_t RaidKeepDays = 7;
+
+// topLevel: KeepFrom of the levels under 60; topGear: KeepFrom of the gear of the level 60 bots; 0: none kept.
+inline bool MayRest(Ties const& t, std::uint32_t topLevel, std::uint32_t topGear)
+{
+    if (t.busy || t.nearPlayer || t.friendOfPlayer || t.playerGuild || t.arenaTeam || t.recentLogin || t.recentRaid ||
+        t.exalted)
+        return false;
+    if (t.level >= 60)
+        return !topGear || t.gear < topGear;
+    return !topLevel || t.level < topLevel;
+}
+
+// The lowest value of the pct highest ones; 0: none kept. Ties at that value are all kept.
+inline std::uint32_t KeepFrom(std::vector<std::uint32_t> values, std::uint32_t pct)
+{
+    std::size_t const keep = values.size() * pct / 100;
+    if (!keep)
+        return 0;
+    std::nth_element(values.begin(), values.begin() + (keep - 1), values.end(), std::greater<std::uint32_t>());
+    return values[keep - 1];
+}
+
+// KeepFrom of the levels under 60 (every level given, any order).
 inline std::uint32_t TopKeepLevel(std::vector<std::uint32_t> levels, std::uint32_t pct)
 {
     levels.erase(std::remove_if(levels.begin(), levels.end(), [](std::uint32_t l) { return l >= 60; }), levels.end());
-    std::size_t const keep = levels.size() * pct / 100;
-    if (!keep)
-        return 0;
-    std::nth_element(levels.begin(), levels.begin() + (keep - 1), levels.end(), std::greater<std::uint32_t>());
-    return levels[keep - 1];
+    return KeepFrom(std::move(levels), pct);
 }
 
 // One pass: how many bots of each band go offline now.
 //  online: bots online by band; reserve: characters offline by band that may log in; spare: bots online by band
-//  allowed to go offline (not exempt, not kept); floor: Floor(); most: SwapPerMinute x CheckMinutes.
+//  allowed to go offline (MayRest); floors: Floors(); most: SwapPerMinute x CheckMinutes.
 // As many as the leveling bands below their floor can take from their reserve, at most "most". Taken first from
-// the leveling band furthest above its floor (never below it), then from the cap band.
-inline Counts PlanPass(Counts const& online, Counts const& reserve, Counts const& spare, std::uint32_t floor,
+// the cap band, then from the leveling band furthest above its floor (never below it).
+inline Counts PlanPass(Counts const& online, Counts const& reserve, Counts const& spare, Counts const& floors,
                        std::uint32_t most)
 {
     Counts retire{};
     std::uint32_t need = 0;
     for (std::size_t b = 0; b < LevelingBands; ++b)
-        if (online[b] < floor)
-            need += std::min(floor - online[b], reserve[b]);
+        if (online[b] < floors[b])
+            need += std::min(floors[b] - online[b], reserve[b]);
     std::uint32_t left = std::min(need, most);
+    retire[CapBand] = std::min(left, spare[CapBand]);
+    left -= retire[CapBand];
     while (left)
     {
         std::size_t best = Bands;
@@ -100,18 +179,14 @@ inline Counts PlanPass(Counts const& online, Counts const& reserve, Counts const
         for (std::size_t b = 0; b < LevelingBands; ++b)
         {
             std::uint32_t const now = online[b] - retire[b];
-            if (now > floor && retire[b] < spare[b] && now - floor > bestOver)
+            if (now > floors[b] && retire[b] < spare[b] && now - floors[b] > bestOver)
             {
                 best = b;
-                bestOver = now - floor;
+                bestOver = now - floors[b];
             }
         }
         if (best == Bands)
-        {
-            if (retire[CapBand] >= spare[CapBand])
-                break;
-            best = CapBand;
-        }
+            break;
         ++retire[best];
         --left;
     }
@@ -143,12 +218,12 @@ inline Counts PlanTurns(Counts const& due, Counts const& spare, std::uint32_t bu
 // below its floor needs (online by band given); then those whose turn has come (back from hibernation); then the
 // others as they come; last, those sent offline recently. Returns the indexes in that order.
 inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& levels, std::vector<bool> const& recent,
-                                           Counts const& online, std::uint32_t floor,
+                                           Counts const& online, Counts const& floors,
                                            std::vector<bool> const& returning = {})
 {
     Counts missing{};
     for (std::size_t b = 0; b < LevelingBands; ++b)
-        missing[b] = online[b] < floor ? floor - online[b] : 0;
+        missing[b] = online[b] < floors[b] ? floors[b] - online[b] : 0;
     std::vector<std::size_t> first, back, then, last;
     for (std::size_t i = 0; i < levels.size(); ++i)
     {

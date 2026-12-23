@@ -980,6 +980,44 @@ void RandomPlayerbotFactory::CreateRandomBots()
             sPlayerbotAIConfig.randomBotAccounts.size(), totalRandomBotChars);
 }
 
+std::vector<uint8> RandomPlayerbotFactory::CoaBirthClasses()
+{
+    if (IsWildcardRealm())
+        return { CLASS_HERO };
+    bool const reborn = IsRebornRealm();
+    std::vector<uint8> classes;
+    for (uint8 cls = CLASS_WARRIOR; cls < MAX_CLASSES; ++cls)
+    {
+        if (cls == CLASS_DEATH_KNIGHT || !((1 << (cls - 1)) & CLASSMASK_ALL_PLAYABLE) || !sChrClassesStore.LookupEntry(cls))
+            continue;
+        if (cls <= 32 && ((1u << (cls - 1)) & sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_CLASSMASK)))
+            continue;
+        if (reborn ? !IsRebornClass(cls) : (sPlayerbotAIConfig.coaClassesOnly && !IsAscensionClass(cls)))
+            continue;
+        classes.push_back(cls);
+    }
+    return classes;
+}
+
+uint32 RandomPlayerbotFactory::CoaCreateCharacter(
+    uint32 accountId, uint8 cls, std::unordered_map<NameRaceAndGender, std::vector<std::string>>& names)
+{
+    std::unique_ptr<WorldSession> session = std::make_unique<WorldSession>(
+        accountId, "", 0x0, nullptr, SEC_PLAYER, EXPANSION_WRATH_OF_THE_LICH_KING, time_t(0), LOCALE_enUS, 0, false,
+        false, 0, true);
+    RandomPlayerbotFactory factory;
+    Player* bot = factory.CreateRandomBot(session.get(), cls, names);
+    if (!bot)
+        return 0;
+    uint32 const guid = bot->GetGUID().GetCounter();
+    bot->SaveToDB(true, false);
+    sCharacterCache->AddCharacterCacheEntry(bot->GetGUID(), accountId, bot->GetName(), bot->getGender(), bot->getRace(),
+                                            bot->getClass(), bot->GetLevel());
+    bot->CleanupsBeforeDelete();
+    delete bot;
+    return guid;
+}
+
 std::string const RandomPlayerbotFactory::CreateRandomGuildName()
 {
     std::string guildName = "";

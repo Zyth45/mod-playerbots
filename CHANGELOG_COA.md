@@ -1,5 +1,9 @@
 # CoA Bots — changelog
 
+## v3.6.2 (December 2026)
+
+- **New low level bots on self-found servers**: on a server where bots earn their levels, they all end up at 60 and the starting zones empty. I added a flow of new level 1 bots: levels 1-19 keep about 10% of the bots online, and ordinary level 60 bots take turns resting to make room. The number of bots online does not change and no character is deleted. The bots of your guild, your friends, arena teams, recent raiders and the best geared level 60 bots never rest. At most 1000 new bots are made (`AiPlayerbot.CoaWorld.Population.MaxBirths`), ten every 5 hours. Off by default for now: `AiPlayerbot.CoaWorld.Population.Enable`.
+
 ## v3.6.1 (December 2026)
 
 - **Primalist tanks keep Boon of the Turtle**: I stopped bots from casting a stance that heals now and then (Boon of the Hawk, Boon of the Eagle, Aeon of Renewal, Vow of Light, Witch Doctor ingredients) as a heal or a defensive when they are hurt: a Mountain King switched to Boon of the Hawk, then back to the Turtle, again and again.
