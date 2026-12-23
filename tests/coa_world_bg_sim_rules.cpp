@@ -51,6 +51,18 @@ int main()
     uint32_t asked = 0;
     assert(PickHonorPiece(shop, 50000, 2, [&](int) { ++asked; return false; }) == -1 && asked == 2);  // heavy: 2 at most
     assert(PickHonorPiece({ { 34100, 30.0f }, { 2500, 1.0f } }, 40000, 3, [](int i) { return i == 0; }) == 0);
+    // A gain under the threshold (1.1) comes after those the bot's judgment can accept: nine cheap small gains no longer
+    // hide the epic.
+    assert(ClearsThreshold(11.0f, 100.0f, 1.1f) && !ClearsThreshold(9.0f, 100.0f, 1.1f) && ClearsThreshold(0.1f, 0.0f, 1.1f) &&
+           !ClearsThreshold(0.0f, 0.0f, 1.1f));
+    {
+        std::vector<HonorPiece> many(9, HonorPiece{ 300, 5.0f, false });
+        many.push_back({ 34100, 30.0f, true });
+        assert(RankHonorPieces(many, 75000).front() == 9);
+        assert(PickHonorPiece(many, 75000, 9, [](int i) { return i == 9; }) == 9);
+    }
+    // Rings and trinkets: the lower of the two worn is the one to replace.
+    assert(LowerOfPair(10.0f, 5.0f) == 1 && LowerOfPair(5.0f, 10.0f) == 0 && LowerOfPair(5.0f, 5.0f) == 0);
 
     // Only honor is paid: arena points, a personal rating or an item asked keep the piece off the shop.
     assert(HonorOnlyCost(2500, 0, 0, false));

@@ -768,7 +768,16 @@ private:
                     ++look->refused[HONOR_OFFER_USE];
                 continue;
             }
-            uint8 const slot = botAI->FindEquipSlot(proto, NULL_SLOT, true);
+            auto scoreAt = [&](uint8 at)
+            {
+                Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, at);
+                return item ? calc.CalculateItem(item->GetEntry(), item->GetItemRandomPropertyId()) : 0.0f;
+            };
+            // FindEquipSlot gives the free place, else always the first of the two.
+            uint8 slot = botAI->FindEquipSlot(proto, NULL_SLOT, true);
+            if ((slot == EQUIPMENT_SLOT_FINGER1 || slot == EQUIPMENT_SLOT_TRINKET1) &&
+                bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot + 1))
+                slot += uint8(LowerOfPair(scoreAt(slot), scoreAt(slot + 1)));
             uint16 equipDest = 0;
             HonorOfferFacts const facts{ own && vendor && !vendor->IsHostileTo(*own), proto->RequiredHonorRank != 0,
                                          bot->CanUseItem(proto) == EQUIP_ERR_OK,
@@ -786,7 +795,7 @@ private:
                 continue;
             }
             Item* worn = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-            float const wornScore = worn ? calc.CalculateItem(worn->GetEntry(), worn->GetItemRandomPropertyId()) : 0.0f;
+            float const wornScore = scoreAt(slot);
             float const gain = calc.CalculateItem(offer.item) - wornScore;
             if (gold && worn && wornScore > 0.0f)
             {
@@ -796,7 +805,8 @@ private:
                 if (!CoaEconomyRules::BuyReplacesWorn(guarded, gain * 100.0f / wornScore))
                     continue;
             }
-            pieces.push_back({ gold ? std::max<uint32>(1, price / GOLD) : offer.honor, gain });
+            pieces.push_back({ gold ? std::max<uint32>(1, price / GOLD) : offer.honor, gain,
+                               ClearsThreshold(gain, wornScore, sPlayerbotAIConfig.equipUpgradeThreshold) });
             pieceOffers.push_back(&offer);
             pieceSlots.push_back(slot);
             piecePrices.push_back(price);

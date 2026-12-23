@@ -215,7 +215,18 @@ struct HonorPiece
 {
     uint32_t honor;
     float gain;
+    bool clears = true;  // the gain passes EquipUpgradeThreshold: worth asking the bot's judgment first
 };
+
+// A gain the bot's judgment can accept: ItemUsage wants score > worn * threshold (1.1). worn 0: any gain.
+inline bool ClearsThreshold(float gain, float wornScore, float threshold)
+{
+    return gain > 0.0f && gain + wornScore > wornScore * threshold;
+}
+
+// A ring or a trinket has two places: the piece is measured against the lower of the two worn (0 first, 1 second).
+// Measured against the first only, the second one was never replaced.
+inline int LowerOfPair(float first, float second) { return second < first ? 1 : 0; }
 
 // The affordable pieces with a gain, the best gain per point of honor first, then the larger gain. Per point and not
 // the largest gain: the largest gain first spends a whole stock of honor on one epic trinket and leaves the other
@@ -228,6 +239,9 @@ inline std::vector<int> RankHonorPieces(std::vector<HonorPiece> const& pieces, u
             order.push_back(i);
     std::stable_sort(order.begin(), order.end(), [&pieces](int a, int b)
     {
+        // Else a handful of cheap pieces with a gain too small to be worn use up the checks.
+        if (pieces[a].clears != pieces[b].clears)
+            return pieces[a].clears;
         float const left = pieces[a].gain * float(std::max<uint32_t>(1, pieces[b].honor));
         float const right = pieces[b].gain * float(std::max<uint32_t>(1, pieces[a].honor));
         return left > right || (left == right && pieces[a].gain > pieces[b].gain);
