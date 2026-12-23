@@ -97,6 +97,7 @@
 #include <iomanip>
 #include <random>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 #include <mutex>
@@ -3178,6 +3179,8 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
         return;
 
     uint32 bots = 0;
+    uint32 regulars = 0;
+    std::array<uint32, 2> bySide{};
     std::vector<Player*> free;  // the level 60 bots without a team
     for (auto const& entry : playerBots)
     {
@@ -3189,6 +3192,10 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
         if (bot->GetLevel() < RandomPlayerbotFactory::ArenaTeamMinLevel())
             continue;
         ++bots;
+        ++bySide[bot->GetTeamId() == TEAM_HORDE ? 1 : 0];
+#if __has_include("CoaWorldPvpRegulars.h")
+        regulars += CoaWorldIsPvpRegular(bot->GetGUID().GetCounter());
+#endif
         if (!RandomPlayerbotFactory::InArenaTeam(bot))
             free.push_back(bot);
     }
@@ -3209,7 +3216,10 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
                                                  matches.two, CoaArenaRules::TEAMS_SEATS, bots, pct);
     uint32 const teams3v3 = CoaArenaRules::Teams(sPlayerbotAIConfig.randomBotArenaTeam3v3Count, CoaArenaRules::TEAMS_3V3,
                                                  matches.three, CoaArenaRules::TEAMS_SEATS, bots, pct);
-    RandomPlayerbotFactory::SetArenaTeamTargets(teams2v2, teams3v3);
+    // Counts of the owner's own are made whole, whatever the sides.
+    bool const ours = pct && sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_2V2 &&
+                      sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_3V3;
+    RandomPlayerbotFactory::SetArenaTeamTargets(teams2v2, teams3v3, ours ? std::optional(bySide) : std::nullopt);
 
     static time_t saidAt = 0;
     if (time(nullptr) >= saidAt + HOUR)
@@ -3217,11 +3227,14 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
         saidAt = time(nullptr);
         auto const running = [this](BattlegroundQueueTypeId queue)
         { return BattlegroundData[queue][sPlayerbotAIConfig.randomBotAutoJoinArenaBracket].ratedArenaInstanceCount; };
-        LOG_INFO("playerbots.coa", "arenas: {} matches 2v2, {} matches 3v3, teams {}/{}", running(BATTLEGROUND_QUEUE_2v2),
+        LOG_INFO("playerbots.coa", "arenas: {} matches 2v2, {} matches 3v3, teams {}/{}, {} pvp regulars of {} bots",
+                 running(BATTLEGROUND_QUEUE_2v2),
                  running(BATTLEGROUND_QUEUE_3v3),
                  RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2) +
                      RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3),
-                 teams2v2 + teams3v3);
+                 RandomPlayerbotFactory::ArenaTeamTarget(ARENA_TYPE_2v2) +
+                     RandomPlayerbotFactory::ArenaTeamTarget(ARENA_TYPE_3v3),
+                 regulars, bots);
     }
 
     // Makes room for a member of that side: the last of the free bots that nobody would miss.
@@ -3301,13 +3314,29 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
     static uint32 passes = 0;
     if (++passes < 4)
         return;
-    uint32 const seats = std::min<uint32>(RandomPlayerbotFactory::MissingArenaSeats(), 10);
-    for (std::size_t i = 0; i < std::min<std::size_t>(seats, free.size()); ++i)
-        RandomPlayerbotFactory::AssignBotToArenaTeam(free[i], true);
+    std::array<uint32, 2> seats{RandomPlayerbotFactory::MissingArenaSeats(TEAM_ALLIANCE),
+                                RandomPlayerbotFactory::MissingArenaSeats(TEAM_HORDE)};
+    uint32 drawn = 0;
+    for (Player* bot : free)
+    {
+        uint32& left = seats[bot->GetTeamId() == TEAM_HORDE ? 1 : 0];
+        if (!left || drawn >= 10)
+            continue;
+        --left;
+        ++drawn;
+        RandomPlayerbotFactory::AssignBotToArenaTeam(bot, true);
+    }
 }
 
 void RandomPlayerbotMgr::InitArenaTeams()
 {
+    // Whether the bots that live for PvP come first in the teams: that part is CoA World's, built in or not.
+#if __has_include("CoaWorldPvpRegulars.h")
+    LOG_INFO("server.loading", "coa arenas: pvp regulars: on");
+#else
+    LOG_INFO("server.loading", "coa arenas: pvp regulars: off (CoaWorldPvpRegulars.h not in this build)");
+#endif
+
     if (sPlayerbotAIConfig.deleteRandomBotArenaTeams)
     {
         RandomPlayerbotFactory::DeleteBotArenaTeams();

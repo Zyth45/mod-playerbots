@@ -5274,7 +5274,7 @@ AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 # Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
 # they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket, counted apart from the
 # battlegrounds: all five from 65 level 60 bots, fewer on a smaller server (said in the log), one
-# of each from 10. Any other count is your own choice and is never held back; 0 = none.
+# of each from 20, none with fewer. Any other count is your own choice and is never held back; 0 = none.
 # Default: 2 (2v2), 3 (3v3)
 AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
 AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
@@ -5283,7 +5283,8 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Randombot arena team count
 # Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# With these defaults, a server with fewer than 180 level 60 bots online has a part of them, enough for its matches.
+# With these defaults, a server with fewer than 180 level 60 bots online has a part of them, enough for its matches,
+# none under 20, and never more than half of the level 60 bots of a faction in teams.
 # Any other count is made whole.
 # Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
 AiPlayerbot.RandomBotArenaTeam2v2Count = 12

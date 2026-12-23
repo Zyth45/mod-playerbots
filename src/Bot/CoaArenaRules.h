@@ -8,6 +8,7 @@
 #define COA_ARENA_RULES_H
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -63,8 +64,11 @@ struct Matches
     std::uint32_t Places() const { return two * 4 + three * 6; }
 };
 
+// Fewer level 60 bots online than this: no team and no match of ours. Two teams of each format take ten of them.
+inline constexpr std::uint32_t BOTS_LEAST = 20;
+
 // The matches kept going, one more of each in turn while the players in them stay under maxPct of the bots online of
-// the bracket (0: no limit). Every server with the ten bots for it has one 2v2 and one 3v3.
+// the bracket (0: no limit). Every server with BOTS_LEAST of them has one 2v2 and one 3v3.
 inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
 {
     Matches kept;
@@ -73,11 +77,10 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
     if (!maxPct || asked.three != DEFAULT_3V3)
         kept.three = asked.three;
 
-    if (bots >= Matches{1, 1}.Places())
-    {
-        kept.two = std::max(kept.two, std::min<std::uint32_t>(asked.two, 1));
-        kept.three = std::max(kept.three, std::min<std::uint32_t>(asked.three, 1));
-    }
+    if (bots < BOTS_LEAST)
+        return kept;
+    kept.two = std::max(kept.two, std::min<std::uint32_t>(asked.two, 1));
+    kept.three = std::max(kept.three, std::min<std::uint32_t>(asked.three, 1));
 
     auto const fits = [&](Matches const& matches)
     { return std::uint64_t(matches.Places()) * 100 <= std::uint64_t(bots) * maxPct; };
@@ -125,8 +128,50 @@ inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::ui
 {
     if (configured != ours || !maxPct || std::uint64_t(seats) * 100 <= std::uint64_t(bots) * maxPct)
         return configured;
-    std::uint32_t const share = std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
+    std::uint32_t const share =
+        bots < BOTS_LEAST ? 0 : std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
     return std::min(configured, std::max(share, 2 * matches));
+}
+
+// The teams of each side (Alliance, Horde): a team is of one faction, and half of a side's level 60 bots at most are in
+// one. bots: online, of each side. Two teams of a format come first, one alone has nobody to play against.
+struct Sides
+{
+    std::array<std::uint32_t, 2> two{};
+    std::array<std::uint32_t, 2> three{};
+};
+
+inline Sides Place(std::uint32_t two, std::uint32_t three, std::array<std::uint32_t, 2> const& bots)
+{
+    Sides sides;
+    std::array<std::uint32_t, 2> room{bots[0] / 2, bots[1] / 2};
+    auto const put = [&room](std::array<std::uint32_t, 2>& teams, std::uint32_t& left, std::uint32_t size)
+    {
+        std::size_t const side = room[1] > room[0] ? 1 : 0;
+        if (!left || room[side] < size)
+            return false;
+        room[side] -= size;
+        ++teams[side];
+        --left;
+        return true;
+    };
+    auto const pair = [&](std::array<std::uint32_t, 2>& teams, std::uint32_t& left, std::uint32_t size)
+    {
+        auto const before = room;
+        if (put(teams, left, size) && put(teams, left, size))
+            return;
+        room = before;
+        teams = {};
+        left = 0;
+    };
+    pair(sides.three, three, 3);
+    pair(sides.two, two, 2);
+    for (bool more = true; more;)
+    {
+        more = put(sides.three, three, 3);
+        more = put(sides.two, two, 2) || more;
+    }
+    return sides;
 }
 
 // Whether the random bots are in, so that battles of their own may start. 95 % of the count asked was the only rule,

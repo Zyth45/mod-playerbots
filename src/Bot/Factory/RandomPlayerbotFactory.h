@@ -12,7 +12,9 @@
 #include "Common.h"
 #include "DBCEnums.h"
 #include "SharedDefines.h"
+#include <array>
 #include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -61,11 +63,14 @@ public:
     // drawn: by the pass that fills the teams; without it, nothing while that pass runs (AiPlayerbot.RandomBotJoinBG).
     static void AssignBotToArenaTeam(Player* bot, bool drawn = false);
     // The teams this server has bots for (CoaArenaRules::Teams), never more than the configuration asks.
-    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3);
+    // bots: those online of the arena level, Alliance then Horde, to share the teams out by side (CoaArenaRules::Place);
+    // without it, the counts are those of the server owner, made whole.
+    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, std::optional<std::array<uint32, 2>> const& bots);
+    static uint32 ArenaTeamTarget(ArenaType type);
     static uint32 ArenaTeamMinLevel();
     static void DeleteBotArenaTeams();
-    // The places left in the teams of bots, those still to make included (AiPlayerbot.RandomBotArenaTeam*Count).
-    static uint32 MissingArenaSeats();
+    // The places left for bots of that side in the teams of bots, those still to make included (AiPlayerbot.RandomBotArenaTeam*Count).
+    static uint32 MissingArenaSeats(TeamId side);
     // Whether the bot is in an arena team. The 2v2, 3v3 and 5v5 slots only: the core's MAX_ARENA_SLOT is 4, and the
     // fourth reads the field that follows them, the honor points, so a bot with honor passed for a team member.
     // Its own team of the rated solo queue is none.
@@ -90,9 +95,11 @@ private:
 
     static inline std::vector<std::string> _availableArenaTeamNames;
     static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
-    static uint32 ArenaTeamTarget(ArenaType type);
+    static uint32 NewArenaTeams(ArenaType type, TeamId side);
     static inline std::map<ArenaType, uint32> _configTargets;
     static inline std::map<ArenaType, uint32> _teamTargets;
+    static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // empty: no share by side
+    static inline std::array<uint32, 2> _sideSeats{};                       // half of the bots of each side
 };
 
 #endif
