@@ -7,6 +7,8 @@
 #include "CoaPopulationRules.h"
 #include "CoaBotUpkeep.h"
 #include "CoaLongAbsentRules.h"
+#include "CoaBgAutoJoinRules.h"
+#include "CoaSeasonalBg.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
 #include "Config.h"
@@ -1588,10 +1590,57 @@ void RandomPlayerbotMgr::CheckBgQueue()
 
         // Update battleground instance counts
         updateBGInstanceCount(BATTLEGROUND_QUEUE_IC, icBrackets, randomBotAutoJoinBGICCount);
-        updateBGInstanceCount(BATTLEGROUND_QUEUE_EY, eyBrackets, randomBotAutoJoinBGEYCount);
         updateBGInstanceCount(BATTLEGROUND_QUEUE_AV, avBrackets, randomBotAutoJoinBGAVCount);
         updateBGInstanceCount(BATTLEGROUND_QUEUE_AB, abBrackets, randomBotAutoJoinBGABCount);
         updateBGInstanceCount(BATTLEGROUND_QUEUE_WS, wsBrackets, randomBotAutoJoinBGWSCount);
+
+        // Akhen City Ruins, then the Eye of the Storm, where enough bots of the bracket are left for them.
+        std::vector<std::array<uint32, 3>> planned;  // lowest and highest level, places a side
+        auto rangeOf = [](Battleground* bg, uint32 bracket) -> PvPDifficultyEntry const*
+        { return bg ? GetBattlegroundBracketById(bg->GetMapId(), BattlegroundBracketId(bracket)) : nullptr; };
+        auto plan = [&](BattlegroundQueueTypeId queueType, std::vector<uint32> const& brackets, uint32 count)
+        {
+            Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(queueType));
+            for (uint32 bracket : brackets)
+                if (PvPDifficultyEntry const* range = rangeOf(bg, bracket); range && count)
+                    planned.push_back({range->minLevel, range->maxLevel, bg->GetMaxPlayersPerTeam() * count});
+        };
+        plan(BATTLEGROUND_QUEUE_IC, icBrackets, randomBotAutoJoinBGICCount);
+        plan(BATTLEGROUND_QUEUE_AV, avBrackets, randomBotAutoJoinBGAVCount);
+        plan(BATTLEGROUND_QUEUE_AB, abBrackets, randomBotAutoJoinBGABCount);
+        plan(BATTLEGROUND_QUEUE_WS, wsBrackets, randomBotAutoJoinBGWSCount);
+        auto openIfRoom = [&](BattlegroundQueueTypeId queueType, std::vector<uint32> const& brackets, uint32 count)
+        {
+            Battleground* bg = queueType == BATTLEGROUND_QUEUE_NONE
+                                   ? nullptr
+                                   : sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(queueType));
+            if (!bg || !count)
+                return;
+            for (uint32 bracket : brackets)
+            {
+                PvPDifficultyEntry const* range = rangeOf(bg, bracket);
+                if (!range)
+                    continue;
+                uint32 alliance = 0;
+                uint32 horde = 0;
+                for (auto const& entry : playerBots)
+                    if (Player* bot = entry.second; bot && bot->IsInWorld() && bot->GetLevel() >= range->minLevel &&
+                                                    bot->GetLevel() <= range->maxLevel && IsRandomBot(bot))
+                        ++(bot->GetTeamId() == TEAM_ALLIANCE ? alliance : horde);
+                uint32 taken = 0;
+                for (std::array<uint32, 3> const& other : planned)
+                    if (other[0] <= range->maxLevel && other[1] >= range->minLevel)
+                        taken += other[2];
+                if (!CoaBgAutoJoinRules::Fits(alliance, horde, taken, bg->GetMaxPlayersPerTeam(), count,
+                                              sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct))
+                    continue;
+                updateBGInstanceCount(queueType, {bracket}, count);
+                planned.push_back({range->minLevel, range->maxLevel, bg->GetMaxPlayersPerTeam() * count});
+            }
+        };
+        openIfRoom(CoaAkhenQueue(), parseBrackets(sPlayerbotAIConfig.randomBotAutoJoinAkhenBrackets),
+                   sPlayerbotAIConfig.randomBotAutoJoinBGAkhenCount);
+        openIfRoom(BATTLEGROUND_QUEUE_EY, eyBrackets, randomBotAutoJoinBGEYCount);
     }
 
     LogBattlegroundInfo();

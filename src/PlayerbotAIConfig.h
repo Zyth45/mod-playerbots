@@ -275,12 +275,15 @@ public:
 
     std::string randomBotAutoJoinICBrackets;
     std::string randomBotAutoJoinEYBrackets;
+    std::string randomBotAutoJoinAkhenBrackets;
     std::string randomBotAutoJoinAVBrackets;
     std::string randomBotAutoJoinABBrackets;
     std::string randomBotAutoJoinWSBrackets;
 
     uint32 randomBotAutoJoinBGICCount;
     uint32 randomBotAutoJoinBGEYCount;
+    uint32 randomBotAutoJoinBGAkhenCount;
+    uint32 randomBotAutoJoinBGMaxSharePct;
     uint32 randomBotAutoJoinBGAVCount;
     uint32 randomBotAutoJoinBGABCount;
     uint32 randomBotAutoJoinBGWSCount;

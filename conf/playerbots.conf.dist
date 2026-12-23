@@ -5190,7 +5190,8 @@ AiPlayerbot.RandomBotJoinBG = 1
 
 # Enable auto-joining of battlegrounds - have bots start battlegrounds and arenas on their own
 # CoA Bots 1.9 (PvP): on by default, with one Warsong Gulch, one Arathi Basin, one rated 2v2 and one rated 3v3
-# kept going at level 60 (the counts below). 0 = bots only fill the queues of players.
+# kept going at level 60 (the counts below), and since 3.7.0 one Akhen City Ruins and one Eye of the Storm where
+# enough bots are online. 0 = bots only fill the queues of players.
 AiPlayerbot.RandomBotAutoJoinBG = 1
 
 # Required Configuration for RandomBotAutoJoinBG
@@ -5227,19 +5228,27 @@ AiPlayerbot.RandomBotAutoJoinBG = 1
 # Conquest of Azeroth stops at level 60: the upstream defaults (level 80 brackets) never filled a battle.
 # CoA's PvpDifficulty.dbc, not the list above: Warsong Gulch, Arathi Basin and Eye of the Storm all start at
 # level 10 (bracket 4 = 50-59, 5 = 60-69), Alterac Valley bracket 0 = 60, Isle of Conquest starts at 71.
-# Add lower brackets (e.g. WS 1,2,3,4) for levelling bots; Eye of the Storm needs a count above 0.
+# Add lower brackets (e.g. WS 1,2,3,4) for levelling bots. Akhen City Ruins has the brackets of Warsong Gulch.
 AiPlayerbot.RandomBotAutoJoinWSBrackets = 5
 AiPlayerbot.RandomBotAutoJoinABBrackets = 5
 AiPlayerbot.RandomBotAutoJoinAVBrackets = 0
 AiPlayerbot.RandomBotAutoJoinEYBrackets = 5
 AiPlayerbot.RandomBotAutoJoinICBrackets = 1
+AiPlayerbot.RandomBotAutoJoinAkhenBrackets = 5
 
 # Battlegrounds battles count (per bracket):
 AiPlayerbot.RandomBotAutoJoinBGWSCount = 1
 AiPlayerbot.RandomBotAutoJoinBGABCount = 1
 AiPlayerbot.RandomBotAutoJoinBGAVCount = 0
-AiPlayerbot.RandomBotAutoJoinBGEYCount = 0
+AiPlayerbot.RandomBotAutoJoinBGEYCount = 1
 AiPlayerbot.RandomBotAutoJoinBGICCount = 0
+AiPlayerbot.RandomBotAutoJoinBGAkhenCount = 1
+
+# Akhen City Ruins, then the Eye of the Storm, start only while the battlegrounds bots keep going in the bracket hold
+# at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds come first and
+# are not held back. At level 60 and 40 %: Akhen City Ruins from about 430 bots, the Eye of the Storm from about 650.
+# 0 = no limit. Default: 40
+AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
 
 # Arena bracket (single bracket only):
 # CoA: 10 is the 60-64 bracket of the arenas, that of level 60 bots. Random bots make arena teams at

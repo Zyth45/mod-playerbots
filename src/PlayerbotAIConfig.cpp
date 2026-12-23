@@ -481,6 +481,11 @@ bool PlayerbotAIConfig::Initialize()
     randomBotAutoJoinBGABCount = sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotAutoJoinBGABCount", 1);
     randomBotAutoJoinBGAVCount = sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotAutoJoinBGAVCount", 0);
     randomBotAutoJoinBGEYCount = sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotAutoJoinBGEYCount", 1);
+    randomBotAutoJoinAkhenBrackets =
+        sConfigMgr->GetOption<std::string>("AiPlayerbot.RandomBotAutoJoinAkhenBrackets", "5", false);
+    randomBotAutoJoinBGAkhenCount = sConfigMgr->GetOption<uint32>("AiPlayerbot.RandomBotAutoJoinBGAkhenCount", 1, false);
+    randomBotAutoJoinBGMaxSharePct =
+        std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.RandomBotAutoJoinBGMaxSharePct", 40, false), 100);
     randomBotAutoJoinBGICCount = sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotAutoJoinBGICCount", 0);
 
     randomBotAutoJoinBGRatedArena2v2Count =

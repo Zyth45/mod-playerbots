@@ -1,0 +1,2 @@
+### Bots play Akhen City Ruins and the Eye of the Storm on their own
+Level 60 bots now keep one Akhen City Ruins and one Eye of the Storm going without waiting for a player, as they do in Warsong Gulch and Arathi Basin. On a small server they start only while enough level 60 bots are left for the rest of the world (`AiPlayerbot.RandomBotAutoJoinBGMaxSharePct`, 40 by default). New options `AiPlayerbot.RandomBotAutoJoinAkhenBrackets` and `AiPlayerbot.RandomBotAutoJoinBGAkhenCount`; `AiPlayerbot.RandomBotAutoJoinBGEYCount` is now 1 by default.

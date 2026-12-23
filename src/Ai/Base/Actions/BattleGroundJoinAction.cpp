@@ -6,6 +6,7 @@
 
 #include "BattleGroundJoinAction.h"
 #include "ArenaTeam.h"
+#include "CoaSeasonalBg.h"
 #include "CoaSpecialization.h"
 #include "ArenaTeamMgr.h"
 #include "ArenaSeasonMgr.h"
@@ -37,8 +38,11 @@ uint32 AutoJoinBgCount(BattlegroundQueueTypeId queueTypeId)
         case BATTLEGROUND_QUEUE_AB: return sPlayerbotAIConfig.randomBotAutoJoinBGABCount;
         case BATTLEGROUND_QUEUE_EY: return sPlayerbotAIConfig.randomBotAutoJoinBGEYCount;
         case BATTLEGROUND_QUEUE_IC: return sPlayerbotAIConfig.randomBotAutoJoinBGICCount;
-        default: return 0;
+        default: break;
     }
+    if (queueTypeId != BATTLEGROUND_QUEUE_NONE && queueTypeId == CoaAkhenQueue())
+        return sPlayerbotAIConfig.randomBotAutoJoinBGAkhenCount;
+    return 0;
 }
 
 // CoA: bots filled TeamSize places per open battle. Bots leaving a battle queued again to be replaced, the core
@@ -549,6 +553,9 @@ bool BGJoinAction::JoinQueue(uint32 type)
         default:
             break;
     }
+
+    if (bgTypeId_ == COA_BG_AKHEN_CITY_RUINS)
+        _bgType = "Akhen";
 
     if (isArena)
     {
