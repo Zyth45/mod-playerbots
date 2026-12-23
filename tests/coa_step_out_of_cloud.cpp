@@ -115,6 +115,12 @@ int main()
         assert(StepOutSpots(cloud, others, 2.0f, 0.0f, 0.0f, Role::None, none).empty());
     }
 
+    // A channel stops only for a move made, when it holds that move, and when it is the bot's own spell.
+    assert(StopsChannel(true, true, true));
+    assert(!StopsChannel(false, true, true));   // no danger, or no way out: a channelled heal goes on
+    assert(!StopsChannel(true, false, true));   // a channel that allows moving
+    assert(!StopsChannel(true, true, false));   // an altar, a cube, a flag
+
     // No target: every spot fits.
     assert(FitsRole(Role::Tank, none, 0.0f, 0.0f, 5.0f, 5.0f));
 

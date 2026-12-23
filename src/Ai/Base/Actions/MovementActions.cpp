@@ -2146,21 +2146,18 @@ bool AvoidAoeAction::isUseful()
 bool AvoidAoeAction::Execute(Event /*event*/)
 {
     // Case #1: Aura with dynamic object (e.g. rain of fire)
-    if (AvoidAuraWithDynamicObj())
-    {
-        return true;
-    }
     // Case #2: Trap game object with spell (e.g. lava bomb)
-    if (AvoidGameObjectWithDamage())
-    {
-        return true;
-    }
     // Case #3: Trigger npc (e.g. Lesser shadow fissure)
-    if (AvoidUnitWithDamageAura())
-    {
-        return true;
-    }
-    return false;
+    bool const moved = AvoidAuraWithDynamicObj() || AvoidGameObjectWithDamage() || AvoidUnitWithDamageAura();
+
+    // The core holds a point move until the channel ends (PointMovementGenerator): the bot had its way out and stood in
+    // the fire channelling. Its channel stops only once that move is made. Idea: mod-playerbots #3132 (Timo425).
+    if (Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        if (CoaStepOutRule::StopsChannel(moved, bot->IsMovementPreventedByCasting(),
+                                         bot->HasSpell(channel->GetSpellInfo()->Id)))
+            bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+
+    return moved;
 }
 
 bool AvoidAoeAction::AvoidAuraWithDynamicObj()

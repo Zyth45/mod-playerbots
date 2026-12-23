@@ -20,6 +20,12 @@
 // Walls, slopes, the body pull guard and the ground hazards registry are the caller's (MovementAction::StepOutOfCloud).
 namespace CoaStepOutRule
 {
+    // Whether "avoid aoe" stops the bot's channel: only once it has a move out of the effect (`moved`; a bot out of
+    // danger makes none), only if the channel is what holds that move (`held`; some channels allow moving), and only a
+    // spell of its own (`ownSpell`): a channel started by clicking an object (Atal'zul's altars, a Magtheridon cube, a
+    // battleground flag) is the encounter's, and the group needs it kept.
+    inline bool StopsChannel(bool moved, bool held, bool ownSpell) { return moved && held && ownSpell; }
+
     // A keep-out circle: `r` is measured from the centre and already holds the aura's reach and any margin.
     struct Circle
     {
