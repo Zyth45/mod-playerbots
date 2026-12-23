@@ -60,6 +60,22 @@ int main()
     assert(Weight(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f);
     assert(Weight(sentinel, STATS_TYPE_SPELL_POWER) > 0.0f);
 
+    // The six hybrids whose spells take attack power: positive, about a third of their spell power.
+    unsigned const hybrids[][2] = { { 20, 25 }, { 20, 26 }, { 29, 53 }, { 25, 41 }, { 32, 62 }, { 14, 7 } };
+    for (auto const& h : hybrids)
+    {
+        CoaSpecStats const* spec = GetCoaSpecStats(uint8_t(h[0]), uint16_t(h[1]));
+        assert(spec);
+        float const ap = Weight(spec, STATS_TYPE_ATTACK_POWER);
+        float const sp = Weight(spec, STATS_TYPE_SPELL_POWER);
+        assert(ap > 0.0f && ap < sp && ap > sp / 4.0f);
+        assert(CoaSpecWeightsChanged362(uint8_t(h[0]), uint16_t(h[1])));
+    }
+    // Moon Priest and Voodoo keep their weights.
+    assert(Weight(GetCoaSpecStats(26, 43), STATS_TYPE_ATTACK_POWER) < 0.0f);
+    assert(Weight(GetCoaSpecStats(13, 5), STATS_TYPE_ATTACK_POWER) < 0.0f);
+    assert(!CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(13, 5));
+
     // The specs geared again once in 3.6.2 are exactly those whose table changed, and each has a row.
     assert(CoaSpecWeightsChanged362(25, 40) && CoaSpecWeightsChanged362(26, 44));
     assert(!CoaSpecWeightsChanged362(25, 42) && !CoaSpecWeightsChanged362(26, 43) && !CoaSpecWeightsChanged362(0, 0));
