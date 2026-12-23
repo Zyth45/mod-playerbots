@@ -766,6 +766,7 @@ public:
     bool coaSelfFoundRollLog = false;  // AiPlayerbot.CoaSelfFound.RollLog: each bot vote and simulated-dungeon gift logged  // AiPlayerbot.CoaSelfFound.StarterWeapon: once, for a bot with none
     bool coaMute = true;       // AiPlayerbot.CoaMute.Enable: the addon's Mute button (CoaBotMute)
     bool coaGiveToAlt = true;  // AiPlayerbot.CoaGiveToAlt.Enable: "give" an item from an alt to another (CoaAltGive)
+    bool coaLongAbsentFirst = true;  // AiPlayerbot.CoaLongAbsentFirst.Enable: a start's draw, bots away for 10 days
     bool coaStatWeights = true;  // AiPlayerbot.CoaStatWeights.Enable: "weights", a player's stat weights for an alt
     bool coaTrust = true;      // AiPlayerbot.CoaTrust.Enable: the trust of a player in his bots (CoaTrust)
     uint32 coaTrustKill = 1;        // AiPlayerbot.CoaTrust.Kill: points for a monster killed together

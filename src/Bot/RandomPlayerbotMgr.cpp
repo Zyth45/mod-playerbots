@@ -6,6 +6,7 @@
 
 #include "CoaPopulationRules.h"
 #include "CoaBotUpkeep.h"
+#include "CoaLongAbsentRules.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
 #include "Config.h"
@@ -779,6 +780,10 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
 {
     uint32 maxAllowedBotCount = GetTargetBotCount();
     static time_t missingBotsTimer = 0;
+    // AiPlayerbot.CoaLongAbsentFirst.Enable: the draw of the server's start only, until the target is reached once.
+    static bool startDraw = sPlayerbotAIConfig.coaLongAbsentFirst;
+    static CoaLongAbsentRules::Shares startShares{};
+    static uint32 longAbsentBack = 0;
 
     if (currentBots.size() < maxAllowedBotCount)
     {
@@ -875,6 +880,8 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
             uint8 rRace;
             uint32 accountId;
             uint8 level = 0;  // CoA World: CoaWorldPopulationLoginOrder
+            int64 absence = 0;  // CoaLongAbsentRules::Absence
+            bool ahead = false;  // moved forward in the draw for it
         };
         std::vector<CharacterInfo> allCharacters;
 
@@ -886,9 +893,11 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
             std::unordered_set<uint32> selectedAccounts(accountsToUse.begin(), accountsToUse.end());
             // A plain query: the core has no prepared statement for this range (Seth's patch added one to it).
             QueryResult result = CharacterDatabase.Query(
-                "SELECT guid, class, race, account, level FROM characters WHERE account BETWEEN {} AND {}", *minimum, *maximum);
+                "SELECT guid, class, race, account, level, logout_time, totaltime FROM characters WHERE account BETWEEN {} AND {}",
+                *minimum, *maximum);
             if (result)
             {
+                time_t const now = time(nullptr);
                 do
                 {
                     Field* fields = result->Fetch();
@@ -896,13 +905,41 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
                     if (!selectedAccounts.contains(accountId))
                         continue;
                     allCharacters.push_back({fields[0].Get<uint32>(), fields[1].Get<uint8>(),
-                        fields[2].Get<uint8>(), accountId, fields[4].Get<uint8>()});
+                        fields[2].Get<uint8>(), accountId, fields[4].Get<uint8>(),
+                        CoaLongAbsentRules::Absence(now, fields[5].Get<uint32>(), fields[6].Get<uint32>())});
                 } while (result->NextRow());
             }
         }
 
         // Shuffle for class balance
         std::shuffle(allCharacters.begin(), allCharacters.end(), rng);
+
+        auto const mayLogin = [&](CharacterInfo const& charInfo)
+        {
+            return !GetEventValue(charInfo.guid, "add") && !GetEventValue(charInfo.guid, "logout") &&
+                   !GetPlayerBot(charInfo.guid) && !currentBots.contains(charInfo.guid) &&
+                   !(sPlayerbotAIConfig.disableDeathKnightLogin && charInfo.rClass == CLASS_DEATH_KNIGHT);
+        };
+
+        // Bots away for more than ten days, in the place of others of their faction and level band.
+        if (startDraw)
+        {
+            std::vector<CoaLongAbsentRules::Candidate> candidates;
+            candidates.reserve(allCharacters.size());
+            for (CharacterInfo const& info : allCharacters)
+                candidates.push_back({CoaLongAbsentRules::GroupOf(IsAlliance(info.rRace), info.level), info.absence,
+                                      CoaBotRaces::Allowed(info.rRace) && mayLogin(info)});
+            std::vector<bool> ahead;
+            std::vector<std::size_t> const order = CoaLongAbsentRules::Order(candidates, startShares, ahead);
+            std::vector<CharacterInfo> ordered;
+            ordered.reserve(order.size());
+            for (std::size_t i : order)
+            {
+                ordered.push_back(allCharacters[i]);
+                ordered.back().ahead = ahead[i];
+            }
+            allCharacters.swap(ordered);
+        }
 
         // --- CoA World (CoA Monde session) ---
         // Population: on a self-found realm, the leveling bands below their floor log in first.
@@ -944,14 +981,8 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
         // Lambda to handle bot login logic
         auto tryLoginBot = [&](CharacterInfo const& charInfo) -> bool
         {
-            if (GetEventValue(charInfo.guid, "add") ||
-                GetEventValue(charInfo.guid, "logout") ||
-                GetPlayerBot(charInfo.guid) ||
-                currentBots.contains(charInfo.guid) ||
-                (sPlayerbotAIConfig.disableDeathKnightLogin && charInfo.rClass == CLASS_DEATH_KNIGHT))
-            {
+            if (!mayLogin(charInfo))
                 return false;
-            }
 
             uint32 add_time = sPlayerbotAIConfig.enablePeriodicOnlineOffline
                                 ? urand(sPlayerbotAIConfig.minRandomBotInWorldTime,
@@ -964,6 +995,14 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
             SetEventValue(charInfo.guid, "add", 1, add_time);
             SetEventValue(charInfo.guid, "logout", 0, 0);
             currentBots.insert(charInfo.guid);
+            if (startDraw)
+            {
+                CoaLongAbsentRules::Share& share =
+                    startShares[CoaLongAbsentRules::GroupOf(IsAlliance(charInfo.rRace), charInfo.level)];
+                ++share.drawn;
+                share.ahead += charInfo.ahead ? 1 : 0;
+                longAbsentBack += charInfo.absence ? 1 : 0;
+            }
 
             return true;
         };
@@ -999,6 +1038,17 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
 
             if (tryLoginBot(charInfo))
                 maxAllowedBotCount--;
+        }
+
+        // The start's draw is over: the target is reached, or no other character can log in.
+        if (startDraw && (maxAllowedBotCount || currentBots.size() >= GetTargetBotCount()))
+        {
+            startDraw = false;
+            uint32 ahead = 0;
+            for (CoaLongAbsentRules::Share const& share : startShares)
+                ahead += share.ahead;
+            LOG_INFO("playerbots", "coa population: {} long-absent bots brought back at this start (away for {} days or "
+                     "more), {} of them ahead of their turn", longAbsentBack, CoaLongAbsentRules::AfterSeconds / DAY, ahead);
         }
 
         // PHASE 4: An error is given if maxAllowedBotCount is still not reached

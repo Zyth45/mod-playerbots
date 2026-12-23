@@ -4465,6 +4465,16 @@ AiPlayerbot.CoaAltBags.Enable = 1
 
 AiPlayerbot.CoaStatWeights.Enable = 1
 
+#    AiPlayerbot.CoaLongAbsentFirst.Enable
+#        Description: Which bots come online is drawn by chance when the server starts. Up to one in four
+#                     places of that draw goes to a bot away for ten days or more, in the place of another
+#                     of the same faction and level band, so that its mail does not expire. The number of
+#                     bots online does not change. Read at the server's start.
+#        Default:     1 - on
+#                     0 - off (chance alone)
+
+AiPlayerbot.CoaLongAbsentFirst.Enable = 1
+
 #    AiPlayerbot.CoaLive.DataFile.Enable
 #        Description: world.json for the CoA Dashboard (Population and Health pages): bots online by
 #                     zone, what they do, surnames, server tick. Written every 10 s, and only while the
