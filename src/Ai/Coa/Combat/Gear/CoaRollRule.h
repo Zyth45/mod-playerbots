@@ -7,6 +7,8 @@
 #ifndef PLAYERBOTS_COA_ROLL_RULE_H
 #define PLAYERBOTS_COA_ROLL_RULE_H
 
+#include <string_view>
+
 // The bots' manners at a loot roll (the user's rule), with no game types for the unit test.
 //
 // A bot that wants an item (an upgrade, or a raid token that gives one) only rolls Need when the realm allows it
@@ -47,6 +49,20 @@ namespace CoaRollRule
     inline bool GearNeed(bool upgrade, bool badEquip, bool fits, bool gains)
     {
         return fits && (upgrade || (badEquip && gains));
+    }
+
+    // Armor lighter than the class may wear is its kind all the same when it is what the bot chose: most of the good
+    // pieces it wears are of that type (a hybrid whose spec heals in leather).
+    inline bool WearsByChoice(unsigned ofThatType, unsigned pieces)
+    {
+        return ofThatType >= 4 && ofThatType * 2 > pieces;
+    }
+
+    // Whether a spec has a hand free for an item held in the off hand (no weapon, no shield). shape: the weapon shape
+    // of CoaSpecStats, empty when unknown.
+    inline bool HoldsInOffHand(std::string_view shape, bool caster)
+    {
+        return caster && shape != "twoHand" && shape != "dualWield" && shape != "shield" && shape != "ranged";
     }
 
     // Loot Need refined (AiPlayerbot.CoaCombat.LootNeedEpicOnly, LootNeedMinUpgradePct): whether a Need stays a Need.

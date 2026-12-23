@@ -10,6 +10,8 @@
 #include "CoaGearScore.h"
 #include "CoaLive.h"
 #include "CoaRollRule.h"
+#include "CoaSpecStatWeights.h"
+#include "CoaSpecialization.h"
 #include "ObjectAccessor.h"
 #include "Event.h"
 #include "Group.h"
@@ -62,6 +64,50 @@ static uint32 RollSeenForMs(Player* bot, ObjectGuid lootGuid)
     return inserted ? 0 : getMSTimeDiff(itr->second, now);
 }
 
+// Whether the bot wears that armor type by choice (CoaRollRule::WearsByChoice).
+static bool WearsArmorTypeByChoice(Player* bot, uint32 subClass)
+{
+    unsigned pieces = 0;
+    unsigned ofThatType = 0;
+    for (uint8 slot : {EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_SHOULDERS, EQUIPMENT_SLOT_CHEST, EQUIPMENT_SLOT_WAIST,
+                       EQUIPMENT_SLOT_LEGS, EQUIPMENT_SLOT_FEET, EQUIPMENT_SLOT_WRISTS, EQUIPMENT_SLOT_HANDS})
+        if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            item && item->GetTemplate()->Quality >= ITEM_QUALITY_UNCOMMON)
+        {
+            ++pieces;
+            ofThatType += item->GetTemplate()->SubClass == subClass;
+        }
+    return CoaRollRule::WearsByChoice(ofThatType, pieces);
+}
+
+// Whether a weapon or a piece of armor is of a kind this bot wears, whatever it scores.
+static bool IsOwnKind(Player* bot, ItemTemplate const* proto)
+{
+    if (proto->Class == ITEM_CLASS_WEAPON)
+        return sRandomItemMgr.CanEquipWeapon(proto, bot->getClass());
+    if (proto->InventoryType == INVTYPE_HOLDABLE)
+    {
+        std::string_view shape;
+        if (CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot))
+        {
+            CoaSpecStats const* stats = GetCoaSpecStats(coa->classId, coa->specId);
+            if (!stats)
+                stats = GetCoaDefaultSpecStats(coa->classId);
+            if (stats)
+                shape = stats->weapon;
+        }
+        return CoaRollRule::HoldsInOffHand(shape, PlayerbotAI::IsCaster(bot, true));
+    }
+    if (proto->SubClass < ITEM_SUBCLASS_ARMOR_CLOTH || proto->SubClass > ITEM_SUBCLASS_ARMOR_SHIELD ||
+        proto->InventoryType == INVTYPE_CLOAK)
+        return true;
+
+    uint32 const level = std::max<uint32>(bot->GetLevel(), proto->RequiredLevel);
+    bool const lighterOk = PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot) ||
+                           WearsArmorTypeByChoice(bot, proto->SubClass);
+    return sRandomItemMgr.CanEquipArmor(proto, bot->getClass(), level, lighterOk);
+}
+
 // A weapon or a piece of armor this bot rolls Need on (CoaRollRule::GearNeed).
 static bool GearIsNeed(Player* bot, ItemTemplate const* proto, ItemUsage usage, int32 randomProperty)
 {
@@ -69,17 +115,7 @@ static bool GearIsNeed(Player* bot, ItemTemplate const* proto, ItemUsage usage, 
     bool const badEquip = usage == ITEM_USAGE_BAD_EQUIP;
     if (!upgrade && !badEquip)
         return false;
-
-    // As ItemUsageValue judges the kind, which the score then overrules on a taken slot.
-    bool fits = true;
-    if (proto->Class == ITEM_CLASS_WEAPON)
-        fits = sRandomItemMgr.CanEquipWeapon(proto, bot->getClass());
-    else if (proto->SubClass >= ITEM_SUBCLASS_ARMOR_CLOTH && proto->SubClass <= ITEM_SUBCLASS_ARMOR_SHIELD &&
-             proto->InventoryType != INVTYPE_CLOAK)
-        fits = sRandomItemMgr.CanEquipArmor(proto, bot->getClass(), std::max(bot->GetLevel(), uint8(proto->RequiredLevel)),
-                                            PlayerbotFactory::SelfFoundAt(bot->GetLevel()) ||
-                                                PlayerbotFactory::IsSelfFoundBot(bot));
-    return CoaRollRule::GearNeed(upgrade, badEquip, fits,
+    return CoaRollRule::GearNeed(upgrade, badEquip, IsOwnKind(bot, proto),
                                  badEquip && CoaGearScore::UpgradeGain(bot, proto->ItemId, randomProperty) > 0.0f);
 }
 
@@ -151,7 +187,7 @@ bool LootRollAction::Execute(Event /*event*/)
                 case ITEM_CLASS_ARMOR:
                     if (GearIsNeed(bot, proto, usage, randomProperty))
                         vote = NEED;
-                    else if (usage == ITEM_USAGE_KEEP)
+                    else if (usage == ITEM_USAGE_KEEP && IsOwnKind(bot, proto))
                         vote = NEED;  // an upgrade a few levels on (LootNeedLevelLookahead)
                     else if (usage != ITEM_USAGE_NONE)
                         vote = GREED;

@@ -18,6 +18,14 @@ int main()
     assert(GearNeed(false, true, true, true) && !GearNeed(false, true, true, false));
     assert(!GearNeed(false, false, true, true));
 
+    // Leather on a class that may wear mail: its kind when most of what it wears is leather, not for a piece or two.
+    using CoaRollRule::WearsByChoice;
+    assert(WearsByChoice(5, 8) && WearsByChoice(4, 4) && !WearsByChoice(4, 8) && !WearsByChoice(2, 3));
+    // An off-hand item: a caster with one hand free, never a spec of two hands, two weapons or a shield.
+    using CoaRollRule::HoldsInOffHand;
+    assert(HoldsInOffHand("caster", true) && HoldsInOffHand("", true) && !HoldsInOffHand("caster", false));
+    assert(!HoldsInOffHand("dualWield", true) && !HoldsInOffHand("twoHand", true) && !HoldsInOffHand("shield", true));
+
     // The three cases the user's rule names, for a token or a piece the gear score wants (Need):
     // 1. LootNeedRollLevel 1 (the default): Greed.
     assert(Polite(Vote::Need, 1, false, false, true) == Vote::Greed);
