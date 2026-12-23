@@ -4448,6 +4448,17 @@ AiPlayerbot.CoaPets.AutoBooks = 0
 
 AiPlayerbot.CoaAltBags.Enable = 1
 
+#    AiPlayerbot.CoaStatWeights.Enable
+#        Description: You can set how much each stat counts when one of your alts judges a piece of gear.
+#                     Whisper it "weights ?" to see its weights, "weights int 1.4 hit 0.9" to change some,
+#                     "weights int reset" or "weights reset" to go back to those of its specialization.
+#                     Kept for each alt and each of its specializations. Whisper only, and only for
+#                     the characters of your account or of a linked one, not random or addclass bots.
+#        Default:     1 - on
+#                     0 - off (the weights already set are kept, and not used)
+
+AiPlayerbot.CoaStatWeights.Enable = 1
+
 #    AiPlayerbot.CoaLive.DataFile.Enable
 #        Description: world.json for the CoA Dashboard (Population and Health pages): bots online by
 #                     zone, what they do, surnames, server tick. Written every 10 s, and only while the

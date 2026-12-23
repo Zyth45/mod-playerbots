@@ -6,6 +6,7 @@
 
 #include "CoaAltAddon.h"
 #include "CoaBotMute.h"
+#include "CoaStatWeightsRules.h"
 #include "CoaQuestTab.h"
 #include "CoaAltBags.h"
 
@@ -415,6 +416,12 @@ bool OnAddonWhisper(Player* from, Player* receiver, std::string const& msg)
 
     if (CoaAltBags::Enqueue(botAI, command))
         return true;
+    // "weights [?|<key> <value> ...|reset]": answered by the WEIGHTKEYS, WEIGHTS and WEIGHTSERR lines, not in the chat.
+    if (CoaStatWeightsRules::IsCommand(command))
+    {
+        botAI->HandleCommand(CHAT_MSG_WHISPER, "weights addon" + command.substr(7), from);
+        return true;
+    }
     if (!command.empty())
         botAI->HandleCommand(CHAT_MSG_WHISPER, "alt " + command, from);
     return true;

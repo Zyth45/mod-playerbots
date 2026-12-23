@@ -16,6 +16,7 @@
 #include "CoaPet.h"
 #include "CoaHearthWithMaster.h"
 #include "CoaBotMute.h"
+#include "CoaStatWeightsRules.h"
 #include "CoaAltGive.h"
 #include "CoaEconomyRules.h"
 #include "CoaWorldBots.h"
@@ -964,6 +965,12 @@ void PlayerbotAI::HandleCommands()
 
         std::string const& command = it->GetCommand();
         if (command.empty())
+        {
+            it = chatCommands.erase(it);
+            continue;
+        }
+
+        if (it->GetType() != CHAT_MSG_WHISPER && CoaStatWeightsRules::IsCommand(command))
         {
             it = chatCommands.erase(it);
             continue;

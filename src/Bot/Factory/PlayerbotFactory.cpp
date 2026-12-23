@@ -76,6 +76,7 @@
 #include "AscensionLiveBaselineData.h"
 #include "AscensionTaughtAbilityData.h"
 #include <cstdio>
+#include <limits>
 #include <mutex>
 #include <unordered_map>
 #include "AscensionSpecialization.h"
@@ -3214,7 +3215,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
             continue;
         }
 
-        float bestScoreForSlot = -1;
+        float bestScoreForSlot = std::numeric_limits<float>::lowest();  // an all-negative slot is not left empty
         uint32 bestItemForSlot = 0;
         int32 bestRandomPropForSlot = 0;
         for (size_t index = 0; index < ids.size(); index++)
@@ -3349,7 +3350,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
             if (ids.empty())
                 continue;
 
-            float bestScoreForSlot = -1;
+            float bestScoreForSlot = std::numeric_limits<float>::lowest();  // an all-negative slot is not left empty
             uint32 bestItemForSlot = 0;
             int32 bestRandomPropForSlot = 0;
             for (size_t index = 0; index < ids.size(); index++)
