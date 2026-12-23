@@ -119,11 +119,15 @@ public:
         PLAYERHOOK_ON_GROUP_ROLL_REWARD_ITEM,
         PLAYERHOOK_ON_BEFORE_TELEPORT,
         PLAYERHOOK_ON_PLAYER_JUST_DIED,
-        PLAYERHOOK_ON_DELETE
+        PLAYERHOOK_ON_DELETE_FROM_DB
     }) {}
 
     // A later character may get this guid again: it must not start with the weights of the deleted one.
-    void OnPlayerDelete(ObjectGuid guid, uint32 /*accountId*/) override { CoaStatWeights::Forget(guid); }
+    // Every real deletion passes here (a console or old-character one too); a character only unlinked can come back.
+    void OnPlayerDeleteFromDB(CharacterDatabaseTransaction /*trans*/, uint32 guid) override
+    {
+        CoaStatWeights::Forget(ObjectGuid::Create<HighGuid::Player>(guid));
+    }
 
     // An alt on a gathering mission counts its deaths: it gives up at AiPlayerbot.Missions.MaxDeaths.
     void OnPlayerJustDied(Player* player) override

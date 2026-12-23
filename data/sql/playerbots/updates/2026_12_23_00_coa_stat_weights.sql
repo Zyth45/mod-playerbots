@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS `playerbots_coa_stat_weights` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 DELETE FROM `ai_playerbot_texts` WHERE `name` IN
-    ('coa_weights_show', 'coa_weights_off', 'coa_weights_unknown', 'coa_weights_value', 'coa_weights_reset', 'coa_weights_set');
+    ('coa_weights_show', 'coa_weights_off', 'coa_weights_unknown', 'coa_weights_value', 'coa_weights_reset', 'coa_weights_set',
+     'coa_weights_notyours');
 INSERT INTO `ai_playerbot_texts` (`name`, `text`, `say_type`, `reply_type`, `text_loc2`, `text_loc3`) VALUES
     ('coa_weights_show', 'My stat weights: %list (* set by you).', 0, 0,
      'Mes poids de stats : %list (* réglé par toi).',
@@ -29,4 +30,7 @@ INSERT INTO `ai_playerbot_texts` (`name`, `text`, `say_type`, `reply_type`, `tex
      'Ich nutze wieder die übliche Gewichtung meiner Spezialisierung.'),
     ('coa_weights_set', 'I will judge gear with these from now on, for this specialization.', 0, 0,
      'Je juge désormais l''équipement avec ces poids, pour cette spécialisation.',
-     'Ab jetzt bewerte ich Ausrüstung damit, für diese Spezialisierung.');
+     'Ab jetzt bewerte ich Ausrüstung damit, für diese Spezialisierung.'),
+    ('coa_weights_notyours', 'Only my own player can set my stat weights.', 0, 0,
+     'Seul mon propre joueur peut régler mes poids de stats.',
+     'Nur mein eigener Spieler kann meine Wertegewichtung einstellen.');

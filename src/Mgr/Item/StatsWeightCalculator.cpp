@@ -337,6 +337,9 @@ void StatsWeightCalculator::ApplySuffixSurvivalFloors()
     if (tank)
         for (StatsType stat : {STATS_TYPE_DEFENSE, STATS_TYPE_DODGE, STATS_TYPE_PARRY})
             stats_weights_[stat] = std::max(stats_weights_[stat], mainStat * 0.8f);
+    // What the alt's player set stays as set.
+    for (auto const& [stat, weight] : own_weights_)
+        stats_weights_[stat] = weight;
 }
 
 void StatsWeightCalculator::GenerateWeights(Player* player)

@@ -9,6 +9,7 @@
 
 #include "Action.h"
 
+class Player;
 class PlayerbotAI;
 
 // The chat command "weights" of an alt, from its own player (CoaStatWeights).
@@ -20,7 +21,9 @@ public:
     bool Execute(Event event) override;
 
 private:
-    void Show();
+    // The weights to the addon, when the player has it, and to the chat.
+    void Show(bool chat);
+    bool IsOwnCharacter(Player* player);
 };
 
 #endif

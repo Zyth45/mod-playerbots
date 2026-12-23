@@ -11,6 +11,7 @@
 
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -178,6 +179,79 @@ inline Request Parse(std::string const& arg)
     }
     request.kind = Kind::Change;
     return request;
+}
+
+// The command itself, whole word: HandleCommands leaves it out of anything but a whisper, so a line said to the group
+// does not set the weights of every alt at once.
+inline bool IsCommand(std::string const& text)
+{
+    return text.compare(0, 7, "weights") == 0 && (text.size() == 7 || text[7] == ' ');
+}
+
+// "addon int 1.4": the same request from the SquidBots addon, answered by its lines alone, without the chat. True, and
+// the word taken off, when it is there.
+inline bool TakeAddonWord(std::string& arg)
+{
+    if (arg.compare(0, 5, "addon") != 0 || (arg.size() > 5 && arg[5] != ' '))
+        return false;
+    arg.erase(0, arg.size() > 5 ? 6 : 5);
+    return true;
+}
+
+// At most two decimals, always a point: "1.4", "-0.5", "2".
+inline std::string Number(float value)
+{
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.2f", value);
+    std::string number = text;
+    number.erase(number.find_last_not_of('0') + 1);
+    if (number.back() == '.')
+        number.pop_back();
+    return number == "-0" ? "0" : number;
+}
+
+// "SQBA\t" and the payload stay within 250 characters (CoaAltAddon::Send cuts at 254).
+inline constexpr std::size_t MAX_PAYLOAD = 245;
+
+// `head` + "\t" + the items joined with commas. Too long for one line: several, each with "\t<part>/<parts>" at its end.
+inline std::vector<std::string> Lines(std::string const& head, std::vector<std::string> const& items)
+{
+    constexpr std::size_t PART = 6;  // "\t10/12"
+    std::vector<std::string> bodies(1);
+    for (std::string const& item : items)
+    {
+        std::string& body = bodies.back();
+        if (!body.empty() && head.size() + 1 + body.size() + 1 + item.size() + PART > MAX_PAYLOAD)
+            bodies.push_back(item);
+        else
+            body += (body.empty() ? "" : ",") + item;
+    }
+    std::vector<std::string> lines;
+    for (std::size_t i = 0; i < bodies.size(); ++i)
+        lines.push_back(head + "\t" + bodies[i] +
+                        (bodies.size() > 1 ? "\t" + std::to_string(i + 1) + "/" + std::to_string(bodies.size()) : ""));
+    return lines;
+}
+
+// WEIGHTS <spec> <default|custom> <key=value,...>: the fixed English keys, those not named weigh nothing.
+inline std::vector<std::string> WeightLines(std::string const& spec, bool custom,
+                                            std::vector<std::pair<StatsType, float>> const& weights)
+{
+    std::vector<std::string> items;
+    for (auto const& [stat, weight] : weights)
+        if (char const* word = WordOf(stat))
+            items.push_back(std::string(word) + "=" + Number(weight));
+    return Lines("WEIGHTS\t" + spec + "\t" + (custom ? "custom" : "default"), items);
+}
+
+// WEIGHTKEYS <min> <max> <key,...>: every key the command takes.
+inline std::vector<std::string> KeyLines()
+{
+    std::vector<std::string> items;
+    for (Name const& name : NAMES)
+        if (WordOf(name.stat) == name.word)
+            items.push_back(name.word);
+    return Lines("WEIGHTKEYS\t" + Number(MIN_WEIGHT) + "\t" + Number(MAX_WEIGHT), items);
 }
 }  // namespace CoaStatWeightsRules
 

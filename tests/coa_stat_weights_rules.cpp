@@ -48,5 +48,38 @@ int main()
         assert(!word || (StatOf(word, stat) && stat == StatsType(i)));
     }
     assert(AllWords().find("int, spi") != std::string::npos && AllWords().find("intellect") == std::string::npos);
+
+    assert(IsCommand("weights") && IsCommand("weights int 1") && !IsCommand("weightsint") && !IsCommand("my weights"));
+    std::string arg = "addon int 1.4";
+    assert(TakeAddonWord(arg) && arg == "int 1.4");
+    arg = "addon";
+    assert(TakeAddonWord(arg) && arg.empty());
+    arg = "int 1.4";
+    assert(!TakeAddonWord(arg) && arg == "int 1.4");
+
+    assert(Number(1.4f) == "1.4" && Number(20.0f) == "20" && Number(-0.5f) == "-0.5" && Number(-0.001f) == "0");
+
+    // The addon's lines.
+    std::vector<std::string> lines = WeightLines("Heretic", true, {{STATS_TYPE_INTELLECT, 0.7f}, {STATS_TYPE_HIT, 0.0f}});
+    assert(lines.size() == 1 && lines[0] == "WEIGHTS\tHeretic\tcustom\tint=0.7,hit=0");
+    assert(WeightLines("Heretic", false, {})[0] == "WEIGHTS\tHeretic\tdefault\t");
+    lines = KeyLines();
+    assert(lines.size() == 1 && lines[0].rfind("WEIGHTKEYS\t-10\t20\tagi,str,int", 0) == 0);
+
+    // Every stat at its longest: cut between two items, numbered, nothing lost.
+    std::vector<std::pair<StatsType, float>> every;
+    for (uint8_t i = 0; i < STATS_TYPE_MAX; ++i)
+        if (WordOf(StatsType(i)))
+            every.emplace_back(StatsType(i), -10.25f);
+    lines = WeightLines("Heretic", true, every);
+    assert(lines.size() == 2 && lines[0].ends_with("\t1/2") && lines[1].ends_with("\t2/2"));
+    std::size_t found = 0;
+    for (std::string const& line : lines)
+    {
+        assert(line.size() <= MAX_PAYLOAD && line.rfind("WEIGHTS\tHeretic\tcustom\t", 0) == 0);
+        for (char const c : line)
+            found += c == '=';
+    }
+    assert(found == every.size());
     return 0;
 }

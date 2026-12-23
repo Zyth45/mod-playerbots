@@ -4452,7 +4452,8 @@ AiPlayerbot.CoaAltBags.Enable = 1
 #        Description: You can set how much each stat counts when one of your alts judges a piece of gear.
 #                     Whisper it "weights ?" to see its weights, "weights int 1.4 hit 0.9" to change some,
 #                     "weights int reset" or "weights reset" to go back to those of its specialization.
-#                     Kept for each alt and each of its specializations. Random bots never use them.
+#                     Kept for each alt and each of its specializations. Whisper only, and only for
+#                     the characters of your account or of a linked one, not random or addclass bots.
 #        Default:     1 - on
 #                     0 - off (the weights already set are kept, and not used)
 
