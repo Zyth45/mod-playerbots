@@ -17,6 +17,14 @@
 // ever has it, 0 included (a bot on its own in PvE). It fits the signed INT column of playerbots_random_bots.
 inline constexpr uint32_t COA_GEAR_SCORE_REGEAR = 999999;
 
+// Whether the line that says the regear is over may be written: once per start, when nearly all bots are online (as for
+// the battlegrounds), somebody was geared, nobody online waits any more, and a minute has passed since the last one.
+inline constexpr bool CoaWeightRegearOver(bool said, uint32_t done, uint32_t waiting, uint32_t secondsSinceLast,
+                                          uint32_t online, uint32_t wanted)
+{
+    return !said && done && !waiting && secondsSinceLast >= 60 && uint64_t(online) * 100 >= uint64_t(wanted) * 95;
+}
+
 struct CoaSpecWeightFix
 {
     uint8_t classId;

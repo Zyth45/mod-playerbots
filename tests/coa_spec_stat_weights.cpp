@@ -189,6 +189,12 @@ int main()
     // The regear target matches no item level, 0 included, and fits a signed INT column.
     static_assert(COA_GEAR_SCORE_REGEAR > 65535u && COA_GEAR_SCORE_REGEAR <= 2147483647u, "regear mark");
 
+    // The line that ends the regear: once, with nobody left, a minute after the last, nearly all bots online.
+    static_assert(CoaWeightRegearOver(false, 3, 0, 60, 950, 1000));
+    static_assert(!CoaWeightRegearOver(true, 3, 0, 60, 950, 1000) && !CoaWeightRegearOver(false, 0, 0, 60, 950, 1000));
+    static_assert(!CoaWeightRegearOver(false, 3, 1, 60, 950, 1000) && !CoaWeightRegearOver(false, 3, 0, 59, 950, 1000));
+    static_assert(!CoaWeightRegearOver(false, 3, 0, 60, 949, 1000));
+
     // The specs geared again once in 3.7.0 are exactly those whose table changed, and each has a row.
     assert(CoaSpecWeightsChanged370(25, 40) && CoaSpecWeightsChanged370(26, 44));
     assert(!CoaSpecWeightsChanged370(16, 13) && !CoaSpecWeightsChanged370(0, 0));

@@ -4377,8 +4377,18 @@ struct WeightRegear
     uint32 maxMs = 0;
     time_t firstAt = 0;
     time_t lastAt = 0;
+    bool said = false;
 };
 WeightRegear weightRegear;
+
+// Marked and within what CoaUpdateGear gears: the mark can run out or the bot turn self-found while it waits.
+bool WeightRegearPending(Player* bot)
+{
+    return bot && bot->GetLevel() >= 10 && sPlayerbotAIConfig.coaGearByContent &&
+           sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
+           sRandomPlayerbotMgr.GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR &&
+           !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot);
+}
 
 void WeightRegearWaits(uint32 bot)
 {
@@ -4398,22 +4408,23 @@ void WeightRegearDone(uint32 bot, uint32 ms)
 }
 }  // namespace
 
-// The end of the one-time regear: nobody online waits any more, a minute after the last one (bots still log in). The
-// bots offline have theirs, and a line of their own, when they come back.
+// The end of the one-time regear, said once per start (CoaWeightRegearOver). The bots that come back later have theirs,
+// and a line of their own.
 void RandomPlayerbotMgr::CoaReportWeightRegear()
 {
     std::lock_guard<std::mutex> guard(weightRegear.lock);
-    if (!weightRegear.done || time(nullptr) - weightRegear.lastAt < MINUTE)
+    if (weightRegear.said || !weightRegear.done || time(nullptr) - weightRegear.lastAt < MINUTE)
         return;
-    std::erase_if(weightRegear.waiting,
-                  [this](uint32 bot) { return !GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot)); });
-    if (!weightRegear.waiting.empty())
+    std::erase_if(weightRegear.waiting, [this](uint32 bot)
+                  { return !WeightRegearPending(GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot))); });
+    if (!CoaWeightRegearOver(weightRegear.said, weightRegear.done, weightRegear.waiting.size(),
+                             time(nullptr) - weightRegear.lastAt, playerBots.size(), GetMaxAllowedBotCount()))
         return;
+    weightRegear.said = true;
     LOG_INFO("playerbots", "coa gear: new stat weights: {} bots re-geared in {} min ({} ms each on average, {} ms at "
              "most), none left among the bots online", weightRegear.done,
              (weightRegear.lastAt - weightRegear.firstAt + 59) / MINUTE, weightRegear.totalMs / weightRegear.done,
              weightRegear.maxMs);
-    weightRegear.done = weightRegear.totalMs = weightRegear.maxMs = 0;
 }
 
 void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
@@ -4678,7 +4689,10 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
     // The mark waits for a chosen specialization: GetCoaSpecStrategyFor falls back to the class default, so a bot whose
     // spec is not set yet is looked at again next login. The gear target becomes a value no target ever has: a bot on
     // its own in PvE aims at 0, which is also what an unset target reads, so clearing it to 0 regeared nothing.
-    if (IsRandomBot(bot) && !GetValue(bot, "coaWeights370") && GET_PLAYERBOT_AI(bot) &&
+    // With AiPlayerbot.CoaGearByContent = 0 nothing would gear it again: it is not marked, and has its turn once that
+    // is on.
+    if (sPlayerbotAIConfig.coaGearByContent && IsRandomBot(bot) && !GetValue(bot, "coaWeights370") &&
+        GET_PLAYERBOT_AI(bot) &&
         (!IsCoaClass(bot) || GetAscensionActiveSpecialization(bot)))
     {
         uint32 const botId = bot->GetGUID().GetCounter();
@@ -4687,13 +4701,13 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
         if (coa && CoaSpecWeightsChanged370(coa->classId, coa->specId) &&
             !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot))
         {
-            SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 30 * DAY);
+            SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 365 * DAY);
             LOG_INFO("playerbots", "coa repair: {} (level {}) wore gear of the old {} weights: geared again once",
                      bot->GetName(), bot->GetLevel(), coa->specName ? coa->specName : "");
         }
     }
     // Marked now or in an earlier session; under level 10 CoaUpdateGear leaves it for later.
-    if (IsRandomBot(bot) && bot->GetLevel() >= 10 && GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR)
+    if (IsRandomBot(bot) && WeightRegearPending(bot))
         WeightRegearWaits(bot->GetGUID().GetCounter());
 
     // The core resets at login the talents of a character that spent more than its level allows (bots made by older
