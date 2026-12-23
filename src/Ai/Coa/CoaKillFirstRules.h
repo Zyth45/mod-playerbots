@@ -46,6 +46,15 @@ namespace CoaKillFirst
         return false;
     }
 
+    // Whether melee bots stay off something on this map.
+    inline bool HasRangedOnlyFor(std::uint32_t map)
+    {
+        for (Row const& row : ROWS)
+            if (row.map == map && row.rangedOnly)
+                return true;
+        return false;
+    }
+
     inline Row const* Find(std::uint32_t map, std::uint32_t entry)
     {
         for (Row const& row : ROWS)

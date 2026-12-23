@@ -13,6 +13,8 @@
 
 using namespace BlackrockCavernsShared;
 
+constexpr uint32 NPC_SHADOW_OF_OBSIDIUS = 40817;
+
 // While a bot has a spot, reaching its target, following or regrouping would walk it straight back: only the move of
 // the order goes through, or the step out of what burns under it, and it keeps fighting from there. While it has a
 // creature to break, nothing picks another target.
@@ -20,6 +22,14 @@ float BlackrockCavernsOrderMultiplier::GetValue(Action* action)
 {
     if (bot->GetMapId() != BLACKROCK_CAVERNS_MAP_ID)
         return 1.0f;
+    // An area attack that touches a Shadow of Obsidius brings it onto its caster.
+    if (sPlayerbotAIConfig.coaCombatKillOrderEnable && action && action->getThreatType() == Action::ActionThreatType::Aoe &&
+        !PlayerbotAI::IsTank(bot))
+    {
+        Unit* target = AI_VALUE(Unit*, "current target");
+        if (target && target->FindNearestCreature(NPC_SHADOW_OF_OBSIDIUS, 15.0f))
+            return 0.0f;
+    }
     bool const picksTarget = dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action) ||
                              dynamic_cast<TankAssistAction*>(action);
     bool const moves = dynamic_cast<MovementAction*>(action) && !dynamic_cast<AttackAction*>(action) &&

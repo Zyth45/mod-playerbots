@@ -4658,7 +4658,8 @@ Unit* PriorityAdd(PlayerbotAI* botAI, Player* bot)
                     summoner = summon->GetSummonerGUID();
             fighting = !summoner.IsEmpty() && attackers.count(summoner) != 0;
         }
-        if (!fighting || (!first && !CoaDungeonPriorities::HealsOrProtects(creature)))
+        // Outside the instances, only the adds the table names.
+        if (!fighting || (!first && (!bot->GetMap()->IsDungeon() || !CoaDungeonPriorities::HealsOrProtects(creature))))
             continue;
 
         if (creature == current)

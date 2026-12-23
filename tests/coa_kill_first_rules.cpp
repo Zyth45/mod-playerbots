@@ -10,6 +10,7 @@ int main()
     assert(CoaKillFirst::Find(509, 15555) && !CoaKillFirst::Find(531, 15555));  // the map counts
     assert(CoaKillFirst::Find(90, 9780710)->rangedOnly && !CoaKillFirst::Find(329, 11197)->rangedOnly);
     assert(CoaKillFirst::Find(309, 14915)->cast == 2118119);
+    assert(CoaKillFirst::HasRangedOnlyFor(90) && !CoaKillFirst::HasRangedOnlyFor(329));
     // One row for each creature and map.
     for (auto const& a : CoaKillFirst::ROWS)
         assert(CoaKillFirst::Find(a.map, a.entry) == &a);
