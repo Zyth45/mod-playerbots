@@ -12,6 +12,7 @@
 #include "LootObjectStack.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
+#include <algorithm>
 
 bool UseItemAction::Execute(Event event)
 {
@@ -68,26 +69,27 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
 
 namespace
 {
-// A potion, a healthstone: a consumable whose use is instant and holds while the bot moves. Food and drink (broken by
-// a move) and bandages (channelled) are not.
-bool UsableOnTheMove(ItemTemplate const* proto)
+// Whether steps would spoil the use: a cast, a channel (bandages), or an aura that ends when its bearer moves or stands
+// up (food and drink).
+bool SpoiltByMoving(SpellInfo const& use)
 {
-    if (proto->Class != ITEM_CLASS_CONSUMABLE)
-        return false;
+    constexpr uint32 ENDS_IT = AURA_INTERRUPT_FLAG_MOVE | AURA_INTERRUPT_FLAG_NOT_SEATED | AURA_INTERRUPT_FLAG_TURNING;
+    return use.IsChanneled() || use.CalcCastTime() > 0 || (use.AuraInterruptFlags & ENDS_IT) != 0;
+}
 
-    bool hasSpell = false;
-    for (auto const& itemSpell : proto->Spells)
-    {
-        if (itemSpell.SpellId <= 0)
-            continue;
-        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(itemSpell.SpellId);
-        if (!spellInfo || spellInfo->CalcCastTime() || spellInfo->IsChanneled() ||
-            (spellInfo->AuraInterruptFlags &
-             (AURA_INTERRUPT_FLAG_MOVE | AURA_INTERRUPT_FLAG_TURNING | AURA_INTERRUPT_FLAG_NOT_SEATED)))
-            return false;
-        hasSpell = true;
-    }
-    return hasSpell;
+// A bot on the move halts for every item but a consumable known to work in stride: a potion, a healthstone.
+bool HaltsFor(ItemTemplate const& item)
+{
+    uint32 inStride = 0;
+    if (item.Class == ITEM_CLASS_CONSUMABLE)
+        for (uint8 slot = 0; slot < MAX_ITEM_PROTO_SPELLS; ++slot)
+            if (SpellInfo const* use = sSpellMgr->GetSpellInfo(std::max<int32>(item.Spells[slot].SpellId, 0)))
+            {
+                if (SpoiltByMoving(*use))
+                    return true;
+                ++inStride;
+            }
+    return !inStride;
 }
 }  // namespace
 
@@ -259,7 +261,7 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
         }
     }
 
-    if (!bot->isMoving() || !UsableOnTheMove(item->GetTemplate()))
+    if (!bot->isMoving() || HaltsFor(*item->GetTemplate()))
     {
         bot->ClearUnitState(UNIT_STATE_CHASE);
         bot->ClearUnitState(UNIT_STATE_FOLLOW);
