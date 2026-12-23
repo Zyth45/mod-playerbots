@@ -3595,7 +3595,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             handler = it->second;
     }
     if (pending || handler)
-        NoteMindLine(from, msg);  // the language of their answer (SayLine)
+        if (CoaMind::LineLanguage(normalized) >= 0)  // the language of their answer (SayLine); an "ok" keeps the last one
+            NoteMindLine(from, msg);
     if (pending && pending(from, to, lowered, intent))
         return true;
     if (handler && handler(from, to, lowered, intent))

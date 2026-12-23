@@ -30,7 +30,7 @@ INSERT INTO `playerbots_coa_live_lines` (`situation`,`channel`,`locale`,`level_b
 ('guild_ding_max',5,2,0,0,'enfin %level, j''ai mal aux pieds',10,10,10,10,10,0),
 ('guild_ding_max',5,2,0,0,'%level, merci à tous pour l''aide',10,10,10,10,10,0),
 ('guild_ding_max',5,3,0,0,'%level! endlich fertig mit leveln',10,10,10,10,10,0),
-('guild_ding_max',5,3,0,0,'ding %level!! das war das letzte',10,10,10,10,10,0),
+('guild_ding_max',5,3,0,0,'ding %level!! das war das letzte level',10,10,10,10,10,0),
 ('guild_ding_max',5,3,0,0,'endlich %level, jetzt gehts richtig los',10,10,10,10,10,0),
 ('guild_ding_max',5,3,0,0,'max level, juhu!',10,10,10,10,10,0),
 ('guild_ding_max',5,3,0,0,'%level! braucht wer noch einen für Scholomance?',10,10,10,10,10,0),
