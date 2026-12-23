@@ -191,7 +191,8 @@ namespace
 
     bool InArenaTeam(Player* bot)
     {
-        for (uint8 slot = 0; slot < MAX_ARENA_SLOT; ++slot)
+        // Three teams, slots 0 to 2: MAX_ARENA_SLOT is 4 and slot 3 reads the honor points.
+        for (uint8 slot = 0; slot < 3; ++slot)
             if (bot->GetArenaTeamId(slot))
                 return true;
         return false;
@@ -237,7 +238,7 @@ namespace
             _cappedTold = capped;
             if (capped)
                 return false;
-            return settings.create && _loaded && _step == Step::Idle &&
+            return settings.create && _loaded && _step == Step::Idle && now >= _retryAt &&
                    Rules::WantsReroll(lowOnline, lowReserve, lowFloor, now - _last,
                                       Rules::RerollSeconds(sPlayerbotAIConfig.maxRandomBots, settings.rerollsPerDayPct));
         }
@@ -282,6 +283,9 @@ namespace
             _tries = 0;
             _step = Step::Make;
         }
+
+        // No free place, or no bot free to start one: the pass and its queries are not run again for this alone.
+        void Postpone(time_t now, bool full) { _retryAt = now + (full ? HOUR : 15 * MINUTE); }
 
         // The level 60 bot whose new character waits: first to go offline, if it still may.
         bool Yields(uint32 guid) const { return _yields.contains(guid); }
@@ -375,6 +379,7 @@ namespace
         std::unordered_set<uint32> _yields;
         Step _step = Step::Idle;
         time_t _last = 0;
+        time_t _retryAt = 0;
         uint32 _parent = 0;
         uint32 _account = 0;
         uint32 _tries = 0;
@@ -411,6 +416,8 @@ namespace
                                         offline[b], rerolls.Made());
         CharacterDatabase.Execute("REPLACE INTO `coa_world_population` (`at`, `level_min`, `online`, `offline`, `made`) "
                                   "VALUES {}", rows);
+        CharacterDatabase.Execute("DELETE FROM `coa_world_population` WHERE `at` < {}",
+                                  uint32(now - time_t(Rules::HistoryDays) * DAY));
     }
 
     // Guilds with a character of a real player (online or not): their bots stay.
@@ -639,15 +646,21 @@ namespace
             {
                 if (b != Rules::CapBand && online[b] <= floors[b])
                     continue;
-                for (Player* bot : candidates[b])
+                // Not one sent offline in this very pass: its new character would have no place to take.
+                for (std::size_t i = plan[b] + turns[b]; i < candidates[b].size(); ++i)
+                {
+                    Player* bot = candidates[b][i];
                     if (places.contains(bot->GetSession()->GetAccountId()) && !rerolls.Yields(bot->GetGUID().GetCounter()))
                     {
                         parent = bot;
                         break;
                     }
+                }
             }
             if (parent)
                 rerolls.Begin(parent->GetGUID().GetCounter(), parent->GetSession()->GetAccountId(), now);
+            else
+                rerolls.Postpone(now, places.empty());
         }
         if (!sent && !turned)
             return;
@@ -690,10 +703,11 @@ namespace
         // (RandomPlayerbotMgr::RandomizeFirst), and is of use here only if it starts low.
         uint32 const top = std::min(sPlayerbotAIConfig.randomBotMaxLevel, sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
         settings.create = settings.rerolls && sPlayerbotAIConfig.coaSelfFoundMaxLevel >= top &&
+                          !sPlayerbotAIConfig.syncLevelWithPlayers &&
                           sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL) < 10;
         if (settings.rerolls && !settings.create)
-            LOG_INFO("playerbots.coa", "CoA World population: no rerolls: CoaSelfFoundMaxLevel is below RandomBotMaxLevel, or "
-                     "StartPlayerLevel is 10 or more");
+            LOG_INFO("playerbots.coa", "CoA World population: no rerolls: CoaSelfFoundMaxLevel is below RandomBotMaxLevel, "
+                     "SyncLevelWithPlayers is on, or StartPlayerLevel is 10 or more");
         if (settings.rerolls && !rerolls.Loaded())
             rerolls.Start();
     }
@@ -718,7 +732,15 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
             back[i] = returning.contains(guids[i]);
         }
     }
-    return Rules::LoginOrder(levels, recent, online, TheFloors(), back);
+    return Rules::LoginOrder(levels, recent, online, TheFloors(), back, settings.rerolls);
+}
+
+bool CoaWorldPopulationStillBusy(Player* bot)
+{
+    if (!settings.rerolls || !bot || !(bot->IsInCombat() || bot->InBattleground()))
+        return false;
+    std::lock_guard<std::mutex> guard(timesLock);
+    return hibernating.contains(bot->GetGUID().GetCounter());
 }
 
 class CoaWorldPopulationWorldScript : public WorldScript

@@ -189,4 +189,7 @@ void CoaWorldDensityOrderAccounts(std::vector<uint32>& accounts);
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
                                                       std::vector<uint32> const& guids);
 
+// A bot Population sent offline (Rerolls on) is in a fight or a battleground: its logout waits.
+bool CoaWorldPopulationStillBusy(Player* bot);
+
 #endif

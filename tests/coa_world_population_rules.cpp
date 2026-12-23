@@ -146,6 +146,17 @@ int main()
     assert((Floors(1000, 7, true, 10) == Counts{ 100, 0, 70, 70, 70, 70, 0 }));
     assert(ClampLowLevelPct(90) == 30 && ClampRerollsPerDayPct(0) == 1 && ClampRerollsPerDayPct(5000) == 1000);
 
+    // A 10-19 character is of the low band too, at login as in the pass; without the rerolls it is not.
+    {
+        Counts const floors = Floors(1000, 7, true, 10);
+        Counts const online{ 98, 0, 70, 70, 70, 70, 622 };
+        std::vector<std::uint32_t> const levels{ 60, 45, 15, 60, 3, 12 };
+        std::vector<bool> const none(levels.size(), false);
+        assert((LoginOrder(levels, none, online, floors, {}, true) == std::vector<std::size_t>{ 2, 4, 0, 1, 3, 5 }));
+        Counts const apart{ 70, 69, 70, 70, 70, 70, 581 };
+        assert((LoginOrder(levels, none, apart, Floors(1000, 7)) == std::vector<std::size_t>{ 2, 0, 1, 3, 4, 5 }));
+    }
+
     // The pace follows the number of bots.
     assert(RerollSeconds(1000, 10) == 864 && RerollSeconds(3000, 10) == 288 && RerollSeconds(0, 10) == 86400);
     assert(WantsReroll(3, 3, 100, 864, 864) && !WantsReroll(3, 3, 100, 863, 864));

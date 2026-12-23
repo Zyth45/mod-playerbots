@@ -51,6 +51,7 @@ constexpr std::uint32_t TopKeepPct = 10;     // the highest bots under 60 never 
 constexpr std::uint32_t LowLevelPct = 10;       // of the bots online, for 1-19
 constexpr std::uint32_t Top60KeepPct = 30;      // the best geared level 60 bots never go offline
 constexpr std::uint32_t MaxRerolls = 1000;      // new characters in all (0: no limit but the accounts' places)
+constexpr std::uint32_t HistoryDays = 180;      // the hourly rows of coa_world_population are kept this long
 constexpr std::uint32_t TopGearKeepHours = 24;  // a level 60 bot once among the best geared stays so this long
 constexpr std::uint32_t RerollsPerDayPct = 10;  // new characters a day at most, in percent of the bots online
 constexpr std::uint32_t SwapPerMinute = 5;
@@ -250,7 +251,7 @@ inline Counts PlanTurns(Counts const& due, Counts const& spare, std::uint32_t bu
 // others as they come; last, those sent offline recently. Returns the indexes in that order.
 inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& levels, std::vector<bool> const& recent,
                                            Counts const& online, Counts const& floors,
-                                           std::vector<bool> const& returning = {})
+                                           std::vector<bool> const& returning = {}, bool lowTogether = false)
 {
     Counts missing{};
     for (std::size_t b = 0; b < LevelingBands; ++b)
@@ -258,7 +259,7 @@ inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& lev
     std::vector<std::size_t> first, back, then, last;
     for (std::size_t i = 0; i < levels.size(); ++i)
     {
-        std::size_t const band = BandOf(levels[i]);
+        std::size_t const band = BandOf(levels[i], lowTogether);
         if (i < recent.size() && recent[i])
             last.push_back(i);
         else if (missing[band])
