@@ -63,6 +63,10 @@ inline int PillarToBreak(uint32_t flashBurn, std::vector<Pillar> const& standing
 
 // Whether a tank with `mine` stacks of the strike takes him from one with `his`.
 inline bool TakesOver(uint32_t his, uint32_t mine) { return his >= STRIKE_SWAP && !mine; }
+
+// Whether a tank may taunt him: not while another one holds him and the strikes have not left its own armor. The main
+// tank of the raid would take him straight back.
+inline bool MayTaunt(bool otherTankHolds, uint32_t mine) { return !otherTankHolds || !mine; }
 }  // namespace CoaBasalthaneRules
 
 #endif

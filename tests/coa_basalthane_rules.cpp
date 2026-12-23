@@ -30,5 +30,9 @@ int main()
     assert(!TakesOver(1, 0));
     assert(TakesOver(2, 0));
     assert(!TakesOver(3, 1));
+    // The one relieved leaves him there until its stacks are gone, unless nobody holds him any more.
+    assert(!MayTaunt(true, 2));
+    assert(MayTaunt(true, 0));
+    assert(MayTaunt(false, 2));
     return 0;
 }

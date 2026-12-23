@@ -8,6 +8,7 @@
 
 #include "ChooseTargetActions.h"
 #include "CoaBasalthaneRules.h"
+#include "CoaBossMoves.h"
 #include "Creature.h"
 #include "Group.h"
 #include "Map.h"
@@ -44,7 +45,8 @@ struct Order
 
 Creature* FightingBasalthane(Player* bot)
 {
-    if (bot->GetMapId() != OnyxiaHelpers::ONYXIAS_LAIR_MAP_ID || !bot->IsAlive() || !bot->IsInCombat())
+    if (!sPlayerbotAIConfig.coaCombatBasalthaneEnable ||
+        bot->GetMapId() != OnyxiaHelpers::ONYXIAS_LAIR_MAP_ID || !bot->IsAlive() || !bot->IsInCombat())
         return nullptr;
     Creature* boss = bot->FindNearestCreature(NPC_BASALTHANE, ROOM);
     return boss && boss->IsInCombat() ? boss : nullptr;
@@ -94,7 +96,7 @@ Order ComputeOrder(Player* bot)
     std::vector<Creature*> oozes;
     std::vector<float> distances;
     for (Creature* ooze : found)
-        if (ooze->IsAlive())
+        if (ooze->IsAlive() && bot->IsWithinLOSInMap(ooze))  // one behind a pillar would leave the bot idle
         {
             oozes.push_back(ooze);
             distances.push_back(boss->GetExactDist2d(ooze));
@@ -157,7 +159,11 @@ bool BasalthaneTankSwapTrigger::IsActive()
         if (member && member != holder && member->IsInWorld() && member->GetMap() == bot->GetMap() &&
             member->IsAlive() && PlayerbotAI::IsTank(member) && GET_PLAYERBOT_AI(member) &&
             !member->HasAura(SPELL_ANNIHILATION_DEBUFF))
+        {
+            if (member == bot)
+                CoaBossMoves::Sign(bot, "takes Basalthane over");
             return member == bot;
+        }
     }
     return false;
 }
@@ -167,6 +173,7 @@ bool BasalthaneKillOozeAction::Execute(Event /*event*/)
     Unit* ooze = botAI->GetUnit(CurrentOrder(bot).ooze);
     if (!ooze || AI_VALUE(Unit*, "current target") == ooze)
         return false;
+    CoaBossMoves::Sign(bot, "goes for a Molten Blood");
     return Attack(ooze);
 }
 
@@ -182,13 +189,15 @@ bool BasalthaneToPillarAction::Execute(Event /*event*/)
     float const towardsHim = pillar->GetAngle(boss);
     for (float const turn : { 1.57f, -1.57f, 2.2f, -2.2f, 0.8f, -0.8f })
     {
-        float x = pillar->GetPositionX() + std::cos(towardsHim + turn) * Rules::TANK_AT_PILLAR;
-        float y = pillar->GetPositionY() + std::sin(towardsHim + turn) * Rules::TANK_AT_PILLAR;
+        float const x = pillar->GetPositionX() + std::cos(towardsHim + turn) * Rules::TANK_AT_PILLAR;
+        float const y = pillar->GetPositionY() + std::sin(towardsHim + turn) * Rules::TANK_AT_PILLAR;
         float z = pillar->GetPositionZ();
-        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                            bot->GetPositionZ(), x, y, z))
+        if (!CoaBossMoves::WalksTo(bot, x, y, z))
             continue;
-        return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_FORCED, true);
+        if (!MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_FORCED, true))
+            return false;
+        CoaBossMoves::Sign(bot, "takes Basalthane to a pillar");
+        return true;
     }
     return false;
 }
@@ -202,9 +211,22 @@ float BasalthaneMultiplier::GetValue(Action* action)
     bool const picksTarget = dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action);
     bool const moves = dynamic_cast<MovementAction*>(action) && !dynamic_cast<AttackAction*>(action) &&
                        !dynamic_cast<BasalthaneToPillarAction*>(action) && action->getName() != "avoid aoe";
+    std::string const name = action->getName();
+    if (name == "coa taunt" || name == "taunt spell" || name == "taunt" || name == "growl" ||
+        name == "hand of reckoning" || name == "dark command")
+    {
+        Creature* boss = FightingBasalthane(bot);
+        Player* holder = boss && boss->GetVictim() ? boss->GetVictim()->ToPlayer() : nullptr;
+        return !holder || Rules::MayTaunt(holder != bot && PlayerbotAI::IsTank(holder),
+                                          bot->GetAuraCount(SPELL_ANNIHILATION_DEBUFF))
+                   ? 1.0f
+                   : 0.0f;
+    }
+    Order const order = CurrentOrder(bot);
+    if (!order.pillar.IsEmpty())
+        CoaBossMoves::HoldPlace(botAI);
     if (!picksTarget && !moves)
         return 1.0f;
-    Order const order = CurrentOrder(bot);
     if (picksTarget)
         return order.ooze.IsEmpty() ? 1.0f : 0.0f;
     return order.pillar.IsEmpty() ? 1.0f : 0.0f;
