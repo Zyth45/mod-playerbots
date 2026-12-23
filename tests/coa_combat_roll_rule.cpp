@@ -10,6 +10,14 @@ using CoaRollRule::Vote;
 
 int main()
 {
+    // Gear: mail for a plate wearer is no Need however it scores, on a taken slot or an empty one; a ring is one on an
+    // empty finger when it scores.
+    using CoaRollRule::GearNeed;
+    assert(GearNeed(true, false, true, true) && !GearNeed(true, false, false, true));
+    assert(!GearNeed(false, true, false, true));
+    assert(GearNeed(false, true, true, true) && !GearNeed(false, true, true, false));
+    assert(!GearNeed(false, false, true, true));
+
     // The three cases the user's rule names, for a token or a piece the gear score wants (Need):
     // 1. LootNeedRollLevel 1 (the default): Greed.
     assert(Polite(Vote::Need, 1, false, false, true) == Vote::Greed);

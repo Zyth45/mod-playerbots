@@ -40,6 +40,15 @@ namespace CoaRollRule
         return wanted == Vote::Need && needRollLevel == 2 && realPlayerStillToVote && waitedMs < WaitCapMs(waitMs);
     }
 
+    // Whether a weapon or a piece of armor is a Need. upgrade: its item usage says equip or replace; that usage goes by
+    // the score alone where the slot is taken. badEquip: the usage of an item refused on its kind, for an empty slot:
+    // so are rings, necks, trinkets and relics, whose subclass is no armor type. fits: of a kind the bot's class wears
+    // (true for those). gains: it scores more than what is worn.
+    inline bool GearNeed(bool upgrade, bool badEquip, bool fits, bool gains)
+    {
+        return fits && (upgrade || (badEquip && gains));
+    }
+
     // Loot Need refined (AiPlayerbot.CoaCombat.LootNeedEpicOnly, LootNeedMinUpgradePct): whether a Need stays a Need.
     // The upgrade threshold only applies to gear (a weapon or a piece of armor), where the gain over the piece worn
     // is known; an empty slot is an upgrade of any size. Both settings off: every Need stays.

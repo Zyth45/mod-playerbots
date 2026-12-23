@@ -70,6 +70,7 @@
 #include "SpellMgr.h"
 #include "Spell.h"
 #include "Engine.h"
+#include <array>
 #include <atomic>
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
@@ -91,7 +92,7 @@
 #include <ctime>
 #include <iomanip>
 #include <random>
-#include <set>
+#include <map>
 #include <utility>
 #include <mutex>
 #include <unordered_map>
@@ -1090,7 +1091,7 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
             uint32 ahead = 0;
             for (CoaLongAbsentRules::Share const& share : startShares)
                 ahead += share.ahead;
-            LOG_INFO("playerbots", "coa population: {} long-absent bots brought back at this start (away for {} days or "
+            LOG_INFO("server.loading", "coa population: {} long-absent bots brought back at this start (away for {} days or "
                      "more), {} of them ahead of their turn", longAbsentBack, CoaLongAbsentRules::AfterSeconds / DAY, ahead);
         }
 
@@ -1673,12 +1674,19 @@ void RandomPlayerbotMgr::CheckBgQueue()
                 for (std::array<uint32, 3> const& other : planned)
                     if (other[0] <= range->maxLevel && other[1] >= range->minLevel)
                         taken += other[2];
-                uint32 const limit = CoaBgAutoJoinRules::LimitFor(count, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
-                if (!CoaBgAutoJoinRules::Fits(alliance, horde, taken, bg->GetMaxPlayersPerTeam(), count, limit))
+                static std::map<std::pair<uint32, uint32>, bool> open;  // said each time one closes, never each pass
+                auto const [state, first] = open.try_emplace({uint32(queueType), bracket}, false);
+                uint32 limit = CoaBgAutoJoinRules::LimitFor(count, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
+                if (state->second)
+                    limit = CoaBgAutoJoinRules::LimitWhenOpen(limit);
+                bool const fits =
+                    CoaBgAutoJoinRules::Fits(alliance, horde, taken, bg->GetMaxPlayersPerTeam(), count, limit);
+                bool const closes = !fits && (first || state->second);
+                state->second = fits;
+                if (!fits)
                 {
-                    static std::set<std::pair<uint32, uint32>> said;  // once per start
-                    if (said.emplace(uint32(queueType), bracket).second)
-                        LOG_INFO("playerbots", "coa battlegrounds: {} not opened for levels {} to {}: only {} bots online "
+                    if (closes)
+                        LOG_INFO("server.loading", "coa battlegrounds: {} not opened for levels {} to {}: only {} bots online "
                                  "on the smaller side, needs {}; set AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 0 to "
                                  "force it", bg->GetName(), range->minLevel, range->maxLevel, std::min(alliance, horde),
                                  CoaBgAutoJoinRules::Needed(taken, bg->GetMaxPlayersPerTeam(), count, limit));
@@ -4475,7 +4483,7 @@ void RandomPlayerbotMgr::CoaReportWeightRegear()
                              time(nullptr) - weightRegear.lastAt, playerBots.size(), GetMaxAllowedBotCount()))
         return;
     weightRegear.said = true;
-    LOG_INFO("playerbots", "coa gear: new stat weights: {} bots re-geared in {} min ({} ms each on average, {} ms at "
+    LOG_INFO("server.loading", "coa gear: new stat weights: {} bots re-geared in {} min ({} ms each on average, {} ms at "
              "most), none left among the bots online", weightRegear.done,
              (weightRegear.lastAt - weightRegear.firstAt + 59) / MINUTE, weightRegear.totalMs / weightRegear.done,
              weightRegear.maxMs);
@@ -4624,7 +4632,7 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     uint32 const took = GetMSTimeDiffToNow(startedAt);
     if (newWeights)
         WeightRegearDone(botId, took);
-    LOG_INFO("playerbots", "coa gear: {} {} gear, item level limit {}{}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
+    LOG_INFO("playerbots.coa", "coa gear: {} {} gear, item level limit {}{}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
              itemLevel, master ? " (grouped)" : "", newWeights ? " (new stat weights)" : "", took);
 }
 
@@ -4756,7 +4764,7 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
             !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot))
         {
             SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 365 * DAY);
-            LOG_INFO("playerbots", "coa repair: {} (level {}) wore gear of the old {} weights: geared again once",
+            LOG_INFO("playerbots.coa", "coa repair: {} (level {}) wore gear of the old {} weights: geared again once",
                      bot->GetName(), bot->GetLevel(), coa->specName ? coa->specName : "");
         }
     }

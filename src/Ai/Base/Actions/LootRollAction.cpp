@@ -18,6 +18,9 @@
 #include "ObjectMgr.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "RandomItemMgr.h"
+
+#include <algorithm>
 
 #include <map>
 #include <mutex>
@@ -57,6 +60,27 @@ static uint32 RollSeenForMs(Player* bot, ObjectGuid lootGuid)
         itr = getMSTimeDiff(itr->second, now) > 120000 ? firstSeen.erase(itr) : std::next(itr);
     auto const [itr, inserted] = firstSeen.emplace(std::make_pair(bot->GetGUID(), lootGuid), now);
     return inserted ? 0 : getMSTimeDiff(itr->second, now);
+}
+
+// A weapon or a piece of armor this bot rolls Need on (CoaRollRule::GearNeed).
+static bool GearIsNeed(Player* bot, ItemTemplate const* proto, ItemUsage usage, int32 randomProperty)
+{
+    bool const upgrade = usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE;
+    bool const badEquip = usage == ITEM_USAGE_BAD_EQUIP;
+    if (!upgrade && !badEquip)
+        return false;
+
+    // As ItemUsageValue judges the kind, which the score then overrules on a taken slot.
+    bool fits = true;
+    if (proto->Class == ITEM_CLASS_WEAPON)
+        fits = sRandomItemMgr.CanEquipWeapon(proto, bot->getClass());
+    else if (proto->SubClass >= ITEM_SUBCLASS_ARMOR_CLOTH && proto->SubClass <= ITEM_SUBCLASS_ARMOR_SHIELD &&
+             proto->InventoryType != INVTYPE_CLOAK)
+        fits = sRandomItemMgr.CanEquipArmor(proto, bot->getClass(), std::max(bot->GetLevel(), uint8(proto->RequiredLevel)),
+                                            PlayerbotFactory::SelfFoundAt(bot->GetLevel()) ||
+                                                PlayerbotFactory::IsSelfFoundBot(bot));
+    return CoaRollRule::GearNeed(upgrade, badEquip, fits,
+                                 badEquip && CoaGearScore::UpgradeGain(bot, proto->ItemId, randomProperty) > 0.0f);
 }
 
 bool LootRollAction::Execute(Event /*event*/)
@@ -125,8 +149,7 @@ bool LootRollAction::Execute(Event /*event*/)
             {
                 case ITEM_CLASS_WEAPON:
                 case ITEM_CLASS_ARMOR:
-                    // Not BAD_EQUIP: an item its class or spec has no use for, in a slot that holds no better.
-                    if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
+                    if (GearIsNeed(bot, proto, usage, randomProperty))
                         vote = NEED;
                     else if (usage == ITEM_USAGE_KEEP)
                         vote = NEED;  // an upgrade a few levels on (LootNeedLevelLookahead)
@@ -384,7 +407,7 @@ bool RollAction::Execute(Event event)
     {
         case ITEM_CLASS_WEAPON:
         case ITEM_CLASS_ARMOR:
-        if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
+        if (GearIsNeed(bot, proto, usage, 0))
         {
             bot->DoRandomRoll(0,100);
         }

@@ -41,6 +41,12 @@ inline std::uint32_t LimitFor(std::uint32_t battles, std::uint32_t maxPct)
 {
     return battles > 1 ? 0 : maxPct;
 }
+
+// One that is open closes a quarter above the limit only: a few bots logging in and out opened and closed it in turn.
+inline std::uint32_t LimitWhenOpen(std::uint32_t maxPct)
+{
+    return maxPct ? std::min<std::uint32_t>(maxPct + maxPct / 4, 100) : 0;
+}
 }  // namespace CoaBgAutoJoinRules
 
 #endif

@@ -1857,6 +1857,15 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards,
         aside.erase(aside.begin() + i);
         asidePenalty.erase(asidePenalty.begin() + i);
     }
+
+    // Standing off the mesh (on an object, a hole in the map's data) every check fails: the moves as before then.
+    if (grounded)
+    {
+        PathGenerator here(bot);
+        here.CalculatePath(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), false);
+        if (here.GetPathType() & (PATHFIND_NOPATH | PATHFIND_NOT_USING_PATH | PATHFIND_FARFROMPOLY_START))
+            return MoveAway(target, distance, backwards, hazards, false);
+    }
     return false;
 }
 

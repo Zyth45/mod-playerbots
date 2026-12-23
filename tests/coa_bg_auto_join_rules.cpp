@@ -23,5 +23,8 @@ int main()
     assert(Fits(113, 113, 30, 15, 1, 40) && !Fits(112, 112, 30, 15, 1, 40));
     // More battles than our default are the owner's choice.
     assert(LimitFor(1, 40) == 40 && LimitFor(2, 40) == 0);
+    // Open at 113 bots a side, it stays open down to 90.
+    assert(LimitWhenOpen(40) == 50 && LimitWhenOpen(90) == 100 && LimitWhenOpen(0) == 0);
+    assert(Fits(90, 90, 30, 15, 1, LimitWhenOpen(40)) && !Fits(89, 89, 30, 15, 1, LimitWhenOpen(40)));
     return 0;
 }
