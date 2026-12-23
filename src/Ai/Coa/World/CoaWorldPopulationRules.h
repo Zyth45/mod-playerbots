@@ -50,8 +50,7 @@ constexpr std::uint32_t TopKeepPct = 10;     // the highest bots under 60 never 
 // With the rerolls on.
 constexpr std::uint32_t LowLevelPct = 10;       // of the bots online, for 1-19
 constexpr std::uint32_t Top60KeepPct = 30;      // the best geared level 60 bots never go offline
-constexpr std::int32_t MaxRerolls = -1;         // rerolls existing at once; 0: no limit but the accounts' places
-constexpr std::uint32_t MaxRerollsAlone = 1000;  // what -1 means without the recycling (with it: no limit)
+constexpr std::int32_t MaxRerolls = -1;         // rerolls existing at once; -1: as many as MaxRandomBots, 0: no limit
 constexpr std::uint32_t RecyclePerDayPct = 10;   // rerolls deleted a day at most, in percent of the bots online
 constexpr std::uint32_t RecycleHoursAt60 = 24;   // hours played at 60 before a reroll may be deleted
 constexpr std::uint32_t HistoryDays = 180;      // the hourly rows of coa_world_population are kept this long
@@ -294,12 +293,10 @@ inline bool RerollsOn(std::int32_t key, bool selfFound, bool byThemselves = Rero
 // RecycleRerolls, with the rerolls on: they go together (-1, 1) unless it is 0.
 inline bool RecycleOn(std::int32_t key) { return key != 0; }
 
-// The limit of rerolls existing at once; 0: none.
-inline std::uint32_t RerollLimit(std::int32_t maxRerolls, bool recycle)
+// The limit of rerolls existing at once; 0: none but the accounts' places. target: MaxRandomBots.
+inline std::uint32_t RerollLimit(std::int32_t maxRerolls, std::uint32_t target)
 {
-    if (maxRerolls >= 0)
-        return std::uint32_t(maxRerolls);
-    return recycle ? 0 : MaxRerollsAlone;
+    return maxRerolls >= 0 ? std::uint32_t(maxRerolls) : std::max<std::uint32_t>(1, target);
 }
 
 inline std::uint32_t RecyclesPerDay(std::uint32_t target, std::uint32_t perDayPct)

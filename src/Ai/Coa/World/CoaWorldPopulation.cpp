@@ -41,8 +41,8 @@
  * reroll grown to 60 is deleted for the next one, RecyclePerDayPct of MaxRandomBots a day at most.
  *  - only a character with a row of its own in coa_world_population_reroll, on the account of that row and created
  *    at its time: never one from before the rerolls (the bot's main);
- *  - never one linked to a real player, now or before: `tied` in that table is set for good by a group, a trade or a
- *    mail (hooks), a guild or a friend list (every 5 minutes), a memory or a trust of the bot's; also by exalted. A
+ *  - never one linked to a real player, now or before: `tied` in that table is set for good by a group, a trade, a
+ *    mail or an auction sold either way (hooks), a guild or a friend list (every 5 minutes), a memory or a trust of the bot's; also by exalted. A
  *    real player seen while nobody watched (rerolls off for a time) ties them all;
  *  - nor one online, held, lent, grouped, leading a guild, in an arena team, in a recent evening raid, with an
  *    auction, among the best geared, or played less than RecycleHoursAt60 at 60;
@@ -62,8 +62,10 @@
 
 #include "ArenaTeamMgr.h"
 #include "AsyncCallbackProcessor.h"
+#include "AuctionHouseMgr.h"
 #include "CalendarMgr.h"
 #include "CharacterCache.h"
+#include "CoaAuctionHouseBot.h"
 #include "CoaBotLoan.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
@@ -334,7 +336,7 @@ namespace
         // As many rerolls as MaxRerolls allows exist.
         bool AtLimit() const
         {
-            uint32 const limit = Rules::RerollLimit(settings.maxRerolls, settings.recycle);
+            uint32 const limit = Rules::RerollLimit(settings.maxRerolls, sPlayerbotAIConfig.maxRandomBots);
             return limit && _alive >= limit;
         }
 
@@ -1334,6 +1336,22 @@ public:
     }
 };
 
+// An auction one of the two sold to the other. The house's own seller and buyer (AHBot) is no player.
+class CoaWorldPopulationAuctionScript : public AuctionHouseScript
+{
+public:
+    CoaWorldPopulationAuctionScript()
+        : AuctionHouseScript("CoaWorldPopulationAuctionScript", { AUCTIONHOUSEHOOK_ON_AUCTION_SUCCESSFUL }) {}
+
+    void OnAuctionSuccessful(AuctionHouseObject* /*ah*/, AuctionEntry* entry) override
+    {
+        if (settings.rerolls && entry && entry->owner && entry->bidder &&
+            !auctionbot->IsHouseCharacter(entry->owner.GetCounter()) &&
+            !auctionbot->IsHouseCharacter(entry->bidder.GetCounter()))
+            Met(entry->owner, entry->bidder);
+    }
+};
+
 void AddSC_coa_world_population()
 {
     new CoaWorldPopulationWorldScript();
@@ -1341,4 +1359,5 @@ void AddSC_coa_world_population()
     new CoaWorldPopulationTradeScript();
     new CoaWorldPopulationGroupScript();
     new CoaWorldPopulationMailScript();
+    new CoaWorldPopulationAuctionScript();
 }

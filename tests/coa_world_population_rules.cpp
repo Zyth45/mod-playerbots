@@ -206,8 +206,8 @@ int main()
     assert(!RerollsOn(0, true, false) && !RerollsOn(0, true, true));
     assert(!RerollsOn(-1, true, false) && RerollsOn(-1, true, true));
     assert(RecycleOn(-1) && RecycleOn(1) && !RecycleOn(0));
-    // The limit: -1 is 1000 without the recycling, none with it.
-    assert(RerollLimit(-1, false) == 1000 && RerollLimit(-1, true) == 0 && RerollLimit(0, false) == 0 && RerollLimit(50, true) == 50);
+    // The limit: -1 is as many as the bots online, never none; 0 none.
+    assert(RerollLimit(-1, 3000) == 3000 && RerollLimit(-1, 0) == 1 && RerollLimit(0, 3000) == 0 && RerollLimit(50, 3000) == 50);
     assert(RecyclesPerDay(1000, 10) == 100 && RecyclesPerDay(5, 10) == 1);
     {
         // Nothing known: kept. Each reason to keep one is enough alone.

@@ -3425,11 +3425,11 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 #                     Also never sent offline: a bot in an arena team, in an evening raid of the last 7 days,
 #                     exalted with a faction, among the Top60KeepPct best geared, or friend of an offline player.
 #                     Each new character stays in the database: up to 0.3 GB for 1000 of them once grown up.
-#                     With RecycleRerolls = 0 the flow has an end: MaxRerolls below, then the free places of the
-#                     bot accounts. Estimate for 1000 bots online: about a month for 1000 new characters, about
-#                     three months for all the places of the accounts (MaxRerolls = 0). At the end no new character
-#                     is made and the log says so once; nothing breaks, but levels 1-19 empty again as the last ones
-#                     level up.
+#                     How long it holds (estimates, 1000 bots online): MaxRerolls is reached after about a month.
+#                     Then, with the recycling, levels 1-19 stay near 10% with RandomBotXPRate = 3, but fall to
+#                     about 5% with RandomBotXPRate = 1, as too few new characters reach 60 to be replaced. With
+#                     RecycleRerolls = 0 no new character is made any more, the log says so once, and levels 1-19
+#                     empty again as the last ones level up.
 #                     The bots by ten levels are written once an hour in the table coa_world_population.
 #        Default:     -1 - automatic: on on a self-found realm
 #                      0 - off: no character made nor deleted, nothing written, Population.Enable works as before
@@ -3455,14 +3455,12 @@ AiPlayerbot.CoaWorld.Population.RerollXpRateBelow20 = 1
 #                     the best geared level 60 bots online never sent offline (0 to 100); new characters a day at
 #                     most, in percent of MaxRandomBots (1 to 1000), only while 1-19 has too few and one a pass
 #                     (CheckMinutes) at most; new characters at most on each bot account (0: as many as
-#                     CharactersPerAccount of worldserver.conf leaves); new characters existing at once (0: no
-#                     limit but the accounts' places; -1: 1000 without RecycleRerolls, no limit with it). At
-#                     the limit no more are made and the log says so once, unless RecycleRerolls is on. A bot
+#                     CharactersPerAccount of worldserver.conf leaves); new characters existing at once (-1: as many
+#                     as MaxRandomBots; 0: no limit but the accounts' places). At the limit no more are made and the log says so once, unless RecycleRerolls is on. A bot
 #                     among the best geared stays protected for 24 hours after it no longer is.
-#                     Room to plan with MaxRerolls = -1 and RecycleRerolls: every free place of the bot accounts.
-#                     Estimate: 29 a bot account with CharactersPerAccount = 50 and 21 characters each, so 2900 new
-#                     characters and about 0.9 GB for 100 accounts, reached after about three months, then stable.
-#                     MaxRerolls = 1000: about 0.3 GB.
+#                     Room to plan (estimates): about 0.3 GB of database for 1000 new characters, so 0.3 GB for 1000
+#                     bots and 1 GB for 3000 with MaxRerolls = -1, then stable with RecycleRerolls. With 0: every
+#                     free place of the bot accounts, about 2900 characters and 0.9 GB for 100 accounts.
 #        Default:     10, 30, 10, 0, -1
 
 AiPlayerbot.CoaWorld.Population.LowLevelPct = 10
@@ -3478,12 +3476,13 @@ AiPlayerbot.CoaWorld.Population.MaxRerolls = -1
 #                     to start another one, as a player deletes a reroll and keeps the main. The flow of new low
 #                     level bots then has no end and the database stops growing.
 #                     Only characters made by Rerolls: never one that was there before. Never one linked to a real
-#                     player, now or before (guild, friend list, group, mail, trade, memory), online, lent, in an
+#                     player, now or before (guild, friend list, group, mail, trade, auction sold, memory), online, lent, in an
 #                     arena team, a recent evening raid, with an auction, exalted, among the best geared, or that
 #                     played less than 24 hours at 60. The worst geared goes first, then the least played.
 #                     RecyclePerDayPct: deletions a day at most, in percent of MaxRandomBots (1 to 1000). One line
-#                     each in the log. CharDelete.Method of worldserver.conf applies: 0 deletes at once, 1 keeps
-#                     the character CharDelete.KeepDays days (it can be restored, and takes its space until then).
+#                     each in the log. CharDelete.Method of worldserver.conf applies: 0 (the CoA
+#                     packages) deletes at once, WITH NO WAY BACK; 1 keeps the character CharDelete.KeepDays days
+#                     (it can be restored, and takes its space until then).
 #                     To delete nothing, set 0.
 #        Default:     -1, 10
 #                     -1 - automatic: on whenever Rerolls is on
