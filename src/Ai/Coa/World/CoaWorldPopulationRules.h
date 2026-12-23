@@ -281,8 +281,18 @@ inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& lev
     return first;
 }
 
-// RecycleRerolls: -1 on a self-found realm only, 0 never, 1 always (each with the rerolls on).
-inline bool RecycleOn(std::int32_t key, bool selfFound) { return key > 0 || (key < 0 && selfFound); }
+// What Rerolls = -1 (the shipped value) means on a self-found realm. The one constant to change: false until the
+// recycling bench is green, true then. The shipped key stays -1 either way, so that a player's own 0 is never moved.
+constexpr bool RerollsByThemselves = false;
+
+// Rerolls: 1 on, 0 off, -1 as RerollsByThemselves; only on a self-found realm (CoaSelfFound = 1, up to 59 or to 60).
+inline bool RerollsOn(std::int32_t key, bool selfFound, bool byThemselves = RerollsByThemselves)
+{
+    return selfFound && (key > 0 || (key < 0 && byThemselves));
+}
+
+// RecycleRerolls, with the rerolls on: they go together (-1, 1) unless it is 0.
+inline bool RecycleOn(std::int32_t key) { return key != 0; }
 
 // The limit of rerolls existing at once; 0: none.
 inline std::uint32_t RerollLimit(std::int32_t maxRerolls, bool recycle)

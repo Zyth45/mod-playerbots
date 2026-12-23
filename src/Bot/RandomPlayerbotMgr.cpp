@@ -3421,8 +3421,9 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
 
     // Self-found: a new bot stays at the level it was made at, an older one at the level it earned.
     // CoA Live launch of a new realm (AiPlayerbot.CoaFreshStart.Enable): every bot, whatever the roll (no 60 on day one).
+    // CoA World: a reroll too, whatever the roll (self-found 1-59: a roll of 60 is not self-found).
     if (PlayerbotFactory::SelfFoundAt(level) || PlayerbotFactory::IsSelfFoundBot(bot) ||
-        sPlayerbotAIConfig.coaFreshStartEnable)
+        sPlayerbotAIConfig.coaFreshStartEnable || CoaWorldPopulationIsReroll(bot))
         level = bot->GetLevel();
 
     SetValue(bot, "level", level);

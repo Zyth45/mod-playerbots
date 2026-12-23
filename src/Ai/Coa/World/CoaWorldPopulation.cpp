@@ -49,6 +49,8 @@
  *  - the plainest first (Rules::RecycleOrder), deleted as the core deletes a character from the client's list
  *    (Player::DeleteFromDB, CharDelete.Method). What the core and the module leave under its guid goes later, once
  *    its row in `characters` is gone (Sweep).
+ * Rerolls: the one switch of all this. -1 is by itself on a self-found realm (Rules::RerollsByThemselves), to 60 or to
+ * 59; never on any other realm.
  * Rerolls = 0: none of this, no character made, nothing written.
  * One line a pass in playerbots.coa: bots online by band before and after the pass, the floors, the bots sent off.
  * World thread. Config: AiPlayerbot.CoaWorld.Population.*, no effect off a self-found realm.
@@ -1120,7 +1122,9 @@ namespace
     void LoadSettings()
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
-        settings.rerolls = sConfigMgr->GetOption<bool>(key("Rerolls"), false, false) && sPlayerbotAIConfig.coaSelfFound;
+        // Never off a self-found realm; -1 is by itself on one.
+        int32 const rerollsKey = sConfigMgr->GetOption<int32>(key("Rerolls"), -1, false);
+        settings.rerolls = Rules::RerollsOn(rerollsKey, sPlayerbotAIConfig.coaSelfFound);
         settings.on = settings.rerolls ||
                       (sConfigMgr->GetOption<bool>(key("Enable"), false, false) && sPlayerbotAIConfig.coaSelfFound);
         settings.lowLevelPct =
@@ -1131,9 +1135,9 @@ namespace
             sConfigMgr->GetOption<uint32>(key("RerollsPerDayPct"), Rules::RerollsPerDayPct, false));
         settings.xpRateBelow20 =
             std::clamp(sConfigMgr->GetOption<float>(key("RerollXpRateBelow20"), 1.0f, false), 0.0f, 100.0f);
-        // -1: by itself on a self-found realm, where the rerolls are.
+        // They go together: -1 follows the rerolls.
         int32 const recycle = sConfigMgr->GetOption<int32>(key("RecycleRerolls"), -1, false);
-        settings.recycle = settings.rerolls && Rules::RecycleOn(recycle, sPlayerbotAIConfig.coaSelfFound);
+        settings.recycle = settings.rerolls && Rules::RecycleOn(recycle);
         settings.recyclePerDayPct = Rules::ClampRerollsPerDayPct(
             sConfigMgr->GetOption<uint32>(key("RecyclePerDayPct"), Rules::RecyclePerDayPct, false));
         settings.maxRerolls = sConfigMgr->GetOption<int32>(key("MaxRerolls"), Rules::MaxRerolls, false);
@@ -1145,21 +1149,20 @@ namespace
             Rules::ClampSwapPerMinute(sConfigMgr->GetOption<uint32>(key("SwapPerMinute"), Rules::SwapPerMinute, false));
         settings.checkMinutes =
             Rules::ClampCheckMinutes(sConfigMgr->GetOption<uint32>(key("CheckMinutes"), Rules::CheckMinutes, false));
-        // A new bot keeps its level at its first login only while every level it could be given is self-found
-        // (RandomPlayerbotMgr::RandomizeFirst), and is of use here only if it starts low.
-        uint32 const top = std::min(sPlayerbotAIConfig.randomBotMaxLevel, sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
-        settings.create = settings.rerolls && sPlayerbotAIConfig.coaSelfFoundMaxLevel >= top &&
-                          !sPlayerbotAIConfig.syncLevelWithPlayers &&
+        // A reroll keeps its level at its first login, self-found to 60 or to 59 (RandomPlayerbotMgr::RandomizeFirst),
+        // and is of use here only if it starts low.
+        settings.create = settings.rerolls && !sPlayerbotAIConfig.syncLevelWithPlayers &&
                           sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL) < 10;
         if (settings.rerolls && !settings.create)
-            LOG_INFO("playerbots.coa", "CoA World population: no rerolls: CoaSelfFoundMaxLevel is below RandomBotMaxLevel, "
-                     "SyncLevelWithPlayers is on, or StartPlayerLevel is 10 or more");
+            LOG_INFO("playerbots.coa", "CoA World population: no rerolls: SyncLevelWithPlayers is on, or "
+                     "StartPlayerLevel is 10 or more");
         if (settings.rerolls && !rerolls.Loaded())
             rerolls.Start();
         LOG_INFO("playerbots.coa", "CoA World population: Rerolls {} -> {}; RecycleRerolls {} -> {}",
-                 sConfigMgr->GetOption<bool>(key("Rerolls"), false, false) ? 1 : 0,
+                 rerollsKey,
                  settings.create ? "on" : settings.rerolls ? "on, but no new bot can be made here"
-                 : !sPlayerbotAIConfig.coaSelfFound ? "off (CoaSelfFound = 0)" : "off",
+                 : !sPlayerbotAIConfig.coaSelfFound ? "off (CoaSelfFound = 0)"
+                 : rerollsKey < 0 ? "off (not on by itself in this version)" : "off",
                  recycle, settings.recycle ? "on" : !settings.rerolls ? "off (Rerolls off)" : "off");
     }
 }
@@ -1184,6 +1187,15 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
         }
     }
     return Rules::LoginOrder(levels, recent, online, TheFloors(), back, settings.rerolls);
+}
+
+bool CoaWorldPopulationIsReroll(Player* bot)
+{
+    if (!settings.rerolls || !anyLiving || !bot || !bot->GetSession())
+        return false;
+    std::lock_guard<std::mutex> guard(livingLock);
+    auto itr = living.find(bot->GetGUID().GetCounter());
+    return itr != living.end() && itr->second.account == bot->GetSession()->GetAccountId();
 }
 
 float CoaWorldPopulationXpRate(Player* bot, float rate)

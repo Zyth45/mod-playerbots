@@ -198,8 +198,15 @@ int main()
     }
 
     // ---- Recycling.
-    // The key: -1 follows the realm, 0 never, 1 always. The limit: -1 is 1000 without it, none with it.
-    assert(RecycleOn(-1, true) && !RecycleOn(-1, false) && !RecycleOn(0, true) && RecycleOn(1, false));
+    // The keys: Rerolls never off a self-found realm; -1 as this version decides. RecycleRerolls follows it but at 0.
+    for (bool byThemselves : { false, true })
+        for (std::int32_t k : { -1, 0, 1 })
+            assert(!RerollsOn(k, false, byThemselves));
+    assert(RerollsOn(1, true, false) && RerollsOn(1, true, true));
+    assert(!RerollsOn(0, true, false) && !RerollsOn(0, true, true));
+    assert(!RerollsOn(-1, true, false) && RerollsOn(-1, true, true));
+    assert(RecycleOn(-1) && RecycleOn(1) && !RecycleOn(0));
+    // The limit: -1 is 1000 without the recycling, none with it.
     assert(RerollLimit(-1, false) == 1000 && RerollLimit(-1, true) == 0 && RerollLimit(0, false) == 0 && RerollLimit(50, true) == 50);
     assert(RecyclesPerDay(1000, 10) == 100 && RecyclesPerDay(5, 10) == 1);
     {

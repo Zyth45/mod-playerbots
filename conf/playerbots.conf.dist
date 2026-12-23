@@ -3411,13 +3411,17 @@ AiPlayerbot.CoaWorld.Population.SwapPerMinute = 5
 AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 
 #    AiPlayerbot.CoaWorld.Population.Rerolls
-#        Description: Self-found realms (AiPlayerbot.CoaSelfFound = 1) only: new low level bots, for a realm whose
+#        Description: The one switch of the rerolls and of their recycling. Self-found realms only
+#                     (AiPlayerbot.CoaSelfFound = 1, up to level 59 or to 60); no effect on any other realm, where
+#                     the server gives bots their levels. New low level bots, for a realm whose
 #                     bots are nearly all level 60. An ordinary level 60 bot starts a new level 1 character on its
 #                     own account, as a player would, goes offline while the new one plays, and comes back in
 #                     turn. Turns the Population balance above on, whatever Population.Enable says, with levels
 #                     1-19 counted as one band and the ordinary level 60 bots the first to go offline. The number
 #                     of bots online (MaxRandomBots) stays, no level nor gear is touched. When the accounts are
-#                     full, RecycleRerolls below deletes one of these new characters to start another.
+#                     full, one of these new characters grown to 60 IS DELETED to start another (RecycleRerolls
+#                     below; 0 there deletes nothing). On a realm already running nothing can be deleted at first:
+#                     only characters started after this was turned on count, once they reach 60.
 #                     Also never sent offline: a bot in an arena team, in an evening raid of the last 7 days,
 #                     exalted with a faction, among the Top60KeepPct best geared, or friend of an offline player.
 #                     Each new character stays in the database: up to 0.3 GB for 1000 of them once grown up.
@@ -3427,10 +3431,11 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 #                     is made and the log says so once; nothing breaks, but levels 1-19 empty again as the last ones
 #                     level up.
 #                     The bots by ten levels are written once an hour in the table coa_world_population.
-#        Default:     0 - off: no character made, nothing written, Population.Enable works as before
-#                     1 - on (no effect off a self-found realm)
+#        Default:     -1 - automatic: on on a self-found realm
+#                      0 - off: no character made nor deleted, nothing written, Population.Enable works as before
+#                      1 - on (on a self-found realm)
 
-AiPlayerbot.CoaWorld.Population.Rerolls = 0
+AiPlayerbot.CoaWorld.Population.Rerolls = -1
 
 #    AiPlayerbot.CoaWorld.Population.RerollXpRateBelow20
 #        Description: With Rerolls on: the experience rate, under level 20, of the characters the bots started, in
@@ -3454,6 +3459,10 @@ AiPlayerbot.CoaWorld.Population.RerollXpRateBelow20 = 1
 #                     limit but the accounts' places; -1: 1000 without RecycleRerolls, no limit with it). At
 #                     the limit no more are made and the log says so once, unless RecycleRerolls is on. A bot
 #                     among the best geared stays protected for 24 hours after it no longer is.
+#                     Room to plan with MaxRerolls = -1 and RecycleRerolls: every free place of the bot accounts.
+#                     Estimate: 29 a bot account with CharactersPerAccount = 50 and 21 characters each, so 2900 new
+#                     characters and about 0.9 GB for 100 accounts, reached after about three months, then stable.
+#                     MaxRerolls = 1000: about 0.3 GB.
 #        Default:     10, 30, 10, 0, -1
 
 AiPlayerbot.CoaWorld.Population.LowLevelPct = 10
@@ -3477,9 +3486,9 @@ AiPlayerbot.CoaWorld.Population.MaxRerolls = -1
 #                     the character CharDelete.KeepDays days (it can be restored, and takes its space until then).
 #                     To delete nothing, set 0.
 #        Default:     -1, 10
-#                     -1 - on by itself on a self-found realm (AiPlayerbot.CoaSelfFound = 1), if Rerolls is on
+#                     -1 - automatic: on whenever Rerolls is on
 #                      0 - never: no character is deleted
-#                      1 - on, if Rerolls is on
+#                      1 - the same as -1
 
 AiPlayerbot.CoaWorld.Population.RecycleRerolls = -1
 AiPlayerbot.CoaWorld.Population.RecyclePerDayPct = 10
