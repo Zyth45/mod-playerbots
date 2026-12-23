@@ -7,6 +7,7 @@
 #include "BlackrockCavernsShared.h"
 
 #include "CoaBlackrockCavernsRules.h"
+#include "CoaBossMoves.h"
 #include "Creature.h"
 #include "Group.h"
 #include "Map.h"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <list>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -61,11 +63,10 @@ bool SpotAround(Player* bot, float x, float y, float angle, float distance, std:
 {
     for (float const turn : turns)
     {
-        float destX = x + std::cos(angle + turn) * distance;
-        float destY = y + std::sin(angle + turn) * distance;
+        float const destX = x + std::cos(angle + turn) * distance;
+        float const destY = y + std::sin(angle + turn) * distance;
         float destZ = bot->GetPositionZ();
-        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                            bot->GetPositionZ(), destX, destY, destZ))
+        if (!CoaBossMoves::WalksTo(bot, destX, destY, destZ))
             continue;
         spot.Relocate(destX, destY, destZ);
         return true;
@@ -89,14 +90,18 @@ Order RomoggOrder(Player* bot, Creature* romogg)
         case Rules::RomoggOrder::BREAK_CHAINS:
             // Rom'ogg holds still meanwhile: the tank hits the chains too. The healer keeps everyone up.
             if (!PlayerbotAI::IsHeal(bot))
+            {
                 order.attack = living->GetGUID();
+                order.sign = "attacks the Chains of Woe";
+            }
             break;
         case Rules::RomoggOrder::LEAVE_CHAINS:
             order.hold = true;
+            order.sign = "leaves the chains before the Skullcracker";
             order.move = bot->GetExactDist2d(chains) < Rules::CHAINS_SAFE &&
                          SpotAround(bot, chains->GetPositionX(), chains->GetPositionY(), chains->GetAngle(bot),
-                                    Rules::CHAINS_STEP_OUT, { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.57f, -1.57f },
-                                    order.spot);
+                                    Rules::CHAINS_STEP_OUT,
+                                    { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.57f, -1.57f, 2.3f, -2.3f }, order.spot);
             break;
         default:
             break;
@@ -114,12 +119,14 @@ Order KarshOrder(Player* bot, Creature* karsh)
 
     if (karsh->GetVictim() != bot || !PlayerbotAI::IsTank(bot))
     {
-        if (Rules::LeaveGrate(stacks, left, karshToFountain, bot->GetExactDist2d(FOUNTAIN_X, FOUNTAIN_Y)))
+        if (Rules::GrateErupts(stacks, left, karshToFountain))
         {
             float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
             order.hold = true;
-            order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::GRATE_STEP_OUT,
+            order.move = bot->GetExactDist2d(FOUNTAIN_X, FOUNTAIN_Y) < Rules::GRATE_SAFE &&
+                         SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::GRATE_STEP_OUT,
                                     { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f }, order.spot);
+            order.sign = "steps off the grate before it erupts";
         }
         return order;
     }
@@ -129,6 +136,7 @@ Order KarshOrder(Player* bot, Creature* karsh)
         case Rules::KarshOrder::CROSS:
         {
             // Opposite him: his way to the tank goes over the fountain. A wider turn would lead him around it.
+            order.sign = "takes Karsh through the lava fountain";
             float const across = std::atan2(FOUNTAIN_Y - karsh->GetPositionY(), FOUNTAIN_X - karsh->GetPositionX());
             order.hold = true;
             order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, across, Rules::KARSH_TANK_SPOT,
@@ -140,6 +148,7 @@ Order KarshOrder(Player* bot, Creature* karsh)
             break;
         case Rules::KarshOrder::OUT:
         {
+            order.sign = "takes Karsh away from the lava fountain";
             float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
             order.hold = true;
             order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::KARSH_TANK_SPOT,
@@ -150,6 +159,35 @@ Order KarshOrder(Player* bot, Creature* karsh)
             break;
     }
     return order;
+}
+
+// The zealot whose beam each bot was sent to. Shared by the threads: the instance may change of thread between ticks.
+struct BeamErrand
+{
+    ObjectGuid zealot;
+    uint32 since = 0;
+};
+
+constexpr uint32 BEAM_ERRAND_MS = 8000;  // longer, and something holds the bot back: another one goes
+std::mutex beamErrandsGuard;
+std::unordered_map<uint64, BeamErrand> beamErrands;
+
+ObjectGuid ErrandOf(Player* player)
+{
+    std::lock_guard<std::mutex> lock(beamErrandsGuard);
+    auto const it = beamErrands.find(player->GetGUID().GetRawValue());
+    if (it == beamErrands.end() || getMSTimeDiff(it->second.since, getMSTime()) >= BEAM_ERRAND_MS)
+        return ObjectGuid::Empty;
+    return it->second.zealot;
+}
+
+void SetErrand(Player* bot, ObjectGuid zealot)
+{
+    std::lock_guard<std::mutex> lock(beamErrandsGuard);
+    if (zealot.IsEmpty())
+        beamErrands.erase(bot->GetGUID().GetRawValue());
+    else
+        beamErrands[bot->GetGUID().GetRawValue()] = {zealot, getMSTime()};
 }
 
 Order CorlaOrder(Player* bot, Creature* corla)
@@ -201,6 +239,10 @@ Order CorlaOrder(Player* bot, Creature* corla)
         for (size_t beam = 0; beam < zealots.size() && member.beam < 0; ++beam)
             if (Rules::InBeam(project(beam, *player)))
                 member.beam = int(beam);
+        if (ObjectGuid const errand = ErrandOf(player); !errand.IsEmpty())
+            for (size_t beam = 0; beam < zealots.size(); ++beam)
+                if (zealots[beam]->GetGUID() == errand)
+                    member.going = int(beam);
         members.push_back(member);
     }
     if (!seen)
@@ -214,6 +256,14 @@ Order CorlaOrder(Player* bot, Creature* corla)
 
     order.hold = true;
     Creature* zealot = zealots[decided.beam];
+    if (decided.action != Rules::BeamAction::ENTER)
+        SetErrand(bot, ObjectGuid::Empty);
+    else if (members[self].going != decided.beam)
+        SetErrand(bot, zealot->GetGUID());
+    order.stays = decided.action == Rules::BeamAction::HOLD;
+    order.sign = decided.action == Rules::BeamAction::ENTER  ? "goes into a nether beam"
+                 : decided.action == Rules::BeamAction::HOLD ? "stands in a nether beam"
+                                                             : "leaves a nether beam";
     float const toZealot = std::atan2(zealot->GetPositionY() - BEAM_SOURCE_Y, zealot->GetPositionX() - BEAM_SOURCE_X);
     if (decided.action == Rules::BeamAction::ENTER)
     {
@@ -267,7 +317,7 @@ struct CachedOrder
 
 Order CurrentOrder(Player* bot)
 {
-    if (bot->GetMapId() != BLACKROCK_CAVERNS_MAP_ID)
+    if (bot->GetMapId() != BLACKROCK_CAVERNS_MAP_ID || !sPlayerbotAIConfig.coaCombatBlackrockCavernsEnable)
         return {};
     // One map thread per instance: a cache per thread needs no lock.
     thread_local std::unordered_map<uint64, CachedOrder> cache;
@@ -277,6 +327,9 @@ Order CurrentOrder(Player* bot)
     {
         entry.at = now ? now : 1;
         entry.order = ComputeOrder(bot);
+        // Only what it does: a bot already off the grate has nothing to prove.
+        if (entry.order.sign && (entry.order.move || entry.order.stays || !entry.order.attack.IsEmpty()))
+            CoaBossMoves::Sign(bot, entry.order.sign);
     }
     return entry.order;
 }

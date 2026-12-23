@@ -8,13 +8,14 @@
 #include "BlackrockCavernsActions.h"
 #include "BlackrockCavernsShared.h"
 #include "ChooseTargetActions.h"
+#include "CoaBossMoves.h"
 #include "Playerbots.h"
 
 using namespace BlackrockCavernsShared;
 
 // While a bot has a spot, reaching its target, following or regrouping would walk it straight back: only the move of
-// the order goes through, and it keeps fighting from there. While it has a creature to break, nothing picks another
-// target.
+// the order goes through, or the step out of what burns under it, and it keeps fighting from there. While it has a
+// creature to break, nothing picks another target.
 float BlackrockCavernsOrderMultiplier::GetValue(Action* action)
 {
     if (bot->GetMapId() != BLACKROCK_CAVERNS_MAP_ID)
@@ -22,10 +23,12 @@ float BlackrockCavernsOrderMultiplier::GetValue(Action* action)
     bool const picksTarget = dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action) ||
                              dynamic_cast<TankAssistAction*>(action);
     bool const moves = dynamic_cast<MovementAction*>(action) && !dynamic_cast<AttackAction*>(action) &&
-                       !dynamic_cast<BlackrockCavernsGoToSpotAction*>(action);
+                       !dynamic_cast<BlackrockCavernsGoToSpotAction*>(action) && action->getName() != "avoid aoe";
+    Order const order = CurrentOrder(bot);
+    if (order.hold)
+        CoaBossMoves::HoldPlace(botAI);
     if (!picksTarget && !moves)
         return 1.0f;
-    Order const order = CurrentOrder(bot);
     if (picksTarget)
         return order.attack.IsEmpty() ? 1.0f : 0.0f;
     return order.hold ? 0.0f : 1.0f;

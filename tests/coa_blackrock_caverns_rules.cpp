@@ -19,7 +19,8 @@ static void RomoggRules()
     // A bot that is free helps the others, then leaves in time.
     assert(Romogg(true, true, false, true, 5000) == RomoggOrder::BREAK_CHAINS);
     assert(Romogg(true, true, false, true, 2000) == RomoggOrder::LEAVE_CHAINS);
-    // Broken: away from the spot for the whole cast, then back to the fight.
+    // Broken: back to Rom'ogg for most of his long cast, away from the spot at its end.
+    assert(Romogg(false, true, false, true, 12500) == RomoggOrder::NONE);
     assert(Romogg(false, true, false, true, 4000) == RomoggOrder::LEAVE_CHAINS);
     assert(Romogg(false, true, false, false, 0) == RomoggOrder::NONE);
     static_assert(CHAINS_SAFE > 3.0f && CHAINS_STEP_OUT > CHAINS_SAFE);
@@ -39,11 +40,10 @@ static void KarshRules()
     assert(KarshTank(0, 0, 12.0f) == KarshOrder::CROSS);  // they ran out: from the start
 
     // The eruption: only when it is about to come, and not while Karsh is taken through the fountain.
-    assert(LeaveGrate(4, 2000, 12.0f, 6.0f));
-    assert(!LeaveGrate(4, 9000, 12.0f, 6.0f));
-    assert(!LeaveGrate(4, 2000, 12.0f, 12.0f));
-    assert(!LeaveGrate(2, 2000, 4.0f, 6.0f));
-    assert(!LeaveGrate(0, 0, 12.0f, 6.0f));
+    assert(GrateErupts(4, 2000, 12.0f));
+    assert(!GrateErupts(4, 9000, 12.0f));
+    assert(!GrateErupts(2, 2000, 4.0f));
+    assert(!GrateErupts(0, 0, 12.0f));
     static_assert(GRATE_SAFE > 10.0f && GRATE_STEP_OUT > GRATE_SAFE && KARSH_CLEAR > FOUNTAIN_HEAT);
 }
 
@@ -183,6 +183,22 @@ static void CorlaRules()
     inside[0].beam = 1;
     inside[0].stacks = BEAM_TANK_LEAVE;
     assert(Corla(0, inside, both, false).action == BeamAction::LEAVE);
+
+    // Sent to the second beam, it crosses the first: it goes on, and nobody else is called for either of them.
+    std::vector<Member> crossing = group;
+    crossing[3].beam = 0;
+    crossing[3].stacks = 2;
+    crossing[3].going = 1;
+    BeamOrder const on = Corla(3, crossing, { 10, 60 }, false);
+    assert(on.action == BeamAction::ENTER && on.beam == 1);
+    assert(Corla(2, crossing, { 10, 60 }, false).action == BeamAction::NONE);
+    assert(Corla(2, crossing, { 60, 60 }, false).beam == 0);  // the one it only crosses still needs somebody
+    // Arrived: it stays. Held up in the wrong beam: it gets out.
+    crossing[3].beam = 1;
+    assert(Corla(3, crossing, { 10, 60 }, false).action == BeamAction::HOLD);
+    crossing[3].beam = 0;
+    crossing[3].stacks = BEAM_LEAVE;
+    assert(Corla(3, crossing, { 10, 60 }, false).action == BeamAction::LEAVE);
 
     // Three minutes. Normal: two bots besides the tank hold both beams, nobody turns.
     for (float walk : { 1.0f, 2.0f, 3.0f })

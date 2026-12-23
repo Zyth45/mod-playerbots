@@ -20,11 +20,12 @@
 namespace CoaBlackrockCavernsRules
 {
 // ---- Rom'ogg Bonecrusher ----
-// Chains of Woe pulls everyone to a chain creature and roots them for as long as it lives. The Skullcracker (5 s cast)
-// starts within 4 s: ten times the health of anyone still rooted, 75% of it within 3 yards of the chains.
+// Chains of Woe pulls everyone to a chain creature and roots them for as long as it lives. The Skullcracker (12.5 s
+// cast) starts within 4 s: ten times the health of anyone still rooted, 75% of it within 3 yards of the chains.
 constexpr float CHAINS_SAFE = 6.0f;           // from the chains, outside the 3 yards with a margin
 constexpr float CHAINS_STEP_OUT = 8.0f;       // where the bot goes
-constexpr int32_t CHAINS_LEAVE_CAST_MS = 2000;  // a bot that is free leaves living chains this late in the cast
+constexpr int32_t CHAINS_LEAVE_CAST_MS = 2500;  // a bot that is free leaves living chains this late in the cast
+constexpr int32_t BROKEN_LEAVE_CAST_MS = 4000;  // and broken ones: until then it fights Rom'ogg, who strikes there
 
 enum class RomoggOrder : uint8_t
 {
@@ -35,7 +36,8 @@ enum class RomoggOrder : uint8_t
 
 inline RomoggOrder Romogg(bool chainsAlive, bool chainsSeen, bool rooted, bool skullcracker, int32_t castLeftMs)
 {
-    if (skullcracker && !rooted && chainsSeen && (!chainsAlive || castLeftMs <= CHAINS_LEAVE_CAST_MS))
+    int32_t const leaveMs = chainsAlive ? CHAINS_LEAVE_CAST_MS : BROKEN_LEAVE_CAST_MS;
+    if (skullcracker && !rooted && chainsSeen && castLeftMs <= leaveMs)
         return RomoggOrder::LEAVE_CHAINS;
     return chainsAlive ? RomoggOrder::BREAK_CHAINS : RomoggOrder::NONE;
 }
@@ -71,9 +73,10 @@ inline KarshOrder KarshTank(uint32_t stacks, int32_t leftMs, float karshToFounta
 }
 
 // For everyone else: the stacks are about to run out with Karsh away from the fountain, nobody is renewing them.
-inline bool LeaveGrate(uint32_t stacks, int32_t leftMs, float karshToFountain, float botToFountain)
+// True until the eruption: a bot already off the grate does not walk back over it.
+inline bool GrateErupts(uint32_t stacks, int32_t leftMs, float karshToFountain)
 {
-    return stacks && leftMs <= GRATE_LEAVE_MS && karshToFountain >= KARSH_CLEAR && botToFountain < GRATE_SAFE;
+    return stacks && leftMs <= GRATE_LEAVE_MS && karshToFountain >= KARSH_CLEAR;
 }
 
 // ---- Corla, Herald of Twilight ----
@@ -90,6 +93,7 @@ constexpr uint32_t ZEALOT_ENTER = 40;        // stacks of an uncovered zealot th
 constexpr uint32_t BEAM_CALL_RELIEF = 40;    // Heroic and Mythic: stacks of the one in the beam that call the next
 constexpr uint32_t BEAM_RELIEVED = 56;       // it leaves from here on, once the next one is there
 constexpr uint32_t BEAM_LEAVE = 80;          // it leaves, relieved or not
+constexpr uint32_t BEAM_PASSING = 24;        // stacks of a bot on its way that make it leave, blocked in a beam
 constexpr uint32_t BEAM_TANK_LEAVE = 40;     // a tank only stands in a beam by accident
 
 enum Role : uint8_t
@@ -107,6 +111,7 @@ struct Member  // a living player of the room
     bool bot;         // one of the group's bots: it can be sent
     uint32_t stacks;
     int beam;         // the beam it stands in, or -1
+    int going = -1;   // the beam it was sent to and has not reached
 };
 
 enum class BeamAction : uint8_t
@@ -154,11 +159,16 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
                        bool heroic)
 {
     Member const& me = members[self];
+    // On its way through another beam, whose few stacks do not matter: it keeps to the one it was sent to.
+    auto const passes = [](Member const& member) { return member.going >= 0 && member.going != member.beam; };
+    if (passes(me) && size_t(me.going) < zealots.size() && me.stacks < BEAM_PASSING)
+        return { BeamAction::ENTER, me.going };
     if (me.beam >= 0 && size_t(me.beam) < zealots.size())
     {
         bool relieved = false;
         for (size_t i = 0; i < members.size(); ++i)
-            relieved |= i != self && members[i].beam == me.beam && members[i].stacks < BEAM_RELIEVED;
+            relieved |= i != self && members[i].beam == me.beam && !passes(members[i]) &&
+                        members[i].stacks < BEAM_RELIEVED;
         if (me.stacks >= BEAM_LEAVE || (me.stacks >= BEAM_RELIEVED && relieved) || (me.stacks && !zealots[me.beam]) ||
             (me.role == ROLE_TANK && me.stacks >= BEAM_TANK_LEAVE))
             return { BeamAction::LEAVE, me.beam };
@@ -174,7 +184,7 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
         if (!members[i].bot || members[i].role == ROLE_TANK)
             continue;
         ++workers;
-        if (members[i].beam < 0 && !members[i].stacks)
+        if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]))
             free.push_back(i);
     }
     std::sort(free.begin(), free.end(), [&](size_t a, size_t b)
@@ -190,14 +200,17 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
     {
         size_t inside = 0;
         uint32_t stacks = 0;
+        bool awaited = false;
         for (Member const& member : members)
-            if (member.beam == int(beam))
+            if (passes(member))
+                awaited |= member.going == int(beam);
+            else if (member.beam == int(beam))
             {
                 ++inside;
                 stacks = member.stacks;
             }
         bool const relief = heroic && inside == 1 && stacks >= BEAM_CALL_RELIEF;
-        bool const called = inside ? relief : zealots[beam] >= ZEALOT_ENTER;
+        bool const called = !awaited && (inside ? relief : zealots[beam] >= ZEALOT_ENTER);
         if (called && free[next++] == self)
             return { BeamAction::ENTER, int(beam) };
     }
