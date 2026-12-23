@@ -22,6 +22,12 @@ struct CoaSpecWeightFix
 inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
     { 25, 40 },  // Cultist / Heretic
     { 26, 44 },  // Starcaller / Sentinel
+    { 20, 25 },  // Bloodmage / Fleshweaver
+    { 20, 26 },  // Bloodmage / Sanguine
+    { 29, 53 },  // Venomancer / Stalking
+    { 25, 41 },  // Cultist / Corruption
+    { 32, 62 },  // Runemaster / Glyphic
+    { 14, 7 },   // Felsworn / Infernal
 };
 
 inline bool CoaSpecWeightsChanged362(uint8_t classId, uint16_t specId)
