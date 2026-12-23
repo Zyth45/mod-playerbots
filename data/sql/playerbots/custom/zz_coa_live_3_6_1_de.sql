@@ -2859,7 +2859,7 @@ INSERT INTO `playerbots_coa_live_intents` VALUES
 (3,10,'bot','bist du ein bot,bist du n bot,bist du bot,biste ein bot,biste bot,bist du echt,bist du real,bist du ein mensch,bot,roboter,npc'),
 (3,15,'guild','gilde,gilden,suche gilde,suche eine gilde,such gilde,gilde gesucht,komm in meine gilde,komm in unsere gilde,rekrutiert ihr,rekrutierst du,sucht ihr leute,nehmt ihr leute'),
 (3,20,'group','gruppe,grp,party,inv,einladen,lad mich ein,join,ini,instanz,dungeon,lfg,lfm'),
-(3,25,'craft','kannst du machen,kannst du mir machen,kannst du craften,craftest du,machst du,herstellen,stellst du her,crafter,crafting,suche crafter,brauche crafter,mach mir'),
+(3,25,'craft','kannst du machen,kannst du mir machen,kannst du craften,craftest du,machst du mir,herstellen,stellst du her,crafter,crafting,suche crafter,brauche crafter,mach mir'),
 (3,26,'about','woher kommst du,wo kommst du her,woher bist du,wo bist du her'),
 (3,27,'where_me','wo bist du,wo bist du gerade,wo bist du grad,wo steckst du,wo biste,wo treibst du dich rum'),
 (3,30,'where','wo ist,wo sind,wo finde ich,wie komme ich,wie komm ich,wie finde ich,wo gibt es,wo gibts'),
