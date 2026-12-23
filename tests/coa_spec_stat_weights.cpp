@@ -13,21 +13,6 @@ float Weight(CoaSpecStats const* spec, StatsType stat)
             return spec->weights[i].weight;
     return 0.0f;
 }
-
-// The stat weighed most, weapon damage aside (its scale is per point of damage per second).
-StatsType Top(CoaSpecStats const* spec)
-{
-    StatsType best = STATS_TYPE_BONUS;
-    float weight = -1e9f;
-    for (uint8_t i = 0; i < spec->count; ++i)
-        if (spec->weights[i].stat != STATS_TYPE_MELEE_DPS && spec->weights[i].stat != STATS_TYPE_RANGED_DPS &&
-            spec->weights[i].weight > weight)
-        {
-            best = spec->weights[i].stat;
-            weight = spec->weights[i].weight;
-        }
-    return best;
-}
 }  // namespace
 
 int main()
@@ -40,17 +25,16 @@ int main()
             assert(row.weights[i].stat < STATS_TYPE_MAX);
     }
 
-    // Cultist / Heretic (class 25, spec 40): a melee healer whose Intellect becomes attack power, hit, expertise and
-    // healing (807697). Intellect first; attack power, weapon damage, hit and expertise count; spell power under
-    // Intellect.
+    // Cultist / Heretic (class 25, spec 40): a melee healer whose shield and heals take spell power; attack power,
+    // Strength and weapon damage count a little (Void Power), hit and expertise do not (Shadow Training).
     CoaSpecStats const* heretic = GetCoaSpecStats(25, 40);
     assert(heretic);
-    assert(Top(heretic) == STATS_TYPE_INTELLECT);
+    assert(Weight(heretic, STATS_TYPE_SPELL_POWER) + Weight(heretic, STATS_TYPE_HEAL_POWER) >
+           2.0f * Weight(heretic, STATS_TYPE_INTELLECT));
     assert(Weight(heretic, STATS_TYPE_ATTACK_POWER) > 0.0f);
-    assert(Weight(heretic, STATS_TYPE_MELEE_DPS) > 0.0f);
-    assert(Weight(heretic, STATS_TYPE_HIT) > 0.0f && Weight(heretic, STATS_TYPE_EXPERTISE) > 0.0f);
-    assert(Weight(heretic, STATS_TYPE_SPELL_POWER) < Weight(heretic, STATS_TYPE_INTELLECT));
-    assert(Weight(heretic, STATS_TYPE_HEAL_POWER) > 0.0f);
+    assert(Weight(heretic, STATS_TYPE_STRENGTH) == 2.0f * Weight(heretic, STATS_TYPE_ATTACK_POWER));
+    assert(Weight(heretic, STATS_TYPE_MELEE_DPS) > 0.0f && Weight(heretic, STATS_TYPE_HASTE) > 0.0f);
+    assert(Weight(heretic, STATS_TYPE_HIT) == 0.0f && Weight(heretic, STATS_TYPE_EXPERTISE) == 0.0f);
 
     // Starcaller / Sentinel (class 26, spec 44): the bow's damage first; ranged attack power counts (Moon Arrow 0.48,
     // the shots' weapon damage), spell power stays (Moon Arrow, Lunar Lance, Huntress Shot, Starcall).

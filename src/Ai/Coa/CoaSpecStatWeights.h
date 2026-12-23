@@ -240,13 +240,15 @@ static constexpr CoaStatWeight CoaStats_25_41[] = { { STATS_TYPE_HIT, 1.8f }, { 
 // Cultist / Dreadnought (tank)
 static constexpr CoaStatWeight CoaStats_25_96[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_STRENGTH, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_ARMOR, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
 // Cultist / Heretic (heilung)
-// Corrected by hand on 23/12 (a player's report, Discord): the Heretic heals from melee range with a weapon, and the
-// generic healer weights (attack power -1, Intellect 0.7, no weapon damage) geared it as a cloth caster. Heretic -
-// Level 15 Passive (807697) turns Intellect into attack power (55% at 10, about 100% at 60), hit and expertise (20%)
-// and healing (20%); Malevolence (500714, a 5-yard weapon smash) deals AP*0.1 + SP*0.52 and heals AP*0.1; Eldritch
-// Mending heals healing*0.56 + AP*0.12. Intellect first, healing and spell power kept, hit and expertise for the
-// smash, attack power positive, the weapon's damage counted for the swings.
-static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_INTELLECT, 1.4f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_HIT, 0.9f }, { STATS_TYPE_CRIT, 0.9f }, { STATS_TYPE_SPELL_POWER, 0.8f }, { STATS_TYPE_EXPERTISE, 0.7f }, { STATS_TYPE_MANA_REGENERATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.5f }, { STATS_TYPE_MELEE_DPS, 1.5f }, { STATS_TYPE_SPIRIT, 0.4f }, { STATS_TYPE_STAMINA, 0.5f } };
+// Corrected by hand on 23/12 (a player's report, Discord): the bot heals from melee range (AiPlayerbot.
+// CoaMeleeHealerSpecs) with a two-hander, and the generic healer weights counted attack power against it. What it
+// casts, by the server's coefficients (AscensionCultistData.h): Void Shield 2.0 spell power, Gaze of C'Thun 0.665
+// healing + 0.1 attack power, Eldritch Shock 0.416 healing, Eldritch Mending 0.56 healing + 0.12 attack power. Spell
+// power on an item counts as healing too, so a point is worth 2.0 here, far ahead. Void Power (574147, level 40) adds
+// the main hand's average damage, attack power included, to healing: weapon damage, attack power and Strength (2
+// attack power) count a little. Intellect is mana and crit. No hit nor expertise: Shadow Training (805607, level 20)
+// gives 100 of each. Haste as for the other healers.
+static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_CRIT, 0.9f }, { STATS_TYPE_HASTE, 0.8f }, { STATS_TYPE_STRENGTH, 0.8f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_MANA_REGENERATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.4f }, { STATS_TYPE_MELEE_DPS, 1.5f }, { STATS_TYPE_SPIRIT, 0.4f }, { STATS_TYPE_STAMINA, 0.5f } };
 // Starcaller / Sentinel (zauber)
 // Corrected by hand on 02/10 (the generator is not in this repository): Starfire Shot, Huntress Shot and
 // Trueshot are weapon damage, so the bow's damage counts; without it every bow scored the same.
