@@ -107,6 +107,21 @@ int main()
     assert(!SellsAtVendor(false, false, false, 100));
     assert(SellsAtVendor(true, true, true, 10, 3));    // a rare recipe left for the vendor by the house: sold, as a vendor good
     assert(!SellsAtVendor(true, true, true, 10, 3, true));  // a protected piece: never
+    // A piece the house left: auction loot is sold; a stock material only when idle and beyond the stock.
+    assert(SellsLeftPiece(true, true, false, false) && !SellsLeftPiece(false, true, true, false));
+    assert(SellsLeftPiece(true, false, true, false) && !SellsLeftPiece(true, false, true, true));
+    assert(!SellsLeftPiece(true, false, false, false));  // needed by a quest, or worn since
+    {
+        LeftPieces pieces(3);
+        pieces.Mark(1); pieces.Mark(2); pieces.Mark(3); pieces.Mark(3);
+        assert(pieces.Has(1) && pieces.Has(2) && pieces.Has(3) && !pieces.Has(4));
+        pieces.Forget(2);
+        assert(!pieces.Has(2) && pieces.Has(1));
+        pieces.Mark(4);
+        assert(pieces.Has(1) && pieces.Has(4));
+        pieces.Mark(5);  // full: it starts again
+        assert(pieces.Has(5) && !pieces.Has(1) && !pieces.Has(4));
+    }
     // 3.4: full bags never send a rare or epic piece of auction loot to the vendor while bots use the house.
     assert(SellsAtVendor(false, true, true, 95, 2));   // a green: still
     assert(!SellsAtVendor(false, true, true, 99, 3));  // a rare: listed instead

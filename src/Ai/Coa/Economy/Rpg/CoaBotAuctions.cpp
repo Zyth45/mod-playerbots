@@ -193,8 +193,7 @@ namespace
     // 3.7.0: pieces a turn left for a vendor (item guid). Written on the world thread, read by the bots' AI: the price
     // itself is only worked out on the world thread. Lost at a restart, found again at the next turn.
     std::mutex leftLock;
-    std::unordered_set<ObjectGuid::LowType> leftForVendor;
-    constexpr std::size_t MaxLeftForVendor = 100000;
+    CoaEconomyRules::LeftPieces leftForVendor{100000};
 
     CoaEconomyRules::RemotePass remotePass;  // 3.7.0: the pass's bots not served yet, one per world update
     std::unordered_map<ObjectGuid::LowType, uint32> nextRemoteBuy, nextRemoteSell;  // world thread
@@ -631,9 +630,7 @@ namespace
                     if (!isProtected && itemProto->SellPrice)
                     {
                         std::lock_guard<std::mutex> guard(leftLock);
-                        if (leftForVendor.size() >= MaxLeftForVendor)
-                            leftForVendor.clear();
-                        leftForVendor.insert(item->GetGUID().GetCounter());
+                        leftForVendor.Mark(item->GetGUID().GetCounter());
                     }
                     return;
                 }
@@ -1176,13 +1173,13 @@ Traits TraitsFor(ObjectGuid guid)
 bool IsLeftForVendor(ObjectGuid item)
 {
     std::lock_guard<std::mutex> guard(leftLock);
-    return leftForVendor.count(item.GetCounter()) != 0;
+    return leftForVendor.Has(item.GetCounter());
 }
 
 void ForgetLeftForVendor(ObjectGuid item)
 {
     std::lock_guard<std::mutex> guard(leftLock);
-    leftForVendor.erase(item.GetCounter());
+    leftForVendor.Forget(item.GetCounter());
 }
 
 bool IsOnCooldown(ObjectGuid bot)

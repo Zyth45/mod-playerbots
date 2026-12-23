@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <map>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -835,6 +836,40 @@ inline bool KeepsInStock(std::uint32_t held, std::uint32_t stackSize, std::uint3
 {
     return held <= std::max<std::uint32_t>(1, stackSize) * maxStacks;
 }
+
+// 3.7.0: what is still held once the stacks of this sale are gone. Each stack was held against the whole: of three for a
+// stock of two, all three went as surplus.
+inline std::uint32_t HeldAfterSale(std::uint32_t held, std::uint32_t inThisSale)
+{
+    return held > inThisSale ? held - inThisSale : 0;
+}
+
+// 3.7.0: does a vendor stop sell a piece the house left for it (`marked`)? Auction loot, yes; a material of the stock only
+// while it has no other use (a quest) and beyond the stock, bags full or not.
+inline bool SellsLeftPiece(bool marked, bool auctionUsage, bool idleStockMaterial, bool keptInStock)
+{
+    return marked && (auctionUsage || (idleStockMaterial && !keptInStock));
+}
+
+// 3.7.0: the pieces a turn at the house left for a vendor, by item guid; full, it starts again (each is found again at its
+// bot's next turn).
+class LeftPieces
+{
+public:
+    explicit LeftPieces(std::size_t most) : most(most) {}
+    void Mark(std::uint64_t item)
+    {
+        if (items.size() >= most && !items.count(item))
+            items.clear();
+        items.insert(item);
+    }
+    void Forget(std::uint64_t item) { items.erase(item); }
+    bool Has(std::uint64_t item) const { return items.count(item) != 0; }
+
+private:
+    std::size_t most;
+    std::unordered_set<std::uint64_t> items;
+};
 
 // 3.1.4 guild stock in the bank: how many more items of one kind go from the bags to the bot's own bank. The stock is
 // `stacks` full stacks in all; an artisan keeps `keepInBags` of its reagents in the bags to craft with, the rest of

@@ -906,11 +906,12 @@ std::unordered_set<uint32> EnchantReagents(Player* bot)
     return reagents;
 }
 
-bool KeepsForEnchanting(Player* bot, Item* item, std::unordered_set<uint32> const& reagents)
+bool KeepsForEnchanting(Player* bot, Item* item, std::unordered_set<uint32> const& reagents, uint32 inThisSale)
 {
     if (!bot || !item || !reagents.count(item->GetEntry()))
         return false;
-    return CoaEnchantSelfRules::KeepsReagent(bot->GetItemCount(item->GetEntry()), item->GetTemplate()->GetMaxStackSize());
+    return CoaEnchantSelfRules::KeepsReagent(
+        CoaEconomyRules::HeldAfterSale(bot->GetItemCount(item->GetEntry()), inThisSale), item->GetTemplate()->GetMaxStackSize());
 }
 
 bool ShortOfEnchantReagents(Player* bot, std::unordered_set<uint32> const& reagents)
