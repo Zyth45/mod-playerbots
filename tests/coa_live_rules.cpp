@@ -107,6 +107,12 @@ int main()
     assert(DayPartOf("morning... or whatever time it is") == DAY_ANY);
     assert(DayPartOf("bonjour... ou bonsoir, je sais plus") == DAY_ANY);
     assert(DayPartOf("time for bed, gn") == DAY_NIGHT && DayPartOf("bonne nuit !") == DAY_NIGHT);
+    for (char const* s : {"night all", "night!", "night all o/", "night %player", "nacht!", "nacht alle o/", "night night"})
+        assert(DayPartOf(s) == DAY_NIGHT);
+    for (char const* s : {"night elves are the best", "Night elf haben die besten ohren", "night shift reporting in", "night owls unite",
+                          "nachtschicht meldet sich", "nachts farmen ist das beste", "bonjour la guilde"})
+        assert(DayPartOf(s) == DAY_ANY);
+    assert(DayPartOf("bonjour la guilde, qui est debout ce matin ?") == DAY_MORNING);
     assert(DayPartOf("what's the plan tonight?") == DAY_TONIGHT && DayPartOf("wer macht heut abend brd") == DAY_TONIGHT);
     assert(DayPartOf("razorfen downs morgen, lf heal") == DAY_ANY && DayPartOf("signed up") == DAY_ANY);
     assert(DayPartOf("") == DAY_ANY);

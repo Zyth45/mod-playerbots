@@ -139,7 +139,7 @@ namespace
 constexpr uint32 SCAN_MS = 5000;        // how often a bot looks around
 constexpr float HEAR_RANGE = 30.0f;      // a real player this close hears the bot's /say
 constexpr uint32 GREET_PLAYER_CD_S = 3600;  // a bot greets the same player once an hour
-constexpr uint32 RECALL_PLAYER_CD_S = 6 * 3600;
+constexpr uint32 RECALL_PLAYER_CD_S = 6 * 3600;  // and recalls a moment lived together every 6 hours at most
 constexpr size_t QUEUE_MAX = 4096;
 
 std::mutex liveLock;
@@ -5126,14 +5126,22 @@ void GreetPassings()
         // A moment lived together ("still thinking about our Deadmines run"): the bank's chance decides, the same bot
         // recalls one to the same player at most every 6 hours.
         std::string key, detail;
+        static std::unordered_map<uint64, uint64> recalled;  // bot and player -> when (world thread)
+        uint64 const recallNow = GameTime::GetGameTime().count();
+        uint64 const recallPair = (uint64(bot->GetGUID().GetCounter()) << 32) | player->GetGUID().GetCounter();
+        if (recalled.size() > 5000)
+            std::erase_if(recalled, [&](auto const& r) { return r.second + RECALL_PLAYER_CD_S <= recallNow; });
+        auto const lastRecall = recalled.find(recallPair);
         if (how == MindGreet::Bank && moments &&
+            (lastRecall == recalled.end() || lastRecall->second + RECALL_PLAYER_CD_S <= recallNow) &&
             moments(bot->GetGUID().GetCounter(), player->GetGUID().GetCounter(), key, detail))
         {
             ReactOptions recall;
-            recall.perSubjectCdS = RECALL_PLAYER_CD_S;
+            recall.perSubjectCdS = GREET_PLAYER_CD_S;
             recall.extra["place"] = detail;
             if (React(bot, "greet_" + key, player, scope, recall))
             {
+                recalled[recallPair] = recallNow;
                 GreetPace(bot, player, true);
                 continue;
             }

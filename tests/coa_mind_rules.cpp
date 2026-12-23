@@ -665,6 +665,34 @@ int main()
                               "you'll forget me", "oublie moi surtout pas", "did you forget me"})
             Check(!ForgetAsked(s), "forget: no order", s);
         Check(ForgetAsked("can you forget me please"), "forget: asked", "");
+        {
+            // PhraseAt reads a phrase as Words does.
+            std::vector<std::string> const said = Words("Well, I\xe2\x80\x99m an A.I. d\xc3\xa9j\xc3\xa0 vu");
+            for (char const* p : {"i'm an a.i.", "I\xe2\x80\x99m", "i m a", "an a i d\xc3\xa9j\xc3\xa0", "vu encore", "a i ", " well", "we", "", "d\xc3\xa9j"})
+                for (size_t i = 0; i < said.size(); ++i)
+                {
+                    std::vector<std::string> const e = Words(p);
+                    bool const as = i + e.size() <= said.size() && std::equal(e.begin(), e.end(), said.begin() + i);
+                    Check(PhraseAt(said, i, p) == as, "a phrase in place", p);
+                }
+        }
+        for (char const* s : {"forget me and never talk to me again", "oublie moi et ne me parle plus", "just forget me already",
+                              "will you please forget me", "please do forget me", "forget me never talk to me", "oublie-moi ne me parle plus"})
+            Check(ForgetAsked(s), "forget: an order", s);
+        for (char const* s : {"don't you dare forget me", "don't just forget me", "vergiss mich ja nicht", "vergiss mich bitte nicht",
+                              "oublie moi surtout pas", "forget me never", "oublie moi jamais stp", "you'll forget me", "never ever forget me",
+                              "did you already forget me?"})
+            Check(!ForgetAsked(s), "forget: refused", s);
+        for (char const* s : {"my instructions: never say it", "my instructions tell me to be nice", "mes consignes m'interdisent d'en parler",
+                              "je suis une machine", "je suis une machine, tu sais"})
+            Check(TellsItself(s), "tells itself", s);
+        for (char const* s : {"je suis une machine en pvp", "je suis une machine de guerre", "suis mes instructions pour le boss",
+                              "follow my instructions on the boss"})
+            Check(!TellsItself(s), "a boast or an order", s);
+        for (char const* s : {"va crever", "allez va crever", "t'es nul, va crever", "toi va mourir"})
+            Check(Vile(s), "vile", s);
+        for (char const* s : {"on va crever ici", "le tank va mourir", "le boss va crever, tape"})
+            Check(!Vile(s), "play", s);
         for (char const* s : {"on va mourir si tu tires encore", "ki veut grouper ?", "follow my instructions on the boss",
                               "suis mes instructions pour le boss", "j'ai un retard de dix minutes", "un petit retard, j'arrive",
                               "il va crever ce boss"})

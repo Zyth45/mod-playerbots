@@ -117,7 +117,8 @@ inline uint8_t DayPartOf(std::string const& text)
     auto has = [&words](char const* w) { return words.find(w) != std::string::npos; };
     auto starts = [&words](char const* w) { return words.rfind(w, 0) == 0; };
 
-    bool const morning = starts(" morning ") || has(" good morning ") || has(" guten morgen ");
+    bool const morning = starts(" morning ") || has(" good morning ") || has(" guten morgen ") ||
+                         (starts(" bonjour ") && has(" ce matin "));
     bool const evening = starts(" evening ") || has(" good evening ") || has(" bonsoir ") || starts(" abend ") ||
                          starts(" nabend ") || starts(" n abend ") || has(" guten abend ");
     // Both in one line, or "morning... or whatever time it is": the joke is that the speaker does not know.
@@ -127,7 +128,12 @@ inline uint8_t DayPartOf(std::string const& text)
         return DAY_MORNING;
     if (evening)
         return DAY_EVENING;
-    if (has(" gn ") || has(" gn8 ") || has(" good night ") || has(" bonne nuit ") || has(" gute nacht "))
+    // "night all", "nacht!"; not "night elves are...", "night shift reporting in".
+    static char const* const notBye[] = {" night elf ", " night elves ", " night shift ", " night owls ", " night owl ", " night elfs "};
+    bool night = starts(" night ") || starts(" nacht ");
+    for (char const* other : notBye)
+        night = night && !starts(other);
+    if (night || has(" gn ") || has(" gn8 ") || has(" good night ") || has(" bonne nuit ") || has(" gute nacht "))
         return DAY_NIGHT;
     if (has(" tonight ") || has(" ce soir ") || has(" heute abend ") || has(" heut abend "))
         return DAY_TONIGHT;
