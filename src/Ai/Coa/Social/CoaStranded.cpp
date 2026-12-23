@@ -10,6 +10,7 @@
 #include "CoaStrandedRules.h"
 #include "Group.h"
 #include "LFGMgr.h"
+#include "MoveSpline.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -31,6 +32,7 @@ constexpr uint32 CHECK_MS = 30 * IN_MILLISECONDS;
 
 std::atomic<uint32> releasedGrouped{0};
 std::atomic<uint32> releasedFree{0};
+std::atomic<uint32> flagsCleared{0};
 std::atomic<int64> hourAt{0};
 
 // Back to the life of a free random bot, as UpdateAIGroupMaster does for a bot out of its group.
@@ -89,6 +91,8 @@ void HourlyLine()
     if (grouped || free)
         LOG_INFO("playerbots.coa", "coa stranded: {} bots released in the last hour ({} out of a group of bots, {} free "
                  "bots sent to their next goal)", grouped + free, grouped, free);
+    if (uint32 const flags = flagsCleared.exchange(0))
+        LOG_INFO("playerbots.coa", "coa stranded: a leftover moving flag cleared {} times in the last hour", flags);
 }
 
 bool RealPlayerIn(Group* group, Player* bot)
@@ -124,6 +128,16 @@ void CoaStranded::Tick(PlayerbotAI* botAI)
         still.mapId = bot->GetMapId();
         still.sinceMs = now ? now : 1;
         return;
+    }
+
+    if (sRandomPlayerbotMgr.IsRandomBot(bot) && !bot->IsInFlight() && !bot->GetTransport() && !bot->GetVehicle() &&
+        !bot->IsBeingTeleported() && !bot->IsRooted() && !bot->IsCharmed() &&
+        CoaStrandedRules::StaleMovingFlag(getMSTimeDiff(still.sinceMs, now), bot->isMoving(),
+                                          bot->movespline->Initialized() && !bot->movespline->Finalized()))
+    {
+        bot->RemoveUnitMovementFlag(MOVEMENTFLAG_MASK_MOVING);
+        bot->SendMovementFlagUpdate();  // the clients near it see it stop
+        ++flagsCleared;
     }
 
     // Nothing else decides for it: a random bot, alive, out of combat, a battleground, a flight, a test or a mission.

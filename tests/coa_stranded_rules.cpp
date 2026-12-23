@@ -20,6 +20,11 @@ int main()
     // The city scene survives: a bot sitting on a square, resting at an inn, away, fishing or crafting, in a capital,
     // still for an hour: left alone.
     assert(Stranded(60 * min, 10, false, false, true, true) == Release::None);
+    // A moving flag left on a bot still for a minute; not while it moves, nor before.
+    assert(StaleMovingFlag(min, true, false));
+    assert(!StaleMovingFlag(min - 1, true, false));
+    assert(!StaleMovingFlag(10 * min, true, true));
+    assert(!StaleMovingFlag(10 * min, false, false));
     // Moved: 3 yards.
     assert(!Moved(2.0f, 2.0f, 0.0f));
     assert(Moved(3.0f, 1.0f, 0.0f));
