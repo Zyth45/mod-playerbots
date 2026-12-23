@@ -66,6 +66,31 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
     return true;
 }
 
+namespace
+{
+// A potion, a healthstone: a consumable whose use is instant and holds while the bot moves. Food and drink (broken by
+// a move) and bandages (channelled) are not.
+bool UsableOnTheMove(ItemTemplate const* proto)
+{
+    if (proto->Class != ITEM_CLASS_CONSUMABLE)
+        return false;
+
+    bool hasSpell = false;
+    for (auto const& itemSpell : proto->Spells)
+    {
+        if (itemSpell.SpellId <= 0)
+            continue;
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(itemSpell.SpellId);
+        if (!spellInfo || spellInfo->CalcCastTime() || spellInfo->IsChanneled() ||
+            (spellInfo->AuraInterruptFlags &
+             (AURA_INTERRUPT_FLAG_MOVE | AURA_INTERRUPT_FLAG_TURNING | AURA_INTERRUPT_FLAG_NOT_SEATED)))
+            return false;
+        hasSpell = true;
+    }
+    return hasSpell;
+}
+}  // namespace
+
 bool UseItemAction::UseItemAuto(Item* item) { return UseItem(item, ObjectGuid::Empty, nullptr); }
 
 bool UseItemAction::UseItemOnGameObject(Item* item, ObjectGuid go) { return UseItem(item, go, nullptr); }
@@ -77,7 +102,8 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
     if (bot->CanUseItem(item) != EQUIP_ERR_OK)
         return false;
 
-    if (bot->IsNonMeleeSpellCast(false))
+    // Not the autorepeat slot: Auto Shot and a wand's Shoot stay in it between shots.
+    if (bot->IsNonMeleeSpellCast(false, false, true))
         return false;
 
     uint8 bagIndex = item->GetBagSlot();
@@ -233,14 +259,17 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
         }
     }
 
-    bot->ClearUnitState(UNIT_STATE_CHASE);
-    bot->ClearUnitState(UNIT_STATE_FOLLOW);
-
-    if (bot->isMoving())
+    if (!bot->isMoving() || !UsableOnTheMove(item->GetTemplate()))
     {
-        bot->StopMoving();
-        botAI->SetNextCheckDelay(sPlayerbotAIConfig.globalCoolDown);
-        return false;
+        bot->ClearUnitState(UNIT_STATE_CHASE);
+        bot->ClearUnitState(UNIT_STATE_FOLLOW);
+
+        if (bot->isMoving())
+        {
+            bot->StopMoving();
+            botAI->SetNextCheckDelay(sPlayerbotAIConfig.globalCoolDown);
+            return false;
+        }
     }
 
     for (uint8 i = 0; i < MAX_ITEM_PROTO_SPELLS; i++)
