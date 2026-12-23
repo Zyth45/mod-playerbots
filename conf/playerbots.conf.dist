@@ -5260,7 +5260,7 @@ AiPlayerbot.RandomBotAutoJoinBGAkhenCount = 1
 # Akhen City Ruins, then the Eye of the Storm, start only while the battlegrounds bots keep going in the bracket hold
 # at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds come first and
 # are not held back. At level 60 and 40 %: Akhen City Ruins from about 430 bots, the Eye of the Storm from about 650.
-# A battleground held back is said once in the log. A count above 1 in RandomBotAutoJoinBGAkhenCount or
+# A battleground held back is said in the log. A count above 1 in RandomBotAutoJoinBGAkhenCount or
 # RandomBotAutoJoinBGEYCount is your own choice and is never held back.
 # 0 = no limit. Default: 40
 AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
