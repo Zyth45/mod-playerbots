@@ -536,8 +536,17 @@ int main()
                   !SurelyOtherLanguage("Aus Darnassus. Ruhig da.", LANG_DE) &&
                   SurelyOtherLanguage("yeah I am doing good, and you?", LANG_DE),
               "german fallback", GermanIntent(" hallo zusammen "));
+        // 3.6.1, the test of 23/12: IA MIND+ off takes a German or Spanish order and its lifting, nothing else.
+        Check(TakenWithModelOff(LanguageOrder("sprich deutsch"), false, -1) &&
+                  TakenWithModelOff(LanguageOrder("habla espa\xc3\xb1ol"), false, -1) &&
+                  !TakenWithModelOff(LanguageOrder("speak english"), false, -1) &&
+                  !TakenWithModelOff(LanguageOrder("parle fran\xc3\xa7" "ais"), false, LANG_DE) &&
+                  TakenWithModelOff(-1, true, LANG_DE) && TakenWithModelOff(-1, true, LANG_ES) &&
+                  !TakenWithModelOff(-1, true, LANG_FR) && !TakenWithModelOff(-1, true, -1) &&
+                  !TakenWithModelOff(-1, false, LANG_DE) && !TakenWithModelOff(LanguageOrder("how are you"), false, -1),
+              "model off order", std::to_string(LanguageOrder("sprich deutsch")));
         // C1 (3.4.2-e): a word that never ends a clause before a comma: broken.
-        Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut sondeur tu, toujours pr\xc3\xaat ?") &&
+        Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut rowan tu, toujours pr\xc3\xaat ?") &&
                   Broken("ready to, go") && !Broken("tout \xc3\xa0 fait, on fait quoi apr\xc3\xa8s ?") &&
                   !Broken("salut \xc3\xa0 vous, \xc3\xa7" "a va ?") && !Broken("il y en a, t'inqui\xc3\xa8te") &&
                   !Broken("vas-y, je te suis") && !Broken("hey, you?"),

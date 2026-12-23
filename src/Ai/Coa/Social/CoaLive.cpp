@@ -3708,6 +3708,19 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
         }
     }
 
+    // A German or Spanish talk (the line's language, an order, BotTextLocale): the bank has no lines in it, so the
+    // short coded line, never the bank's English or French (3.6.1, the test of 23/12: "Hallo, wie geht es dir?"
+    // whispered to a random bot got "parfait"). A group or guild ask, a place found, an offer keep the bank's answer.
+    if (int const lang = TalkLang(to, from, normalized); CoaMind::ModelOnlyLanguage(lang) && intent != "group" &&
+                                                         intent != "guild" && !placeAsked && !offerLive)
+    {
+        std::string const text = CoaMind::ModelOnlyFallback(lang, intent, uint32(rng.between(0, 999)));
+        uint64 const previous = MindTakes(to, from);
+        if (!text.empty() && MindSay(to, from, text, 0, MindChannel::Whisper))
+            return true;
+        MindRefused(to, from, previous);
+    }
+
     std::string situation = "wh_" + intent;
     bool invite = false;
     if (intent == "group")

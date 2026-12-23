@@ -1039,6 +1039,14 @@ inline constexpr LanguageInfo Languages[] = {
 // A language only the model speaks (Spanish, German): the bank has no lines in it, short coded lines stand in.
 inline bool ModelOnlyLanguage(int lang) { return lang == LANG_ES || lang == LANG_DE; }
 
+// IA MIND+ off (AiPlayerbot.CoaMind.Enable = 0): the code still takes a German or Spanish order, and the lifting of
+// one (`freed`, LanguageFree) while the player's order (`ordered`) is German or Spanish, then answers in coded lines;
+// nothing else, English and French as before (3.6.1, the test of 23/12: "sprich deutsch" got "huh?").
+inline bool TakenWithModelOff(int order, bool freed, int ordered)
+{
+    return ModelOnlyLanguage(order) || (order < 0 && freed && ModelOnlyLanguage(ordered));
+}
+
 inline LanguageInfo const* LanguageOf(int code)
 {
     for (LanguageInfo const& l : Languages)

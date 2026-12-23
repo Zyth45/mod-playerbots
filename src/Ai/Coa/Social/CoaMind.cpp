@@ -1231,10 +1231,20 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
     }
-    if (!c.enable)
-        return false;
     // "speak english": stored before any other check (a line the bank answers, or heard by the group, still orders).
     int const order = intent == "forget" ? -1 : LanguageOrder(Lowered(msg));
+    // IA MIND+ off: only a German or Spanish order and its lifting, answered by the code below; never the model.
+    if (!c.enable)
+    {
+        uint32 const playerKey = from->GetGUID().GetCounter();
+        int ordered;
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            ordered = OrderedLocked(PairOf(to->GetGUID().GetCounter(), playerKey), playerKey);
+        }
+        if (!TakenWithModelOff(order, intent != "forget" && LanguageFree(Lowered(msg)), ordered))
+            return false;
+    }
     if (order >= 0)
     {
         uint32 const playerKey = from->GetGUID().GetCounter(), botKey = to->GetGUID().GetCounter();
