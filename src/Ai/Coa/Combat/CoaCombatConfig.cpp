@@ -31,7 +31,6 @@ void PlayerbotAIConfig::LoadCoaCombatConfig()
     coaCombatKillFirstEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.KillFirst.Enable", false);
     coaCombatBossPoolsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BossPools.Enable", false);
     coaCombatKillOrderEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.KillOrder.Enable", false);
-    coaCombatLongConesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.LongCones.Enable", false);
     coaCombatGreenchEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Greench.Enable", false);
     coaCombatBlackrockCavernsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BlackrockCaverns.Enable", false);
     coaCombatBuruEggsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BuruEggs.Enable", false);

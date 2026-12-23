@@ -869,7 +869,6 @@ public:
     bool coaCombatKillFirstEnable = false;
     bool coaCombatBossPoolsEnable = false;
     bool coaCombatKillOrderEnable = false;
-    bool coaCombatLongConesEnable = false;
     bool coaCombatGreenchEnable = false;
     bool coaCombatBlackrockCavernsEnable = false;
     bool coaCombatBuruEggsEnable = false;

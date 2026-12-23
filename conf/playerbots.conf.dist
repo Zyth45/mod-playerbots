@@ -7067,12 +7067,6 @@ AiPlayerbot.CoaCombat.BossPools.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.KillOrder.Enable = 0
-# AiPlayerbot.CoaCombat.LongCones.Enable
-#     Description: The bots walk out of a channelled cone up to 45 yd long (Verdan the Everliving), not only 15 yd.
-#     Default:     0 - (Disabled)
-#                  1 - (Enabled)
-
-AiPlayerbot.CoaCombat.LongCones.Enable = 0
 # AiPlayerbot.CoaCombat.Greench.Enable
 #     Description: Winter Veil: three bots of the raid lasso the reindeer of the Greench's sleigh.
 #     Default:     0 - (Disabled)
