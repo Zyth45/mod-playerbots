@@ -92,6 +92,14 @@ int main()
     assert(Weight(GetCoaSpecStats(13, 5), STATS_TYPE_ATTACK_POWER) == 0.1f);
     assert(CoaSpecWeightsChanged362(13, 5));
 
+    // Witch Hunter / Boltslinger
+    assert(Weight(GetCoaSpecStats(15, 10), STATS_TYPE_EXPERTISE) == 0.0f);
+    assert(CoaSpecWeightsChanged362(15, 10));
+
+    // Witch Hunter / Black Knight
+    assert(Weight(GetCoaSpecStats(15, 97), STATS_TYPE_AGILITY) == 3.0f);
+    assert(CoaSpecWeightsChanged362(15, 97));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);

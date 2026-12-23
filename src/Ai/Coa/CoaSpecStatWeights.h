@@ -111,9 +111,14 @@ static constexpr CoaStatWeight CoaStats_14_9[] = { { STATS_TYPE_STAMINA, 3.0f },
 // Witch Hunter / Boltslinger (physisch_fern)
 // Corrected by hand on 03/10: Arbalist (520851, 9 of 12 bench bots) gives 100% of Intellect as ranged attack
 // power, the same as Agility minus its crit; Intellect had no weight.
-static constexpr CoaStatWeight CoaStats_15_10[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Heartseeking Bolt, Witchbane and Darkslayer are ranged
+// attacks, which cannot be dodged or parried (Unit::MeleeSpellHitResult), so expertise does nothing, as for the
+// Houndmaster.
+static constexpr CoaStatWeight CoaStats_15_10[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Witch Hunter / Black Knight (tank)
-static constexpr CoaStatWeight CoaStats_15_97[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.85f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// Corrected by hand on 23/12 (audit of every table): Dark Power (681340, level 30) gives 1 Stamina per Agility, on
+// top of the parry rating of Dusk Knight (681200, 40%): Agility weighs as much as Stamina.
+static constexpr CoaStatWeight CoaStats_15_97[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 3.0f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.85f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Witch Hunter / Houndmaster (physisch_fern)
 // Corrected by hand on 13/10 from a Houndmaster player's report (specs site): no spell power, the class does not
 // look for it; Agility first, then Haste and Crit, Spell Penetration (most of the damage is Shadow), attack power
@@ -324,7 +329,7 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
     { 14,   8, "Slayer", "physisch_nah", "dualWield", true, CoaStats_14_8, 9 },
     { 14,   7, "Infernal", "zauber", "caster", true, CoaStats_14_7, 7 },
     { 14,   9, "Tyrant", "tank", "twoHand", true, CoaStats_14_9, 13 },
-    { 15,  10, "Boltslinger", "physisch_fern", "any", false, CoaStats_15_10, 9 },
+    { 15,  10, "Boltslinger", "physisch_fern", "any", false, CoaStats_15_10, 8 },
     { 15,  97, "Black Knight", "tank", "twoHand", false, CoaStats_15_97, 13 },
     { 15,  11, "Houndmaster", "physisch_fern", "ranged", false, CoaStats_15_11, 9 },
     { 15,  12, "Inquisition", "physisch_nah", "dualWield", false, CoaStats_15_12, 10 },
