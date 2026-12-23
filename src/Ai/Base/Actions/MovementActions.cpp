@@ -25,6 +25,7 @@
 #include "CoaHazard.h"
 #include "Ai/Base/Actions/CoaStepOutRule.h"
 #include "Ai/Coa/Combat/Telegraph/CoaTelegraphRule.h"
+#include "Ai/Coa/Combat/WakingTears/CoaWakingTears.h"
 #include "DBCStores.h"
 #include "RandomPlayerbotMgr.h"
 #include "LastMovementValue.h"
@@ -237,6 +238,8 @@ std::vector<CoaGround> CoaHostileGround(Player* bot)
         if (hurts)
             zones.push_back({area->GetPositionX(), area->GetPositionY(), radius});
     }
+    for (CoaWakingTearsRule::Tear const& tear : CoaWakingTears::Around(bot))
+        zones.push_back({tear.x, tear.y, CoaWakingTearsRule::RADIUS});
     return zones;
 }
 
