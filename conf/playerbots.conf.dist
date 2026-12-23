@@ -1984,6 +1984,17 @@ AiPlayerbot.CoaBodyPullGuard = 1
 # Default: 1 (enabled)
 AiPlayerbot.CoaReachPathGuard.Enable = 1
 
+# A bot standing in lava, or in slime that burns, leaves it: by the nearest bank in a fight, by the one on its leader's
+# side out of it. A bot on its way across, or behind a player who crosses, goes on. No formation places a bot in lava
+# while its leader is out of it.
+# Default: 1 (enabled)
+AiPlayerbot.CoaAvoidLava.Enable = 1
+
+# The timer that moves random bots to another area leaves alone a bot on a quest, on its way somewhere, or aboard a
+# boat or a zeppelin, for 45 minutes at most in the same activity. 0: it moves them in the middle of it.
+# Default: 1 (enabled)
+AiPlayerbot.CoaBusyBotsKeepPlace.Enable = 1
+
 # In a dungeon or raid fight, a bot no longer runs after an enemy farther than healing range
 # from the main tank (from its healer, for a tank): casters and melee stopped dying alone at an
 # add spawn point. A tank may still fetch an enemy nobody holds yet (the pull).

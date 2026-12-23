@@ -8,6 +8,7 @@
 #include "CoaBotUpkeep.h"
 #include "CoaLongAbsentRules.h"
 #include "CoaBgAutoJoinRules.h"
+#include "CoaBusyBotRules.h"
 #include "CoaSeasonalBg.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
@@ -2385,14 +2386,19 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
 
     // The new RPG never sets the travel target: every bot passed for idle above, and one on its way or on a quest was
     // teleported by the timer. A bot under level 3 still waits for its first roll (Randomize) and keeps the old test.
-    if (sPlayerbotAIConfig.enableNewRpgStrategy && bot->GetLevel() >= 3)
+    if (!bot->GetTransport())
+        botAI->coaAboardSince = 0;
+    else if (!botAI->coaAboardSince)
+        botAI->coaAboardSince = std::max<uint32>(getMSTime(), 1);
+    if (sPlayerbotAIConfig.coaBusyBotsKeepPlace)
     {
         NewRpgStatus const status = botAI->rpgInfo.GetStatus();
-        idleBot = idleBot && (status == RPG_IDLE || status == RPG_REST || status == RPG_WANDER_RANDOM ||
-                              status == RPG_WANDER_NPC);
+        bool const resting = !sPlayerbotAIConfig.enableNewRpgStrategy || bot->GetLevel() < 3 || status == RPG_IDLE ||
+                             status == RPG_REST || status == RPG_WANDER_RANDOM || status == RPG_WANDER_NPC;
+        if (CoaBusyBotRules::KeepsPlace(resting, GetMSTimeDiffToNow(botAI->rpgInfo.startT), botAI->coaAboardSince != 0,
+                                        botAI->coaAboardSince ? GetMSTimeDiffToNow(botAI->coaAboardSince) : 0))
+            idleBot = false;
     }
-    if (bot->GetTransport())
-        idleBot = false;
 
     // A recruit in a player's group keeps its level, gear and place (a raid's bots fell back from 60, a47).
     if (idleBot && InPlayersGroup(bot))

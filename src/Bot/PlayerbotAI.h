@@ -458,6 +458,8 @@ public:
     bool coaCastOrdered = false;
     // Last time the bot was seen in a battleground, an arena or their queue (RandomPlayerbotMgr::CoaUpdateGear).
     uint32 coaGearPvpSeenAt = 0;
+    // When the random bots' timer first saw it aboard a boat or a zeppelin; 0: not aboard (CoaBusyBotRules).
+    uint32 coaAboardSince = 0;
     // How long this bot has held for an idle pack on its way to a target (MovementAction::WaitsForPackOnWay).
     CoaReachPathRule::Wait coaPackOnWay;
     static bool IsHeal(Player* player, bool bySpec = false);

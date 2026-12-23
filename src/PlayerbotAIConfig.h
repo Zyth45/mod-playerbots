@@ -444,6 +444,8 @@ public:
     bool coaChaseLeash;
     bool coaBodyPullGuard;
     bool coaReachPathGuard;
+    bool coaAvoidLava = true;           // AiPlayerbot.CoaAvoidLava.Enable
+    bool coaBusyBotsKeepPlace = true;   // AiPlayerbot.CoaBusyBotsKeepPlace.Enable
     bool coaKeepTargetOutOfSight;
     bool coaFocusRunners;
     bool coaStickyTarget;

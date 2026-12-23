@@ -183,7 +183,7 @@ void SeeSpellAction::SetFormationOffset(WorldPosition& spellPosition)
 
     Formation* formation = AI_VALUE(Formation*, "formation");
 
-    WorldLocation formationLocation = formation->GetSpotLocation();
+    WorldLocation formationLocation = formation->GetLocation();
 
     if (formationLocation.GetPositionX() != 0 || formationLocation.GetPositionY() != 0)
     {

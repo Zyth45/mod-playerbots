@@ -75,7 +75,7 @@ float DistanceValue::Calculate()
         if (target && target == GetMaster() && target != bot)
         {
             Formation* formation = AI_VALUE(Formation*, "formation");
-            WorldLocation loc = formation->GetLocation();
+            WorldLocation loc = formation->GetSafeLocation();
             return ServerFacade::instance().GetDistance2d(botAI->GetBot(), loc.GetPositionX(), loc.GetPositionY());
         }
     }

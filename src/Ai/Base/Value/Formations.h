@@ -29,9 +29,10 @@ public:
     virtual ~Formation() = default;
     virtual std::string const GetTargetName() { return ""; }
     virtual WorldLocation GetLocation() { return NullLocation; }
-    // The same before the check for harmful liquid: RTSC takes the offset from the master out of it.
-    virtual WorldLocation GetSpotLocation() { return GetLocation(); }
     virtual float GetMaxDistance() { return sPlayerbotAIConfig.followDistance; }
+    // GetLocation(), or the leader's own place when that one lies in lava and the leader does not stand in it
+    // (AiPlayerbot.CoaAvoidLava.Enable). Every formation, for the moves; the plain place is for offsets and orders.
+    WorldLocation GetSafeLocation();
     static WorldLocation NullLocation;
     static bool IsNullLocation(WorldLocation const& loc);
 
@@ -63,15 +64,7 @@ public:
     MoveAheadFormation(PlayerbotAI* botAI, std::string const name) : MoveFormation(botAI, name) {}
 
     WorldLocation GetLocation() override;
-    WorldLocation GetSpotLocation() override;
     virtual WorldLocation GetLocationInternal() { return NullLocation; }
-
-private:
-    bool IsInHarmfulLiquid(WorldLocation const& spot);
-
-    WorldLocation checkedSpot;
-    bool checkedSpotHarmful = false;
-    uint32 checkedMs = 0;
 };
 
 class FormationValue : public ManualSetValue<Formation*>
