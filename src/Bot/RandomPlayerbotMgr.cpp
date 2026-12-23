@@ -523,9 +523,9 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
         if (time(nullptr) > (BgCheckTimer + 35))
             sRandomPlayerbotMgr.CheckBgQueue();
 
-        if (time(nullptr) > (ArenaCaptainCheckTimer + 60) &&
+        if (time(nullptr) > (ArenaTeamCheckTimer + 60) &&
             (!sPlayerbotAIConfig.disabledWithoutRealPlayer || realPlayerIsLogged))
-            KeepArenaCaptainsOnline();
+            KeepArenaTeamsOnline();
     }
 
     if (sPlayerbotAIConfig.randomBotJoinLfg /* && !players.empty()*/)
@@ -1624,9 +1624,7 @@ void RandomPlayerbotMgr::CheckBgQueue()
         {
             BattlegroundInfo& info = BattlegroundData[queueType][bracket];
             uint32 const running = std::max<uint32>(info.ratedArenaInstanceCount, info.ratedArenaInstances.size());
-            if (minCount)
-                info.activeRatedArenaQueue = std::max(
-                    info.activeRatedArenaQueue, CoaArenaRules::Waiting(minCount, running, info.activeRatedArenaQueue > 0));
+            info.activeRatedArenaQueue = CoaArenaRules::Waiting(minCount, running, info.activeRatedArenaQueue > 0);
         };
 
         // Check both bgInstanceCount / bgInstances.size
@@ -3170,70 +3168,37 @@ void RandomPlayerbotMgr::Init()
     PlayerbotsDatabase.Execute("DELETE FROM playerbots_random_bots WHERE event = 'add'");
 }
 
-// CoA: a bot team queues only when its captain is online, and every restart or rotation logs in other bots, so
-// the teams stopped playing. Their captains are kept in the world here; they log in their team when they queue.
-// They are logged in at once, above the bot count, like the team members the captain calls: a captain only made
-// a random bot would wait for a free place, more than an hour on a full world.
-void RandomPlayerbotMgr::KeepArenaCaptainsOnline()
+// CoA: a bot team queues only with all its members online, and every restart or rotation logs in other bots, so the
+// teams stopped playing. Those the server keeps going are brought in here, a few members a minute, each in the place of
+// another level 60 bot of its side when the world is full: never above the count of bots asked for.
+void RandomPlayerbotMgr::KeepArenaTeamsOnline()
 {
-    ArenaCaptainCheckTimer = time(nullptr);
+    ArenaTeamCheckTimer = time(nullptr);
     if (sPlayerbotAIConfig.deleteRandomBotArenaTeams)
         return;
 
-    std::pair<ArenaType, uint32> const formats[] = {
-        {ARENA_TYPE_2v2, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count},
-        {ARENA_TYPE_3v3, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count},
-        {ARENA_TYPE_5v5, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena5v5Count}};
-
-    std::set<ObjectGuid> allCaptains;
-    uint32 logins = 0;
-    for (auto const& [type, count] : formats)
-    {
-        if (!count)
-            continue;
-
-        std::vector<ObjectGuid> captains;
-        RandomPlayerbotFactory::GetBotArenaTeamCaptains(type, captains);
-        allCaptains.insert(captains.begin(), captains.end());
-        for (ObjectGuid const& captain : captains)
-        {
-            uint32 const bot = captain.GetCounter();
-            if (logins >= 10 || ObjectAccessor::FindConnectedPlayer(captain) || CoaWorldIsBotHeld(bot) ||
-                !sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(captain)))
-                continue;
-
-            if (!currentBots.contains(bot))
-            {
-                SetEventValue(bot, "add", 1, sPlayerbotAIConfig.permanentlyInWorldTime);
-                SetEventValue(bot, "logout", 0, 0);
-                currentBots.insert(bot);
-            }
-
-            AddPlayerBot(captain, 0);
-            ++logins;
-        }
-    }
-
-    if (logins)
-        LOG_INFO("playerbots", "Arena captains brought back online: {}", logins);
-
-    // A captain queues its team by itself, so it stays awake (AllowActive). And the teams fill up here: only a login
-    // gave a bot its team, so one that reached level 60 in the world waited for its next.
     uint32 bots = 0;
-    std::vector<Player*> free;
+    std::vector<Player*> free;  // the level 60 bots without a team
     for (auto const& entry : playerBots)
     {
         Player* bot = entry.second;
         PlayerbotAI* botAI = bot && bot->IsInWorld() ? GET_PLAYERBOT_AI(bot) : nullptr;
         if (!botAI || !IsRandomBot(bot))
             continue;
-        botAI->coaArenaCaptain = allCaptains.contains(bot->GetGUID());
+        botAI->coaArenaCaptain = false;
         if (bot->GetLevel() < RandomPlayerbotFactory::ArenaTeamMinLevel())
             continue;
         ++bots;
         if (!RandomPlayerbotFactory::InArenaTeam(bot))
             free.push_back(bot);
     }
+    // The bots that live for PvP first (AiPlayerbot.CoaWorld.Pvp.RegularsPct), wherever that part is built in.
+    for (std::size_t i = free.size(); i > 1; --i)
+        std::swap(free[i - 1], free[urand(0, i - 1)]);
+#if __has_include("CoaWorldPvpRegulars.h")
+    std::stable_partition(free.begin(), free.end(),
+                          [](Player* bot) { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); });
+#endif
 
     // As many teams as the server has bots for.
     uint32 const pct = sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct;
@@ -3259,24 +3224,86 @@ void RandomPlayerbotMgr::KeepArenaCaptainsOnline()
                  teams2v2 + teams3v3);
     }
 
-    // The bots that live for PvP first (AiPlayerbot.CoaWorld.Pvp.RegularsPct), wherever that part is built in; the world
-    // picks them two minutes after the start, so nobody is drawn before that.
+    // Makes room for a member of that side: the last of the free bots that nobody would miss.
+    auto const makeRoom = [&](TeamId side)
+    {
+        if (currentBots.size() < GetTargetBotCount())
+            return true;
+        for (std::size_t i = free.size(); i > 0; --i)
+        {
+            Player* bot = free[i - 1];
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+            uint32 const low = bot->GetGUID().GetCounter();
+            if (bot->GetTeamId() != side || !currentBots.contains(low) || !CoaWorld::IsFreeBot(bot) ||
+                CoaWorldIsBotHeld(low) || CoaBotLoan::IsWorldBotLent(bot->GetGUID()) ||
+                RandomBotLevelMgr::IsHeld(bot->GetGUID()) || sCoaMissionMgr.IsOnMission(bot) || botAI->IsInRealGuild() ||
+                botAI->HasPlayerNearby(150.0f))
+                continue;
+            free.erase(free.begin() + (i - 1));
+            SetEventValue(low, "add", 0, 0);
+            currentBots.erase(low);
+            LogoutPlayerBot(bot->GetGUID());
+            return true;
+        }
+        return false;
+    };
+
+    std::pair<ArenaType, uint32> const formats[] = {
+        {ARENA_TYPE_2v2, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count},
+        {ARENA_TYPE_3v3, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count},
+        {ARENA_TYPE_5v5, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena5v5Count}};
+    uint32 logins = 0;
+    for (auto const& [type, count] : formats)
+    {
+        if (!count)
+            continue;
+        for (ArenaTeam* team : RandomPlayerbotFactory::ArenaTeamsToPlay(type))
+        {
+            if (Player* captain = ObjectAccessor::FindConnectedPlayer(team->GetCaptain()))
+                if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(captain))
+                    botAI->coaArenaCaptain = true;  // asleep, it would never queue its team (AllowActive)
+
+            // The captain, then as many others as a match takes.
+            std::vector<ObjectGuid> members{team->GetCaptain()};
+            uint32 online = 0;
+            for (ArenaTeamMember const& member : team->GetMembers())
+            {
+                online += ObjectAccessor::FindConnectedPlayer(member.Guid) || currentBots.contains(member.Guid.GetCounter());
+                if (member.Guid != team->GetCaptain())
+                    members.push_back(member.Guid);
+            }
+            for (ObjectGuid const& guid : members)
+            {
+                uint32 const low = guid.GetCounter();
+                CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByGuid(guid);
+                if (logins >= 10 || (online >= uint32(type) && guid != team->GetCaptain()))
+                    break;
+                if (ObjectAccessor::FindConnectedPlayer(guid) || currentBots.contains(low) || !character ||
+                    CoaWorldIsBotHeld(low) || !sPlayerbotAIConfig.IsInRandomAccountList(character->AccountId) ||
+                    !makeRoom(Player::TeamIdForRace(character->Race)))
+                    continue;
+
+                SetEventValue(low, "add", 1, sPlayerbotAIConfig.permanentlyInWorldTime);
+                SetEventValue(low, "logout", 0, 0);
+                currentBots.insert(low);
+                AddPlayerBot(guid, 0);
+                ++logins;
+                ++online;
+            }
+        }
+    }
+    if (logins)
+        LOG_INFO("playerbots.coa", "arenas: {} team members brought online, {} bots of {}", logins, currentBots.size(),
+                 GetTargetBotCount());
+
+    // The teams fill up here: only a login gave a bot its team, so one that reached level 60 in the world waited for its
+    // next. The world picks the PvP regulars two minutes after the start: nobody is drawn before that.
     static uint32 passes = 0;
     if (++passes < 4)
         return;
-    uint32 seats = std::min<uint32>(RandomPlayerbotFactory::MissingArenaSeats(), 10);
-    std::size_t regulars = 0;
-#if __has_include("CoaWorldPvpRegulars.h")
-    regulars = std::partition(free.begin(), free.end(), [](Player* bot)
-                              { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); }) - free.begin();
-#endif
-    for (; seats && !free.empty(); --seats)
-    {
-        std::size_t const drawn = regulars ? --regulars : urand(0, free.size() - 1);
-        RandomPlayerbotFactory::AssignBotToArenaTeam(free[drawn], true);
-        free[drawn] = free.back();
-        free.pop_back();
-    }
+    uint32 const seats = std::min<uint32>(RandomPlayerbotFactory::MissingArenaSeats(), 10);
+    for (std::size_t i = 0; i < std::min<std::size_t>(seats, free.size()); ++i)
+        RandomPlayerbotFactory::AssignBotToArenaTeam(free[i], true);
 }
 
 void RandomPlayerbotMgr::InitArenaTeams()

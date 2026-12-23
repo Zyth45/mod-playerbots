@@ -460,7 +460,7 @@ public:
     uint32 coaGearPvpSeenAt = 0;
     // When it last left lava in a fight (CoaLava::StaysOutOf); 0: never.
     uint32 coaLeftLavaAtMs = 0;
-    // It leads an arena team of bots that play on their own (RandomPlayerbotMgr::KeepArenaCaptainsOnline).
+    // It leads an arena team of bots that play on their own (RandomPlayerbotMgr::KeepArenaTeamsOnline).
     bool coaArenaCaptain = false;
     // When the random bots' timer first saw it aboard a boat or a zeppelin; 0: not aboard (CoaBusyBotRules).
     uint32 coaAboardSince = 0;

@@ -31,6 +31,9 @@ int main()
     assert(!inTeam(fields));
     fields[7] = 12;
     assert(inTeam(fields));
+    // The rated solo queue's own team is told by its name.
+    assert(IsSoloName("Kaldor 2v2", "Kaldor") && IsSoloName("Kaldor 1v1", "Kaldor"));
+    assert(!IsSoloName("Kaldor Raiders", "Kaldor") && !IsSoloName("Kaldor", "Kaldor") && !IsSoloName("Kaldorin 2v2", "Kaldor"));
     // Ten of them a minute at most, each to a team with a seat or to a new one: all the teams stand, then nothing more.
     for (std::uint32_t size : {2u, 3u})
     {
@@ -54,6 +57,7 @@ int main()
     assert(Waiting(2, 0, false) == 3 && Waiting(2, 1, true) == 2);
     assert(Waiting(2, 2, false) == 0 && Waiting(0, 0, false) == 0);
     assert(Waiting(2, 2, true) == 2 && Waiting(0, 0, true) == 2);
+    assert(Waiting(2, 3, true) == 2 && Waiting(2, 4, true) == 0 && Waiting(0, 2, true) == 0);
 
     // 12 teams of two and 16 of three from 180 bots of the bracket. With 65, just those of the five matches; with 10,
     // two of each.

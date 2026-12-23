@@ -51,11 +51,12 @@ namespace CoaRollRule
         return fits && (upgrade || (badEquip && gains));
     }
 
-    // Armor lighter than the class may wear is its kind all the same when it is what the bot chose: most of the good
-    // pieces it wears are of that type (a hybrid whose spec heals in leather).
-    inline bool WearsByChoice(unsigned ofThatType, unsigned pieces)
+    // Whether a passive that asks for these armor types (a bit for each, cloth 1 to plate 4) is for this type at the
+    // heaviest: a spec that has it wears that type by choice, whatever its class may wear.
+    inline bool AsksForLighter(unsigned typesMask, unsigned type)
     {
-        return ofThatType >= 4 && ofThatType * 2 > pieces;
+        unsigned const armor = typesMask & 0x1E;
+        return type >= 1 && type <= 4 && (armor & (1u << type)) && !(armor >> (type + 1));
     }
 
     // Whether a spec has a hand free for an item held in the off hand (no weapon, no shield). shape: the weapon shape

@@ -255,7 +255,7 @@ public:
     std::unordered_map<ObjectGuid, std::pair<uint32, bool>> ratedSoloFallbacks;
     // Last needs line of each rated solo queue and bracket: when, and what it said.
     std::unordered_map<uint32, std::pair<time_t, std::string>> ratedSoloNeedsLogged;
-    void KeepArenaCaptainsOnline();
+    void KeepArenaTeamsOnline();
     void CheckLfgQueue();
     void CheckPlayers();
     void LogBattlegroundInfo();
@@ -343,7 +343,7 @@ public:
     void RequestBgCheck() { BgCheckTimer = time(nullptr) - 36; }
 
 private:
-    time_t ArenaCaptainCheckTimer = 0;
+    time_t ArenaTeamCheckTimer = 0;
     time_t LfgCheckTimer;
     time_t PlayersCheckTimer;
     time_t RealPlayerLastTimeSeen = 0;

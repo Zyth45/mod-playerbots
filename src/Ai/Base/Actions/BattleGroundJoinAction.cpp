@@ -58,6 +58,9 @@ uint32 BotBattles(BattlegroundQueueTypeId queueTypeId, uint32 activeBgQueue, uin
     return std::min(battles, std::max(AutoJoinBgCount(queueTypeId), activeBgQueue));
 }
 
+constexpr uint32 ARENA_ASKED_MS = 60 * IN_MILLISECONDS;
+constexpr uint32 RATED_TEAM_WAIT_MS = 15 * MINUTE * IN_MILLISECONDS;
+
 // Whether the matches of the bot's arena team have places open (CoaArenaRules::PlacesOpen).
 bool ArenaTeamIsNeeded(Player* bot)
 {
@@ -78,17 +81,17 @@ bool ArenaTeamIsNeeded(Player* bot)
     return false;
 }
 
-// Whether the team is whole and none of its members is in a battleground or a queue. One that is not took the place in
-// the count of a team that could play.
+// Whether enough of its members for a match are online, out of the battlegrounds and their queues.
 bool MembersAreFree(ArenaTeam* team, ArenaType type)
 {
     if (team->GetMembersSize() < uint32(type))
         return false;
+    uint32 free = 0;
     for (ArenaTeamMember const& member : team->GetMembers())
         if (Player* player = ObjectAccessor::FindConnectedPlayer(member.Guid);
-            player && (player->InBattleground() || player->InBattlegroundQueue()))
-            return false;
-    return true;
+            player && !player->InBattleground() && !player->InBattlegroundQueue())
+            ++free;
+    return free >= uint32(type);
 }
 }
 
@@ -131,8 +134,22 @@ bool BGJoinAction::Execute(Event /*event*/)
             if (i != ratedList.end())
                 isRated = true;
 
-            if (isRated && !gatherArenaTeam(type))
-                return false;
+            if (isRated)
+            {
+                // Its places count once, when its team can play: here, or a moment before, when the group was asked for.
+                bool const counted = arenaAskedAtMs && GetMSTimeDiffToNow(arenaAskedAtMs) < ARENA_ASKED_MS;
+                arenaAsked = false;
+                bool const ready = gatherArenaTeam(type);
+                if (!counted && (ready || arenaAsked))
+                    sRandomPlayerbotMgr.BattlegroundData[queueTypeId][pvpDiff->GetBracketId()].ratedArenaBotCount +=
+                        uint32(type);
+                if (ready)
+                    arenaAskedAtMs = 0;
+                else if (!counted)
+                    arenaAskedAtMs = arenaAsked ? getMSTime() : 0;
+                if (!ready)
+                    return false;
+            }
 
             botAI->GetAiObjectContext()->GetValue<uint32>("arena type")->Set(isRated);
         }
@@ -182,22 +199,15 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type)
 
     GuidVector members;
 
-    // search for arena team members and make them online
+    // the arena team members online
     for (ArenaTeam::MemberList::iterator itr = arenateam->GetMembers().begin(); itr != arenateam->GetMembers().end();
          ++itr)
     {
-        bool offline = false;
         Player* member = ObjectAccessor::FindConnectedPlayer(itr->Guid);
-        if (!member)
-        {
-            offline = true;
-        }
         // if (!member && !sObjectMgr->GetPlayerAccountIdByGUID(itr->guid))
         //     continue;
 
-        if (offline)
-            sRandomPlayerbotMgr.AddPlayerBot(itr->Guid, 0);
-
+        // One that is offline is brought in by RandomPlayerbotMgr::KeepArenaTeamsOnline, within the count of bots.
         if (member)
         {
             PlayerbotAI* memberBotAI = GET_PLAYERBOT_AI(member);
@@ -245,6 +255,7 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type)
     auto op = std::make_unique<ArenaGroupFormationOperation>(bot->GetGUID(), memberGuids, (uint32)arenateam->GetType(),
                                                              arenateam->GetId(), arenateam->GetName());
     PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(op));
+    arenaAsked = true;
     LOG_INFO("playerbots", "Team #{} <{}>: group formation queued for the world thread", arenateam->GetId(),
              arenateam->GetName());
     return false;
@@ -318,13 +329,13 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
         bool isRated = (ratedArenaBotCount + ratedArenaPlayerCount) <
                        (BracketSize * (activeRatedArenaQueue + ratedArenaInstanceCount));
 
-        if (isRated)
+        // Its places are counted already, its group was being made.
+        if (isRated || (arenaAskedAtMs && GetMSTimeDiffToNow(arenaAskedAtMs) < ARENA_ASKED_MS))
         {
             // The personal team of a rated solo queue has no one else to gather.
             ArenaTeam* captainTeam = sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type);
             if (captainTeam && captainTeam->GetMembersSize() > 1 && MembersAreFree(captainTeam, type))
             {
-                sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaBotCount += TeamSize;
                 ratedList.push_back(queueTypeId);
                 return true;
             }
@@ -789,13 +800,13 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
         bool isRated = (ratedArenaBotCount + ratedArenaPlayerCount) <
                        (BracketSize * (activeRatedArenaQueue + ratedArenaInstanceCount));
 
-        if (isRated)
+        // Its places are counted already, its group was being made.
+        if (isRated || (arenaAskedAtMs && GetMSTimeDiffToNow(arenaAskedAtMs) < ARENA_ASKED_MS))
         {
             // The personal team of a rated solo queue has no one else to gather.
             ArenaTeam* captainTeam = sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type);
             if (captainTeam && captainTeam->GetMembersSize() > 1 && MembersAreFree(captainTeam, type))
             {
-                sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaBotCount += TeamSize;
                 ratedList.push_back(queueTypeId);
                 return true;
             }
@@ -1151,7 +1162,10 @@ bool BGStatusAction::Execute(Event event)
 
         bool leaveQ = false;
         uint32 timer;
-        if (isArena)
+        // A rated team waits past the ten minutes after which the core pairs teams of any rating.
+        if (isArena && ginfo.Players.size() > 1 && ginfo.IsRated)
+            timer = RATED_TEAM_WAIT_MS;
+        else if (isArena)
             timer = TIME_TO_AUTOREMOVE;
         else
             timer = TIME_TO_AUTOREMOVE + 1000 * (bg->GetMaxPlayersPerTeam() * 8);

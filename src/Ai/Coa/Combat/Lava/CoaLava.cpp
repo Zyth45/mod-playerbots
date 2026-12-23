@@ -18,7 +18,7 @@ namespace
 {
 constexpr uint32 NO_BANK_RETRY_MS = 3 * IN_MILLISECONDS;
 constexpr uint32 GIVE_UP_MS = 15 * IN_MILLISECONDS;
-constexpr uint32 NEW_BATH_MS = 5 * IN_MILLISECONDS;
+constexpr uint32 NEW_BATH_MS = 10 * IN_MILLISECONDS;
 constexpr uint32 SAME_WAY_OUT_MS = 5 * IN_MILLISECONDS;
 constexpr float FLOOR_SEARCH = 50.0f;
 

@@ -68,9 +68,12 @@ public:
     static uint32 MissingArenaSeats();
     // Whether the bot is in an arena team. The 2v2, 3v3 and 5v5 slots only: the core's MAX_ARENA_SLOT is 4, and the
     // fourth reads the field that follows them, the honor points, so a bot with honor passed for a team member.
+    // Its own team of the rated solo queue is none.
     static bool InArenaTeam(Player* bot);
+    static bool IsPersonalArenaTeam(ArenaTeam* team, std::string const& captain);
     static uint32 GetBotArenaTeamCount(ArenaType type);
-    static void GetBotArenaTeamCaptains(ArenaType type, std::vector<ObjectGuid>& out);
+    // The full teams of bots the server keeps going, those with the most members online first.
+    static std::vector<ArenaTeam*> ArenaTeamsToPlay(ArenaType type);
     static void LoadArenaTeamData();
     static bool IsBotArenaTeam(ArenaTeam const* team);
 

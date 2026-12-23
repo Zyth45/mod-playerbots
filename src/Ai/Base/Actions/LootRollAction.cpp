@@ -21,6 +21,8 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "RandomItemMgr.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 
 #include <algorithm>
 
@@ -64,20 +66,16 @@ static uint32 RollSeenForMs(Player* bot, ObjectGuid lootGuid)
     return inserted ? 0 : getMSTimeDiff(itr->second, now);
 }
 
-// Whether the bot wears that armor type by choice (CoaRollRule::WearsByChoice).
-static bool WearsArmorTypeByChoice(Player* bot, uint32 subClass)
+// Whether the bot's spec wears that armor type by choice (CoaRollRule::AsksForLighter), as Battle Priest asks for cloth.
+static bool WearsArmorTypeByChoice(Player* bot, uint32 type)
 {
-    unsigned pieces = 0;
-    unsigned ofThatType = 0;
-    for (uint8 slot : {EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_SHOULDERS, EQUIPMENT_SLOT_CHEST, EQUIPMENT_SLOT_WAIST,
-                       EQUIPMENT_SLOT_LEGS, EQUIPMENT_SLOT_FEET, EQUIPMENT_SLOT_WRISTS, EQUIPMENT_SLOT_HANDS})
-        if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-            item && item->GetTemplate()->Quality >= ITEM_QUALITY_UNCOMMON)
-        {
-            ++pieces;
-            ofThatType += item->GetTemplate()->SubClass == subClass;
-        }
-    return CoaRollRule::WearsByChoice(ofThatType, pieces);
+    for (auto const& [spellId, spell] : bot->GetSpellMap())
+        if (spell->State != PLAYERSPELL_REMOVED && spell->Active)
+            if (SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+                info && info->IsPassive() && info->EquippedItemClass == ITEM_CLASS_ARMOR &&
+                info->EquippedItemSubClassMask > 0 && CoaRollRule::AsksForLighter(info->EquippedItemSubClassMask, type))
+                return true;
+    return false;
 }
 
 // Whether a weapon or a piece of armor is of a kind this bot wears, whatever it scores.

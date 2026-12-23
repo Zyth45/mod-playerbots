@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 // The rated arenas the teams of random bots keep going on their own (RandomPlayerbotMgr::CheckBgQueue).
@@ -33,6 +34,15 @@ bool InTeam(TeamAt&& teamAt)
         if (teamAt(slot))
             return true;
     return false;
+}
+
+// The name of a team of the rated solo queue: its only member's and the format.
+inline bool IsSoloName(std::string_view team, std::string_view captain)
+{
+    if (!team.starts_with(captain))
+        return false;
+    team.remove_prefix(captain.size());
+    return team == " 1v1" || team == " 2v2" || team == " 3v3";
 }
 
 // The members still wanted by the teams of one type, those to make included. members: of each team there is.
@@ -90,12 +100,14 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
 
 // The matches worth of teams that may wait in the queue. One more than are missing: the core only pairs teams within
 // 150 points of matchmaking rating for the first ten minutes, so two teams alone often waited for nothing. The same
-// for a player who waits.
+// for a player who waits, up to two matches more than asked: the bots of those would play each other all the same.
+inline constexpr std::uint32_t FOR_PLAYER = 2;
+
 inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool playerWaits)
 {
     if (running < wanted)
         return wanted - running + 1;
-    return playerWaits ? 2 : 0;
+    return playerWaits && running < wanted + FOR_PLAYER ? 2 : 0;
 }
 
 // Places still open in the matches of a format, running and waiting. A team of that format comes first to them: while

@@ -18,9 +18,10 @@ int main()
     assert(GearNeed(false, true, true, true) && !GearNeed(false, true, true, false));
     assert(!GearNeed(false, false, true, true));
 
-    // Leather on a class that may wear mail: its kind when most of what it wears is leather, not for a piece or two.
-    using CoaRollRule::WearsByChoice;
-    assert(WearsByChoice(5, 8) && WearsByChoice(4, 4) && !WearsByChoice(4, 8) && !WearsByChoice(2, 3));
+    // A passive for cloth only (mask 2) makes cloth its kind; one for cloth and leather, leather; one for shields, none.
+    using CoaRollRule::AsksForLighter;
+    assert(AsksForLighter(2, 1) && !AsksForLighter(2, 2) && AsksForLighter(6, 2) && !AsksForLighter(6, 1));
+    assert(!AsksForLighter(96, 4) && !AsksForLighter(30, 1) && !AsksForLighter(0, 1));
     // An off-hand item: a caster with one hand free, never a spec of two hands, two weapons or a shield.
     using CoaRollRule::HoldsInOffHand;
     assert(HoldsInOffHand("caster", true) && HoldsInOffHand("", true) && !HoldsInOffHand("caster", false));

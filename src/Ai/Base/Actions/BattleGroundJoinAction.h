@@ -30,6 +30,8 @@ public:
     virtual bool shouldJoinBg(BattlegroundQueueTypeId queueTypeId, BattlegroundBracketId bracketId);
     bool Execute(Event event) override;
     virtual bool gatherArenaTeam(ArenaType type);
+    bool arenaAsked = false;    // gatherArenaTeam asked for the group of its team
+    uint32 arenaAskedAtMs = 0;  // when, its places being counted since; 0: not waiting for it
     // Where a real player waits for this queue at the bot's level: what the bot's faction still lacks
     // for the battleground to start, or nullptr when nothing.
     uint32* FactionMissing(BattlegroundQueueTypeId queueTypeId);
