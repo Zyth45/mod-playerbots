@@ -34,6 +34,7 @@
 #include "CoaWorldBgSimRules.h"
 #include "CoaWorldBots.h"
 #include "CoaWorldPvpRegulars.h"
+#include "CoaWorldPvpRegularsRules.h"
 #include "CoaWorldState.h"
 #include "CoaWorldStateRules.h"
 #include "CoaWorldGuildRules.h"
@@ -107,6 +108,7 @@ struct Settings
     uint32 repShopMaxPercent = 50; // of its gold, at most, for one piece
     uint32 repShopBotDays = 7;     // one gold piece per bot in this many days
     uint32 repShopPerDay = 20;     // gold pieces a day, all bots together
+    uint32 arenaPiecesPerWeek = 1; // for arena points, per bot (twice for a PvP regular); 0: none
 };
 Settings settings;
 
@@ -620,11 +622,58 @@ private:
         return SpawnedNow(offer.event, [](uint32 event) { return sGameEventMgr->IsActiveEvent(uint16(event)); });
     }
 
+    // When the shop for arena points opened on this realm and each bot's last piece, read once. Without its table (its
+    // SQL not applied): no such purchase.
+    void LoadArenaShop(time_t now)
+    {
+        if (_arenaShopRead || !settings.arenaPiecesPerWeek)
+            return;
+        _arenaShopRead = true;
+        if (!CharacterDatabase.Query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND "
+                                     "table_name = 'coa_world_arena_shop'"))
+        {
+            LOG_ERROR("playerbots.coa", "CoA World: no table coa_world_arena_shop, the bots buy nothing for arena points");
+            return;
+        }
+        // Counted first: an empty table and a failed query look the same.
+        QueryResult count = CharacterDatabase.Query("SELECT COUNT(*) FROM `coa_world_arena_shop`");
+        if (!count)
+            return;
+        if (count->Fetch()[0].Get<uint64>())
+        {
+            QueryResult result = CharacterDatabase.Query("SELECT `guid`, `at` FROM `coa_world_arena_shop`");
+            if (!result)
+                return;
+            do
+            {
+                Field* f = result->Fetch();
+                if (uint32 const guid = f[0].Get<uint32>())
+                    _arenaBoughtAt[guid] = time_t(f[1].Get<uint32>());
+                else
+                    _arenaShopStart = time_t(f[1].Get<uint32>());
+            } while (result->NextRow());
+        }
+        if (!_arenaShopStart)
+        {
+            _arenaShopStart = now;
+            CharacterDatabase.Execute("REPLACE INTO `coa_world_arena_shop` (`guid`, `at`) VALUES (0, {})", uint32(now));
+        }
+        CharacterDatabase.Execute("DELETE FROM `coa_world_arena_shop` WHERE `guid` > 0 AND `at` < {}",
+                                  uint32(now - time_t(WEEK_SECONDS)));
+    }
+
+    bool ArenaDue(uint32 guid, time_t now) const
+    {
+        auto const last = _arenaBoughtAt.find(guid);
+        return ArenaShopDue(int64(now), last == _arenaBoughtAt.end() ? 0 : int64(last->second), int64(_arenaShopStart),
+                            CoaWorldPvpRegularsRules::Rank(guid), settings.arenaPiecesPerWeek, CoaWorldIsPvpRegular(guid));
+    }
+
     // A bot worth queuing: honor or arena points for the cheapest piece, or gold beyond the reputation shop's floor.
-    bool MayAfford(Player* bot, std::pair<uint32, uint32> cheapest) const
+    bool MayAfford(Player* bot, std::pair<uint32, uint32> cheapest, time_t now) const
     {
         if ((cheapest.first && bot->GetHonorPoints() >= cheapest.first) ||
-            (cheapest.second && bot->GetArenaPoints() >= cheapest.second))
+            (cheapest.second && bot->GetArenaPoints() >= cheapest.second && ArenaDue(bot->GetGUID().GetCounter(), now)))
             return true;
         return settings.repShop && bot->GetMoney() > uint64(settings.repShopGoldFloor) * GOLD;
     }
@@ -644,11 +693,12 @@ private:
             std::vector<Offer> const& offers = Offers();
             if (!offers.empty() && _shopQueue.empty())
             {
+                LoadArenaShop(now);
                 std::pair<uint32, uint32> const cheapest = CheapestPoints();
                 std::vector<ShopQueueEntry> queue;
                 for (auto const& [guid, bot] : RandomBots())
                 {
-                    if (!bot || !MayAfford(bot, cheapest))
+                    if (!bot || !MayAfford(bot, cheapest, now))
                         continue;
                     auto seen = _nothingAt.find(guid.GetCounter());
                     if (seen == _nothingAt.end() ||
@@ -860,6 +910,8 @@ private:
         if (offers.empty() || !botAI)
             return false;  // nothing sold today: the honor and the gold wait
         time_t const now = time(nullptr);
+        LoadArenaShop(now);
+        bool const arenaDue = !gold && ArenaDue(bot->GetGUID().GetCounter(), now);
         if (gold)
         {
             auto last = _goldBoughtAt.find(bot->GetGUID().GetCounter());
@@ -877,7 +929,7 @@ private:
             *look = ShopLook{ uint32(offers.size()) };
         for (Offer const& offer : offers)
         {
-            if (offer.Gold() != gold || !OnSale(offer))
+            if (offer.Gold() != gold || (offer.arenaPoints && !arenaDue) || !OnSale(offer))
                 continue;
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(offer.item);
             if (!proto)
@@ -1018,7 +1070,12 @@ private:
             if (best->honor)
                 bot->ModifyHonorPoints(-int32(best->honor));
             if (best->arenaPoints)
+            {
                 bot->ModifyArenaPoints(-int32(best->arenaPoints));
+                _arenaBoughtAt[bot->GetGUID().GetCounter()] = now;
+                CharacterDatabase.Execute("REPLACE INTO `coa_world_arena_shop` (`guid`, `at`) VALUES ({}, {})",
+                                          bot->GetGUID().GetCounter(), uint32(now));
+            }
             ++(afterBgSim ? today.purchases : today.shopPurchases);
         }
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(best->item);
@@ -1138,6 +1195,9 @@ private:
     };
     Round _round;                                   // counted for the round's closing line
     std::unordered_map<uint32, time_t> _goldBoughtAt;  // bot -> its last gold piece (read back at the first shop)
+    std::unordered_map<uint32, time_t> _arenaBoughtAt;  // bot -> its last piece for arena points
+    time_t _arenaShopStart = 0;                     // 0: not read, or no table
+    bool _arenaShopRead = false;
     std::unordered_set<uint32> _skipped;            // bots skipped as busy this round: first in the next one
     std::unordered_set<uint32> _inRealBg;          // random bots seen in a real battleground at the last check
     std::unordered_map<uint32, time_t> _leftBgAt;   // bot -> when it left a real battleground, still to shop
@@ -1182,6 +1242,8 @@ void LoadSettings()
     settings.repShopMaxPercent = std::clamp<uint32>(sConfigMgr->GetOption<uint32>(key("RepShopMaxPercent"), 50, false), 1, 100);
     settings.repShopBotDays = sConfigMgr->GetOption<uint32>(key("RepShopBotDays"), 7, false);
     settings.repShopPerDay = sConfigMgr->GetOption<uint32>(key("RepShopPerDay"), 20, false);
+    settings.arenaPiecesPerWeek =
+        std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaWorld.Pvp.ArenaShopPiecesPerWeek", 1, false), 17);
 }
 
 class CoaWorldBgSimWorldScript : public WorldScript

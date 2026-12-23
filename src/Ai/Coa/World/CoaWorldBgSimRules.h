@@ -92,6 +92,20 @@ inline uint32_t PointsCost(uint32_t honor, uint32_t maxHonor, uint32_t arenaPoin
     return uint32_t(std::clamp<uint64_t>(cost, 1, 1000000000));
 }
 
+// The pieces bought for arena points: the bots saved these points for months with nothing to buy, spent at once they would
+// lift every level 60 bot in a day. perWeek for each bot, twice that for a PvP regular, evenly spaced: never closer than
+// their share of a week, so never more in any seven days. The first one waits for a moment of the bot's own (rank: any
+// number that stays the same for it) in the first share after start, when the shop opened on the realm. last: 0, none.
+constexpr int64_t WEEK_SECONDS = 7 * 86400;
+inline bool ArenaShopDue(int64_t now, int64_t last, int64_t start, uint32_t rank, uint32_t perWeek, bool regular)
+{
+    uint32_t const pieces = regular ? perWeek * 2 : perWeek;
+    if (!pieces || !start)
+        return false;
+    int64_t const share = WEEK_SECONDS / pieces;
+    return last ? now >= last + share : now >= start + int64_t(rank) % share;
+}
+
 // A spawn is in the world: all year (0), while its event runs, or (negative) while it does not.
 template <class IsActive>
 bool SpawnedNow(int32_t event, IsActive isActive)

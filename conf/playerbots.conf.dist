@@ -3700,6 +3700,17 @@ AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4
 
 AiPlayerbot.CoaWorld.Pvp.RegularsPct = 5
 
+#    AiPlayerbot.CoaWorld.Pvp.ArenaShopPiecesPerWeek
+#        Description: Pieces a random bot may buy for arena points in seven days (0 to 17), twice that for the bots of
+#                     RegularsPct. The bots saved these points in battlegrounds for a long time; bought at once, the
+#                     pieces would make all level 60 bots stronger in a day. Each bot starts at a moment of its own
+#                     in the first week. Only an upgrade, at the price, class, level and arena rating a player needs,
+#                     from vendors that stand in the world. Needs BgSim.Shop = 1.
+#        Default:     1
+#                     0 - none: honor and gold purchases go on
+
+AiPlayerbot.CoaWorld.Pvp.ArenaShopPiecesPerWeek = 1
+
 #    AiPlayerbot.CoaWorld.BgSim.RepShop            - the same visits also buy the blues and epics the factions'
 #                                                    quartermasters sell for gold at honored or better: the vendor's price
 #                                                    for the bot's reputation, the rank the item asks, class, side, level

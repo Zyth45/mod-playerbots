@@ -73,6 +73,18 @@ int main()
     assert(PointsAfford(0, 50, 2200, 0, 50, 2200) && !PointsAfford(0, 50, 2200, 0, 50, 2199));
     assert(PointsCost(7500, 75000, 0, 10000) == 1000 && PointsCost(0, 75000, 1000, 10000) == 1000);
     assert(PointsCost(0, 75000, 0, 10000) == 1 && PointsCost(5, 0, 5, 0) == 100000);
+    // Arena points: one piece a week, two for a regular, the first ones spread over the first share of the week.
+    {
+        int64_t const week = WEEK_SECONDS, start = 1000000;
+        assert(!ArenaShopDue(start + 2 * week, 0, start, 0, 0, false) && !ArenaShopDue(start + 2 * week, 0, start, 0, 0, true));
+        assert(!ArenaShopDue(start, 0, 0, 0, 1, false));  // the start is not known: none
+        assert(ArenaShopDue(start, 0, start, 0, 1, false) && !ArenaShopDue(start, 0, start, 1, 1, false));
+        assert(!ArenaShopDue(start + 499999, 0, start, 500000, 1, false) && ArenaShopDue(start + 500000, 0, start, 500000, 1, false));
+        assert(ArenaShopDue(start + week, 0, start, 4294967295u, 1, false));
+        assert(ArenaShopDue(start + week / 2, 0, start, 4294967295u, 1, true));
+        assert(!ArenaShopDue(start + week - 1, start, start, 0, 1, false) && ArenaShopDue(start + week, start, start, 0, 1, false));
+        assert(!ArenaShopDue(start + week / 2 - 1, start, start, 0, 1, true) && ArenaShopDue(start + week / 2, start, start, 0, 1, true));
+    }
     // A vendor of an event sells while it runs only.
     {
         auto active = [](uint32_t event) { return event == 197; };
