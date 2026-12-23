@@ -7040,7 +7040,7 @@ AiPlayerbot.CoaCombat.SunkenTemple.Enable = 1
 AiPlayerbot.CoaCombat.Telegraph.Enable = 0
 # AiPlayerbot.CoaCombat.FightCues.Enable
 #     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
-#                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth), the group gathers on a shared hit (Setis,
+#                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth, Emeriss), the group gathers on a shared hit (Setis,
 #                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
 #                  Read when a bot logs in: restart after a change.
 #     Default:     0 - (Disabled)
@@ -7064,7 +7064,8 @@ AiPlayerbot.CoaCombat.KillFirst.Enable = 0
 AiPlayerbot.CoaCombat.BossPools.Enable = 0
 # AiPlayerbot.CoaCombat.KillOrder.Enable
 #     Description: Whom the bots do not shoot yet, or at all: Beauty's pups while she lives, the bug trio one after the
-#                  other (Yauj, Vem, Kri), Sothos while Jarien lives, the Shadows of Obsidius.
+#                  other (Yauj, Vem, Kri), Sothos while Jarien lives, the Shadows of Obsidius, Yeggeth while
+#                  his shield throws the blows back.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 

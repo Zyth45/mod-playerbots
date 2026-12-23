@@ -85,6 +85,7 @@ namespace CoaTargetExclusion
         GundrakRaiderJustPurged,  // a combat purge just dropped this raider (an active Dungeon Clear run only)
         HorEscapeRunning,         // the Lich King escape is IN_PROGRESS
         PaletressShielded,        // Paletress carries Reflective Shield (her Memory lives)
+        YeggethShielded,          // Major Yeggeth carries his Reflective Shield
     };
 
     struct Row
@@ -125,6 +126,8 @@ namespace CoaTargetExclusion
     inline constexpr Row kCoaRows[] = {
         // Shadows of Obsidius (Blackrock Caverns): no damage touches them, and they turn on whoever strikes them.
         {645, 40817, Gate::Always, true},
+        // Major Yeggeth (Ruins of Ahn'Qiraj): for 4 s his shield absorbs everything and throws 30% of it back.
+        {509, 15386, Gate::YeggethShielded, false},
     };
 
     // The order of a fight: `entry` is not to be shot while a `before` lives. The tank still holds it.

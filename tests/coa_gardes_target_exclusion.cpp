@@ -104,6 +104,9 @@ int main()
     assert(!HasRowsFor(645, false) && !HasRowsFor(531, false) && !HasRowsFor(329, false) && HasRowsFor(469, false));
     assert(HasRowsFor(645, true) && Decide(645, 40817, false, none) && Decide(645, 40817, true, none));
     assert(!Decide(531, 40817, false, none));
+    auto const always = [](Gate) { return true; };
+    assert(HasRowsFor(509) && IsCoaRow(509, 15386) && !Decide(509, 15386, false, none));
+    assert(Decide(509, 15386, false, always) && !Decide(509, 15386, true, always));  // the tank holds him
     auto const all = [](std::uint32_t) { return true; };
     auto const onlyVem = [](std::uint32_t entry) { return entry == 15544; };
     assert(OrderHolds(645, 40008, all) && !OrderHolds(645, 39700, all) && !OrderHolds(531, 15543, all));

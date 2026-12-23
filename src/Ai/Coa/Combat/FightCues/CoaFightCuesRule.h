@@ -28,12 +28,16 @@ namespace CoaFightCuesRule
         std::uint32_t aura;
         float distance;
         bool lasting;
+        std::uint32_t belowMana = 0;  // 0: at once; else only once the bearer has less mana than this left
     };
 
     inline constexpr Spread SPREADS[] = {
         {92604, 12.0f, false},    // Living Bomb, Emperor Thaurissan: 5,000 fire within 10 yd, 4 s after it lands
         {2102217, 12.0f, true},   // Mother's Milk, Mother Smolderweb: a web around the bearer every 5 s, 10 yd
         {2119204, 17.0f, false},  // DOOM!, Lord Kazzak: explodes after 4 s, 15 yd
+        // Mark of Kazzak: 250 mana a second for 60 s, and the same blast on the bearer who runs dry: 5 s ahead of it.
+        {2119203, 17.0f, false, 1250},
+        {2119722, 7.0f, true},    // Volatile Infection, Emeriss: a plague hit every 5 s, 5 yd
         {2119312, 7.0f, false},   // Visions of Ny'alotha, Will of Soggoth: the whole raid is marked, 5 yd each after 6 s
         {9985023, 10.0f, false},  // Stomp Target, Thermaplugg: he leaps on it after 5 s, 2,058 within 8 yd
         {26556, 7.0f, true},      // Plague, Anubisath Defender: a nature hit every 3 s, 5 yd
@@ -87,6 +91,12 @@ namespace CoaFightCuesRule
         for (Spot const& o : others)
             nearest = std::min(nearest, std::hypot(o.x - x, o.y - y));
         return nearest;
+    }
+
+    // Whether the mark is a threat yet.
+    inline bool Due(Spread const& row, bool usesMana, std::uint32_t mana)
+    {
+        return !row.belowMana || !usesMana || mana < row.belowMana;
     }
 
     // Whether a bearer walks off: a tank never does (it would drag its boss through the group), a melee one only for a

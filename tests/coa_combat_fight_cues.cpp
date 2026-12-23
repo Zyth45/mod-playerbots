@@ -63,6 +63,10 @@ int main()
         assert(BearerLeaves(row, false, false) == !row.lasting);
         assert(GroupLeaves(row, true) == !row.lasting && !GroupLeaves(row, false));
     }
+    // Kazzak's mark: nobody walks off with a full pool, everybody does when it runs dry.
+    Spread const mark{2119203, 17.0f, false, 1250};
+    assert(!Due(mark, true, 5000) && Due(mark, true, 1249) && Due(mark, false, 0));
+    assert(Due(SPREADS[0], true, 5000));
     bool lasting = false;
     for (Spread const& row : SPREADS)
         lasting |= row.aura == 22997 && row.lasting;  // the plague of the Ruins' guardians

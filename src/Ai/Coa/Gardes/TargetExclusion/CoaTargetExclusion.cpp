@@ -113,6 +113,11 @@ namespace
                 return HorEscapeRunning(bot);
             case Gate::PaletressShielded:
                 return PaletressShielded(bot);
+            case Gate::YeggethShielded:
+            {
+                Creature* yeggeth = bot ? bot->FindNearestCreature(15386, 100.0f, true) : nullptr;
+                return yeggeth && yeggeth->HasAura(2112325);
+            }
         }
         return false;
     }

@@ -99,12 +99,18 @@ namespace
         return {};
     }
 
+    bool Bears(Player* player, Rule::Spread const& row)
+    {
+        return player->HasAura(row.aura) &&
+               Rule::Due(row, player->getPowerType() == POWER_MANA, player->GetPower(POWER_MANA));
+    }
+
     Cue SpreadCue(Player* bot)
     {
         bool const ranged = PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot);
         for (Rule::Spread const& row : Rule::SPREADS)
         {
-            if (!bot->HasAura(row.aura) || !Rule::BearerLeaves(row, false, ranged))
+            if (!Bears(bot, row) || !Rule::BearerLeaves(row, false, ranged))
                 continue;
             bool crowded = false;
             ForEachAlly(bot, [&](Player* ally) { crowded |= bot->GetExactDist2d(ally) < row.distance; });
@@ -121,7 +127,7 @@ namespace
             Player* nearest = nullptr;
             ForEachAlly(bot, [&](Player* ally)
             {
-                if (Rule::GroupLeaves(row, PlayerbotAI::IsTank(ally) || IsRealPlayer(ally)) && ally->HasAura(row.aura) &&
+                if (Rule::GroupLeaves(row, PlayerbotAI::IsTank(ally) || IsRealPlayer(ally)) && Bears(ally, row) &&
                     (!nearest || bot->GetExactDist2d(ally) < bot->GetExactDist2d(nearest)))
                     nearest = ally;
             });
@@ -135,7 +141,9 @@ namespace
     Cue CurrentCue(PlayerbotAI* botAI, Player* bot)
     {
         if (!sPlayerbotAIConfig.coaCombatFightCuesEnable || !bot || !bot->IsAlive() || !bot->IsInCombat() ||
-            !bot->GetGroup() || !bot->GetMap()->IsDungeon())
+            !bot->GetGroup() ||
+            // Emeriss and the other dragons are met by a raid in the open world.
+            !(bot->GetMap()->IsDungeon() || bot->GetGroup()->isRaidGroup()))
             return {};
         Cue cue = KeepAwayCue(bot, botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get());
         // The other two leave the tank with its boss: walking off would drag it through the group.
