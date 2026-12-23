@@ -32,6 +32,8 @@ inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
     { 25, 41 },  // Cultist / Corruption
     { 32, 62 },  // Runemaster / Glyphic
     { 14, 7 },   // Felsworn / Infernal
+    { 12, 3 },   // Barbarian / Ancestry
+    { 12, 1 },   // Barbarian / Headhunting
 };
 
 inline bool CoaSpecWeightsChanged362(uint8_t classId, uint16_t specId)
