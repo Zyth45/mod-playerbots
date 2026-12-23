@@ -24,7 +24,7 @@ namespace AtalzulShared
 {
 namespace
 {
-constexpr float AREA = 250.0f;          // from Atal'zul: his pyramid and the four altars (100 to 140 yards away)
+constexpr float AREA = 250.0f;          // from Atal'zul: his pyramid and the four altars, some 40 to 50 yards around it
 constexpr float VESSEL_AT_ALTAR = 8.0f; // a vessel stands on its altar
 constexpr uint32 CACHE_MS = 1000;       // the multiplier asks for every action; the group is read once a second
 
@@ -37,11 +37,12 @@ Creature* ChannelTarget(Player* player)
     return ObjectAccessor::GetCreature(*player, channel->m_targets.GetUnitTargetGUID());
 }
 
-bool RealPlayerChannels(Group* group)
+// Only members in the bot's own map: another map runs on another thread, its spells are not ours to read.
+bool RealPlayerChannels(Group* group, Player* bot)
 {
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         if (Player* member = ref->GetSource())
-            if (member->IsInWorld() && IsRealPlayer(member) && Channels(member))
+            if (member->IsInWorld() && member->GetMap() == bot->GetMap() && IsRealPlayer(member) && Channels(member))
                 return true;
     return false;
 }
@@ -52,7 +53,7 @@ GameObject* ComputeAltar(Player* bot)
         return nullptr;
     Group* group = bot->GetGroup();
     Creature* atalzul = Boss(bot);
-    if (!group || !atalzul || !Dormant(atalzul) || !RealPlayerChannels(group))
+    if (!group || !atalzul || !Dormant(atalzul) || !RealPlayerChannels(group, bot))
         return nullptr;
 
     // The same altars in the same order for every bot: read from the boss, sorted by spawn.
@@ -152,7 +153,7 @@ bool ChannelToStop(Player* bot)
         return false;
     Creature* atalzul = Boss(bot);
     Group* group = bot->GetGroup();
-    return !Dormant(atalzul) || !group || !RealPlayerChannels(group);
+    return !Dormant(atalzul) || !group || !RealPlayerChannels(group, bot);
 }
 
 Creature* VesselToBreak(Player* bot)
