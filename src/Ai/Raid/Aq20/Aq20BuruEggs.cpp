@@ -9,8 +9,10 @@
 #include "Aq20Actions.h"
 #include "Aq20Utils.h"
 #include "ChooseTargetActions.h"
+#include "CoaBossMoves.h"
 #include "CoaBuruEggRules.h"
 #include "Creature.h"
+#include "Group.h"
 #include "Map.h"
 #include "Playerbots.h"
 #include "Timer.h"
@@ -37,6 +39,19 @@ struct EggOrder
     ObjectGuid egg;
 };
 
+bool HasLivingRanged(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot);
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (Player* member = ref->GetSource(); member && member->IsInWorld() && member->FindMap() == bot->FindMap() &&
+                                               member->IsAlive() && PlayerbotAI::IsRanged(member) &&
+                                               !PlayerbotAI::IsHeal(member))
+            return true;
+    return false;
+}
+
 EggOrder ComputeOrder(Player* bot)
 {
     EggOrder order;
@@ -60,7 +75,11 @@ EggOrder ComputeOrder(Player* bot)
     if (nearest < 0)
         return order;
 
-    order.kind = Rules::Decide(true, buru->GetVictim() == bot, PlayerbotAI::IsHeal(bot), distances[nearest]);
+    Rules::Role const role = PlayerbotAI::IsHeal(bot)     ? Rules::Role::HEALER
+                             : PlayerbotAI::IsRanged(bot) ? Rules::Role::RANGED
+                                                          : Rules::Role::MELEE;
+    order.kind = Rules::Decide(true, buru->GetVictim() == bot, role, HasLivingRanged(bot), distances[nearest],
+                               bot->GetExactDist2d(eggs[nearest]));
     order.buru = buru->GetGUID();
     order.egg = eggs[nearest]->GetGUID();
     return order;
@@ -74,7 +93,7 @@ struct CachedOrder
 
 EggOrder CurrentOrder(Player* bot)
 {
-    if (bot->GetMapId() != AQ20_MAP_ID || !AqCoaFixesOn())
+    if (bot->GetMapId() != AQ20_MAP_ID || !AqCoaFixesOn() || !sPlayerbotAIConfig.coaCombatBuruEggsEnable)
         return {};
     // One map thread per instance: a cache per thread needs no lock.
     thread_local std::unordered_map<uint64, CachedOrder> cache;
@@ -91,7 +110,8 @@ EggOrder CurrentOrder(Player* bot)
 
 bool Aq20BuruLeadTrigger::IsActive()
 {
-    return CurrentOrder(bot).kind == Rules::Order::LEAD;
+    Rules::Order const kind = CurrentOrder(bot).kind;
+    return kind == Rules::Order::LEAD || kind == Rules::Order::BACK;
 }
 
 bool Aq20BuruBurstTrigger::IsActive()
@@ -104,21 +124,29 @@ bool Aq20BuruLeadAction::Execute(Event /*event*/)
     EggOrder const order = CurrentOrder(bot);
     Unit* buru = botAI->GetUnit(order.buru);
     Unit* egg = botAI->GetUnit(order.egg);
-    if (order.kind != Rules::Order::LEAD || !buru || !egg)
+    bool const lead = order.kind == Rules::Order::LEAD;
+    if ((!lead && order.kind != Rules::Order::BACK) || !buru || !egg)
         return false;
 
     // Beyond the egg, seen from Buru: his way to the bot goes over it. A wall there turns the spot around the egg.
-    float const beyond = buru->GetAngle(egg);
+    // Everyone else: straight back from the egg.
+    float const beyond = lead ? buru->GetAngle(egg) : egg->GetAngle(bot);
+    float const distance = lead ? Rules::PREY_BEYOND_EGG : Rules::EGG_STEP_BACK;
     for (float const turn : { 0.0f, 0.4f, -0.4f, 0.8f, -0.8f, 1.2f, -1.2f })
     {
-        float x = egg->GetPositionX() + std::cos(beyond + turn) * Rules::PREY_BEYOND_EGG;
-        float y = egg->GetPositionY() + std::sin(beyond + turn) * Rules::PREY_BEYOND_EGG;
+        float const x = egg->GetPositionX() + std::cos(beyond + turn) * distance;
+        float const y = egg->GetPositionY() + std::sin(beyond + turn) * distance;
+        // Arrived, and waiting for him: a cast may go on.
+        if (bot->GetExactDist2d(x, y) < 1.5f)
+            return false;
         float z = egg->GetPositionZ();
-        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(egg, egg->GetPositionX(), egg->GetPositionY(),
-                                                            egg->GetPositionZ(), x, y, z))
+        if (!CoaBossMoves::WalksTo(bot, x, y, z))
             continue;
         bot->CastStop();
-        return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_FORCED, true);
+        if (!MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_FORCED, true))
+            return false;
+        CoaBossMoves::Sign(bot, lead ? "leads Buru to an egg" : "steps back from an egg");
+        return true;
     }
     return false;
 }
@@ -129,23 +157,32 @@ bool Aq20BuruBurstAction::Execute(Event /*event*/)
     Unit* egg = order.kind == Rules::Order::BURST ? botAI->GetUnit(order.egg) : nullptr;
     if (!egg || AI_VALUE(Unit*, "current target") == egg)
         return false;
-    return Attack(egg);
+    if (!Attack(egg))
+        return false;
+    bool const afar = bot->GetExactDist2d(egg) >= Rules::EGG_SPLASH;
+    CoaBossMoves::Sign(bot, afar ? "bursts an egg from afar" : "bursts an egg in melee");
+    return true;
 }
 
-// The prey goes nowhere but to its egg, Devastate aside; the others keep the egg as their target until it bursts.
+// The prey goes nowhere but to its egg, Devastate and what burns under it aside; those who stepped back stay there; the
+// others keep the egg as their target until it bursts.
 float Aq20BuruEggMultiplier::GetValue(Action* action)
 {
     if (bot->GetMapId() != AQ20_MAP_ID)
         return 1.0f;
+    Rules::Order const kind = CurrentOrder(bot).kind;
+    bool const placed = kind == Rules::Order::LEAD || kind == Rules::Order::STAND || kind == Rules::Order::BACK ||
+                        kind == Rules::Order::WAIT;
+    if (placed)
+        CoaBossMoves::HoldPlace(botAI);
     bool const picksTarget = dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action) ||
                              dynamic_cast<TankAssistAction*>(action);
     bool const moves = dynamic_cast<MovementAction*>(action) && !dynamic_cast<AttackAction*>(action) &&
                        !dynamic_cast<Aq20BuruLeadAction*>(action) &&
-                       !dynamic_cast<Aq20BuruAvoidDevastateAction*>(action);
+                       !dynamic_cast<Aq20BuruAvoidDevastateAction*>(action) && action->getName() != "avoid aoe";
     if (!picksTarget && !moves)
         return 1.0f;
-    Rules::Order const kind = CurrentOrder(bot).kind;
     if (picksTarget)
         return kind == Rules::Order::BURST ? 0.0f : 1.0f;
-    return kind == Rules::Order::LEAD || kind == Rules::Order::STAND ? 0.0f : 1.0f;
+    return placed ? 0.0f : 1.0f;
 }
