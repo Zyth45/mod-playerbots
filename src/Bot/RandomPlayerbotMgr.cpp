@@ -10,7 +10,6 @@
 #include "CoaLevelupTeleportRules.h"
 #include "Config.h"
 #include "CoaWorldGuildPresence.h"
-#include "CoaBgGuildFirstRules.h"
 #include "CoaEconomyConf.h"
 #include "CoaEconomyRules.h"
 #include "CoaWorldBgSim.h"
@@ -1202,20 +1201,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
     ratedSoloWaiting.clear();
     ratedSoloPremades.clear();
 
-    // "Play with your guild" (CoaBgGuildFirstSeconds): the waiting real players of a guild, on a realm where the bots
-    // keep their level; their guild's bots online in the bracket are counted below, after the players.
-    struct CoaGuildFirstCandidate
-    {
-        BattlegroundQueueTypeId queueTypeId;
-        BattlegroundBracketId bracketId;
-        TeamId teamId;
-        uint32 guildId;
-        uint32 playerGuid;
-        uint32 minLevel;
-        uint32 maxLevel;
-    };
-    std::vector<CoaGuildFirstCandidate> coaGuildFirst;
-
     // Process real players and populate Battleground Data with player/queue count
     // Opens a queue for bots to join
     for (Player* player : players)
@@ -1310,16 +1295,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     BattlegroundData[queueTypeId][bracketId].bgHordeLevelSum += player->GetLevel();
                 }
 
-                // Waiting, invited or already in the battle: the realm's battlegrounds may start with one player a
-                // side (MinPlayersPerTeam 1), and the bots then fill the running battle through the queue.
-                if (sPlayerbotAIConfig.coaBgGuildFirstSeconds && player->GetGuildId() &&
-                    CoaBgGuildFirstRules::FavouredGuild(sPlayerbotAIConfig.coaBgGuildFirstSeconds,
-                                                        PlayerbotFactory::SelfFoundAt(player->GetLevel()) ||
-                                                            sPlayerbotAIConfig.coaFreshStartEnable,
-                                                        player->GetGuildId(), 1))
-                    coaGuildFirst.push_back({ queueTypeId, bracketId, teamId, player->GetGuildId(),
-                                              player->GetGUID().GetCounter(), pvpDiff->minLevel, pvpDiff->maxLevel });
-
                 // If a player has joined the BG, update the instance count in BattlegroundData (for consistency)
                 if (player->InBattleground() && bg)
                 {
@@ -1349,40 +1324,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     BattlegroundData[queueTypeId][bracketId].activeBgQueue = 1;
                 }
             }
-        }
-    }
-
-    // "Play with your guild": a guild goes first only with at least one of its bots online in the bracket, on the
-    // player's side and free (in no battleground and no queue yet); else no bot waits for nothing: the others go as
-    // soon as the guild's free bots have all queued, at the latest after the delay. The first such player wins.
-    // The wait counts from the first pass that saw the player (the bots learn of a queue from these passes only): a
-    // player invited at once would otherwise have spent the delay before any bot looked.
-    uint32 const coaNowMs = GameTime::GetGameTimeMS().count();
-    std::unordered_map<uint64, uint32> coaSeen;
-    for (CoaGuildFirstCandidate const& candidate : coaGuildFirst)
-    {
-        uint64 const key = (uint64(candidate.playerGuid) << 8) | uint64(candidate.queueTypeId);
-        auto const before = coaGuildFirstSeenMs.find(key);
-        coaSeen[key] = before != coaGuildFirstSeenMs.end() ? before->second : coaNowMs;
-    }
-    coaGuildFirstSeenMs.swap(coaSeen);
-    for (CoaGuildFirstCandidate const& candidate : coaGuildFirst)
-    {
-        BattlegroundInfo& info = BattlegroundData[candidate.queueTypeId][candidate.bracketId];
-        if (info.coaGuildFirst[candidate.teamId])
-            continue;
-        uint32 guildBots = 0;
-        for (auto const& [guid, bot] : playerBots)
-            if (bot && bot->IsInWorld() && bot->GetGuildId() == candidate.guildId &&
-                bot->GetTeamId() == candidate.teamId && !bot->InBattleground() && !bot->InBattlegroundQueue() &&
-                bot->GetLevel() >= candidate.minLevel && bot->GetLevel() <= candidate.maxLevel && IsRandomBot(bot))
-                ++guildBots;
-        if (uint32 const guildId = CoaBgGuildFirstRules::FavouredGuild(sPlayerbotAIConfig.coaBgGuildFirstSeconds, true,
-                                                                       candidate.guildId, guildBots))
-        {
-            info.coaGuildFirst[candidate.teamId] = guildId;
-            info.coaGuildFirstJoinMs[candidate.teamId] =
-                coaGuildFirstSeenMs[(uint64(candidate.playerGuid) << 8) | uint64(candidate.queueTypeId)];
         }
     }
 

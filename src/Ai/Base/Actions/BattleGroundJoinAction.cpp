@@ -7,7 +7,6 @@
 #include "BattleGroundJoinAction.h"
 #include "ArenaTeam.h"
 #include "CoaSpecialization.h"
-#include "CoaBgGuildFirstRules.h"
 #include "ArenaTeamMgr.h"
 #include "ArenaSeasonMgr.h"
 #include "BattlegroundMgr.h"
@@ -70,15 +69,9 @@ bool BGJoinAction::Execute(Event /*event*/)
         // A queue a real player waits in, short of the bot's faction, comes before the rest: drawn at
         // random among all, bots filled battlegrounds of their own and the player's never started.
         std::vector<uint32> wanted;
-        // "Play with your guild": a bot of the favoured guild takes its player's queue before any other; drawn at
-        // random, it went to the battles the bots keep going on their own (measured: 2 of 7 came in 2 minutes).
         for (uint32 listed : bgList)
-            if (GuildFavoursBot(BattlegroundQueueTypeId(listed)))
+            if (FactionMissing(BattlegroundQueueTypeId(listed)))
                 wanted.push_back(listed);
-        if (wanted.empty())
-            for (uint32 listed : bgList)
-                if (FactionMissing(BattlegroundQueueTypeId(listed)))
-                    wanted.push_back(listed);
         std::vector<uint32> const& pool = wanted.empty() ? bgList : wanted;
         BattlegroundQueueTypeId queueTypeId = (BattlegroundQueueTypeId)pool[urand(0, pool.size() - 1)];
         BattlegroundTypeId bgTypeId = BattlegroundMgr::BGTemplateId(queueTypeId);
@@ -112,19 +105,6 @@ bool BGJoinAction::Execute(Event /*event*/)
     }
 
     return JoinQueue(queueType);
-}
-
-// The queue's favoured guild on the bot's side ("Play with your guild", CheckBgQueue) is the bot's own.
-bool BGJoinAction::GuildFavoursBot(BattlegroundQueueTypeId queueTypeId)
-{
-    if (!bot->GetGuildId() || BattlegroundMgr::BGArenaType(queueTypeId))
-        return false;
-    Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(queueTypeId));
-    PvPDifficultyEntry const* pvpDiff = bg ? GetBattlegroundBracketByLevel(bg->GetMapId(), bot->GetLevel()) : nullptr;
-    if (!pvpDiff)
-        return false;
-    BattlegroundInfo const& info = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][pvpDiff->GetBracketId()];
-    return info.coaGuildFirst[bot->GetTeamId()] == bot->GetGuildId();
 }
 
 uint32* BGJoinAction::FactionMissing(BattlegroundQueueTypeId queueTypeId)
@@ -333,17 +313,12 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
         return false;
     }
 
-    // "Play with your guild": the bots of a queued player's guild go first on the player's side.
-    if (WaitsForGuildFirst(queueTypeId, bracketId))
-        return false;
-
     // A real player waits and the bot's faction lacks players for the battleground to start.
     if (FactionMissing(queueTypeId))
         return true;
 
-    // Queues a real player waits in are filled above, as before. A bot of the favoured guild is not held back by
-    // the level balance: its player asked for its guild.
-    if (!GuildFavoursBot(queueTypeId) && LevelUnbalances(queueTypeId, bracketId))
+    // Queues a real player waits in are filled above, as before.
+    if (LevelUnbalances(queueTypeId, bracketId))
         return false;
 
     // Check if bots should join Battleground
@@ -368,32 +343,6 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
     }
 
     return false;
-}
-
-// CoA, "Play with your guild" (AiPlayerbot.CoaBgGuildFirstSeconds), Squid World and self-found mode: while a real
-// player of a guild waits in a battleground queue and bots of that guild are online in the bracket (read by
-// CheckBgQueue), the other random bots of the player's side wait that many seconds after the bots first saw the
-// player queued or in the battle, so the player meets the same names as on a living realm. A bot of the guild, a bot of the other side, a player's bot: no wait.
-bool BGJoinAction::WaitsForGuildFirst(BattlegroundQueueTypeId queueTypeId, BattlegroundBracketId bracketId)
-{
-    BattlegroundInfo const& info = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId];
-    TeamId const teamId = bot->GetTeamId();
-    uint32 const favoured = info.coaGuildFirst[teamId];
-    if (!favoured || !sRandomPlayerbotMgr.IsRandomBot(bot))
-        return false;
-    uint32 const joinMs = info.coaGuildFirstJoinMs[teamId];
-    uint32 const waitMs =
-        CoaBgGuildFirstRules::WaitMs(sPlayerbotAIConfig.coaBgGuildFirstSeconds, favoured, bot->GetGuildId(),
-                                     getMSTimeDiff(joinMs, GameTime::GetGameTimeMS().count()));
-    if (!waitMs)
-        return false;
-    if (guildWaitLoggedJoinMs != joinMs)
-    {
-        guildWaitLoggedJoinMs = joinMs;
-        LOG_INFO("playerbots", "coa bg guild first: {} waits {} s in queue {}, the bots of guild {} go first",
-                 bot->GetName(), (waitMs + 999) / 1000, uint32(queueTypeId), favoured);
-    }
-    return true;
 }
 
 // CoA: random bots filled a battleground on a first come, first served basis, whatever their level in the
@@ -828,12 +777,8 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
         return false;
     }
 
-    // "Play with your guild": a bot at a battlemaster (rpg) waits for the guild first too.
-    if (WaitsForGuildFirst(queueTypeId, bracketId))
-        return false;
-
     // Not where a real player waits for the bot's faction: that queue fills as before.
-    if (!FactionMissing(queueTypeId) && !GuildFavoursBot(queueTypeId) && LevelUnbalances(queueTypeId, bracketId))
+    if (!FactionMissing(queueTypeId) && LevelUnbalances(queueTypeId, bracketId))
         return false;
 
     // Check if bots should join Battleground
