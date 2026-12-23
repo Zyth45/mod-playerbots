@@ -151,9 +151,12 @@ static constexpr CoaStatWeight CoaStats_17_17[] = { { STATS_TYPE_STAMINA, 3.0f }
 // plate (Intellect and spell power) never outweighs Strength plate.
 static constexpr CoaStatWeight CoaStats_17_16[] = { { STATS_TYPE_MELEE_DPS, 3.0f }, { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_STRENGTH, 1.8f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_HASTE, 0.92f }, { STATS_TYPE_INTELLECT, 0.9f }, { STATS_TYPE_ATTACK_POWER, 0.6f }, { STATS_TYPE_SPELL_POWER, 0.5f } };
 // Guardian / Gladiator (physisch_nah)
-static constexpr CoaStatWeight CoaStats_18_19[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_AGILITY, 1.65f }, { STATS_TYPE_ARMOR_PENETRATION, 1.43f }, { STATS_TYPE_CRIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): a Guardian gets no attack power from Agility, only crit: 0.42
+// (level 20) to 0.70 (level 60) crit rating a point.
+static constexpr CoaStatWeight CoaStats_18_19[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_AGILITY, 0.85f }, { STATS_TYPE_ARMOR_PENETRATION, 1.43f }, { STATS_TYPE_CRIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Guardian / Inspiration (physisch_nah)
-static constexpr CoaStatWeight CoaStats_18_20[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_SPIRIT, 1.65f }, { STATS_TYPE_CRIT, 1.43f }, { STATS_TYPE_HASTE, 1.22f }, { STATS_TYPE_STAMINA, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): no Guardian passive or server script uses Spirit.
+static constexpr CoaStatWeight CoaStats_18_20[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_CRIT, 1.43f }, { STATS_TYPE_HASTE, 1.22f }, { STATS_TYPE_STAMINA, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Guardian / Vanguard (tank)
 static constexpr CoaStatWeight CoaStats_18_21[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_BLOCK_RATING, 1.15f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_ARMOR, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
 // Templar / Crusader (physisch_nah)
@@ -340,7 +343,7 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
     { 17,  17, "Defiance", "tank", "shield", true, CoaStats_17_17, 8 },
     { 17,  16, "Hellfire", "zauber", "twoHand", true, CoaStats_17_16, 8 },
     { 18,  19, "Gladiator", "physisch_nah", "shield", true, CoaStats_18_19, 9 },
-    { 18,  20, "Inspiration", "physisch_nah", "shield", true, CoaStats_18_20, 9 },
+    { 18,  20, "Inspiration", "physisch_nah", "shield", true, CoaStats_18_20, 8 },
     { 18,  21, "Vanguard", "tank", "shield", true, CoaStats_18_21, 9 },
     { 19,  24, "Crusader", "physisch_nah", "twoHand", true, CoaStats_19_24, 10 },
     { 19,  22, "Oathkeeper", "tank", "twoHand", true, CoaStats_19_22, 13 },

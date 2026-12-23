@@ -100,6 +100,14 @@ int main()
     assert(Weight(GetCoaSpecStats(15, 97), STATS_TYPE_AGILITY) == 3.0f);
     assert(CoaSpecWeightsChanged362(15, 97));
 
+    // Guardian / Gladiator
+    assert(Weight(GetCoaSpecStats(18, 19), STATS_TYPE_AGILITY) == 0.85f);
+    assert(CoaSpecWeightsChanged362(18, 19));
+
+    // Guardian / Inspiration
+    assert(Weight(GetCoaSpecStats(18, 20), STATS_TYPE_SPIRIT) == 0.0f);
+    assert(CoaSpecWeightsChanged362(18, 20));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);
