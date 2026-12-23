@@ -326,6 +326,10 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
     if (LevelUnbalances(queueTypeId, bracketId))
         return false;
 
+    // Its arena team plays only with all its members: this battleground has other bots to fill it.
+    if (sRandomPlayerbotMgr.arenaTeamsKeepFree && RandomPlayerbotFactory::InArenaTeam(bot))
+        return false;
+
     // Check if bots should join Battleground
     uint32 bgAllianceBotCount = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].bgAllianceBotCount;
     uint32 bgAlliancePlayerCount = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].bgAlliancePlayerCount;
@@ -787,6 +791,11 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
 
     // Not where a real player waits for the bot's faction: that queue fills as before.
     if (!FactionMissing(queueTypeId) && LevelUnbalances(queueTypeId, bracketId))
+        return false;
+
+    // Its arena team plays only with all its members: this battleground has other bots to fill it.
+    if (sRandomPlayerbotMgr.arenaTeamsKeepFree && !FactionMissing(queueTypeId) &&
+        RandomPlayerbotFactory::InArenaTeam(bot))
         return false;
 
     // Check if bots should join Battleground

@@ -29,9 +29,6 @@
 
 #include "CoaRulesetPvpRules.h"  // CoA World: High Risk / War Mode bots keep PvP on
 #include "CoaBotLoan.h"  // CoA Live: a bot lent to another module is left alone
-#if __has_include("CoaWorldPvpRegulars.h")
-#include "CoaWorldPvpRegulars.h"
-#endif
 #include "CoaWorldBots.h"  // CoA World: CoaWorldIsBotHeld, CoaWorldHearthInstead, CoaWorldDensityOrderAccounts
 #include "CoaWorldLfgLevelRules.h"  // CoA World: bots near the player's level first
 #include "AscensionRulesets.h"
@@ -1673,6 +1670,11 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     ++bots;
             arenas = CoaArenaRules::Share(asked, bots, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
 
+            uint32 const seats = (arenas.two ? 2 * sPlayerbotAIConfig.randomBotArenaTeam2v2Count : 0) +
+                                 (arenas.three ? 3 * sPlayerbotAIConfig.randomBotArenaTeam3v3Count : 0);
+            arenaTeamsKeepFree =
+                CoaArenaRules::TeamsKeepFree(seats, bots, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
+
             static CoaArenaRules::Matches said;
             static bool saidOnce = false;
             if (!saidOnce || !(said == arenas))
@@ -3232,15 +3234,9 @@ void RandomPlayerbotMgr::KeepArenaCaptainsOnline()
             !RandomPlayerbotFactory::InArenaTeam(bot))
             free.push_back(bot);
     }
-    // The bots that live for PvP first (AiPlayerbot.CoaWorld.Pvp.RegularsPct), wherever that part is built in.
-    std::size_t regulars = 0;
-#if __has_include("CoaWorldPvpRegulars.h")
-    regulars = std::partition(free.begin(), free.end(), [](Player* bot)
-                              { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); }) - free.begin();
-#endif
     for (; seats && !free.empty(); --seats)
     {
-        std::size_t const drawn = regulars ? --regulars : urand(0, free.size() - 1);
+        std::size_t const drawn = urand(0, free.size() - 1);
         RandomPlayerbotFactory::AssignBotToArenaTeam(free[drawn]);
         free[drawn] = free.back();
         free.pop_back();

@@ -54,6 +54,10 @@ int main()
     assert(Waiting(2, 2, false) == 0 && Waiting(0, 0, false) == 0);
     assert(Waiting(2, 2, true) == 2 && Waiting(0, 0, true) == 2);
 
+    // 12 teams of two and 16 of three: 72 seats, kept free from 180 bots of the bracket.
+    assert(TeamsKeepFree(72, 180, 40) && !TeamsKeepFree(72, 179, 40) && !TeamsKeepFree(0, 500, 40));
+    assert(TeamsKeepFree(72, 180, 0));
+
     assert(BotsAreIn(950, 1000, 0) && !BotsAreIn(916, 1000, 299) && BotsAreIn(916, 1000, 300));
     assert(BotsAreIn(1394, 1500, 300) && !BotsAreIn(499, 1000, 9999));
     return 0;

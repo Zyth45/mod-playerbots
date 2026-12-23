@@ -88,6 +88,14 @@ inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool p
     return playerWaits ? 2 : 0;
 }
 
+// Whether the members of the teams stay out of the battlegrounds bots play among themselves: one of them in there, or in
+// its queue, and its team does not play. Only where the seats of the teams are a small part of the bots of the bracket,
+// or a small server would have no one left for its battlegrounds.
+inline bool TeamsKeepFree(std::uint32_t seats, std::uint32_t bots, std::uint32_t maxPct)
+{
+    return seats && std::uint64_t(seats) * 100 <= std::uint64_t(bots) * (maxPct ? maxPct : 40);
+}
+
 // Whether the random bots are in, so that battles of their own may start. 95 % of the count asked was the only rule,
 // and a realm whose bots leave for simulated battles and dungeons stayed at 92 % for good, without a battle. Half of
 // them, and no new most in five minutes, is enough.
