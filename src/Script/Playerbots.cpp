@@ -5,6 +5,7 @@
  */
 
 #include "CoaBotMute.h"
+#include "CoaStatWeights.h"
 #include "CoaFormulas.h"
 #include "CoaStarterWeapon.h"
 #include "CoaMoveAudit.h"
@@ -117,8 +118,12 @@ public:
         PLAYERHOOK_ON_LOOT_ITEM,
         PLAYERHOOK_ON_GROUP_ROLL_REWARD_ITEM,
         PLAYERHOOK_ON_BEFORE_TELEPORT,
-        PLAYERHOOK_ON_PLAYER_JUST_DIED
+        PLAYERHOOK_ON_PLAYER_JUST_DIED,
+        PLAYERHOOK_ON_DELETE
     }) {}
+
+    // A later character may get this guid again: it must not start with the weights of the deleted one.
+    void OnPlayerDelete(ObjectGuid guid, uint32 /*accountId*/) override { CoaStatWeights::Forget(guid); }
 
     // An alt on a gathering mission counts its deaths: it gives up at AiPlayerbot.Missions.MaxDeaths.
     void OnPlayerJustDied(Player* player) override
@@ -620,6 +625,7 @@ public:
         CoaTrust::Load();
         CoaQuestTriggers::Load();  // AiPlayerbot.CoaLive.QuestAreaTriggers: the quest -> area trigger table
         CoaBotMute::Load();
+        CoaStatWeights::Load();
         CoaStarterWeapon::Load();
         CoaMoveAudit::Load();  // the night bench of the odd moves (off by default)  // the self-found bots that got their starting weapon once  // the players who muted their bots (AiPlayerbot.CoaMute.Enable), table playerbots_coa_mute  // the trust of the players in their bots (AiPlayerbot.CoaTrust.Enable), table playerbots_coa_trust
 

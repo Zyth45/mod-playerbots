@@ -9,6 +9,8 @@
 
 #include "Player.h"
 #include "StatsCollector.h"
+#include <utility>
+#include <vector>
 
 #define ITEM_SUBCLASS_MASK_SINGLE_HAND                                                                        \
     ((1 << ITEM_SUBCLASS_WEAPON_AXE) | (1 << ITEM_SUBCLASS_WEAPON_MACE) | (1 << ITEM_SUBCLASS_WEAPON_SWORD) | \
@@ -34,6 +36,8 @@ public:
     // CoA Combat: the weight of one spell's stats (an item set bonus), no item-level blend.
     float CalculateSpell(uint32 spellId);
     int32 PickBestRandomPropertyId(uint32 itemId);
+    // The weight of one stat for this player, its own setting included (the chat command "weights").
+    float WeightOf(StatsType stat);
 
     void SetOverflowPenalty(bool apply) { enable_overflow_penalty_ = apply; }
     void SetItemSetBonus(bool apply) { enable_item_set_bonus_ = apply; }
@@ -76,6 +80,7 @@ private:
     float stats_weights_[STATS_TYPE_MAX];
     bool pvpSpec_ = false;
     bool exclude_resilience_ = false;
+    std::vector<std::pair<StatsType, float>> own_weights_;  // set by the alt's player (CoaStatWeights)
 };
 
 #endif

@@ -1,0 +1,2 @@
+### Set the stat weights of each alt
+Whisper `weights ?` to one of your alts to see how it values each stat, and `weights int 1.4 hit 0.9` to change some. `weights int reset` gives one stat back to its usual value, `weights reset` all of them. Your values are kept for each alt and each of its specializations, and count wherever it judges gear: loot, quest rewards, `autogear`. It keeps what it wears until then. Random bots are not concerned. Option `AiPlayerbot.CoaStatWeights.Enable` (1 by default).

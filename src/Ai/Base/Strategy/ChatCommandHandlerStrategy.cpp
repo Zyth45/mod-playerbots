@@ -89,6 +89,7 @@ ChatCommandHandlerStrategy::ChatCommandHandlerStrategy(PlayerbotAI* botAI) : Pas
 
     supported.push_back("quests");
     supported.push_back("stats");
+    supported.push_back("weights");
     supported.push_back("leave");
     supported.push_back("reputation");
     supported.push_back("tell pvp stats");
