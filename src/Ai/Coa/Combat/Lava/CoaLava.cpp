@@ -7,6 +7,7 @@
 #include "CoaLava.h"
 
 #include "DBCStores.h"
+#include "LastMovementValue.h"
 #include "Log.h"
 #include "Map.h"
 #include "MoveSpline.h"
@@ -17,7 +18,7 @@ namespace
 {
 constexpr uint32 NO_BANK_RETRY_MS = 3 * IN_MILLISECONDS;
 constexpr uint32 SAME_WAY_OUT_MS = 5 * IN_MILLISECONDS;
-constexpr float FLOOR_SEARCH = 25.0f;
+constexpr float FLOOR_SEARCH = 50.0f;
 
 // As the core hurts a player: lava at the first contact (Player::HandleDrowning), slime only where the liquid has a
 // spell of its own, cast on who swims in it (Unit::ProcessTerrainStatusUpdate). Common slime does nothing.
@@ -110,16 +111,23 @@ bool CoaLeaveLavaAction::Execute(Event /*event*/)
         goal = CoaLavaRule::Spot{master->GetPositionX(), master->GetPositionY(), master->GetPositionZ()};
 
     std::optional<CoaLavaRule::Spot> const chosen = CoaLavaRule::Choose(here, banks, bot->IsInCombat(), goal);
-    if (chosen && bot->IsNonMeleeSpellCast(true))
-        bot->InterruptNonMeleeSpells(true);
-    // In a straight line: the bots' path finder does not enter lava (PathGenerator::CreateFilter), so it knows no way
-    // out of it either.
-    if (!chosen || !MoveTo(bot->GetMapId(), chosen->x, chosen->y, chosen->z, false, false, false, true,
-                           MovementPriority::MOVEMENT_FORCED, true))
+    if (!chosen || !IsMovingAllowed())
     {
         noBankAtMs = getMSTime();
         return false;
     }
+    if (bot->IsNonMeleeSpellCast(true))
+        bot->InterruptNonMeleeSpells(true);
+    if (bot->IsSitState())
+        bot->SetStandState(UNIT_STAND_STATE_STAND);
+    // In a straight line, not by MoveTo, which asks the path finder unless the bot swims: for bots it leaves lava out
+    // (PathGenerator::UpdateFilter), so it knows no way out of it and may start from another floor.
+    DoMovePoint(bot, chosen->x, chosen->y, chosen->z, false, false);
+    AI_VALUE(LastMovement&, "last movement")
+        .Set(bot->GetMapId(), chosen->x, chosen->y, chosen->z, bot->GetOrientation(),
+             std::min(1000.0f * MoveDelay(bot->GetExactDist(chosen->x, chosen->y, chosen->z)),
+                      float(sPlayerbotAIConfig.maxWaitForMove)),
+             MovementPriority::MOVEMENT_FORCED);
 
     // One line for a way out: the same one taken up again is not another.
     if (!leftAtMs || GetMSTimeDiffToNow(leftAtMs) > SAME_WAY_OUT_MS)
