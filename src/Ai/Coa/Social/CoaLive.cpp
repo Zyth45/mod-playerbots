@@ -102,6 +102,7 @@
 #include <atomic>
 #include <cctype>
 #include <cstdlib>
+#include <ctime>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -338,6 +339,19 @@ struct ReactOptions
     struct Said { uint64 dueMs = 0; std::string lead; std::string text; } * said = nullptr;  // filled when queued
 };
 
+// The server's local hour, for the lines that name a time of day (FitsHour).
+int LocalHour()
+{
+    time_t const now = GameTime::GetGameTime().count();
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    return local.tm_hour;
+}
+
 bool React(Player* bot, std::string const& situation, Player* subject, std::string const& scope,
            ReactOptions const& opt = {})
 {
@@ -409,7 +423,7 @@ bool React(Player* bot, std::string const& situation, Player* subject, std::stri
                                 : sPlayerbotAIConfig.coaLiveNoRepeatChannel;
     Ring& channelRing = channelRings.try_emplace(channelScope, ringSize).first->second;
     bool const rareRoll = rng.Roll(sPlayerbotAIConfig.coaLiveRareChance);
-    Who const who{bot->getRace(), bot->getClass(), bot->GetZoneId()};
+    Who const who{bot->getRace(), bot->getClass(), bot->GetZoneId(), LocalHour()};
     Pick pick = Draw(*current, situation, locale, LevelBand(bot->GetLevel()), soulArch, rareRoll, &botRing,
                      &channelRing, values, rng, who);
     for (uint32 again = 0; again < 6 && pick.line && !opt.avoidLead.empty() &&
@@ -3580,6 +3594,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
         if (it != whisperHandlers.end())
             handler = it->second;
     }
+    if (pending || handler)
+        NoteMindLine(from, msg);  // the language of their answer (SayLine)
     if (pending && pending(from, to, lowered, intent))
         return true;
     if (handler && handler(from, to, lowered, intent))
@@ -3852,6 +3868,13 @@ bool SayLine(Player* bot, std::string const& situation, std::unordered_map<std::
     ReactOptions opt;
     opt.force = force;
     opt.asked = asked;
+    // The player's language: a language order given to this bot, their last line, else the bots' (3.7: an artisan
+    // quoted in English to a player who had written in French).
+    if (asked)
+    {
+        std::string const last = MindLastLine(subject);
+        opt.locale = AnswerLocale(bot, subject, last.empty() ? BotLocale() : LocaleOfLine(last));
+    }
     opt.extra.insert(slots.begin(), slots.end());
     return React(bot, situation, subject, situation + "@w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }

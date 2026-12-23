@@ -68,6 +68,7 @@
 #include "ScriptMgr.h"
 #include "StringFormat.h"
 #include "Timer.h"
+#include "World.h"
 #include "WorldSession.h"
 
 #include <algorithm>
@@ -533,7 +534,9 @@ namespace
                             LogEvent("guild", player->GetName(), Acore::StringFormat("level {} in <{}>", e.value, g->GetName()));
                         if (!HumanOnlineInGuild(player->GetGuildId()))
                             break;
-                        if (BotLine(player, "guild_ding", { { "level", std::to_string(e.value) } }))
+                        // The last level has its own lines: "60, one step closer" is for the others (3.7).
+                        bool const last = e.value >= sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL);
+                        if (BotLine(player, last ? "guild_ding_max" : "guild_ding", { { "level", std::to_string(e.value) } }))
                         {
                             if (!settings.coaLive)
                                 if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
@@ -541,8 +544,9 @@ namespace
                             break;
                         }
                         static char const* const ding[] = { "ding {}", "{}, finally", "ding! {} now", "and {}. slowly getting there" };
+                        static char const* const dingMax[] = { "ding {}", "{}, finally", "ding! {} now" };
                         static char const* const gz[] = { "gz", "grats!", "gz {}", "nice, gz" };
-                        Say(player, Acore::StringFormat(Pick(ding), e.value), now + urand(1, 4));
+                        Say(player, Acore::StringFormat(last ? Pick(dingMax) : Pick(ding), e.value), now + urand(1, 4));
                         if (!settings.coaLive)
                             if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
                                 Say(other, Acore::StringFormat(Pick(gz), player->GetName()), now + urand(6, 15));

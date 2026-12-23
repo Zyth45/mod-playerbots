@@ -521,21 +521,21 @@ namespace
                 return;
             static std::vector<char const*> const lines = {
                 "LFM {}, got tank and heal, meeting at the stone",
-                "{} run forming, all roles in, heading there now",
-                "anyone up for {}? group's full, going in a few",
-                "{} with a full group, see you inside",
+                "{} run forming, need 1 more dps",
+                "anyone up for {}? one dps spot left, going in a few",
+                "LF1M dps {}, then we go",
             };
             static std::vector<char const*> const linesFr = {
                 "LFM {}, on a tank et heal, rdv \u00e0 la pierre",
-                "groupe {} mont\u00e9, tous les r\u00f4les sont l\u00e0, on y va",
-                "qui pour {} ? groupe complet, on part dans pas longtemps",
-                "{} avec un groupe complet, \u00e0 tout' dedans",
+                "groupe {} en cours, il manque 1 dps",
+                "qui pour {} ? reste une place de dps, on part dans pas longtemps",
+                "cherche 1 dps pour {} et on y va",
             };
             static std::vector<char const*> const linesDe = {
                 "LFM {}, tank und heal sind da, treffpunkt am stein",
-                "{} gruppe steht, alle rollen da, gehen jetzt los",
-                "wer hat bock auf {}? gruppe voll, gehen gleich rein",
-                "{} mit voller gruppe, bis gleich drin",
+                "{} gruppe steht fast, brauchen noch 1 dps",
+                "wer hat bock auf {}? ein dps platz frei, gehen gleich rein",
+                "LF1M dps {}, dann gehts los",
             };
             bool const fr = BotsFrench();
             auto const& pool = fr ? linesFr : BotsGerman() ? linesDe : lines;
