@@ -3705,7 +3705,23 @@ bool PlayerbotAI::SayToGuild(std::string const& msg)
             {
                 return false;
             }
-            guild->BroadcastToGuild(bot->GetSession(), false, msg.c_str(), LANG_UNIVERSAL);
+            // As Guild::BroadcastToGuild, but not to the bots without a client that would drop the line in HearChat:
+            // with the older chat off, a bot only answers its own master.
+            WorldPacket data;
+            ChatHandler::BuildChatPacket(data, CHAT_MSG_GUILD, LANG_UNIVERSAL, bot, nullptr, msg);
+            bool const botsListen = CoaLive::LegacyChatOn();
+            auto deliver = [&](Player* member)
+            {
+                if (!botsListen && member->GetSession()->IsHeadlessBot())
+                {
+                    PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+                    if (memberAI && memberAI->GetMaster() != bot)
+                        return;
+                }
+                if (guild->HasRankRight(member, GR_RIGHT_GCHATLISTEN) && !member->GetSocial()->HasIgnore(bot->GetGUID()))
+                    member->SendDirectMessage(&data);
+            };
+            guild->BroadcastWorker(deliver);
             LogChat("says in guild", msg);
             return true;
         }
