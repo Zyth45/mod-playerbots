@@ -28,7 +28,8 @@ private:
     bool targetCacheInitialized = false;
 
     uint32 GetTargetingPlayerCount(Unit* unit);
-    Unit* FindTargetForGrinding(uint32 assistCount);
+    // targeted: set when a unit was left out because more than assistCount members of the group are on it.
+    Unit* FindTargetForGrinding(GuidVector const& targets, uint32 assistCount, bool& targeted);
     bool needForQuest(Unit* target);
 };
 
