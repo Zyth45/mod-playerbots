@@ -32,6 +32,8 @@
 
 #include "CoaWorldBgSimRules.h"
 #include "CoaWorldBots.h"
+#include "CoaWorldPvpRegulars.h"
+#include "CoaWorldPvpRegularsRules.h"
 #include "CoaWorldState.h"
 #include "CoaWorldStateRules.h"
 #include "CoaWorldGuildRules.h"
@@ -293,13 +295,16 @@ private:
     {
         // The bracket of a random free bot, as the battleground's own (PvPDifficulty.dbc); each bracket looked at once.
         std::unordered_set<PvPDifficultyEntry const*> seen;
+        std::vector<Player*> ordered = free;  // the PvP regulars take their places first
+        std::stable_partition(ordered.begin(), ordered.end(),
+                              [](Player* bot) { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); });
         for (Player* seed : free)
         {
             PvPDifficultyEntry const* bracket = GetBattlegroundBracketByLevel(bg.mapId, seed->GetLevel());
             if (!bracket || !seen.insert(bracket).second)
                 continue;
             std::vector<Player*> sides[2];
-            for (Player* bot : free)
+            for (Player* bot : ordered)
             {
                 uint32 const level = bot->GetLevel();
                 if (level < bracket->minLevel || level > bracket->maxLevel)
@@ -592,7 +597,8 @@ private:
                     if (seen == _nothingAt.end() ||
                         ShopAgain(bot->GetHonorPoints(), bot->GetLevel(), int64(now), seen->second.honor,
                                   seen->second.level, int64(seen->second.at), SHOP_RETRY_SECONDS))
-                        queue.push_back({ guid.GetCounter(), bot->GetLevel(), _skipped.count(guid.GetCounter()) != 0 });
+                        queue.push_back({ guid.GetCounter(), bot->GetLevel(), _skipped.count(guid.GetCounter()) != 0,
+                                          CoaWorldIsPvpRegular(guid.GetCounter()) });
                 }
                 OrderShopQueue(queue);
                 for (ShopQueueEntry const& entry : queue)
@@ -800,6 +806,7 @@ private:
         }
         FactionTemplateEntry const* own = sFactionTemplateStore.LookupEntry(bot->GetFaction());
         StatsWeightCalculator calc(bot);
+        bool const regular = CoaWorldIsPvpRegular(bot->GetGUID().GetCounter());
         std::vector<HonorPiece> pieces;
         std::vector<Offer const*> pieceOffers;
         std::vector<uint8> pieceSlots;
@@ -859,6 +866,8 @@ private:
                 continue;
             }
             Item* worn = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            if (!gold && !CoaWorldPvpRegularsRules::WorthHonor(regular, proto->ItemLevel, !worn))
+                continue;
             float const wornScore = scoreAt(slot);
             float const gain = calc.CalculateItem(offer.item) - wornScore;
             if (gold && worn && wornScore > 0.0f)
@@ -910,58 +919,47 @@ private:
         Today& today = Day(now);
         uint32 const honorBefore = bot->GetHonorPoints();
         uint64 const moneyBefore = bot->GetMoney();
-        if (!gold)
-        {
-            bot->ModifyHonorPoints(-int32(best->honor));
-            ++(afterBgSim ? today.purchases : today.shopPurchases);
-        }
         Item* item = bot->StoreNewItem(dest, best->item, true);
-        if (gold && !item)
+        if (!item)
             return false;  // nothing made: nothing paid
         // Worn at once, in the slot its gain was measured against: in the bag, the next purchase would score against
         // the old piece and buy the same slot again.
         // Its origin is noted before it is worn: OnPlayerEquip reads the note (a note after it is never read, and the
         // piece shows no origin). An honor purchase: "honor", detail 0; a gold one: "vendor", the vendor's entry (the
-        // pace is read back from it after a restart). A gold piece not worn is destroyed: no note for it.
-        bool worn = false;
-        if (item)
+        // pace is read back from it after a restart). A piece not worn is destroyed: no note for it.
+        uint16 equipDest = 0;
+        // Worn or not bought (CoA Economie): a piece left in the bag would be sold. Paid only once worn.
+        if (bot->CanEquipItem(pieceSlots[pick], equipDest, item, true) != EQUIP_ERR_OK)
         {
-            uint16 equipDest = 0;
-            if (bot->CanEquipItem(pieceSlots[pick], equipDest, item, true) == EQUIP_ERR_OK)
-            {
-                CoaWorld::NoteItemOrigin(item, gold ? "vendor" : "honor", gold ? best->vendor : 0);
-                CoaMissionMgr::EquipItem(bot, item, pieceSlots[pick]);
-                worn = true;
-            }
-            else if (!gold)
-                CoaWorld::NoteItemOrigin(item, "honor", 0);  // kept in the bags: read when it is worn
+            bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
+            return false;
         }
+        CoaWorld::NoteItemOrigin(item, gold ? "vendor" : "honor", gold ? best->vendor : 0);
+        CoaMissionMgr::EquipItem(bot, item, pieceSlots[pick]);
         if (gold)
         {
-            // Worn or not bought (CoA Economie): an unbound piece left in the bag would go to the auction house. Paid
-            // only once worn.
-            if (!worn)
-            {
-                bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
-                return false;
-            }
             bot->ModifyMoney(-int32(piecePrices[pick]));
             ++today.goldPurchases;
             _goldBoughtAt[bot->GetGUID().GetCounter()] = now;
         }
+        else
+        {
+            bot->ModifyHonorPoints(-int32(best->honor));
+            ++(afterBgSim ? today.purchases : today.shopPurchases);
+        }
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(best->item);
         if (gold)
         {
-            LOG_INFO("playerbots.coa", "CoA World: reputation shop: {} (level {}) bought {} [{}] ilvl {} for {}g {}s from {} ({}g -> {}g), gain {:.1f}, {}",
+            LOG_INFO("playerbots.coa", "CoA World: reputation shop: {} (level {}) bought {} [{}] ilvl {} for {}g {}s from {} ({}g -> {}g), gain {:.1f}",
                      bot->GetName(), bot->GetLevel(), best->item, proto->Name1, proto->ItemLevel, piecePrices[pick] / GOLD,
                      piecePrices[pick] % GOLD / SILVER, best->vendor, moneyBefore / GOLD, bot->GetMoney() / GOLD,
-                     pieces[pick].gain, worn ? "worn" : "kept");
+                     pieces[pick].gain);
             LogEvent("pve", bot->GetName(), Acore::StringFormat("bought {} for {} gold", proto->Name1, piecePrices[pick] / GOLD));
             return true;
         }
-        LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) bought {} [{}] ilvl {} for {} honor ({} -> {}), gain {:.1f}, {}",
+        LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) bought {} [{}] ilvl {} for {} honor ({} -> {}), gain {:.1f}",
                  bot->GetName(), bot->GetLevel(), best->item, proto->Name1, proto->ItemLevel, best->honor, honorBefore,
-                 bot->GetHonorPoints(), pieces[pick].gain, worn ? "worn" : "kept");
+                 bot->GetHonorPoints(), pieces[pick].gain);
         LogEvent("pvp", bot->GetName(), Acore::StringFormat("bought {} for {} honor", proto->Name1, best->honor));
         return true;
     }

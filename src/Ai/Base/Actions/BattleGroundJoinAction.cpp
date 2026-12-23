@@ -8,6 +8,7 @@
 #include "ArenaTeam.h"
 #include "CoaSpecialization.h"
 #include "CoaBgGuildFirstRules.h"
+#include "CoaWorldPvpRegulars.h"
 #include "ArenaTeamMgr.h"
 #include "ArenaSeasonMgr.h"
 #include "BattlegroundMgr.h"
@@ -355,6 +356,10 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
     uint32 bgInstanceCount = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].bgInstanceCount;
     uint32 const battles = BotBattles(queueTypeId, activeBgQueue, bgInstanceCount,
                                       bgAlliancePlayerCount + bgHordePlayerCount);
+
+    // A battleground of bots only: the PvP regulars go first. With a player in it or waiting, nobody holds back.
+    if (!bgAlliancePlayerCount && !bgHordePlayerCount && !CoaWorldPvpRegularsFirst(bot->GetGUID().GetCounter(), bot->GetLevel()))
+        return false;
 
     if (teamId == TEAM_ALLIANCE)
     {
@@ -845,6 +850,10 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
     uint32 bgInstanceCount = sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].bgInstanceCount;
     uint32 const battles = BotBattles(queueTypeId, activeBgQueue, bgInstanceCount,
                                       bgAlliancePlayerCount + bgHordePlayerCount);
+
+    // A battleground of bots only: the PvP regulars go first. With a player in it or waiting, nobody holds back.
+    if (!bgAlliancePlayerCount && !bgHordePlayerCount && !CoaWorldPvpRegularsFirst(bot->GetGUID().GetCounter(), bot->GetLevel()))
+        return false;
 
     if (teamId == TEAM_ALLIANCE)
     {

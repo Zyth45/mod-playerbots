@@ -1,0 +1,2 @@
+### Some level 60 bots now live for PvP
+About 5% of the level 60 bots, always the same ones and spread over both factions and all classes, go first into the battlegrounds bots play among themselves, spend their honor first and save it for the best pieces. They end up better equipped than the rest. Bots also wear the best arena title they earned in rated arena; none is handed out. Battlegrounds you queue for fill as before, and no bot is added. Change the share with `AiPlayerbot.CoaWorld.Pvp.RegularsPct`, or set it to 0 to turn this off.

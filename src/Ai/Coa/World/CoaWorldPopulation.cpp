@@ -59,6 +59,7 @@
 
 #include "CoaBotRaces.h"
 #include "CoaWorldBots.h"
+#include "CoaWorldPvpRegulars.h"
 #include "CoaWorldPopulationRules.h"
 
 #include "ArenaTeamMgr.h"
@@ -801,7 +802,7 @@ namespace
                         r.played = fields[3].Get<uint32>();
                         r.at60 = fields[4].Get<uint32>();
                         auto const top = topGearAt.find(guid);
-                        r.inUse = raiders.contains(guid) || auctions.contains(guid) || Yields(guid) || InUse(guid, account) ||
+                        r.inUse = raiders.contains(guid) || auctions.contains(guid) || Yields(guid) || InUse(guid, account) || CoaWorldIsPvpRegular(guid) ||
                                   (top != topGearAt.end() && now - top->second < std::int64_t(Rules::TopGearKeepHours) * HOUR);
                         std::lock_guard<std::mutex> guard(livingLock);
                         auto known = living.find(guid);
@@ -858,7 +859,7 @@ namespace
                 account = itr->second.account;
             }
             ObjectGuid const full = ObjectGuid::Create<HighGuid::Player>(r.guid);
-            if (!sPlayerbotAIConfig.IsInRandomAccountList(account) || InUse(r.guid, account))
+            if (!sPlayerbotAIConfig.IsInRandomAccountList(account) || InUse(r.guid, account) || CoaWorldIsPvpRegular(r.guid))
                 return;
             auto const parent = _parents.find(account);
             if (parent == _parents.end())

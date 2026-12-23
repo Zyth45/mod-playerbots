@@ -134,6 +134,9 @@ int main()
     uint32_t const order[] = { 3, 5, 2, 4, 6, 1 };
     for (size_t i = 0; i < queue.size(); ++i)
         assert(queue[i].id == order[i]);
+    std::vector<ShopQueueEntry> first = { { 1, 60, true }, { 2, 60, false, true } };
+    OrderShopQueue(first);
+    assert(first[0].id == 2);  // a PvP regular before all
     std::vector<ShopQueueEntry> none;
     OrderShopQueue(none);
     assert(none.empty());

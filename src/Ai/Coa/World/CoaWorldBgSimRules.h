@@ -179,18 +179,22 @@ inline bool GoldBuyAllowed(int64_t now, int64_t lastBuyAt, uint32_t botDays, uin
     return (lastBuyAt <= 0 || now >= lastBuyAt + int64_t(botDays) * 86400) && boughtToday < perDay;
 }
 
-// A round's queue: the bots skipped as busy in the last round first (they waited a whole round already), then the
-// highest level first (the level 60 bots hold the most honor and the biggest gap); the rest keeps its order.
+// A round's queue: the PvP regulars first, then the bots skipped as busy in the last round (they waited a whole round
+// already), then the highest level first (the level 60 bots hold the most honor and the biggest gap); the rest keeps
+// its order.
 struct ShopQueueEntry
 {
     uint32_t id;
     uint32_t level;
     bool skippedBefore;
+    bool regular = false;
 };
 inline void OrderShopQueue(std::vector<ShopQueueEntry>& queue)
 {
     std::stable_sort(queue.begin(), queue.end(), [](ShopQueueEntry const& a, ShopQueueEntry const& b)
     {
+        if (a.regular != b.regular)
+            return a.regular;
         if (a.skippedBefore != b.skippedBefore)
             return a.skippedBefore;
         return a.level > b.level;
