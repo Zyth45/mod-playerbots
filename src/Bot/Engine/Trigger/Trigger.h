@@ -42,7 +42,15 @@ public:
     // CoA World (SlowIdleTriggers, Engine::ProcessTriggers): last check while slowed.
     uint32_t coaSlowCheckedAt = 0;
 
+    // 3.7.0: a trigger that only fires on a chat command or a packet (ChatCommandTrigger, WorldPacketTrigger), more than
+    // a hundred per bot. While nothing has come, the engine does not check it. ExternalEvent sets the flag itself, so an
+    // order is seen at the next pass, as before.
+    bool WaitsForEvent() const { return eventDriven && !eventPending; }
+    bool HasPendingEvent() const { return eventPending; }
+
 protected:
+    bool eventDriven = false;
+    bool eventPending = false;
     int32_t checkInterval;
     uint32_t lastCheckTime;
 };

@@ -482,7 +482,7 @@ void Engine::ProcessTriggers(bool minimal)
             node->unknownName = !trigger;
         }
 
-        if (!trigger)
+        if (!trigger || trigger->WaitsForEvent())
             continue;
 
         if (!fires.empty() && firedBy(trigger) != fires.end())
@@ -493,7 +493,9 @@ void Engine::ProcessTriggers(bool minimal)
             if (minimal && node->getFirstRelevance() < 100)
                 continue;
 
-            if (slow && node->getFirstRelevance() < 100)
+            // Not a packet that has come: put off, it would be lost in the reset below. Orders and invitations, at 100,
+            // are never slowed; only the emotes a bot answers (RandomBotEmote) are under it.
+            if (slow && node->getFirstRelevance() < 100 && !trigger->HasPendingEvent())
             {
                 if (trigger->coaSlowCheckedAt && now - trigger->coaSlowCheckedAt < 1000)
                     continue;
@@ -533,7 +535,8 @@ void Engine::ProcessTriggers(bool minimal)
 
     for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
     {
-        if (Trigger* trigger = (*i)->getTrigger())
+        // An emote a minimal pass left unread goes too, as before: kept, the bot would answer it minutes later.
+        if (Trigger* trigger = (*i)->getTrigger(); trigger && !trigger->WaitsForEvent())
             trigger->Reset();
     }
 }
