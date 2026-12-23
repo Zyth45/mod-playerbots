@@ -48,6 +48,7 @@ inline constexpr CoaSpecWeightFix CoaSpecWeightFixes362[] = {
     { 30, 55 },  // Reaper / Soul
     { 30, 56 },  // Reaper / Harvest
     { 28, 50 },  // Tinker / Mechanics
+    { 29, 52 },  // Venomancer / Fortitude
 };
 
 inline bool CoaSpecWeightsChanged362(uint8_t classId, uint16_t specId)

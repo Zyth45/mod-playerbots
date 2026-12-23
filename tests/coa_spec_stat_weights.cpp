@@ -143,6 +143,15 @@ int main()
     assert(Weight(GetCoaSpecStats(28, 50), STATS_TYPE_EXPERTISE) == 0.0f);
     assert(CoaSpecWeightsChanged362(28, 50));
 
+    // Venomancer / Stalking
+    assert(Weight(GetCoaSpecStats(29, 53), STATS_TYPE_EXPERTISE) == 0.0f);
+    assert(Weight(GetCoaSpecStats(29, 53), STATS_TYPE_ARMOR_PENETRATION) == 0.0f);
+    assert(CoaSpecWeightsChanged362(29, 53));
+
+    // Venomancer / Fortitude
+    assert(Weight(GetCoaSpecStats(29, 52), STATS_TYPE_STRENGTH) == 1.09f);
+    assert(CoaSpecWeightsChanged362(29, 52));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);

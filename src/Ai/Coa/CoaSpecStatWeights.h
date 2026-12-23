@@ -294,9 +294,13 @@ static constexpr CoaStatWeight CoaStats_28_50[] = { { STATS_TYPE_RANGED_DPS, 10.
 // Venomancer / Rot (zauber)
 static constexpr CoaStatWeight CoaStats_29_54[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_HASTE, 1.58f }, { STATS_TYPE_SPELL_POWER, 1.36f }, { STATS_TYPE_INTELLECT, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Venomancer / Fortitude (tank)
-static constexpr CoaStatWeight CoaStats_29_52[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_AGILITY, 1.6f }, { STATS_TYPE_CRIT, 1.34f }, { STATS_TYPE_HASTE, 1.21f }, { STATS_TYPE_ATTACK_POWER, 1.09f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_ARMOR, 0.83f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// Corrected by hand on 23/12 (audit of every table): Strength is 1 attack power (StatSystem.cpp), which already
+// weighs that.
+static constexpr CoaStatWeight CoaStats_29_52[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_AGILITY, 1.6f }, { STATS_TYPE_CRIT, 1.34f }, { STATS_TYPE_HASTE, 1.21f }, { STATS_TYPE_ATTACK_POWER, 1.09f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_ARMOR, 0.83f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_STRENGTH, 1.09f } };
 // Venomancer / Stalking (zauber)
-static constexpr CoaStatWeight CoaStats_29_53[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.62f }, { STATS_TYPE_INTELLECT, 1.43f }, { STATS_TYPE_HASTE, 1.25f }, { STATS_TYPE_CRIT, 1.07f }, { STATS_TYPE_EXPERTISE, 0.88f }, { STATS_TYPE_ARMOR_PENETRATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.54f } };
+// Corrected by hand on 23/12 (audit of every table): Widowmaker, Widow's Kiss, Venom Fang and Nerubian Sting are
+// Nature and Shadow spells: no dodge, no parry, no armor.
+static constexpr CoaStatWeight CoaStats_29_53[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.62f }, { STATS_TYPE_INTELLECT, 1.43f }, { STATS_TYPE_HASTE, 1.25f }, { STATS_TYPE_CRIT, 1.07f }, { STATS_TYPE_ATTACK_POWER, 0.54f } };
 // Venomancer / Vizier (heilung)
 static constexpr CoaStatWeight CoaStats_29_101[] = { { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.9f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_INTELLECT, 0.8f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_CRIT, 0.6f }, { STATS_TYPE_STAMINA, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Reaper / Harvest (physisch_nah)
@@ -400,8 +404,8 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
     { 28,  51, "Invention", "heilung", "ranged", false, CoaStats_28_51, 8 },
     { 28,  50, "Mechanics", "physisch_fern", "caster", false, CoaStats_28_50, 8 },
     { 29,  54, "Rot", "zauber", "caster", true, CoaStats_29_54, 7 },
-    { 29,  52, "Fortitude", "tank", "caster", true, CoaStats_29_52, 12 },
-    { 29,  53, "Stalking", "zauber", "caster", true, CoaStats_29_53, 8 },
+    { 29,  52, "Fortitude", "tank", "caster", true, CoaStats_29_52, 13 },
+    { 29,  53, "Stalking", "zauber", "caster", true, CoaStats_29_53, 6 },
     { 29, 101, "Vizier", "heilung", "caster", true, CoaStats_29_101, 9 },
     { 30,  56, "Harvest", "physisch_nah", "twoHand", true, CoaStats_30_56, 9 },
     { 30,  57, "Domination", "tank", "twoHand", true, CoaStats_30_57, 12 },
