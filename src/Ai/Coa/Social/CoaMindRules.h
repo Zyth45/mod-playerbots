@@ -1946,6 +1946,36 @@ inline int LineLanguage(std::string const& line, int* score)
     return -1;
 }
 
+// The line's language as a sure answer language on a server forced to German or Spanish (BotTextLocale 3, 6, 7): an
+// "English" line made English only by the chat words German and Spanish players type too ("hi", "hi Rowan", "lol",
+// "gg", "ok") is not sure: it follows the server (3.6.1, the bench of 23/12: "hi" whispered got "hi, need
+// something?"). A real English sentence stays English. Any other server: LineLanguage, unchanged.
+inline int SureLanguage(std::string const& line, int32_t botLocale)
+{
+    int const said = LineLanguage(line);
+    if (said != LANG_EN || !ModelOnlyLanguage(LanguageOfLocale(botLocale)))
+        return said;
+    static char const* const neutral[] = {"hi", "hey", "hello", "yo", "ok", "okay", "k", "kk", "lol", "gg", "gz",
+                                          "grats", "ty", "thx", "np", "nice", "cool", "haha", "hehe", "xd"};
+    std::string rest, w;
+    for (char ch : line + " ")
+    {
+        unsigned char const c = static_cast<unsigned char>(ch);
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80)
+        {
+            w += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : ch;
+            continue;
+        }
+        bool drop = false;
+        for (char const* k : neutral)
+            drop = drop || w == k;
+        if (!drop)
+            rest += w + " ";
+        w.clear();
+    }
+    return LineLanguage(rest) == LANG_EN ? LANG_EN : -1;
+}
+
 // A line with no letter nor digit ("?", ".", "..."): never sent to the model (29/11: it answered a lone "?").
 inline bool HasLetter(std::string const& line)
 {

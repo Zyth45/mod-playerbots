@@ -1322,7 +1322,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     // English prompts and a line of the sheet (ReplyInLine).
     int lang;
     {
-        int const said = LineLanguage(msg);
+        int const said = SureLanguage(msg, sPlayerbotAIConfig.botTextLocale);  // "hi" on a German server: German
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pair);
         int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;

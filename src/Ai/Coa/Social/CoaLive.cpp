@@ -3418,7 +3418,7 @@ bool AnswersWhispers(PlayerbotAI* botAI, ObjectGuid from)
 uint8 LocaleOfLine(std::string const& normalized)
 {
     // A German or Spanish line, or a line not sure on a German or Spanish server: that locale, never a French guess.
-    return uint8(CoaMind::LocaleOfLineRule(CoaMind::LineLanguage(normalized), BotLocale(),
+    return uint8(CoaMind::LocaleOfLineRule(CoaMind::SureLanguage(normalized, BotLocale()), BotLocale(),
                                            LineLocaleOf(normalized, BotLocale())));
 }
 

@@ -552,6 +552,17 @@ int main()
                   LocaleOfLineRule(-1, 8, 0) == 0 && LocaleOfLineRule(LANG_EN, 3, 2) == 0 &&
                   LocaleOfLineRule(LANG_FR, 3, 0) == 2 && LocaleOfLineRule(LANG_ES, 0, 0) == 6,
               "launcher locale", std::to_string(LocaleOfLineRule(-1, 3, 2)));
+        // 3.6.1, the bench of 23/12: "hi" on a German or Spanish server follows the server; a real English sentence,
+        // and every line on a -1, 0 or 2 server, keep LineLanguage.
+        Check(SureLanguage("hi", 3) == -1 && SureLanguage("hi Rowan!", 3) == -1 && SureLanguage("lol", 6) == -1 &&
+                  SureLanguage("gg, nice", 7) == -1 && SureLanguage("ok thx", 3) == -1 &&
+                  SureLanguage("how are you?", 3) == LANG_EN && SureLanguage("need a tank", 3) == SureLanguage("need a tank", 0) &&
+                  SureLanguage("hi, how are you?", 3) == LANG_EN && SureLanguage("salut", 3) == LANG_FR &&
+                  SureLanguage("hallo", 3) == LineLanguage("hallo") && SureLanguage("hi", -1) == LANG_EN &&
+                  SureLanguage("hi", 0) == LANG_EN && SureLanguage("hi", 2) == LANG_EN && SureLanguage("lol", 2) == LineLanguage("lol") &&
+                  SureLanguage("hey you", 3) == LANG_EN && LocaleOfLineRule(SureLanguage("hi", 3), 3, 0) == 3 &&
+                  LocaleOfLineRule(SureLanguage("hi", -1), -1, 0) == 0,
+              "neutral hi", std::to_string(SureLanguage("hi", 3)));
         // C1 (3.4.2-e): a word that never ends a clause before a comma: broken.
         Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut rowan tu, toujours pr\xc3\xaat ?") &&
                   Broken("ready to, go") && !Broken("tout \xc3\xa0 fait, on fait quoi apr\xc3\xa8s ?") &&
