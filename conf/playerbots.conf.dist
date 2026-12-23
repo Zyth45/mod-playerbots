@@ -3420,6 +3420,11 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 #                     Also never sent offline: a bot in an arena team, in an evening raid of the last 7 days,
 #                     exalted with a faction, among the Top60KeepPct best geared, or friend of an offline player.
 #                     Each new character stays in the database: up to 0.3 GB for 1000 of them once grown up.
+#                     The flow has an end: MaxRerolls below, then the free places of the bot accounts. Estimate for
+#                     1000 bots online: 1000 new characters last about 12 days with RandomBotXPRate = 3 and about a
+#                     month with 1; all the places of the accounts (MaxRerolls = 0), one to three months. More bots
+#                     online reach MaxRerolls sooner. At the end no new character is made and the log says so once;
+#                     nothing breaks, but levels 1-19 empty again as the last ones level up.
 #                     The bots by ten levels are written once an hour in the table coa_world_population.
 #        Default:     0 - off: no character made, nothing written, Population.Enable works as before
 #                     1 - on (no effect off a self-found realm)
