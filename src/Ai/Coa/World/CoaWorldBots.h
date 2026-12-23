@@ -118,8 +118,8 @@ namespace CoaWorld
     bool BotLine(Player* bot, char const* situation, Slots const& slots);
     // A few of owner's bots borrowed since index "from" say a line of the situation (at most "most" of them).
     void BorrowedSay(uint32 owner, size_t from, char const* situation, Slots const& slots, uint32 most);
-    // The bots speak French: AiPlayerbot.BotTextLocale = 2, or -1 with French first among the players' locales
-    // (as CoaLive's lines). Tr: the text in that language.
+    // The bots speak French: AiPlayerbot.BotTextLocale = 2 (-1: English, as CoaLive's BotLocale). Tr: the text in
+    // that language.
     bool BotsFrench();
     // The bots speak German: AiPlayerbot.BotTextLocale = 3 (the launcher's German, 3.6.1).
     bool BotsGerman();
@@ -130,6 +130,8 @@ namespace CoaWorld
     // not a person (level 1, always GM, invisible). Never counted as a real player here.
     bool IsTestDriver(Player* player);
     inline char const* Tr(char const* en, char const* fr) { return BotsFrench() ? fr : en; }
+    // The same with German (AiPlayerbot.BotTextLocale = 3); English for -1, 0 and 2 as above.
+    inline char const* Tr(char const* en, char const* fr, char const* de) { return BotsFrench() ? fr : BotsGerman() ? de : en; }
     // The invader of an event in the reader's language (IA MIND's %event, never at the start of a line).
     std::string EventName(Player* reader, std::string const& key);
 

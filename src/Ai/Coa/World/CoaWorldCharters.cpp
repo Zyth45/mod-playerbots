@@ -90,12 +90,12 @@ bool OwnRandomBot(Player* bot)
 bool Guildless(Player* bot) { return !bot->GetGuildId() && !bot->GetGuildIdInvited(); }
 
 void Line(Player* bot, char const* situation, Slots const& slots, std::vector<char const*> const& fallback,
-          std::vector<char const*> const& fallbackFr)
+          std::vector<char const*> const& fallbackFr, std::vector<char const*> const& fallbackDe)
 {
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI || BotLine(bot, situation, slots) || !BotChatOn())
         return;
-    auto const& pool = BotsFrench() ? fallbackFr : fallback;
+    auto const& pool = BotsFrench() ? fallbackFr : BotsGerman() ? fallbackDe : fallback;
     std::string text = pool[urand(0, pool.size() - 1)];
     auto const who = slots.find("player");
     if (who != slots.end())
@@ -239,7 +239,8 @@ private:
                 data << sign.petition;
                 bot->GetSession()->HandlePetitionDeclineOpcode(data);
                 Line(bot, "charter_refuse", slots, { "sorry, not looking for a guild", "nah, I'm fine solo for now" },
-                     { "d\u00e9sol\u00e9, je cherche pas de guilde", "non merci, je suis bien solo pour l'instant" });
+                     { "d\u00e9sol\u00e9, je cherche pas de guilde", "non merci, je suis bien solo pour l'instant" },
+                     { "sorry, such grad keine gilde", "n\u00f6, spiel erstmal lieber solo" });
                 continue;
             }
             Sign(bot, sign.petition);
@@ -354,7 +355,9 @@ private:
             Line(founder, "charter_ask", {}, { "starting a guild, need signatures, anyone?", "who wants to sign my guild charter?",
                                                "need a few signatures for a new guild!" },
                  { "je monte une guilde, il me faut des signatures, quelqu'un ?", "qui veut signer ma charte de guilde ?",
-                   "il me faut quelques signatures pour une nouvelle guilde !" });
+                   "il me faut quelques signatures pour une nouvelle guilde !" },
+                 { "gr\u00fcnde ne gilde, brauch unterschriften, jemand?", "wer unterschreibt meine gildensatzung?",
+                   "brauch noch ein paar unterschriften f\u00fcr ne neue gilde!" });
             return;
         }
 
@@ -367,7 +370,8 @@ private:
             if (founder->GetGuildId())
             {
                 Line(founder, "charter_founded", {}, { "guild founded, thanks all!", "we have a guild! ty everyone" },
-                     { "guilde fond\u00e9e, merci \u00e0 tous !", "on a une guilde ! merci tout le monde" });
+                     { "guilde fond\u00e9e, merci \u00e0 tous !", "on a une guilde ! merci tout le monde" },
+                     { "gilde gegr\u00fcndet, danke an alle!", "wir haben ne gilde! danke leute" });
                 LogEvent("guild", founder->GetName(), "founded a guild with a charter");
             }
             End(side);
@@ -408,7 +412,8 @@ private:
                 founder->GetSession()->HandleOfferPetitionOpcode(data);
                 Line(founder, "charter_ask_player", { { "player", player->GetName() } },
                      { "hey {}, would you sign my guild charter?", "{}, mind signing my charter?" },
-                     { "salut {}, tu voudrais signer ma charte de guilde ?", "{}, \u00e7a te d\u00e9range de signer ma charte ?" });
+                     { "salut {}, tu voudrais signer ma charte de guilde ?", "{}, \u00e7a te d\u00e9range de signer ma charte ?" },
+                     { "hey {}, unterschreibst du meine gildensatzung?", "{}, magst du kurz meine satzung unterschreiben?" });
                 break;
             }
     }

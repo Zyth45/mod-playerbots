@@ -73,6 +73,22 @@ namespace CoaWorld
     // The invaders' yells in the bots' language (AiPlayerbot.BotTextLocale).
     std::string YellText(char const* en)
     {
+        if (BotsGerman())
+        {
+            // The game's names as the English client shows them (Lich King, Burning Legion, Qiraji).
+            static std::unordered_map<std::string, char const*> const de = {
+                { "Burn them! Burn them all!", "Verbrennt sie! Verbrennt sie alle!" },
+                { "The Lich King sends his regards. This city will join his army!",
+                  "Der Lich King l\u00e4sst gr\u00fc\u00dfen. Diese Stadt wird sich seiner Armee anschlie\u00dfen!" },
+                { "Your world is ripe for conquest. The Legion has come to harvest it!",
+                  "Eure Welt ist reif f\u00fcr die Eroberung. Die Legion ist gekommen, um sie zu ernten!" },
+                { "Kneel before the Burning Legion! Every one of you will burn!",
+                  "Kniet nieder vor der Burning Legion! Ihr alle werdet brennen!" },
+                { "The Qiraji will not be denied. Crush them!", "Die Qiraji lassen sich nicht aufhalten. Zermalmt sie!" },
+            };
+            auto const itr = de.find(en);
+            return itr == de.end() ? std::string(en) : std::string(itr->second);
+        }
         if (!BotsFrench())
             return en;
         static std::unordered_map<std::string, char const*> const fr = {
@@ -897,7 +913,8 @@ namespace CoaWorld
                                                                                      : "Portes d'Ahn'Qiraj")
                                                : plan.name,
                                 Tr("Your share of the spoils. Your bags were too full to carry it.",
-                                   "Ta part du butin. Tes sacs \u00e9taient trop pleins pour la porter."));
+                                   "Ta part du butin. Tes sacs \u00e9taient trop pleins pour la porter.",
+                                   "Dein Anteil an der Beute. Deine Taschen waren zu voll, um ihn zu tragen."));
                 if (Item* item = Item::CreateItem(itemId, count, player))
                 {
                     CoaWorld::NoteItemOrigin(item, "invasion", 0);  // by mail: the mail keeps this origin

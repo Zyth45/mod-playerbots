@@ -342,8 +342,11 @@ private:
                                              "{} queue popped, brb" };
         static char const* const linesFr[] = { "je lance une file {}, quelqu'un ?", "c'est l'heure du {}, qui vient ?",
                                                "direction {}, souhaitez-nous bonne chance", "file {} lanc\u00e9e, brb" };
+        static char const* const linesDe[] = { "geh in die {} queue, wer noch?", "{} zeit, wer ist dabei",
+                                               "ab nach {}, dr\u00fcckt uns die daumen", "{} queue ist aufgegangen, brb" };
         bool const fr = BotsFrench();
-        std::string const text = Acore::StringFormat(fr ? linesFr[urand(0, 3)] : lines[urand(0, 3)], BgName(bg, fr));
+        std::string const text = Acore::StringFormat(fr ? linesFr[urand(0, 3)] : BotsGerman() ? linesDe[urand(0, 3)] : lines[urand(0, 3)],
+                                                     BgName(bg, fr));
         if (!BotChatOn())
             return;
         if (bot->GetGuildId())
@@ -400,8 +403,11 @@ private:
         static char const* const lostLines[] = { "lost {} again", "gg, rough {}", "{} lost, next one" };
         static char const* const wonFr[] = { "gg, {} gagn\u00e9", "{} gagn\u00e9 facile", "{} fini, on a gagn\u00e9" };
         static char const* const lostFr[] = { "encore perdu {}", "gg, {} difficile", "{} perdu, au suivant" };
+        static char const* const wonDe[] = { "gg, {} gewonnen", "easy {} win", "{} durch, gewonnen" };
+        static char const* const lostDe[] = { "{} schon wieder verloren", "gg, {} war hart", "{} verloren, n\u00e4chste runde" };
         bool const fr = BotsFrench();
-        char const* const* pool = won ? (fr ? wonFr : wonLines) : (fr ? lostFr : lostLines);
+        bool const de = BotsGerman();
+        char const* const* pool = won ? (fr ? wonFr : de ? wonDe : wonLines) : (fr ? lostFr : de ? lostDe : lostLines);
         std::string const text = Acore::StringFormat(pool[urand(0, 2)], BgName(*match.bg, fr));
         if (bot->GetGuildId() && BotChatOn())
             botAI->SayToGuild(text);
