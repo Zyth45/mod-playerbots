@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_VALUE_H
 #define PLAYERBOTS_VALUE_H
 
+#include "AiClock.h"
 #include "AiObject.h"
 #include "ObjectGuid.h"
 #include "Timer.h"
@@ -74,8 +75,8 @@ public:
             value = Calculate();
         else
         {
-            uint32 const now = getMSTime();
-            if (!lastCheckTime || getMSTimeDiff(lastCheckTime, now) >= checkInterval)
+            uint32 const now = AiClock::Now(getMSTime);
+            if (!lastCheckTime || AiClock::Elapsed(lastCheckTime, now) >= checkInterval)
             {
                 lastCheckTime = now;
                 value = Calculate();
@@ -97,8 +98,8 @@ public:
             value = Calculate();
         else
         {
-            uint32 const now = getMSTime();
-            if (!lastCheckTime || getMSTimeDiff(lastCheckTime, now) >= checkInterval)
+            uint32 const now = AiClock::Now(getMSTime);
+            if (!lastCheckTime || AiClock::Elapsed(lastCheckTime, now) >= checkInterval)
             {
                 lastCheckTime = now;
                 value = Calculate();

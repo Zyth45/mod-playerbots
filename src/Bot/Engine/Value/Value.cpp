@@ -133,8 +133,8 @@ Unit* UnitCalculatedValue::Get()
     }
     else
     {
-        uint32 const now = getMSTime();
-        if (!lastCheckTime || getMSTimeDiff(lastCheckTime, now) >= checkInterval)
+        uint32 const now = AiClock::Now(getMSTime);
+        if (!lastCheckTime || AiClock::Elapsed(lastCheckTime, now) >= checkInterval)
         {
             lastCheckTime = now;
             PerfMonitorOperation* pmo = nullptr;

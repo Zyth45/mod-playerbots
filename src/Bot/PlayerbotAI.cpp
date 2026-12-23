@@ -38,6 +38,7 @@
 #include "CoaWildcard.h"
 #include "CoaReborn.h"
 #include "CoaMissionMgr.h"
+#include "AiClock.h"
 #include "AiFactory.h"
 #include "BudgetValues.h"
 #include "CellImpl.h"
@@ -397,6 +398,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     if (!bot || !bot->GetSession() || !bot->IsInWorld() || bot->IsBeingTeleported() ||
         bot->GetSession()->isLogingOut() || bot->IsDuringRemoveFromWorld())
         return;
+
+    AiClock::Update const clock(getMSTime());  // the cached values of this update share one time
 
     if (coaTeamTimer > elapsed)
         coaTeamTimer -= elapsed;
