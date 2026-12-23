@@ -372,7 +372,11 @@ private:
         {
             SpellInfo const* info = spell->GetSpellInfo();
             Danger const danger = Classify(info);
-            if (danger.radius <= 0.0f || danger.radius > sPlayerbotAIConfig.maxAoeAvoidRadius)
+            // A channelled cone leaves the time to walk out of it, however long it is (Verdan's acid, 40 yd for 15 s).
+            float const widest = danger.shape == Shape::Cone && info->IsChanneled()
+                                     ? 45.0f
+                                     : float(sPlayerbotAIConfig.maxAoeAvoidRadius);
+            if (danger.radius <= 0.0f || danger.radius > widest)
                 return false;
 
             switch (danger.shape)
