@@ -2,6 +2,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
+#include <tuple>
+#include <vector>
 
 using namespace CoaWorldPopulationRules;
 
@@ -211,7 +214,7 @@ int main()
     assert(RecyclesPerDay(1000, 10) == 100 && RecyclesPerDay(5, 10) == 1);
     {
         // Nothing known: kept. Each reason to keep one is enough alone.
-        assert(!MayRecycle(Recyclable{}, 0));
+        assert(!MayRecycle(Recyclable{}, 1000));
         Recyclable plain;
         plain.guid = 7;
         plain.born = true;
@@ -220,20 +223,20 @@ int main()
         plain.gear = 800;
         plain.played = 400 * 3600;
         plain.at60 = 24 * 3600;
-        assert(MayRecycle(plain, 0) && MayRecycle(plain, 801) && !MayRecycle(plain, 800));
+        assert(!MayRecycle(plain, 0) && MayRecycle(plain, 801) && !MayRecycle(plain, 800));  // 0: no line known
         Recyclable r = plain;
         r.born = false;  // a character from before the rerolls
-        assert(!MayRecycle(r, 0));
+        assert(!MayRecycle(r, 1000));
         (r = plain).linked = true;
-        assert(!MayRecycle(r, 0));
+        assert(!MayRecycle(r, 1000));
         (r = plain).inUse = true;
-        assert(!MayRecycle(r, 0));
+        assert(!MayRecycle(r, 1000));
         (r = plain).level = 59;
-        assert(!MayRecycle(r, 0));
+        assert(!MayRecycle(r, 1000));
         (r = plain).gear = 0;  // its gear could not be read
-        assert(!MayRecycle(r, 0));
+        assert(!MayRecycle(r, 1000));
         (r = plain).at60 = 24 * 3600 - 1;
-        assert(!MayRecycle(r, 0));
+        assert(!MayRecycle(r, 1000));
 
         // The plainest first: the worst geared, the least played, the longest at 60; the others are not in the list.
         Recyclable worse = plain, fresher = plain, older = plain, main = plain, best = plain;
@@ -249,8 +252,20 @@ int main()
         assert((guids == std::vector<std::uint32_t>{ 1, 2, 3, 7 }));
         assert(RecycleOrder({ main, best }, 1000).empty());
     }
-    // A player seen since the last watch, past the usual delay: the links are not known any more.
-    assert(!Unwatched(0, 5000) && !Unwatched(1000, 900) && !Unwatched(1000, 1600) && Unwatched(1000, 1601));
+    static_assert(RecycleOfflineHours < HibernateHours);
+    // A time nobody watched: past the usual delay after a stop, at once after a run with the rerolls off or a lost row.
+    assert(!MayHaveMissed(1000, false, 1600) && MayHaveMissed(1000, false, 1601));
+    assert(MayHaveMissed(1000, true, 1001) && MayHaveMissed(0, false, 10));
+    assert(UnwatchedFrom(1000, false) == 1600 && UnwatchedFrom(1000, true) == 700 && UnwatchedFrom(100, true) == 0 &&
+           UnwatchedFrom(0, false) == 0);
+    // The keys that delete: a value not understood is off, never the default.
+    for (auto const& [text, value, known] : std::initializer_list<std::tuple<char const*, std::int32_t, bool>>{
+             { "-1", -1, true }, { "0", 0, true }, { "1", 1, true }, { " 0 ", 0, true }, { "false", 0, false },
+             { "no", 0, false }, { "0.0", 0, false }, { "", 0, false }, { "true", 0, false }, { "10", 0, false } })
+    {
+        std::int32_t v = 7;
+        assert(ReadSwitch(text, v) == known && v == value);
+    }
 
     // The ordinary level 60 bots go first, then the band furthest above its floor.
     {

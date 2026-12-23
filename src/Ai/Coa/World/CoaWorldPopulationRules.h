@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <functional>
 #include <utility>
+#include <string>
 #include <vector>
 
 namespace CoaWorldPopulationRules
@@ -53,6 +54,8 @@ constexpr std::uint32_t Top60KeepPct = 30;      // the best geared level 60 bots
 constexpr std::int32_t MaxRerolls = -1;         // rerolls existing at once; -1: as many as MaxRandomBots, 0: no limit
 constexpr std::uint32_t RecyclePerDayPct = 10;   // rerolls deleted a day at most, in percent of the bots online
 constexpr std::uint32_t RecycleHoursAt60 = 24;   // hours played at 60 before a reroll may be deleted
+constexpr std::uint32_t RecycleOfflineHours = 3;  // offline that long first (less than HibernateHours, its turn to be back)
+constexpr std::uint32_t RecycleSpacingWithPlayers = 15 * 60;  // seconds between two deletions with a real player online
 constexpr std::uint32_t HistoryDays = 180;      // the hourly rows of coa_world_population are kept this long
 constexpr std::uint32_t TopGearKeepHours = 24;  // a level 60 bot once among the best geared stays so this long
 constexpr std::uint32_t RerollsPerDayPct = 10;  // new characters a day at most, in percent of the bots online
@@ -318,11 +321,11 @@ struct Recyclable
     std::uint32_t at60 = 0;      // seconds played at 60
 };
 
-// topGear: KeepFrom of the gear of the level 60 bots online; 0: none kept.
+// topGear: KeepFrom of the gear of the level 60 bots online; 0: not known, none may go.
 inline bool MayRecycle(Recyclable const& r, std::uint32_t topGear)
 {
     return r.guid && r.born && !r.linked && !r.inUse && r.level >= 60 && r.gear &&
-           r.at60 >= RecycleHoursAt60 * 3600 && (!topGear || r.gear < topGear);
+           r.at60 >= RecycleHoursAt60 * 3600 && r.gear < topGear;
 }
 
 // Those that may, the plainest first: the worst geared, then the least played, then the longest at 60.
@@ -343,11 +346,25 @@ inline std::vector<Recyclable> RecycleOrder(std::vector<Recyclable> all, std::ui
 }
 
 // The links with real players are watched while the realm runs with the rerolls on. A real player seen in a time
-// nobody watched may have met any reroll: all of them count as linked then. watched: the last check, 0: never.
+// nobody watched may have met any reroll: all of them count as linked then. watched: the last check, 0: never (not
+// known); gap: the realm ran with the rerolls off since, in which case no delay is granted.
 constexpr std::int64_t WatchSeconds = 300;
-inline bool Unwatched(std::int64_t watched, std::int64_t playerSeen)
+inline bool MayHaveMissed(std::int64_t watched, bool gap, std::int64_t now)
 {
-    return watched && playerSeen > watched + 2 * WatchSeconds;
+    return gap || !watched || now - watched > 2 * WatchSeconds;
+}
+// A player seen after this was not watched.
+inline std::int64_t UnwatchedFrom(std::int64_t watched, bool gap)
+{
+    return !watched ? 0 : gap ? std::max<std::int64_t>(0, watched - WatchSeconds) : watched + 2 * WatchSeconds;
+}
+
+// A key that is -1, 0 or 1 and nothing else. False: not one of them, value is 0.
+inline bool ReadSwitch(std::string text, std::int32_t& value)
+{
+    std::erase_if(text, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
+    value = text == "-1" ? -1 : text == "1" ? 1 : 0;
+    return value || text == "0";
 }
 }
 

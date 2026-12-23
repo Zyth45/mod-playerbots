@@ -4,12 +4,13 @@
 -- The characters bots started on their own account.
 CREATE TABLE IF NOT EXISTS `coa_world_population_reroll` (
   `guid` INT UNSIGNED NOT NULL,                   -- the new character
-  `parent` INT UNSIGNED NOT NULL,                 -- the bot that started it
+  `parent` INT UNSIGNED NOT NULL,                 -- the bot that started it (row of guid 0: 1 once the realm ran with the rerolls off)
   `account` INT UNSIGNED NOT NULL,
   `at` INT UNSIGNED NOT NULL,                     -- unix time (row of guid 0: the links with players last watched)
   `tied` TINYINT UNSIGNED NOT NULL DEFAULT 0,     -- 1: linked to a real player, now or before, never deleted
   `retired` INT UNSIGNED NOT NULL DEFAULT 0,      -- unix time it was deleted for a new one, 0: no
   `cleaned` TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- 1: what was left under its guid is gone too
+  `name` VARCHAR(12) NOT NULL DEFAULT '',         -- its name once deleted, not given again
   PRIMARY KEY (`guid`),
   KEY `account` (`account`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
