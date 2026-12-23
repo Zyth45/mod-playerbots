@@ -139,6 +139,10 @@ int main()
     assert(Weight(GetCoaSpecStats(30, 56), STATS_TYPE_AGILITY) == 1.2f);
     assert(CoaSpecWeightsChanged362(30, 56));
 
+    // Tinker / Mechanics
+    assert(Weight(GetCoaSpecStats(28, 50), STATS_TYPE_EXPERTISE) == 0.0f);
+    assert(CoaSpecWeightsChanged362(28, 50));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);
