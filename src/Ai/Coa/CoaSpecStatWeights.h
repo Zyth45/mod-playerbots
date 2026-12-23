@@ -115,8 +115,8 @@ static constexpr CoaStatWeight CoaStats_12_1[] = { { STATS_TYPE_RANGED_DPS, 10.0
 // Corrected by hand on 23/12 (audit of every table): Agility is 1 ranged attack power plus crit, so it cannot weigh
 // less than attack power.
 // 24/12: Sen'jin's Apprentice (681199, level 40) turns Intellect (100%) and Agility (25%) into ranged attack power,
-// and Agility (25%) into spell power: CoaPassiveWeights.
-static constexpr CoaStatWeight CoaStats_13_4[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_CRIT, 2.08f }, { STATS_TYPE_AGILITY, 2.4f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_SPELL_POWER, 1.43f }, { STATS_TYPE_HIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f } };
+// and Agility (25%) into spell power: CoaPassiveWeights. Intellect was 1.65 at every level.
+static constexpr CoaStatWeight CoaStats_13_4[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_CRIT, 2.08f }, { STATS_TYPE_AGILITY, 2.4f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_SPELL_POWER, 1.43f }, { STATS_TYPE_HIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f } };
 // Witch Doctor / Brewing (heilung)
 static constexpr CoaStatWeight CoaStats_13_6[] = { { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_SPELL_POWER, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_HASTE, 0.62f }, { STATS_TYPE_INTELLECT, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Witch Doctor / Voodoo (zauber)
@@ -225,8 +225,8 @@ static constexpr CoaStatWeight CoaStats_20_27[] = { { STATS_TYPE_MELEE_DPS, 7.5f
 // Bloodmage / Eternal (tank)
 // 24/12: Armor lowered to the other tanks' weight. By the core's formula (Unit::CalcArmorReducedDamage), a point of
 // armor at level 60 is worth about 1 health against physical damage alone, a point of Stamina about 20: 0.15 for 3.0.
-// Twice that here, for the armor its form adds.
-static constexpr CoaStatWeight CoaStats_20_99[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.24f }, { STATS_TYPE_ARMOR, 0.3f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_AGILITY, 0.88f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// Five times that here: its form (804320) adds 400% of the armor of items. No shield (class proficiency), no block.
+static constexpr CoaStatWeight CoaStats_20_99[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.24f }, { STATS_TYPE_ARMOR, 0.75f }, { STATS_TYPE_AGILITY, 0.88f }, { STATS_TYPE_CRIT, 0.7f } };
 // Bloodmage / Fleshweaver (heilung)
 static constexpr CoaStatWeight CoaStats_20_25[] = { { STATS_TYPE_SPELL_POWER, 1.8f }, { STATS_TYPE_SPIRIT, 1.58f }, { STATS_TYPE_STAMINA, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.6f } };
 // Ranger / Archery (physisch_fern)
@@ -394,9 +394,9 @@ static constexpr CoaStatWeight CoaStats_31_95[] = { { STATS_TYPE_HIT, 1.8f }, { 
 // kit shoots a weapon (0% of its bench damage).
 // Corrected by hand on 10/10: Grovekeeper fights in melee (Wildclaw is 48% of real players' casts, a normalized
 // weapon strike), so the weapon's damage counts, at about half a pure melee spec's weight.
-// 24/12: Wildclaw is a melee strike that can be dodged and parried, half of the casts: expertise counts, a little
-// under hit.
-static constexpr CoaStatWeight CoaStats_31_58[] = { { STATS_TYPE_MELEE_DPS, 4.0f }, { STATS_TYPE_STRENGTH, 2.3f }, { STATS_TYPE_SPELL_POWER, 2.0f }, { STATS_TYPE_HASTE, 1.97f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_CRIT, 1.32f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_EXPERTISE, 1.2f } };
+// 24/12: Wildclaw is a melee strike that can be dodged and parried, half of the casts, the rest are spells: expertise
+// counts for half of hit.
+static constexpr CoaStatWeight CoaStats_31_58[] = { { STATS_TYPE_MELEE_DPS, 4.0f }, { STATS_TYPE_STRENGTH, 2.3f }, { STATS_TYPE_SPELL_POWER, 2.0f }, { STATS_TYPE_HASTE, 1.97f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_CRIT, 1.32f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_EXPERTISE, 0.8f } };
 // Primalist / Mountain King (tank)
 // 24/12: No shield (weapon shape dualWield), no block. King of the Mountain (570183, level 20) turns 15% of Strength
 // into dodge and 15% into parry: CoaPassiveWeights.
@@ -404,8 +404,8 @@ static constexpr CoaStatWeight CoaStats_31_60[] = { { STATS_TYPE_STAMINA, 3.0f }
 // Runemaster / Glyphic (zauber)
 // 24/12: Attack power lowered from 0.53: Primordial Blast, Warpdagger and Thaumaturgy alone take it, about a seventh
 // of the spell power part over the rotation. Ley Magician (804580, level 20) turns 30% of Spirit into spell power and
-// 6% into hit: CoaPassiveWeights.
-static constexpr CoaStatWeight CoaStats_32_62[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_SPIRIT, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.25f } };
+// 6% into hit: CoaPassiveWeights; Spirit keeps its 1.14 with it, and only gives mana before.
+static constexpr CoaStatWeight CoaStats_32_62[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_SPIRIT, 0.55f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.25f } };
 // Runemaster / Engravement (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): a Runemaster gets 1 attack power per
 // Strength and per Agility (StatSystem.cpp, Shaman base), and 24% of Engravement's bench damage carries a spell power term
@@ -496,7 +496,7 @@ static constexpr CoaSpecStats CoaSpecStatsTable[] =
 static constexpr CoaPassiveWeight CoaPassiveWeights[] =
 {
     { 12, 2, 706481, STATS_TYPE_STRENGTH, 0.75f },  // Body Builder (50): 75% of Strength as attack power
-    { 13, 4, 681199, STATS_TYPE_INTELLECT, 0.65f },  // Sen'jin's Apprentice (40): 100% of Intellect as ranged attack power
+    { 13, 4, 681199, STATS_TYPE_INTELLECT, 1.6f },  // Sen'jin's Apprentice (40): 100% of Intellect as ranged attack power
     { 13, 4, 681199, STATS_TYPE_AGILITY, 0.9f },  // 25% of Agility as ranged attack power, 25% as spell power
     { 15, 10, 520851, STATS_TYPE_INTELLECT, 0.8f },  // Arbalist (30): 100% of Intellect as ranged attack power
     { 15, 97, 681200, STATS_TYPE_AGILITY, 0.8f },  // Dusk Knight (20): 40% of Agility as parry
@@ -507,7 +507,7 @@ static constexpr CoaPassiveWeight CoaPassiveWeights[] =
     { 19, 22, 705303, STATS_TYPE_AGILITY, 0.4f },  // Graceful Fighter (20): 20% of Agility as parry
     { 20, 26, 706599, STATS_TYPE_SPIRIT, 0.4f },  // Cunning of Atherann (20): 25% of Spirit as spell power
     { 22, 32, 706114, STATS_TYPE_SPIRIT, 0.52f },  // Gift of the Infinite Dragonflight (20): 40% of Spirit as spell power, 3% as hit
-    { 22, 33, 574308, STATS_TYPE_SPIRIT, 0.92f },  // Wand Expert (20): 100% of Spirit as ranged attack power
+    { 22, 33, 574308, STATS_TYPE_SPIRIT, 0.92f },  // Wand Expert (20): 100% of Spirit as ranged attack power; with it, the total set on 03/10
     { 25, 42, 681107, STATS_TYPE_INTELLECT, 0.9f },  // Blessing of N'Zoth (50): 100% of Intellect as attack power
     { 25, 40, 574147, STATS_TYPE_STRENGTH, 0.6f },  // Void Power (40): the main hand's average damage added to healing
     { 25, 40, 574147, STATS_TYPE_ATTACK_POWER, 0.3f },
@@ -515,7 +515,7 @@ static constexpr CoaPassiveWeight CoaPassiveWeights[] =
     { 26, 45, 680233, STATS_TYPE_INTELLECT, 0.3f },  // Maiev's Discipline (20): 12% of Intellect as crit, 10% as expertise
     { 27, 48, 561159, STATS_TYPE_STRENGTH, 0.8f },  // Holy Strength (30): 100% of Strength as spell power; held under the weight of Stamina
     { 31, 60, 570183, STATS_TYPE_STRENGTH, 0.6f },  // King of the Mountain (20): 15% of Strength as dodge, 15% as parry
-    { 32, 62, 804580, STATS_TYPE_SPIRIT, 0.3f },  // Ley Magician (20): 30% of Spirit as spell power, 6% as hit
+    { 32, 62, 804580, STATS_TYPE_SPIRIT, 0.59f },  // Ley Magician (20): 30% of Spirit as spell power (0.3 x 1.58), 6% as hit (0.06 x 1.8)
 };
 
 // Calls add(stat, weight) for each passive of this spec the character knows (`knows(spellId)`).

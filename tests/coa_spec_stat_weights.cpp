@@ -39,12 +39,16 @@ int main()
             for (uint8_t j = 0; j < i; ++j)
                 assert(row.weights[i].stat != row.weights[j].stat);
         }
-        // Block needs a shield.
-        if (std::strcmp(row.weapon, "shield") != 0 && std::strcmp(row.shape, "tank") == 0 &&
-            std::strcmp(row.weapon, "any") != 0)
+        // Block needs a shield: GetCoaArmorProficiency's usesShield (Knight of Xoroth, Guardian, Cultist, Starcaller, Sun
+        // Cleric, Tinker), and a tank's weapon shape.
+        bool const shieldClass = row.classId == 17 || row.classId == 18 || (row.classId >= 25 && row.classId <= 28);
+        if (!shieldClass || (std::strcmp(row.shape, "tank") == 0 && std::strcmp(row.weapon, "shield") != 0))
             assert(Weight(&row, STATS_TYPE_BLOCK_RATING) == 0.0f && Weight(&row, STATS_TYPE_BLOCK_VALUE) == 0.0f);
         // Armor never swamps the stats of a tank.
-        assert(Weight(&row, STATS_TYPE_ARMOR) <= 0.31f);
+        // 0.15 at most, times what the form makes of the armor of items: five for Eternal (804320), two for Fortitude
+        // (Beetle Form, 803216).
+        float const form = row.classId == 20 && row.specId == 99 ? 5.0f : row.classId == 29 && row.specId == 52 ? 2.0f : 1.0f;
+        assert(Weight(&row, STATS_TYPE_ARMOR) <= 0.15f * form + 0.001f);
     }
     // The count is the array's own size.
     static_assert(CoaSpecStatsTable[0].count == sizeof(CoaStats_12_2) / sizeof(CoaStatWeight), "count");
@@ -63,6 +67,8 @@ int main()
     assert(Near(agility, 0.8f));
     assert(Near(Grown(15, 97, STATS_TYPE_AGILITY), 3.0f) && Near(Grown(20, 26, STATS_TYPE_SPIRIT), 0.7f));
     assert(Grown(13, 4, STATS_TYPE_INTELLECT) >= Weight(GetCoaSpecStats(13, 4), STATS_TYPE_ATTACK_POWER) - 0.001f);
+    assert(Near(Grown(13, 4, STATS_TYPE_INTELLECT), 2.3f) && Near(Grown(32, 62, STATS_TYPE_SPIRIT), 1.14f));
+    assert(Near(Grown(22, 33, STATS_TYPE_SPIRIT), 1.62f));
     assert(Near(Grown(22, 32, STATS_TYPE_SPIRIT), 0.92f) && Near(Grown(26, 45, STATS_TYPE_INTELLECT), 1.0f));
     assert(Grown(27, 48, STATS_TYPE_STRENGTH) < Weight(GetCoaSpecStats(27, 48), STATS_TYPE_STAMINA));
     assert(Near(Grown(25, 40, STATS_TYPE_STRENGTH), 0.8f) && Near(Grown(25, 40, STATS_TYPE_ATTACK_POWER), 0.4f));
