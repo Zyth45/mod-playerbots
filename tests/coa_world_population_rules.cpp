@@ -252,6 +252,11 @@ int main()
         assert((guids == std::vector<std::uint32_t>{ 1, 2, 3, 7 }));
         assert(RecycleOrder({ main, best }, 1000).empty());
     }
+    // Auctions: an epic bound when equipped on sale, or a player on the other side.
+    assert(AuctionKeeps(true, false, 4, 2) && AuctionKeeps(true, false, 5, 2));
+    assert(!AuctionKeeps(true, false, 3, 2) && !AuctionKeeps(true, false, 4, 0) && !AuctionKeeps(true, false, 4, 1));
+    assert(!AuctionKeeps(false, false, 4, 2));
+    assert(AuctionKeeps(true, true, 1, 0) && AuctionKeeps(false, true, 1, 0));
     static_assert(RecycleOfflineHours < HibernateHours);
     // A time nobody watched: past the usual delay after a stop, at once after a run with the rerolls off or a lost row.
     assert(!MayHaveMissed(1000, false, 1600) && MayHaveMissed(1000, false, 1601));

@@ -3490,11 +3490,13 @@ AiPlayerbot.CoaWorld.Population.MaxRerolls = -1
 #                     before: guild, friend list, group, duel, whisper, mail, trade, auction sold, memory, or a time the
 #                     realm ran with Rerolls = 0 and a player on it. This is looked up in the database again right
 #                     before each deletion, and any doubt keeps the bot. Nor one online, lent, on an account someone
-#                     logged into by hand, in an arena team, in an evening raid of the last 7 days, leading a guild, with
-#                     an auction, exalted, among the best geared (Top60KeepPct, 30 at least, and for 24 hours after), or
+#                     logged into by hand, in an arena team, in an evening raid of the last 7 days, leading a guild,
+#                     with an epic bound when equipped at the auction house or an auction a player bids on or sells,
+#                     exalted, among the best geared (Top60KeepPct, 30 at least, and for 24 hours after), or
 #                     that played less than 24 hours at 60 or went offline less than 3 hours ago. The worst geared goes
 #                     first, then the least played. Each deletion is followed at once by a new character on the same
-#                     account, under a name not used before. With a player online, one every 15 minutes at most.
+#                     account, under a name not used before. What the deleted one had at the auction house is taken off,
+#                     a bot's bid on it is paid back. With a player online, one every 15 minutes at most.
 #                     With self-found up to 59, rerolls get their gear at 60 and are more often among the best geared:
 #                     fewer of them may go, and the flow of new ones is slower.
 #                     RecyclePerDayPct: deletions a day at most, in percent of MaxRandomBots (0: none, to 1000). One line

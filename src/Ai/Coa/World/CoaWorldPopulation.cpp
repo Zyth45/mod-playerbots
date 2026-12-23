@@ -45,7 +45,8 @@
  *    mail or an auction sold either way (hooks), a guild or a friend list (every 5 minutes), a memory or a trust of the bot's; also by exalted. A
  *    real player seen while nobody watched (rerolls off for a time) ties them all;
  *  - nor one online, held, lent, grouped, leading a guild, in an arena team, in a recent evening raid, with an
- *    auction, among the best geared, or played less than RecycleHoursAt60 at 60;
+ *    epic bound when equipped on sale or an auction with a player on the other side, among the best geared, or
+ *    played less than RecycleHoursAt60 at 60; its other auctions are withdrawn, a bot's bid is paid back;
  *  - the plainest first (Rules::RecycleOrder), deleted as the core deletes a character from the client's list
  *    (Player::DeleteFromDB, CharDelete.Method). What the core and the module leave under its guid goes later, once
  *    its row in `characters` is gone (Sweep).
@@ -101,6 +102,7 @@
 #include <deque>
 #include <mutex>
 #include <random>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -302,16 +304,65 @@ namespace
         return sql + ")";
     }
 
-    // The same for what holds it without a real player: a team, a guild to lead, a group, an auction.
+    // The same for what holds it without a real player: a team, a guild to lead, a group. The auctions: AuctionsKeep.
     std::string HeldSql(std::string const& guid)
     {
         return Acore::StringFormat(
             "(EXISTS (SELECT 1 FROM `arena_team_member` a WHERE a.`guid` = {0}) OR EXISTS (SELECT 1 FROM `arena_team` a WHERE "
             "a.`captainGuid` = {0}) OR EXISTS (SELECT 1 FROM `guild` g WHERE g.`leaderguid` = {0}) OR EXISTS (SELECT 1 FROM "
-            "`group_member` g WHERE g.`memberGuid` = {0}) OR EXISTS (SELECT 1 FROM `groups` g WHERE g.`leaderGuid` = {0}) "
-            // Read whole once: neither column has an index.
-            "OR {0} IN (SELECT h.`itemowner` FROM `auctionhouse` h WHERE h.`itemowner` IS NOT NULL) "
-            "OR {0} IN (SELECT h.`buyguid` FROM `auctionhouse` h WHERE h.`buyguid` IS NOT NULL))", guid);
+            "`group_member` g WHERE g.`memberGuid` = {0}) OR EXISTS (SELECT 1 FROM `groups` g WHERE g.`leaderGuid` = {0}))", guid);
+    }
+
+    // The auction houses, each once: one for all with AllowTwoSide.Interaction.Auction.
+    std::set<AuctionHouseObject*> AuctionHouses()
+    {
+        return { sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Alliance), sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Horde),
+                 sAuctionMgr->GetAuctionsMapByHouseId(AuctionHouseId::Neutral) };
+    }
+
+    // The characters an auction keeps now (Rules::AuctionKeeps). World thread, as the auctions.
+    std::unordered_set<uint32> AuctionsKeep()
+    {
+        auto isPlayers = [](ObjectGuid guid)
+        { return guid && !auctionbot->IsHouseCharacter(guid.GetCounter()) && IsPlayersGuid(guid); };
+        std::unordered_set<uint32> kept;
+        for (AuctionHouseObject* house : AuctionHouses())
+            for (auto const& [id, auction] : house->GetAuctions())
+            {
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(auction->item_template);
+                if (Rules::AuctionKeeps(true, isPlayers(auction->bidder), proto ? proto->Quality : 0, proto ? proto->Bonding : 0))
+                    kept.insert(auction->owner.GetCounter());
+                if (auction->bidder && Rules::AuctionKeeps(false, isPlayers(auction->owner), 0, 0))
+                    kept.insert(auction->bidder.GetCounter());
+            }
+        return kept;
+    }
+
+    // Before a deletion: what the bot sells leaves the auction house, the item is destroyed with the rest of its bags and
+    // the bidder (a bot: AuctionsKeep) gets the gold back. The core deletes the item of such an auction but leaves the
+    // auction up: its buyer would get nothing. What the bot bids on needs nothing: the core pays the seller at the end.
+    uint32 WithdrawAuctions(ObjectGuid seller)
+    {
+        uint32 count = 0;
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        for (AuctionHouseObject* house : AuctionHouses())
+        {
+            std::vector<AuctionEntry*> own;
+            for (auto const& [id, auction] : house->GetAuctions())
+                if (auction->owner == seller)
+                    own.push_back(auction);
+            for (AuctionEntry* auction : own)
+            {
+                if (auction->bidder)
+                    sAuctionMgr->SendAuctionCancelledToBidderMail(auction, trans);
+                auction->DeleteFromDB(trans);
+                sAuctionMgr->RemoveAItem(auction->item_guid, true, &trans);
+                house->RemoveAuction(auction);
+                ++count;
+            }
+        }
+        CharacterDatabase.CommitTransaction(trans);
+        return count;
     }
 
     // For good. Any thread.
@@ -662,6 +713,7 @@ namespace
             if (result)
             {
                 std::unordered_set<uint32> const raiders = RecentRaiders(now);
+                std::unordered_set<uint32> const auctions = AuctionsKeep();
                 do
                 {
                     Field* fields = result->Fetch();
@@ -678,7 +730,7 @@ namespace
                         r.played = fields[3].Get<uint32>();
                         r.at60 = fields[4].Get<uint32>();
                         auto const top = topGearAt.find(guid);
-                        r.inUse = raiders.contains(guid) || Yields(guid) || InUse(guid, account) ||
+                        r.inUse = raiders.contains(guid) || auctions.contains(guid) || Yields(guid) || InUse(guid, account) ||
                                   (top != topGearAt.end() && now - top->second < std::int64_t(Rules::TopGearKeepHours) * HOUR);
                         std::lock_guard<std::mutex> guard(livingLock);
                         auto known = living.find(guid);
@@ -766,6 +818,8 @@ namespace
                 Tie(r.guid);
                 return;
             }
+            if (AuctionsKeep().contains(r.guid))
+                return;
             uint32 const checked = GetMSTimeDiffToNow(start);
             {
                 // Out of the living ones under the lock: a link noted by a map thread until here still saves it.
@@ -785,6 +839,7 @@ namespace
             // The mark first and at once: after a crash in between, the character stays and is never chosen again.
             CharacterDatabase.DirectExecute("UPDATE `coa_world_population_reroll` SET `retired` = {}, `name` = '{}' WHERE `guid` = {}",
                                             uint32(now), name, r.guid);
+            uint32 const withdrawn = WithdrawAuctions(full);
             // As WorldSession::HandleCharDeleteOpcode.
             sScriptMgr->OnPlayerDelete(full, account);
             sCalendarMgr->RemoveAllPlayerEventsAndInvites(full);
@@ -808,8 +863,8 @@ namespace
             _parents.clear();
             Begin(starter, account, now);
             LOG_INFO("playerbots.coa", "CoA World population: reroll {} ({}, account {}) deleted for a new one: gear {} (kept from "
-                     "{}), {} hours played, {} at 60; {} recycled in all, {} ms of which {} to check", name, r.guid, account, r.gear, _topGear,
-                     r.played / HOUR, r.at60 / HOUR, _recycled, GetMSTimeDiffToNow(start), checked);
+                     "{}), {} hours played, {} at 60, {} auctions withdrawn; {} recycled in all, {} ms of which {} to check", name, r.guid, account, r.gear, _topGear,
+                     r.played / HOUR, r.at60 / HOUR, withdrawn, _recycled, GetMSTimeDiffToNow(start), checked);
         }
 
         // What stays under the guid of a deleted reroll, in the tables neither the core nor their module clears: only

@@ -328,6 +328,14 @@ inline bool MayRecycle(Recyclable const& r, std::uint32_t topGear)
            r.at60 >= RecycleHoursAt60 * 3600 && r.gear < topGear;
 }
 
+// An auction keeps the bot it is of until it ends: one with a player on the other side (the seller of what the bot bids
+// on, or the bidder on what it sells), or an epic, or better, bound when equipped that it sells. quality and bonding as
+// in item_template.
+inline bool AuctionKeeps(bool sells, bool playerOpposite, std::uint32_t quality, std::uint32_t bonding)
+{
+    return playerOpposite || (sells && quality >= 4 && bonding == 2);
+}
+
 // Those that may, the plainest first: the worst geared, then the least played, then the longest at 60.
 inline std::vector<Recyclable> RecycleOrder(std::vector<Recyclable> all, std::uint32_t topGear)
 {
