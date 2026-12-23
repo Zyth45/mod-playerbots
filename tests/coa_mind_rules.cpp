@@ -545,6 +545,13 @@ int main()
                   !TakenWithModelOff(-1, true, LANG_FR) && !TakenWithModelOff(-1, true, -1) &&
                   !TakenWithModelOff(-1, false, LANG_DE) && !TakenWithModelOff(LanguageOrder("how are you"), false, -1),
               "model off order", std::to_string(LanguageOrder("sprich deutsch")));
+        // 3.6.1: BotTextLocale German or Spanish is enough; English and French servers keep the keyword guess.
+        Check(LocaleOfLineRule(LineLanguage("hallo wie geht es dir"), -1, 2) == 3 &&
+                  LocaleOfLineRule(-1, 3, 2) == 3 && LocaleOfLineRule(-1, 6, 0) == 6 && LocaleOfLineRule(-1, 7, 2) == 7 &&
+                  LocaleOfLineRule(-1, -1, 2) == 2 && LocaleOfLineRule(-1, 0, 2) == 2 && LocaleOfLineRule(-1, 2, 0) == 0 &&
+                  LocaleOfLineRule(-1, 8, 0) == 0 && LocaleOfLineRule(LANG_EN, 3, 2) == 0 &&
+                  LocaleOfLineRule(LANG_FR, 3, 0) == 2 && LocaleOfLineRule(LANG_ES, 0, 0) == 6,
+              "launcher locale", std::to_string(LocaleOfLineRule(-1, 3, 2)));
         // C1 (3.4.2-e): a word that never ends a clause before a comma: broken.
         Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut rowan tu, toujours pr\xc3\xaat ?") &&
                   Broken("ready to, go") && !Broken("tout \xc3\xa0 fait, on fait quoi apr\xc3\xa8s ?") &&

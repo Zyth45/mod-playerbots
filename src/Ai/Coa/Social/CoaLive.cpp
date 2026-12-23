@@ -3346,6 +3346,20 @@ int TalkLang(Player* bot, Player* player, std::string const& normalized)
     return lang >= 0 ? lang : 0;
 }
 
+// German or Spanish with no bank in it: the short coded lines answer (CoaMind::ModelOnlyFallback). A bank with lines in
+// that locale (its keywords loaded: the German bank of 3.6.1) answers itself.
+bool CodedLanguage(int lang)
+{
+    if (!CoaMind::ModelOnlyLanguage(lang))
+        return false;
+    std::shared_ptr<Bank const> current;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        current = bank;
+    }
+    return !current || current->IntentsOf(uint8(CoaMind::LocaleOfLanguage(lang))).empty();
+}
+
 uint8 LocaleFor(Player* player)
 {
     if (!player)
@@ -3403,12 +3417,9 @@ bool AnswersWhispers(PlayerbotAI* botAI, ObjectGuid from)
 // that the bank and the model answer alike; when it doubts, CoaLiveRules' LineLocaleOf, else the bot's locale.
 uint8 LocaleOfLine(std::string const& normalized)
 {
-    int const said = CoaMind::LineLanguage(normalized);
-    if (said == 1)
-        return LOCALE_frFR;
-    if (said == 0)
-        return LOCALE_enUS;
-    return LineLocaleOf(normalized, BotLocale());
+    // A German or Spanish line, or a line not sure on a German or Spanish server: that locale, never a French guess.
+    return uint8(CoaMind::LocaleOfLineRule(CoaMind::LineLanguage(normalized), BotLocale(),
+                                           LineLocaleOf(normalized, BotLocale())));
 }
 
 // Lower case with the core (UTF-8: "OÙ" finds "où"), then the keywords of the line's language first (LineLocaleOf: a
@@ -3438,8 +3449,11 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
     uint8 const own = LocaleOfLine(normalized);
     if (lineLocale)
         *lineLocale = own;
-    std::string const intent = LineIntentOf(normalized, current.IntentsOf(own),
-                                            current.IntentsOf(own == LOCALE_frFR ? LOCALE_enUS : LOCALE_frFR),
+    // The line's own keywords first (English when its locale has none: German or Spanish before the bank had them),
+    // then English, or French after English.
+    uint8 const first = !current.IntentsOf(own).empty() ? own : uint8(LOCALE_enUS);
+    std::string const intent = LineIntentOf(normalized, current.IntentsOf(first),
+                                            current.IntentsOf(first == LOCALE_enUS ? LOCALE_frFR : LOCALE_enUS),
                                             msg.find('?') != std::string::npos);
     // A Spanish or German line: the bank has no keywords in it, so a hello, a how are you... read by the code (3.4.2-e,
     // German 3.6.1).
@@ -3711,7 +3725,7 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     // A German or Spanish talk (the line's language, an order, BotTextLocale): the bank has no lines in it, so the
     // short coded line, never the bank's English or French (3.6.1, the test of 23/12: "Hallo, wie geht es dir?"
     // whispered to a random bot got "parfait"). A group or guild ask, a place found, an offer keep the bank's answer.
-    if (int const lang = TalkLang(to, from, normalized); CoaMind::ModelOnlyLanguage(lang) && intent != "group" &&
+    if (int const lang = TalkLang(to, from, normalized); CodedLanguage(lang) && intent != "group" &&
                                                          intent != "guild" && !placeAsked && !offerLive)
     {
         std::string const text = CoaMind::ModelOnlyFallback(lang, intent, uint32(rng.between(0, 999)));
@@ -4147,8 +4161,9 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
     // A Spanish or German line: the bank has no lines in it, so the short one (CoaMind::ModelOnlyFallback), for a line
     // not understood only when it asks something (3.4.2-e, a test of 02/12: the followers of "¿qué tal?"
     // and the bank's answers in /p said nothing; German 3.6.1).
-    int const lineLang = CoaMind::LineLanguage(normalized);
-    if (CoaMind::ModelOnlyLanguage(lineLang) &&
+    // The talk's language: the line's, an order, BotTextLocale (German or Spanish chosen in the launcher, 3.6.1).
+    int const lineLang = TalkLang(bot, to, normalized);
+    if (CodedLanguage(lineLang) &&
         (intent != "fallback" || normalized.find("\xc2\xbf") != std::string::npos ||  // "¿": normalized has no "?"
          (lineLang == CoaMind::LANG_DE && CoaMind::GermanAsks(normalized))))
     {

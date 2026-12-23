@@ -1079,6 +1079,17 @@ inline int LanguageOfLocale(int32_t locale)
 
 inline int LineLanguage(std::string const& line);  // below, with the talk's language
 
+// The locale the bank answers a player's line in: a sure English or French line keeps its own, a German or Spanish
+// line its own; a line not sure: BotTextLocale when it is German or Spanish (the language chosen in the launcher is
+// enough, 3.6.1), else `guess` (CoaLiveRules::LineLocaleOf, the English and French keywords: "es", "du" read as French
+// there, the test of 23/12).
+inline int32_t LocaleOfLineRule(int said, int32_t botLocale, int32_t guess)
+{
+    if (said == LANG_EN || said == LANG_FR || ModelOnlyLanguage(said))
+        return LocaleOfLanguage(said);
+    return ModelOnlyLanguage(LanguageOfLocale(botLocale)) ? botLocale : guess;
+}
+
 // The sheet's language line for an answer: ReplyInLine, or, when the player wrote in another language than the one
 // asked (an order: "speak english", then French lines), the rule to keep to the answer's (3.4.2, the probe of
 // 02/12: the bot answered French lines in French after "ok, English from now on"). `said`: LineLanguage of the line.
