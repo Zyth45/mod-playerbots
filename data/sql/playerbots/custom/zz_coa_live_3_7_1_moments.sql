@@ -1,4 +1,4 @@
--- CoA 3.7 LIVE : un bot qui croise un joueur rappelle un moment vécu ensemble (donjon, résurrection, duel), sans modèle.
+-- CoA 3.7 LIVE : un bot qui croise un joueur rappelle un moment vécu ensemble (donjon, résurrection, duel), sans modèle, en chuchotement.
 -- %place : le donjon ou la zone. Moments : playerbots_coa_mind_memory (colonne events). Anglais, français, allemand.
 -- Fichier publié = jamais modifié ; la version suivante va dans un NOUVEAU fichier. Rejouable.
 -- Base acore_playerbots. Ne touche à aucune autre situation ni table.

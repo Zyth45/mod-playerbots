@@ -2408,7 +2408,19 @@ void Update()
         LoadMemories();
     }
     if (!c.enable)
+    {
+        // The moments kept with the model off expire too.
+        uint64 const now = NowMs();
+        uint64 purge = now + 1;
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            if (now >= nextPurgeMs)
+                purge = nextPurgeMs, nextPurgeMs = now + 3600000;
+        }
+        if (purge && now >= purge)
+            Purge(c);
         return;
+    }
     LegendsTick(c, NowMs());
     AltRpTick(c, NowMs());
     LangTick(c, NowMs());

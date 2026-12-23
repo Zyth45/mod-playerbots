@@ -16,8 +16,7 @@
 
 namespace CoaWorldRaidTalkRules
 {
-inline constexpr uint32_t GUILD_MIN = 3;      // raiders of one guild before it is that guild's raid
-inline constexpr uint32_t GUILD_STORIES = 2;  // raids a guild hears of in an evening: a few lines, never a running thread
+inline constexpr uint32_t GUILD_MIN = 3;  // raiders of one guild before it is that guild's raid
 
 struct Raid
 {

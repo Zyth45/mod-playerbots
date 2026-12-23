@@ -5138,6 +5138,7 @@ void GreetPassings()
         {
             ReactOptions recall;
             recall.perSubjectCdS = GREET_PLAYER_CD_S;
+            recall.sayWhisper = true;  // between the two of them, not for everyone around
             recall.extra["place"] = detail;
             if (React(bot, "greet_" + key, player, scope, recall))
             {

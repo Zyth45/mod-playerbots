@@ -3814,6 +3814,15 @@ AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
 AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
 AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
 
+#    AiPlayerbot.CoaWorld.RaidSim.Announce
+#        Description: a guild with 3 bots or more in an evening raid hears of it in its chat, from the CoA Live
+#                     bank: the start, a boss or two, the end or a piece of loot. 3 or 4 lines in about an hour,
+#                     one raid an evening for a guild, only while a real player of the guild is online.
+#        Default:     1 - on
+#                     0 - off
+
+AiPlayerbot.CoaWorld.RaidSim.Announce = 1
+
 #    AiPlayerbot.CoaWorld.SimExcludeGuilds
 #    AiPlayerbot.CoaWorld.SimExcludeBots
 #        Description: guilds, and characters, kept out of the simulated evening raids (RaidSim) and dungeon runs

@@ -2326,6 +2326,8 @@ inline bool ForgetAsked(std::string const& lowered)
                                      "niemals"};
     static char const* const tells[] = {"ever", "did", "will", "ll", "already", "always"};  // just before: no order
     static char const* const joins[] = {"and", "but", "then", "so", "et", "mais", "puis", "alors", "und", "aber", "dann"};
+    static char const* const onward[] = {"go", "come", "try", "up"};
+    static char const* const asks[] = {"can", "could", "would", "please", "pls", "just"};
     static char const* const noAfter[] = {"not", "pas", "nicht"};
     static char const* const neverAfter[] = {"never", "jamais", "nie", "niemals"};
     static char const* const polite[] = {"please", "pls", "plz", "stp", "svp", "bitte", "surtout", "ja", "bloss", "blo\xc3\x9f", "lol"};
@@ -2337,7 +2339,14 @@ inline bool ForgetAsked(std::string const& lowered)
                 if (w[i] != o[0] || w[i + 1] != o[1] || (*o[2] && (i + 2 >= w.size() || w[i + 2] != o[2])))
                     continue;
                 bool refused = i > 0 && in(w[i - 1], tells);
-                for (size_t k = i; k-- > 0 && !in(w[k], joins);)
+                // A join ends the search ("i don't care so forget me"), but not in "don't go and forget me" nor in "don't be
+                // so quick to forget me": one order, refused.
+                auto ends = [&](size_t k) {
+                    if (w[k] == "and" && k > 0 && in(w[k - 1], onward))
+                        return false;
+                    return in(w[k], joins) && (w[k] != "so" || k + 1 == i || in(w[k + 1], asks));
+                };
+                for (size_t k = i; k-- > 0 && !ends(k);)
                     refused = refused || in(w[k], no);
                 size_t after = i + (*o[2] ? 3 : 2);
                 while (after < w.size() && in(w[after], polite))
@@ -2347,10 +2356,7 @@ inline bool ForgetAsked(std::string const& lowered)
                               (in(w[after], neverAfter) && (after + 1 == w.size() || in(w[after + 1], polite)));
                 // "you forget me" tells, "can you forget me" asks.
                 if (i > 0 && (w[i - 1] == "you" || w[i - 1] == "u"))
-                {
-                    static char const* const asks[] = {"can", "could", "would", "please", "pls"};
-                    refused = refused || std::none_of(w.begin(), w.end(), [&](std::string const& x) { return in(x, asks); });
-                }
+                    refused = refused || std::none_of(w.begin(), w.end(), [&](std::string const& x) { return x != "just" && in(x, asks); });
                 if (!refused)
                     return true;
             }

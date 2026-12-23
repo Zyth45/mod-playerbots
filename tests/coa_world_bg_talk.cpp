@@ -21,6 +21,7 @@ int main()
     check(ab.size() == 3 && ab["bg"] == "Arathi" && ab["basebg"] == "Arathi" && ab["winterbg"] == "Arathi", "winter arathi");
     check(SlotsOf(1911, Lang::De).count("flagbg") == 1 && SlotsOf(1911, Lang::De)["bg"] == "Akhen", "akhen");
     check(SlotsOf(30, Lang::En).count("armybg") == 1 && !SlotsOf(30, Lang::En).count("winterbg"), "alterac");
-    check(SlotsOf(566, Lang::En).empty(), "a map not known");
+    check(SlotsOf(566, Lang::En).size() == 1 && SlotsOf(566, Lang::De)["bg"] == "AdS", "eye of the storm");
+    check(SlotsOf(607, Lang::En).empty(), "a map not known");
     std::cout << "OK\n";
 }

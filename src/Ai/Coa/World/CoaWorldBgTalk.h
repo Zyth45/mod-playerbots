@@ -17,7 +17,7 @@
 namespace CoaWorldBgTalk
 {
 enum class Lang : uint8_t { En, Fr, De };
-enum class Goal : uint8_t { Flags, Bases, Army };
+enum class Goal : uint8_t { Flags, Bases, Army, Other };
 
 struct Known
 {
@@ -32,6 +32,7 @@ inline constexpr Known MAPS[] = {
     { 30, "AV", "Alterac", "Alterac", Goal::Army, false },
     { 489, "WSG", "Warsong", "Warsong", Goal::Flags, false },
     { 529, "AB", "Arathi", "Arathi", Goal::Bases, false },
+    { 566, "EotS", "EOTS", "AdS", Goal::Other, false },  // both flags and bases, none of the lines' places
     { 1911, "Akhen", "Akhen", "Akhen", Goal::Flags, false },  // Akhen City Ruins (836 is its battlemaster id)
     { 1681, "AB", "Arathi", "Arathi", Goal::Bases, true },    // Arathi Basin (Winter)
     { 1682, "WSG", "Warsong", "Warsong", Goal::Flags, true },  // Warsong Gulch (Winter)
@@ -47,7 +48,8 @@ inline std::unordered_map<std::string, std::string> SlotsOf(uint32_t mapId, Lang
         {
             std::string const name = lang == Lang::Fr ? k.fr : lang == Lang::De ? k.de : k.en;
             slots["bg"] = name;
-            slots[k.goal == Goal::Flags ? "flagbg" : k.goal == Goal::Bases ? "basebg" : "armybg"] = name;
+            if (k.goal != Goal::Other)
+                slots[k.goal == Goal::Flags ? "flagbg" : k.goal == Goal::Bases ? "basebg" : "armybg"] = name;
             if (k.winter)
                 slots["winterbg"] = name;
         }

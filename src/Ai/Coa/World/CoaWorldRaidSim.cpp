@@ -353,12 +353,12 @@ namespace
             CharacterDatabase.DirectCommitTransaction(trans);
 
             uint32 lost = 0;
-            std::vector<ObjectGuid> went;
+            std::vector<ObjectGuid> raiderGuids;
             std::vector<std::pair<ObjectGuid, uint32>> epics;
             for (size_t i = 0; i < raiders.size(); ++i)
             {
                 Player* bot = raiders[i];
-                went.push_back(bot->GetGUID());
+                raiderGuids.push_back(bot->GetGUID());
                 CoaQuietAchievements::Scope quiet(bot);
                 std::string names;
                 for (auto const& [itemId, count] : got[i])
@@ -385,7 +385,7 @@ namespace
                          names.empty() ? Acore::StringFormat("raided {} with the raid", raid.name)
                                        : Acore::StringFormat("raided {} with the raid: {}", raid.name, names));
             }
-            TellRaid(raid.mapId, went, epics);
+            TellRaid(raid.mapId, raiderGuids, epics);
             LOG_INFO("playerbots.coa",
                      "CoA World: evening raid {} for {}: {} bots (guild {}), {} of {} pieces to them ({} not stored)",
                      raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), guild, given,

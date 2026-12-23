@@ -18,6 +18,7 @@
 #include "CoaWorldRaidTalkRules.h"
 
 #include "ChatHelper.h"
+#include "Config.h"
 #include "GameTime.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
@@ -37,7 +38,7 @@ namespace
     using namespace CoaWorld;
 
     constexpr time_t LATE = 10 * MINUTE;       // a line that could not be said by then is dropped
-    constexpr time_t ONE_STORY = 12 * HOUR;    // a second group, or a side that fills up in a second pass, is the same raid
+    constexpr time_t ONE_STORY = 12 * HOUR;    // one raid an evening for a guild, whatever the groups and the raids it had
 
     struct Pending
     {
@@ -48,7 +49,7 @@ namespace
         time_t at;
     };
     std::vector<Pending> pending;
-    std::map<std::pair<uint32, uint32>, time_t> told;  // map, guild -> when its story began
+    std::map<uint32, time_t> told;  // guild -> when its story began
 
     bool HumanOnline(uint32 guildId)
     {
@@ -94,7 +95,7 @@ void CoaWorld::TellRaid(uint32 mapId, std::vector<ObjectGuid> const& raiders,
                         std::vector<std::pair<ObjectGuid, uint32>> const& loot)
 {
     CoaWorldRaidTalkRules::Raid const* const raid = CoaWorldRaidTalkRules::RaidOf(mapId);
-    if (!raid || !BotChatOn())
+    if (!raid || !BotChatOn() || !sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.RaidSim.Announce", true, false))
         return;
     std::map<uint32, std::vector<ObjectGuid>> guilds;
     for (ObjectGuid const& guid : raiders)
@@ -105,11 +106,7 @@ void CoaWorld::TellRaid(uint32 mapId, std::vector<ObjectGuid> const& raiders,
     std::erase_if(told, [now](auto const& story) { return story.second + ONE_STORY < now; });
     for (auto& [guildId, bots] : guilds)
     {
-        uint32 const guild = guildId;
-        if (bots.size() < CoaWorldRaidTalkRules::GUILD_MIN ||
-            std::count_if(told.begin(), told.end(), [guild](auto const& story) { return story.first.second == guild; }) >=
-                int64(CoaWorldRaidTalkRules::GUILD_STORIES) ||
-            !told.emplace(std::make_pair(mapId, guildId), now).second)
+        if (bots.size() < CoaWorldRaidTalkRules::GUILD_MIN || !told.emplace(guildId, now).second)
             continue;
         std::vector<std::pair<ObjectGuid, uint32>> won;
         for (auto const& piece : loot)
