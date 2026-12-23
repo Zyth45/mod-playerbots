@@ -59,7 +59,8 @@ int main()
     }
     assert(now > 1800 && now < 2200 && both > 250 && both < 550 && never < 5);
 
-    assert(WorthHonor(false, 57, false) && WorthHonor(true, 57, true));
-    assert(!WorthHonor(true, 57, false) && WorthHonor(true, 65, false) && WorthHonor(true, 68, false));
+    assert(WorthHonor(false, 57, false, 0, 75000) && WorthHonor(true, 57, true, 0, 75000));
+    assert(WorthHonor(true, 65, false, 0, 75000) && WorthHonor(true, 68, false, 0, 75000));
+    assert(!WorthHonor(true, 57, false, 67499, 75000) && WorthHonor(true, 57, false, 67500, 75000));
     return 0;
 }

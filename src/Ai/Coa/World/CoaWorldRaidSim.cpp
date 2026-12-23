@@ -211,12 +211,17 @@ namespace
             int64 const today = Today(now);
             uint32 const hour = HourNow(now);
             // One raid a pass, a minute: its loot is weighed for each raider on this thread. The best geared's raids first;
-            // one that left short of its group lets the others go before it tries again, or it could take every pass
-            // of an evening that starts at 23:00.
+            // after them, those that left short of their group the fewest times this evening, or a few bots coming free
+            // each minute could take every pass of an evening that starts at 23:00.
             std::array<std::pair<RaidDef const*, Settings::Plan const*>, 4> raids{ {
                 { &BLACKWING_LAIR, &settings.blackwingLair }, { &ZUL_GURUB, &settings.zulGurub },
                 { &ONYXIAS_LAIR, &settings.onyxia }, { &MOLTEN_CORE, &settings.moltenCore } } };
-            std::stable_partition(raids.begin(), raids.end(), [this](auto const& r) { return r.first->mapId != _short; });
+            auto shorts = [this, today](auto const& r)
+            {
+                auto const itr = _tonight.find(r.first->mapId);
+                return itr != _tonight.end() && itr->second.day == today ? itr->second.shorts : 0u;
+            };
+            std::stable_sort(raids.begin(), raids.end(), [&](auto const& a, auto const& b) { return shorts(a) < shorts(b); });
             for (auto const& [raid, plan] : raids)
                 if (Evening(*raid, *plan, today, hour))
                     break;
@@ -300,7 +305,7 @@ namespace
                     tonight.full[team] = went == group;
                     if (went)
                     {
-                        _short = went < wanted ? raid.mapId : 0;
+                        tonight.shorts += went < wanted;
                         return true;
                     }
                 }
@@ -471,7 +476,6 @@ namespace
         }
 
         uint32 _timer = 0;
-        uint32 _short = 0;  // the raid of the last pass, when it left short of its group
         bool _loaded = false;
         time_t _since = 0;
         struct Tonight
@@ -479,6 +483,7 @@ namespace
             int64 day = -1;
             uint32 bots[2] = { 0, 0 };
             bool full[2] = { false, false };  // the side's last raid was a full one
+            uint32 shorts = 0;                // raids that left with fewer bots than wanted
         };
         std::unordered_map<uint32, Tonight> _tonight;  // raid map -> the bots of each side this evening
         std::unordered_map<uint32, int64> _lastDay;                                  // raid map -> day it last ran

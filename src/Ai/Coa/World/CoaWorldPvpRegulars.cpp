@@ -48,20 +48,24 @@ constexpr std::array<uint32, 4> ARENA_TITLES = { 42, 43, 44, 45 };
 
 uint32 pct = 0;
 uint32 timer = 0;
+bool picked = false;  // once at least since the last settings
 std::shared_mutex regularsLock;
 std::unordered_set<uint32> regulars;
 std::atomic<bool> anyRegular{ false };
 
-void Set(std::unordered_set<uint32> picked)
+void Set(std::unordered_set<uint32> guids)
 {
     std::unique_lock<std::shared_mutex> guard(regularsLock);
-    regulars = std::move(picked);
+    regulars = std::move(guids);
     anyRegular = !regulars.empty();
 }
 
 void PickRegulars()
 {
     std::vector<uint32> const& accounts = sRandomPlayerbotMgr.CoaLoginAccounts();
+    if (accounts.empty())
+        return;  // not known yet: at the next short pass
+    picked = true;
     std::unordered_set<uint32> const loginAccounts(accounts.begin(), accounts.end());
     std::vector<Rules::Candidate> all;
     // Online or not: a bot out of the rotation for a while stays one of them.
@@ -74,9 +78,9 @@ void PickRegulars()
                                 uint8(Player::TeamIdForRace(fields[2].Get<uint8>()) == TEAM_ALLIANCE ? 0 : 1),
                                 fields[3].Get<uint8>() });
         } while (result->NextRow());
-    std::vector<uint32> const picked = Rules::Pick(all, pct);
-    LOG_INFO("playerbots.coa", "CoA World: {} PvP regulars among {} level 60 bots", picked.size(), all.size());
-    Set({ picked.begin(), picked.end() });
+    std::vector<uint32> const chosen = Rules::Pick(all, pct);
+    LOG_INFO("playerbots.coa", "CoA World: {} PvP regulars among {} level 60 bots", chosen.size(), all.size());
+    Set({ chosen.begin(), chosen.end() });
 }
 
 void WearTitles()
@@ -110,6 +114,7 @@ void LoadSettings()
     if (!pct)
         Set({});
     timer = 0;
+    picked = false;
 }
 
 class CoaWorldPvpRegularsWorldScript : public WorldScript
@@ -134,7 +139,7 @@ public:
         if (!pct)
             return;
         timer += diff;
-        if (timer < (anyRegular ? PASS_MS : FIRST_PASS_MS))
+        if (timer < (picked ? PASS_MS : FIRST_PASS_MS))
             return;
         timer = 0;
         PickRegulars();

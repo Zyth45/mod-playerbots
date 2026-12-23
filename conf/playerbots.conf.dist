@@ -3688,9 +3688,12 @@ AiPlayerbot.CoaWorld.BgSim.ShopBotsPerTick = 4
 #    AiPlayerbot.CoaWorld.Pvp.RegularsPct
 #        Description: Percent of the level 60 random bots that live for PvP (0 to 100), always the same ones, shared
 #                     between the sides and the classes. They take the places first in battlegrounds of bots only,
-#                     simulated or not, shop first and keep their honor for the pieces of item level 65 and more. A
-#                     battleground with a real player in it or waiting fills as before. Also, any random bot wears the
-#                     best rated arena title it earned; none is given here. No bot is added.
+#                     simulated or not, shop first and keep their honor for the pieces of item level 65 and more, until
+#                     they are near the most honor the server keeps (MaxHonorPoints). Any other level 60 bot joins
+#                     such a battleground one minute in five only, so it takes longer to fill. A battleground with a
+#                     real player in it or waiting fills as before. The bots of a player's guild can be among them;
+#                     it takes nothing from them. Also, any random bot wears the best rated arena title it earned;
+#                     none is given here. No bot is added.
 #        Default:     5
 #                     0 - none, and no title is put on
 

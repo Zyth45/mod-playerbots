@@ -85,10 +85,11 @@ inline bool TakesPlace(bool anyRegular, bool regular, std::uint32_t level, std::
     return !anyRegular || regular || level < 60 || turn < OthersPassPct;
 }
 
-// A regular keeps its honor for the better pieces; an empty slot takes anything.
-inline bool WorthHonor(bool regular, std::uint32_t itemLevel, bool slotEmpty)
+// A regular keeps its honor for the better pieces (neck, back, rings, shoulders, legs, wrists, weapons); an empty slot
+// takes anything, and near the most honor the core keeps (9/10 of it) every gain is good: more would be lost.
+inline bool WorthHonor(bool regular, std::uint32_t itemLevel, bool slotEmpty, std::uint32_t honor, std::uint32_t maxHonor)
 {
-    return !regular || slotEmpty || itemLevel >= MinItemLevel;
+    return !regular || slotEmpty || itemLevel >= MinItemLevel || std::uint64_t(honor) * 10 >= std::uint64_t(maxHonor) * 9;
 }
 }  // namespace CoaWorldPvpRegularsRules
 

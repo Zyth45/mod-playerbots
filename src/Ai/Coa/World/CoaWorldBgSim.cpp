@@ -866,7 +866,8 @@ private:
                 continue;
             }
             Item* worn = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-            if (!gold && !CoaWorldPvpRegularsRules::WorthHonor(regular, proto->ItemLevel, !worn))
+            if (!gold && !CoaWorldPvpRegularsRules::WorthHonor(regular, proto->ItemLevel, !worn, bot->GetHonorPoints(),
+                                                                sWorld->getIntConfig(CONFIG_MAX_HONOR_POINTS)))
                 continue;
             float const wornScore = scoreAt(slot);
             float const gain = calc.CalculateItem(offer.item) - wornScore;
@@ -935,7 +936,15 @@ private:
             return false;
         }
         CoaWorld::NoteItemOrigin(item, gold ? "vendor" : "honor", gold ? best->vendor : 0);
+        ObjectGuid const itemGuid = item->GetGUID();
         CoaMissionMgr::EquipItem(bot, item, pieceSlots[pick]);
+        // The core may still refuse the swap (the worn piece finds no place): looked at, not assumed.
+        if (Item* inSlot = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, pieceSlots[pick]); !inSlot || inSlot->GetGUID() != itemGuid)
+        {
+            if (Item* left = bot->GetItemByGuid(itemGuid))
+                bot->DestroyItem(left->GetBagSlot(), left->GetSlot(), true);
+            return false;
+        }
         if (gold)
         {
             bot->ModifyMoney(-int32(piecePrices[pick]));
