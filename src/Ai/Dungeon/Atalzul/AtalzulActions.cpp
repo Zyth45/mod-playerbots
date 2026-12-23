@@ -13,7 +13,7 @@ using namespace AtalzulShared;
 
 namespace
 {
-constexpr float AT_ALTAR = 2.5f;
+constexpr float AT_ALTAR = 4.0f; // within reach of a click (5 yards), with room for a path that stops short
 }
 
 // A bot given an altar walks to it, stands still and clicks it; then it channels, unmoving, until Atal'zul wakes.
