@@ -1,0 +1,2 @@
+### Melee bots no longer run past a second pack to reach their target
+In a five-man dungeon, a healer or damage dealer bot now looks at its whole way to an enemy already in the fight, not only at where it ends. If it comes within the reach and sight of an idle pack, the bot waits for a clear way, 5 seconds at most. Tanks are not affected. Option `AiPlayerbot.CoaReachPathGuard.Enable` (1 by default).

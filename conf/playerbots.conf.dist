@@ -1977,6 +1977,12 @@ AiPlayerbot.CoaKeepTargetOutOfSight = 1
 # Default: 1 (enabled)
 AiPlayerbot.CoaBodyPullGuard = 1
 
+# In a five-man dungeon, a healer or damage dealer on its way to an enemy already in the fight waits when that
+# way comes within the aggro distance and the sight of an idle pack, until the enemy comes closer, the pack is
+# pulled or 5 seconds have passed. CoaBodyPullGuard looks only at where a move ends. Tanks are not affected.
+# Default: 1 (enabled)
+AiPlayerbot.CoaReachPathGuard.Enable = 1
+
 # In a dungeon or raid fight, a bot no longer runs after an enemy farther than healing range
 # from the main tank (from its healer, for a tank): casters and melee stopped dying alone at an
 # add spawn point. A tank may still fetch an enemy nobody holds yet (the pull).

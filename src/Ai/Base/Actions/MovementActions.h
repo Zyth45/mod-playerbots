@@ -8,6 +8,7 @@
 #define PLAYERBOTS_MOVEMENTACTIONS_H
 
 #include "Action.h"
+#include "Ai/Coa/Combat/PullGuard/CoaReachPathRule.h"
 #include "Ai/Coa/Combat/PullGuard/CoaRetreatPullGuardRule.h"
 #include "LastMovementValue.h"
 #include "ObjectGuid.h"
@@ -19,6 +20,7 @@ class Player;
 class PlayerbotAI;
 class Unit;
 class DynamicObject;
+class PathGenerator;
 class WorldObject;
 
 struct Position;
@@ -64,6 +66,8 @@ protected:
     bool Follow(Unit* target, float distance, float angle);
     bool ChaseTo(WorldObject* obj, float distance = 0.0f);
     bool ReachCombatTo(Unit* target, float distance = 0.0f);
+    bool WaitsForPackOnWay(Unit* target, PathGenerator const& path);
+    CoaReachPathRule::Wait packOnWay;
     float MoveDelay(float distance, bool backwards = false);
     void WaitForReach(float distance);
     void SetNextMovementDelay(float delayMillis);

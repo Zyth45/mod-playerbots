@@ -7,6 +7,7 @@
 #include "CoaMsTimeRules.h"
 #include "MovementActions.h"
 #include "Ai/Coa/Combat/PullGuard/CoaPullGuardSightRule.h"
+#include "Ai/Coa/Combat/PullGuard/CoaReachPathRule.h"
 #include <algorithm>
 #include "SpellMgr.h"
 #include "GridNotifiersImpl.h"
@@ -974,6 +975,42 @@ bool MovementAction::MoveTo(WorldObject* target, float distance, MovementPriorit
     return MoveTo(target->GetMapId(), dx, dy, dz, false, false, false, false, priority);
 }
 
+// Whether the way to an engaged enemy comes within an idle pack's aggro, and the bot still waits for a clear one
+// (CoaReachPathRule). A tank goes: it decides what joins.
+bool MovementAction::WaitsForPackOnWay(Unit* target, PathGenerator const& path)
+{
+    namespace Rule = CoaReachPathRule;
+    Map* map = bot->GetMap();
+    if (!sPlayerbotAIConfig.coaReachPathGuard || !map->IsDungeon() || map->IsRaid() ||
+        !target->IsInCombat() || !target->IsHostileTo(bot) || PlayerbotAI::IsTank(bot))
+        return false;
+
+    std::vector<Rule::Point> way;
+    for (G3D::Vector3 const& p : path.GetPath())
+        way.push_back({p.x, p.y, p.z});
+    std::vector<Rule::Point> const samples = Rule::Samples(way);
+    Rule::Point const here{bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ()};
+
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Creature* creature = botAI->GetCreature(guid);
+        if (!creature || creature == target || !creature->IsAlive() || creature->IsInCombat() ||
+            !creature->HasReactState(REACT_AGGRESSIVE) || creature->IsNeutralToAll() || creature->IsCivilian() ||
+            !creature->IsHostileTo(bot))
+            continue;
+
+        // As Creature::CanStartAttack: distance, height, then sight.
+        Rule::Pack pack;
+        pack.at = {creature->GetPositionX(), creature->GetPositionY(), creature->GetPositionZ()};
+        pack.reach = creature->GetAggroRange(bot) + creature->m_CombatDistance + creature->GetObjectSize();
+        pack.height = creature->CanFly() ? 0.0f : CREATURE_Z_ATTACK_RANGE + creature->m_CombatDistance;
+        for (Rule::Point const& p : samples)
+            if (Rule::Reaches(pack, here, p) && creature->IsWithinLOS(p.x, p.y, p.z))
+                return Rule::KeepsWaiting(packOnWay, target->GetGUID().GetRawValue(), getMSTime());
+    }
+    return false;
+}
+
 bool MovementAction::ReachCombatTo(Unit* target, float distance)
 {
     if (!IsMovingAllowed(target))
@@ -1026,6 +1063,8 @@ bool MovementAction::ReachCombatTo(Unit* target, float distance)
     //     return false;
 
     path.ShortenPathUntilDist(G3D::Vector3(tx, ty, tz), shortenTo);
+    if (WaitsForPackOnWay(target, path))
+        return false;
     G3D::Vector3 endPos = path.GetPath().back();
     return MoveTo(target->GetMapId(), endPos.x, endPos.y, endPos.z, false, false, false, false,
                   MovementPriority::MOVEMENT_COMBAT, true);

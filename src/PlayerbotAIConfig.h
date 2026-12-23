@@ -440,6 +440,7 @@ public:
     uint32 coaPlayersReplaceBotsMin;
     bool coaChaseLeash;
     bool coaBodyPullGuard;
+    bool coaReachPathGuard;
     bool coaKeepTargetOutOfSight;
     bool coaFocusRunners;
     bool coaStickyTarget;
