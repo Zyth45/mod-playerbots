@@ -469,6 +469,8 @@ namespace
             CharacterDatabase.DirectExecute(
                 "CREATE TABLE IF NOT EXISTS `coa_world_population_gone` (`name` VARCHAR(12) NOT NULL, `at` INT UNSIGNED NOT NULL, "
                 "PRIMARY KEY (`name`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            CharacterDatabase.DirectExecute("DELETE FROM `coa_world_population_gone` WHERE `at` <= {}",
+                                            uint32(time(nullptr) - time_t(Rules::HistoryDays) * DAY));
             _goneNames = CoaWorld::GoneNames();
             ReadPlayersAccounts();
             // Tables made by a version before the recycling.
@@ -785,7 +787,9 @@ namespace
             if (result)
             {
                 std::unordered_set<uint32> const raiders = RecentRaiders(now);
+                uint32 const start = getMSTime();
                 std::unordered_set<uint32> const auctions = AuctionsKeep();
+                LOG_INFO("playerbots.coa", "CoA World population: auctions read before a deletion in {} ms", GetMSTimeDiffToNow(start));
                 do
                 {
                     Field* fields = result->Fetch();

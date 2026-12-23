@@ -46,6 +46,7 @@
 #include "Timer.h"
 
 #include <algorithm>
+#include <array>
 #include <random>
 #include <unordered_map>
 #include <unordered_set>
@@ -165,6 +166,9 @@ namespace
         Choice wearable;
         for (uint32 piece : token->second)
         {
+            // The limit of the pieces that fall, for the one traded too.
+            if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(piece); !proto || proto->ItemLevel > MAX_PIECE_LEVEL)
+                continue;
             Choice c;
             judge(piece, c);
             if (c.wants)
@@ -206,11 +210,14 @@ namespace
                 return;
             int64 const today = Today(now);
             uint32 const hour = HourNow(now);
-            // One raid a pass, a minute: its loot is weighed for each raider on this thread. The best geared's raids first.
-            for (auto const& [raid, plan] : { std::pair{ &BLACKWING_LAIR, &settings.blackwingLair },
-                                              std::pair{ &ZUL_GURUB, &settings.zulGurub },
-                                              std::pair{ &ONYXIAS_LAIR, &settings.onyxia },
-                                              std::pair{ &MOLTEN_CORE, &settings.moltenCore } })
+            // One raid a pass, a minute: its loot is weighed for each raider on this thread. The best geared's raids first;
+            // one that left short of its group lets the others go before it tries again, or it could take every pass
+            // of an evening that starts at 23:00.
+            std::array<std::pair<RaidDef const*, Settings::Plan const*>, 4> raids{ {
+                { &BLACKWING_LAIR, &settings.blackwingLair }, { &ZUL_GURUB, &settings.zulGurub },
+                { &ONYXIAS_LAIR, &settings.onyxia }, { &MOLTEN_CORE, &settings.moltenCore } } };
+            std::stable_partition(raids.begin(), raids.end(), [this](auto const& r) { return r.first->mapId != _short; });
+            for (auto const& [raid, plan] : raids)
                 if (Evening(*raid, *plan, today, hour))
                     break;
         }
@@ -287,11 +294,15 @@ namespace
                     uint32& gone = tonight.bots[team];
                     if (!SideWants(gone, bots, tonight.full[team]))
                         continue;
-                    uint32 const went = Raid(raid, team, std::min(group, bots - gone), week, today, GroupNumber(gone, group));
+                    uint32 const wanted = std::min(group, bots - gone);
+                    uint32 const went = Raid(raid, team, wanted, week, today, GroupNumber(gone, group));
                     gone += went;
                     tonight.full[team] = went == group;
                     if (went)
+                    {
+                        _short = went < wanted ? raid.mapId : 0;
                         return true;
+                    }
                 }
                 // Nobody left to go in this pass.
                 done = EveningDone(tonight.bots[TEAM_ALLIANCE], tonight.bots[TEAM_HORDE], bots, hour);
@@ -335,6 +346,7 @@ namespace
         // A side's raid: returns its bots.
         uint32 Raid(RaidDef const& raid, TeamId team, uint32 bots, int64 week, int64 today, uint32 number)
         {
+            uint32 const start = getMSTime();
             std::vector<RaidCandidate> candidates;
             std::unordered_map<uint32, Player*> byId;
             for (auto const& [guid, bot] : RandomBots())
@@ -439,9 +451,9 @@ namespace
                                        : Acore::StringFormat("raided {} with the raid: {}", raid.name, names));
             }
             LOG_INFO("playerbots.coa",
-                     "CoA World: evening raid {} for {}: {} bots (guild {}), {} of {} pieces to them ({} not stored)",
+                     "CoA World: evening raid {} for {}: {} bots (guild {}), {} of {} pieces to them ({} not stored), {} ms",
                      raid.name, team == TEAM_ALLIANCE ? "the Alliance" : "the Horde", raiders.size(), guild, given,
-                     items.size(), lost);
+                     items.size(), lost, GetMSTimeDiffToNow(start));
             CoaWorldState::RunRow row;
             row.kind = CoaWorldState::RUN_RAID;
             row.map = raid.mapId;
@@ -453,11 +465,13 @@ namespace
             row.group = number;
             CoaWorldState::Run(row, time(nullptr));
             uint32 const went = uint32(raiders.size());
+            // IA MIND's TellRaid goes here, one call a group, BEFORE SendAway.
             SendAway(raiders);  // last: these players are gone after it
             return went;
         }
 
         uint32 _timer = 0;
+        uint32 _short = 0;  // the raid of the last pass, when it left short of its group
         bool _loaded = false;
         time_t _since = 0;
         struct Tonight

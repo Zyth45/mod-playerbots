@@ -269,6 +269,11 @@ void Run(RunRow const& row, time_t now)
             "`duration` INT UNSIGNED NOT NULL, `bosses` TINYINT UNSIGNED NOT NULL, `items` SMALLINT UNSIGNED NOT NULL, "
             "`honor` INT UNSIGNED NOT NULL, `group_no` TINYINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `kind_at` (`kind`, `at`)) "
             "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // A table made by a test build of 24/12 has no `group_no`: an unknown column in the insert would stop the server.
+        QueryResult known = CharacterDatabase.Query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() "
+                                                    "AND table_name = 'coa_world_run' AND column_name = 'group_no'");
+        if (known && !known->Fetch()[0].Get<uint64>())
+            CharacterDatabase.DirectExecute("ALTER TABLE `coa_world_run` ADD COLUMN `group_no` TINYINT UNSIGNED NOT NULL DEFAULT 0");
     }
     if (now >= purgeAt)
     {
