@@ -6,6 +6,7 @@
 
 #include "CoaWakingTears.h"
 
+#include "Config.h"
 #include "Map.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
@@ -78,5 +79,7 @@ std::vector<CoaWakingTearsRule::Tear> CoaWakingTears::Around(Player* bot)
 
 void CoaWakingTears::AddScripts()
 {
-    new CoaWakingTearsScript();
+    // Only with its option on (restart): it hears of every cast.
+    if (sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.WakingTears.Enable", false))
+        new CoaWakingTearsScript();
 }

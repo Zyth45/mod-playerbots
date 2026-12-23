@@ -7101,6 +7101,7 @@ AiPlayerbot.CoaCombat.BuruEggs.Enable = 0
 AiPlayerbot.CoaCombat.Basalthane.Enable = 0
 # AiPlayerbot.CoaCombat.WakingTears.Enable
 #     Description: The Will of Soggoth and Azil: the bots leave the tears their Waking Tear opens, and stay out.
+#                  Read at the start of the server.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
@@ -7108,6 +7109,7 @@ AiPlayerbot.CoaCombat.WakingTears.Enable = 0
 # AiPlayerbot.CoaCombat.WorldBossShrines.Enable
 #     Description: The bots within 80 yd of a CoA world boss' shrine touch it after the player they follow, to enter
 #                  the boss' map and to leave it. Without it, call them with "summon".
+#                  Read when a bot logs in: restart after a change.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
