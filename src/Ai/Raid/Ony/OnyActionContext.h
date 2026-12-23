@@ -10,6 +10,8 @@
 #include "Action.h"
 #include "NamedObjectContext.h"
 #include "OnyActions.h"
+#include "OnyBasalthane.h"
+#include "RaidBossScripts.h"
 
 class RaidOnyxiaActionContext : public NamedObjectContext<Action>
 {
@@ -22,6 +24,9 @@ public:
         creators["ony kill whelps"] = &RaidOnyxiaActionContext::kill_whelps;
         creators["ony avoid eggs move"] = &RaidOnyxiaActionContext::avoid_eggs;
         creators["ony stop attack"] = &RaidOnyxiaActionContext::stop_attack;
+        creators["basalthane kill molten blood"] = &RaidOnyxiaActionContext::basalthane_kill_ooze;
+        creators["basalthane to pillar"] = &RaidOnyxiaActionContext::basalthane_to_pillar;
+        creators["basalthane tank swap"] = &RaidOnyxiaActionContext::basalthane_tank_swap;
     }
 
 private:
@@ -31,6 +36,12 @@ private:
     static Action* kill_whelps(PlayerbotAI* ai) { return new RaidOnyxiaKillWhelpsAction(ai); }
     static Action* avoid_eggs(PlayerbotAI* ai) { return new OnyxiaAvoidEggsAction(ai); }
     static Action* stop_attack(PlayerbotAI* ai) { return new OnyxiaStopAttackAction(ai); }
+    static Action* basalthane_kill_ooze(PlayerbotAI* ai) { return new BasalthaneKillOozeAction(ai); }
+    static Action* basalthane_to_pillar(PlayerbotAI* ai) { return new BasalthaneToPillarAction(ai); }
+    static Action* basalthane_tank_swap(PlayerbotAI* ai)
+    {
+        return new RaidBackupTauntAction(ai, "basalthane tank swap", "basalthane");
+    }
 };
 
 #endif

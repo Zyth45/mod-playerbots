@@ -5,6 +5,7 @@
  */
 
 #include "OnyStrategy.h"
+#include "OnyBasalthane.h"
 #include "OnyMultipliers.h"
 
 void RaidOnyxiaStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
@@ -34,9 +35,21 @@ void RaidOnyxiaStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode(
         "ony phase three threat hold", { NextAction("ony stop attack", ACTION_RAID + 2) }));
+
+    // ----------- Basalthane -----------
+
+    triggers.push_back(new TriggerNode(
+        "basalthane tank swap", { NextAction("basalthane tank swap", ACTION_EMERGENCY + 4) }));
+
+    triggers.push_back(new TriggerNode(
+        "basalthane pillar", { NextAction("basalthane to pillar", ACTION_EMERGENCY + 1) }));
+
+    triggers.push_back(new TriggerNode(
+        "basalthane molten blood", { NextAction("basalthane kill molten blood", ACTION_RAID + 5) }));
 }
 
 void RaidOnyxiaStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new OnyxiaPhaseThreeThreatMultiplier(botAI));
+    multipliers.push_back(new BasalthaneMultiplier(botAI));
 }
