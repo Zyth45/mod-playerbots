@@ -649,11 +649,13 @@ namespace
                 continue;
             }
             WorldPacket packet(CMSG_AUCTION_SELL_ITEM);
+            CoaEconomyRules::AskedPrice const asked = CoaEconomyRules::AskAboveVendor(
+                buyout, uint64(item->GetTemplate()->SellPrice) * item->GetCount(), MAX_MONEY_AMOUNT);
             packet << auctioneer << uint32(1) << item->GetGUID() << uint32(item->GetCount())
-                   << uint32(bid) << uint32(buyout) << uint32(settings.durationMinutes);
+                   << uint32(asked.bid) << uint32(asked.buyout) << uint32(settings.durationMinutes);
             if (surplusItems.count(item))
                 LOG_INFO("playerbots.coa", "CoaEconomy: {} listed surplus {} x{} for {} copper", bot->GetName(),
-                         item->GetEntry(), item->GetCount(), buyout);
+                         item->GetEntry(), item->GetCount(), asked.buyout);
             bot->GetSession()->HandleAuctionSellItem(packet);
         }
         return uint32(loot.size());
