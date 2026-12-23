@@ -2148,16 +2148,25 @@ bool AvoidAoeAction::Execute(Event /*event*/)
     // Case #1: Aura with dynamic object (e.g. rain of fire)
     // Case #2: Trap game object with spell (e.g. lava bomb)
     // Case #3: Trigger npc (e.g. Lesser shadow fissure)
+    endsOutside = false;
     bool const moved = AvoidAuraWithDynamicObj() || AvoidGameObjectWithDamage() || AvoidUnitWithDamageAura();
 
     // The core holds a point move until the channel ends (PointMovementGenerator): the bot had its way out and stood in
-    // the fire channelling. Its channel stops only once that move is made. Idea: mod-playerbots #3132 (Timo425).
+    // the fire channelling. Its channel stops only once that move is made, and ends outside the effect. Idea: mod-playerbots #3132 (Timo425).
     if (Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
-        if (CoaStepOutRule::StopsChannel(moved, bot->IsMovementPreventedByCasting(),
+        if (CoaStepOutRule::StopsChannel(moved && endsOutside, bot->IsMovementPreventedByCasting(),
                                          bot->HasSpell(channel->GetSpellInfo()->Id)))
             bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
     return moved;
+}
+
+void AvoidAoeAction::NoteFled(Position const& center, float radius)
+{
+    // The point the move was given, as MoveTo recorded it.
+    LastMovement const& move = AI_VALUE(LastMovement&, "last movement");
+    CoaStepOutRule::Circle const area{center.GetPositionX(), center.GetPositionY(), radius + bot->GetObjectSize()};
+    endsOutside = CoaStepOutRule::EndsOutside(area, move.lastMoveToX, move.lastMoveToY);
 }
 
 bool AvoidAoeAction::AvoidAuraWithDynamicObj()
@@ -2204,6 +2213,7 @@ bool AvoidAoeAction::AvoidAuraWithDynamicObj()
     if (StepOutOfCloud(dynOwner, radius) ||
         FleePosition(dynOwner->GetPosition(), radius, 1000, MovementPriority::MOVEMENT_FORCED))
     {
+        NoteFled(dynOwner->GetPosition(), radius);
         if (sPlayerbotAIConfig.tellWhenAvoidAoe && lastTellTimer < time(NULL) - 10)
         {
             lastTellTimer = time(NULL);
@@ -2272,6 +2282,7 @@ bool AvoidAoeAction::AvoidGameObjectWithDamage()
         name << spellInfo->SpellName[LOCALE_enUS];  // << "] (object)";
         if (FleePosition(go->GetPosition(), radius))
         {
+            NoteFled(go->GetPosition(), radius);
             if (sPlayerbotAIConfig.tellWhenAvoidAoe && lastTellTimer < time(NULL) - 10)
             {
                 lastTellTimer = time(NULL);
@@ -2339,6 +2350,7 @@ bool AvoidAoeAction::AvoidUnitWithDamageAura()
                         name << triggerSpellInfo->SpellName[LOCALE_enUS];  //<< "] (unit)";
                         if (FleePosition(unit->GetPosition(), radius))
                         {
+                            NoteFled(unit->GetPosition(), radius);
                             if (sPlayerbotAIConfig.tellWhenAvoidAoe && lastTellTimer < time(NULL) - 10)
                             {
                                 lastTellTimer = time(NULL);

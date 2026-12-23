@@ -154,6 +154,9 @@ protected:
     bool AvoidAuraWithDynamicObj();
     bool AvoidGameObjectWithDamage();
     bool AvoidUnitWithDamageAura();
+    // The effect the bot moves out of: whether that move ends outside it (its channel is worth stopping then).
+    void NoteFled(Position const& center, float radius);
+    bool endsOutside = false;
     time_t lastTellTimer = 0;
     uint32 lastMoveTimer = 0;
     int moveInterval;
