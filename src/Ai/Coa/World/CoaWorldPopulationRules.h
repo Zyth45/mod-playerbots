@@ -50,7 +50,10 @@ constexpr std::uint32_t TopKeepPct = 10;     // the highest bots under 60 never 
 // With the rerolls on.
 constexpr std::uint32_t LowLevelPct = 10;       // of the bots online, for 1-19
 constexpr std::uint32_t Top60KeepPct = 30;      // the best geared level 60 bots never go offline
-constexpr std::uint32_t MaxRerolls = 1000;      // new characters in all (0: no limit but the accounts' places)
+constexpr std::int32_t MaxRerolls = -1;         // rerolls existing at once; 0: no limit but the accounts' places
+constexpr std::uint32_t MaxRerollsAlone = 1000;  // what -1 means without the recycling (with it: no limit)
+constexpr std::uint32_t RecyclePerDayPct = 10;   // rerolls deleted a day at most, in percent of the bots online
+constexpr std::uint32_t RecycleHoursAt60 = 24;   // hours played at 60 before a reroll may be deleted
 constexpr std::uint32_t HistoryDays = 180;      // the hourly rows of coa_world_population are kept this long
 constexpr std::uint32_t TopGearKeepHours = 24;  // a level 60 bot once among the best geared stays so this long
 constexpr std::uint32_t RerollsPerDayPct = 10;  // new characters a day at most, in percent of the bots online
@@ -276,6 +279,68 @@ inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& lev
     first.insert(first.end(), then.begin(), then.end());
     first.insert(first.end(), last.begin(), last.end());
     return first;
+}
+
+// RecycleRerolls: -1 on a self-found realm only, 0 never, 1 always (each with the rerolls on).
+inline bool RecycleOn(std::int32_t key, bool selfFound) { return key > 0 || (key < 0 && selfFound); }
+
+// The limit of rerolls existing at once; 0: none.
+inline std::uint32_t RerollLimit(std::int32_t maxRerolls, bool recycle)
+{
+    if (maxRerolls >= 0)
+        return std::uint32_t(maxRerolls);
+    return recycle ? 0 : MaxRerollsAlone;
+}
+
+inline std::uint32_t RecyclesPerDay(std::uint32_t target, std::uint32_t perDayPct)
+{
+    return std::max<std::uint32_t>(1, std::uint32_t(std::uint64_t(target) * perDayPct / 100));
+}
+
+// A character that may be deleted to make room for a new one, as a player deletes a reroll grown to 60 and keeps the
+// main. Every field starts at the value that keeps it.
+struct Recyclable
+{
+    std::uint32_t guid = 0;
+    bool born = false;           // its own row says a bot started it, same account, made at the same time
+    bool linked = true;          // a real player's guild, friend, group, mail or trade, now or ever; exalted
+    bool inUse = true;           // online, about to log in, held, lent, grouped, a leader, a captain, recent raid
+    std::uint32_t level = 0;
+    std::uint32_t gear = 0;      // item levels worn, added up; 0: not known, kept
+    std::uint32_t played = 0;    // seconds
+    std::uint32_t at60 = 0;      // seconds played at 60
+};
+
+// topGear: KeepFrom of the gear of the level 60 bots online; 0: none kept.
+inline bool MayRecycle(Recyclable const& r, std::uint32_t topGear)
+{
+    return r.guid && r.born && !r.linked && !r.inUse && r.level >= 60 && r.gear &&
+           r.at60 >= RecycleHoursAt60 * 3600 && (!topGear || r.gear < topGear);
+}
+
+// Those that may, the plainest first: the worst geared, then the least played, then the longest at 60.
+inline std::vector<Recyclable> RecycleOrder(std::vector<Recyclable> all, std::uint32_t topGear)
+{
+    all.erase(std::remove_if(all.begin(), all.end(), [topGear](Recyclable const& r) { return !MayRecycle(r, topGear); }),
+              all.end());
+    std::sort(all.begin(), all.end(), [](Recyclable const& a, Recyclable const& b) {
+        if (a.gear != b.gear)
+            return a.gear < b.gear;
+        if (a.played != b.played)
+            return a.played < b.played;
+        if (a.at60 != b.at60)
+            return a.at60 > b.at60;
+        return a.guid < b.guid;
+    });
+    return all;
+}
+
+// The links with real players are watched while the realm runs with the rerolls on. A real player seen in a time
+// nobody watched may have met any reroll: all of them count as linked then. watched: the last check, 0: never.
+constexpr std::int64_t WatchSeconds = 300;
+inline bool Unwatched(std::int64_t watched, std::int64_t playerSeen)
+{
+    return watched && playerSeen > watched + 2 * WatchSeconds;
 }
 }
 

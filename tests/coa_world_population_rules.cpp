@@ -197,6 +197,54 @@ int main()
         assert(!KeptForGear(900, 0, start, last));  // Top60KeepPct 0: none
     }
 
+    // ---- Recycling.
+    // The key: -1 follows the realm, 0 never, 1 always. The limit: -1 is 1000 without it, none with it.
+    assert(RecycleOn(-1, true) && !RecycleOn(-1, false) && !RecycleOn(0, true) && RecycleOn(1, false));
+    assert(RerollLimit(-1, false) == 1000 && RerollLimit(-1, true) == 0 && RerollLimit(0, false) == 0 && RerollLimit(50, true) == 50);
+    assert(RecyclesPerDay(1000, 10) == 100 && RecyclesPerDay(5, 10) == 1);
+    {
+        // Nothing known: kept. Each reason to keep one is enough alone.
+        assert(!MayRecycle(Recyclable{}, 0));
+        Recyclable plain;
+        plain.guid = 7;
+        plain.born = true;
+        plain.linked = plain.inUse = false;
+        plain.level = 60;
+        plain.gear = 800;
+        plain.played = 400 * 3600;
+        plain.at60 = 24 * 3600;
+        assert(MayRecycle(plain, 0) && MayRecycle(plain, 801) && !MayRecycle(plain, 800));
+        Recyclable r = plain;
+        r.born = false;  // a character from before the rerolls
+        assert(!MayRecycle(r, 0));
+        (r = plain).linked = true;
+        assert(!MayRecycle(r, 0));
+        (r = plain).inUse = true;
+        assert(!MayRecycle(r, 0));
+        (r = plain).level = 59;
+        assert(!MayRecycle(r, 0));
+        (r = plain).gear = 0;  // its gear could not be read
+        assert(!MayRecycle(r, 0));
+        (r = plain).at60 = 24 * 3600 - 1;
+        assert(!MayRecycle(r, 0));
+
+        // The plainest first: the worst geared, the least played, the longest at 60; the others are not in the list.
+        Recyclable worse = plain, fresher = plain, older = plain, main = plain, best = plain;
+        worse.guid = 1; worse.gear = 700; worse.played = 900 * 3600;
+        fresher.guid = 2; fresher.played = 300 * 3600;
+        older.guid = 3; older.at60 = 90 * 3600;
+        main.guid = 4; main.born = false; main.gear = 100;
+        best.guid = 5; best.gear = 1200;
+        std::vector<Recyclable> const order = RecycleOrder({ best, plain, main, older, fresher, worse }, 1000);
+        std::vector<std::uint32_t> guids;
+        for (Recyclable const& o : order)
+            guids.push_back(o.guid);
+        assert((guids == std::vector<std::uint32_t>{ 1, 2, 3, 7 }));
+        assert(RecycleOrder({ main, best }, 1000).empty());
+    }
+    // A player seen since the last watch, past the usual delay: the links are not known any more.
+    assert(!Unwatched(0, 5000) && !Unwatched(1000, 900) && !Unwatched(1000, 1600) && Unwatched(1000, 1601));
+
     // The ordinary level 60 bots go first, then the band furthest above its floor.
     {
         Counts const floors = Floors(1000, 7, true, 10);

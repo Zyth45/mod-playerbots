@@ -174,6 +174,10 @@ public:
     bool CoaSwapBot(uint32 in, uint32 out);
     // CoA World, population: the accounts AddRandomBots logs in (RNDbot type, not AddClass).
     std::vector<uint32> const& CoaLoginAccounts() const { return rndBotTypeAccounts; }
+    // CoA World, population: this bot is, or is about to be, in the world.
+    bool CoaIsBotActive(uint32 bot);
+    // CoA World, population: this character is deleted; its events (playerbots_random_bots, cache) go.
+    void CoaForgetBot(uint32 bot);
     bool IsRandomBot(ObjectGuid::LowType bot);
     bool IsAddclassBot(Player* bot);
     bool IsAddclassBot(ObjectGuid::LowType bot);

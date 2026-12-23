@@ -2020,6 +2020,23 @@ void RandomPlayerbotMgr::CoaRetireBot(uint32 bot)
     SetEventValue(bot, "add", 0, 0);
 }
 
+bool RandomPlayerbotMgr::CoaIsBotActive(uint32 bot)
+{
+    return currentBots.contains(bot) || GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot)) || GetEventValue(bot, "add");
+}
+
+void RandomPlayerbotMgr::CoaForgetBot(uint32 bot)
+{
+    PlayerbotsDatabasePreparedStatement* stmt =
+        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_RANDOM_BOTS_BY_OWNER);
+    stmt->SetData(0, 0);
+    stmt->SetData(1, bot);
+    PlayerbotsDatabase.Execute(stmt);
+    currentBots.erase(bot);
+    std::lock_guard<std::mutex> lock(eventCacheLock);
+    eventCache.erase(bot);
+}
+
 // Guilds.PlayerGuildOnline (CoaWorldGuildPresence): a bot member of a real player's guild comes in place of a bot
 // from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at once
 // (ProcessBot, as the login pass does), its "logout" pause cleared. One for one: the bot count never changes.

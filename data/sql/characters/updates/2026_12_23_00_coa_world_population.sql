@@ -6,7 +6,10 @@ CREATE TABLE IF NOT EXISTS `coa_world_population_reroll` (
   `guid` INT UNSIGNED NOT NULL,                   -- the new character
   `parent` INT UNSIGNED NOT NULL,                 -- the bot that started it
   `account` INT UNSIGNED NOT NULL,
-  `at` INT UNSIGNED NOT NULL,                     -- unix time
+  `at` INT UNSIGNED NOT NULL,                     -- unix time (row of guid 0: the links with players last watched)
+  `tied` TINYINT UNSIGNED NOT NULL DEFAULT 0,     -- 1: linked to a real player, now or before, never deleted
+  `retired` INT UNSIGNED NOT NULL DEFAULT 0,      -- unix time it was deleted for a new one, 0: no
+  `cleaned` TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- 1: what was left under its guid is gone too
   PRIMARY KEY (`guid`),
   KEY `account` (`account`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -18,5 +21,6 @@ CREATE TABLE IF NOT EXISTS `coa_world_population` (
   `online` INT UNSIGNED NOT NULL,
   `offline` INT UNSIGNED NOT NULL,
   `made` INT UNSIGNED NOT NULL,                   -- characters made by rerolls so far, the same on the 7 rows
+  `recycled` INT UNSIGNED NOT NULL DEFAULT 0,     -- of them, deleted for a new one so far, the same on the 7 rows
   PRIMARY KEY (`at`, `level_min`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
