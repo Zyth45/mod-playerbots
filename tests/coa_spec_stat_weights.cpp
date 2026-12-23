@@ -131,6 +131,14 @@ int main()
     assert(Weight(GetCoaSpecStats(26, 100), STATS_TYPE_STRENGTH) == 0.81f);
     assert(CoaSpecWeightsChanged362(26, 100));
 
+    // Reaper / Soul
+    assert(Weight(GetCoaSpecStats(30, 55), STATS_TYPE_EXPERTISE) == 1.0f);
+    assert(CoaSpecWeightsChanged362(30, 55));
+
+    // Reaper / Harvest
+    assert(Weight(GetCoaSpecStats(30, 56), STATS_TYPE_AGILITY) == 1.2f);
+    assert(CoaSpecWeightsChanged362(30, 56));
+
     // The collector counts attack power for a caster-type spec when its weight is positive, and ranged attack power
     // only for one that shoots (StatsWeightCalculator's constructor).
     assert(CoaSpecWeightOf(sentinel, STATS_TYPE_ATTACK_POWER) > 0.0f && CoaSpecWeightOf(sentinel, STATS_TYPE_RANGED_DPS) > 0.0f);
