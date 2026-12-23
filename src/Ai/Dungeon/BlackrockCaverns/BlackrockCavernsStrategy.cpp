@@ -9,7 +9,7 @@
 
 void CoaBlackrockCavernsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
-    // Rom'ogg: out of the Skullcracker once the chains are broken.
+    // Rom'ogg: out of the Skullcracker once the chains are broken. Karsh: his tank drags him through the lava fountain.
     triggers.push_back(new TriggerNode("blackrock caverns spot to reach", {
         NextAction("blackrock caverns go to spot", ACTION_EMERGENCY + 6) }));
 

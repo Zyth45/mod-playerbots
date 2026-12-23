@@ -12,6 +12,7 @@
 #include "Player.h"
 #include "Playerbots.h"
 #include "Spell.h"
+#include "SpellAuras.h"
 #include "Timer.h"
 
 #include <cmath>
@@ -29,6 +30,11 @@ constexpr uint32 NPC_CHAINS_OF_WOE = 40447;
 constexpr uint32 SPELL_SKULLCRACKER = 5011002;
 constexpr uint32 SPELL_SKULLCRACKER_MYTHIC = 5011003;
 constexpr uint32 SPELL_CHAINS_OF_WOE_ROOT = 5011010;
+
+constexpr uint32 NPC_KARSH = 39698;
+constexpr uint32 SPELL_SUPERHEATED_ARMOR = 5011102;
+constexpr float FOUNTAIN_X = 237.2951f;
+constexpr float FOUNTAIN_Y = 784.7761f;
 
 constexpr float BOSS_RANGE = 80.0f;
 constexpr uint32 CACHE_MS = 250;  // the multiplier asks for every action; the room is read four times a second
@@ -88,12 +94,62 @@ Order RomoggOrder(Player* bot, Creature* romogg)
     return order;
 }
 
+Order KarshOrder(Player* bot, Creature* karsh)
+{
+    Order order;
+    Aura* superheated = karsh->GetAura(SPELL_SUPERHEATED_ARMOR);
+    uint32 const stacks = superheated ? superheated->GetStackAmount() : 0;
+    int32 const left = superheated ? superheated->GetDuration() : 0;
+    float const karshToFountain = karsh->GetExactDist2d(FOUNTAIN_X, FOUNTAIN_Y);
+
+    if (karsh->GetVictim() != bot || !PlayerbotAI::IsTank(bot))
+    {
+        if (Rules::LeaveGrate(stacks, left, karshToFountain, bot->GetExactDist2d(FOUNTAIN_X, FOUNTAIN_Y)))
+        {
+            float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
+            order.hold = true;
+            order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::GRATE_STEP_OUT,
+                                    { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f }, order.spot);
+        }
+        return order;
+    }
+
+    switch (Rules::KarshTank(stacks, left, karshToFountain))
+    {
+        case Rules::KarshOrder::CROSS:
+        {
+            // Opposite him: his way to the tank goes over the fountain. A wider turn would lead him around it.
+            float const across = std::atan2(FOUNTAIN_Y - karsh->GetPositionY(), FOUNTAIN_X - karsh->GetPositionX());
+            order.hold = true;
+            order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, across, Rules::KARSH_TANK_SPOT,
+                                    { 0.0f, 0.2f, -0.2f, 0.35f, -0.35f }, order.spot);
+            break;
+        }
+        case Rules::KarshOrder::WAIT:
+            order.hold = true;
+            break;
+        case Rules::KarshOrder::OUT:
+        {
+            float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
+            order.hold = true;
+            order.move = SpotAround(bot, FOUNTAIN_X, FOUNTAIN_Y, out, Rules::KARSH_TANK_SPOT,
+                                    { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f }, order.spot);
+            break;
+        }
+        default:
+            break;
+    }
+    return order;
+}
+
 Order ComputeOrder(Player* bot)
 {
     if (!bot->IsAlive() || !bot->IsInCombat())
         return {};
     if (Creature* romogg = FightingBoss(bot, NPC_ROMOGG))
         return RomoggOrder(bot, romogg);
+    if (Creature* karsh = FightingBoss(bot, NPC_KARSH))
+        return KarshOrder(bot, karsh);
     return {};
 }
 
