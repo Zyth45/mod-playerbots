@@ -302,7 +302,7 @@ namespace
                 bool onPlatform = bot->GetMapId() == dock.mapId && bot->GetExactDist(&dock.platform) < AT_PLATFORM;
                 PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
                 bool seen = humanAboard || !botAI || botAI->HasPlayerNearby(UNSEEN_RANGE);
-                if (onPlatform && !seen && bot->IsAlive() && !bot->IsInCombat())
+                if (onPlatform && !seen && MayLeaveWorld(bot))  // looked at again: in a group or a queue by now, it stays
                 {
                     ForgetBot(route.Owner(from), w.guid);
                     HoldBot(w.guid.GetCounter(), now + MAX_TRIP);
@@ -312,7 +312,7 @@ namespace
                 }
                 if (++w.missed >= 2)
                 {
-                    if (botAI)
+                    if (botAI && MayLeaveWorld(bot))
                         botAI->rpgInfo.ChangeToIdle();
                     ForgetBot(route.Owner(from), w.guid);
                     continue;

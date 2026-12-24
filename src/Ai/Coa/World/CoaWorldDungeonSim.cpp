@@ -599,28 +599,27 @@ namespace
             int32 spread = int32(minutes * settings.durationSpreadPct / 100);
             minutes = uint32(std::max<int32>(5, int32(minutes) + irand(-spread, spread)));
 
-            std::vector<ObjectGuid> inside;
+            // Looked at again: free when picked, a bot may be in a group, an instance or a queue by now. It stays there.
+            std::vector<CoaWorldFreeRules::Member> state;
             for (ObjectGuid const& guid : run.members)
             {
                 Player* bot = ObjectAccessor::FindPlayer(guid);
-                if (!bot || !bot->IsInWorld() || bot->IsInCombat() || !bot->IsAlive())
-                    continue;
-                PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-                bool atDoor = bot->GetMapId() == run.entrance.GetMapId() && bot->GetExactDist(&run.entrance) < AT_ENTRANCE;
-                if (!botAI || (!atDoor && botAI->HasPlayerNearby(150.0f)))
-                    continue;
-                inside.push_back(guid);
+                state.push_back(RunMember(bot, bot && bot->GetMapId() == run.entrance.GetMapId() &&
+                                               bot->GetExactDist(&run.entrance) < AT_ENTRANCE));
             }
+            std::vector<ObjectGuid> inside;
+            for (std::size_t i : CoaWorldFreeRules::GoIn(state))
+                inside.push_back(run.members[i]);
 
-            // Who is not going in goes back to its usual life.
+            // Who is not going in goes back to its usual life, unless it does something else already.
             for (ObjectGuid const& guid : run.members)
                 if (std::find(inside.begin(), inside.end(), guid) == inside.end())
-                    if (Player* bot = ObjectAccessor::FindPlayer(guid))
+                    if (Player* bot = ObjectAccessor::FindPlayer(guid); MayLeaveWorld(bot))
                         if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot))
                             botAI->rpgInfo.ChangeToIdle();
-            ReleaseBots(run.Owner(), inside.size() < 3);
+            ReleaseBots(run.Owner(), inside.empty());
 
-            if (inside.size() < 3)
+            if (inside.empty())
             {
                 run.members.clear();
                 return;

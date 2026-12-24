@@ -71,23 +71,32 @@ namespace CoaWorld
             return false;
         }
 
-        bool IsFreeImpl(Player* bot)
+        CoaWorldFreeRules::Doing DoingOf(Player* bot)
         {
-            if (!bot || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() || bot->IsInFlight() ||
-                bot->IsBeingTeleported())
-                return false;
-            if (bot->GetGroup() || bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue())
-                return false;
-            if (!bot->GetMap() || bot->GetMap()->Instanceable() || IsBorrowed(bot->GetGUID()))
-                return false;
+            CoaWorldFreeRules::Doing doing;
+            if (!bot || !bot->IsInWorld())
+                return doing;
+            doing.inWorld = true;
+            doing.alive = bot->IsAlive();
+            doing.combat = bot->IsInCombat();
+            doing.moving = bot->IsInFlight() || bot->IsBeingTeleported();
+            doing.grouped = bot->GetGroup() || bot->GetGroupInvite();
+            doing.pvp = bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
+            doing.instance = !bot->GetMap() || bot->GetMap()->Instanceable();
             // 3.6.1: a bot waiting in the Dungeon Finder, or held by another brick (a Dungeon Clear loan, a city duel, a
             // bench: RandomBotLevelMgr::SetHeld), is not free for an event or a simulated run.
             // Queued, role check or proposal only: a state left behind after a dungeon never keeps a bot out for good.
             lfg::LfgState const lfgState = sLFGMgr->GetState(bot->GetGUID());
-            if (lfgState != lfg::LFG_STATE_NONE && lfgState < lfg::LFG_STATE_DUNGEON)
-                return false;
+            doing.lfg = lfgState != lfg::LFG_STATE_NONE && lfgState < lfg::LFG_STATE_DUNGEON;
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-            return botAI && !botAI->GetMaster() && !RandomBotLevelMgr::IsHeld(bot->GetGUID());
+            doing.mastered = !botAI || botAI->GetMaster();
+            doing.lent = RandomBotLevelMgr::IsHeld(bot->GetGUID());
+            return doing;
+        }
+
+        bool IsFreeImpl(Player* bot)
+        {
+            return bot && !IsBorrowed(bot->GetGUID()) && CoaWorldFreeRules::Free(DoingOf(bot));
         }
 
         // Near: walks there through its usual travel. Far: brought to the rally point, never under the
@@ -238,8 +247,7 @@ namespace CoaWorld
             if (status == RPG_GO_GRIND || status == RPG_WANDER_RANDOM)
                 botAI->rpgInfo.ChangeToIdle();
 
-            if (b.teleported && returnHome && bot->IsAlive() && !bot->IsInCombat() && !bot->GetGroup() &&
-                !bot->IsBeingTeleported() && !botAI->HasPlayerNearby(UNSEEN_RANGE) &&
+            if (b.teleported && returnHome && MayLeaveWorld(bot) && !botAI->HasPlayerNearby(UNSEEN_RANGE) &&
                 !RealPlayerNear(b.home.GetMapId(), b.home, ARRIVAL_UNSEEN_RANGE))
             {
                 bot->GetMotionMaster()->Clear();
@@ -253,6 +261,18 @@ namespace CoaWorld
     bool IsFreeBot(Player* bot)
     {
         return IsFreeImpl(bot);
+    }
+
+    bool MayLeaveWorld(Player* bot)
+    {
+        return CoaWorldFreeRules::Free(DoingOf(bot));
+    }
+
+    CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor)
+    {
+        CoaWorldFreeRules::Doing const doing = DoingOf(bot);
+        // The players near it are looked for only when it is free: it is in the world then, with its AI.
+        return { doing, atDoor, !CoaWorldFreeRules::Free(doing) || GET_PLAYERBOT_AI(bot)->HasPlayerNearby(UNSEEN_RANGE) };
     }
 
     bool SendBot(uint32 owner, Player* bot, BorrowRequest const& request)

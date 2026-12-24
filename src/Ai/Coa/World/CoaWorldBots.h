@@ -18,6 +18,7 @@
 #ifndef COA_WORLD_BOTS_H
 #define COA_WORLD_BOTS_H
 
+#include "CoaWorldFreeRules.h"
 #include "Define.h"
 #include "Position.h"
 #include "ObjectGuid.h"
@@ -93,6 +94,11 @@ namespace CoaWorld
     // Free for an event: online random bot, alive, out of combat, group, battleground and instance,
     // without a real-player master and not borrowed already.
     bool IsFreeBot(Player* bot);
+
+    // The same for a bot already borrowed, asked again right before it is teleported or logged out for the event: minutes
+    // after it was picked, a player or a Dungeon Clear group may have it.
+    bool MayLeaveWorld(Player* bot);
+    CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor);
 
     // Sends that bot (free, checked by the caller) as BorrowBots would. False if it could not go.
     bool SendBot(uint32 owner, Player* bot, BorrowRequest const& request);
