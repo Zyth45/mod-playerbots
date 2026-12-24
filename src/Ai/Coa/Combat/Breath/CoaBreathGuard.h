@@ -14,9 +14,9 @@ class Player;
 // Breath guard (CoA Combat, guard B2). Nothing else lets a bot know it can drown: a party held near a straggler or
 // resting in Blackfathom Deeps' flooded passage (to Lady Sarevess) or the pool under Kelris lost a member every ~190 s.
 //
-// A grouped bot in a dungeon, out of combat, under water for half its breath bar (90 s) is brought back up beside its
-// reference tank, or to that tank's last dry spot when the tank is under water too. It acts for every member of a
-// Dungeon Clear run, and outside a run when AiPlayerbot.CoaCombat.BreathGuard.Enable is 1 (0 by default).
+// A grouped bot in a dungeon that has been under water for half its breath bar (90 s, fights included) is brought back
+// up, once out of combat, beside its reference tank, or to that tank's last dry spot when the tank is under water too.
+// It acts for every member of a Dungeon Clear run, and outside a run when AiPlayerbot.CoaCombat.BreathGuard.Enable is 1.
 namespace CoaBreathGuard
 {
     // Whether `bot` or a living member of its group on its map is under water. An autopilot's party gate asks it, so
