@@ -27,6 +27,7 @@ int main()
     assert(R::Find(663029));
     assert(R::Find(80914));
     assert(R::Find(80913));
+    assert(R::Find(80925) && !R::Find(80924));  // the wisp itself does not hurt
     std::puts("coa_manastorm_zones: ok");
     return 0;
 }
