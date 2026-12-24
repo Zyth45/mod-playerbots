@@ -120,6 +120,10 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
         return (partiallyfilledguilds[idx]->name);
     }
 
+    // CoA: every guild passes for a player's until they are read, and none would count below.
+    if (!CoaPlayerGuilds::Known())
+        return "";
+
     size_t count = std::count_if(
         _guildCache.begin(), _guildCache.end(),
         [](std::pair<const uint32, GuildCache> const& pair)
@@ -141,7 +145,8 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
         // --- end CoA World ---
         for (auto& key : _shuffled_guild_keys)
         {
-            if (_guildNames[key])
+            // CoA: the name of a guild of one bot is free here until the next one comes, or the hourly check.
+            if (_guildNames[key] && !sGuildMgr->GetGuildByName(key))
             {
                 LOG_INFO("playerbots","Assigning player [{}] to guild [{}]", player->GetName(), key);
                 return key;

@@ -147,6 +147,15 @@ int main()
         ++errors;
     }
 
+    // And no new guild has the name of one there is, nor is made before the guilds of the players are known.
+    std::size_t const known = assign.find("if (!CoaPlayerGuilds::Known())"), counted = assign.find("size_t count =");
+    if (assign.find("_guildNames[key] && !sGuildMgr->GetGuildByName(key)") == std::string::npos ||
+        known == std::string::npos || known > counted)
+    {
+        std::puts("AssignToGuild: gives the name of a guild there is, or too early");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)

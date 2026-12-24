@@ -18,6 +18,8 @@ namespace CoaPlayerGuilds
 void Init();
 // Any thread. Before Init nobody knows: true, a bot is then left alone.
 bool Has(uint32 guildId);
+// Any thread. Whether Init has read them.
+bool Known();
 }  // namespace CoaPlayerGuilds
 
 void AddSC_coa_player_guilds();

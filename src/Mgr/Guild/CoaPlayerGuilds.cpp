@@ -121,6 +121,12 @@ bool CoaPlayerGuilds::Has(uint32 guildId)
     return !loaded || guilds.count(guildId) != 0;
 }
 
+bool CoaPlayerGuilds::Known()
+{
+    std::shared_lock<std::shared_mutex> guard(guildsLock);
+    return loaded;
+}
+
 void AddSC_coa_player_guilds()
 {
     new CoaPlayerGuildsGuild();
