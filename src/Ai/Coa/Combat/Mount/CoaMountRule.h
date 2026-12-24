@@ -14,7 +14,7 @@
 // CoA lets a player ride before AiPlayerbot.UseGroundMountAtMinLevel, and an alt below that level rides along while
 // its master rides. The check used to be allowed below that level only while the master was mounted: once the master
 // got off to fight, a mounted alt lost the very check that dismounts it, and stayed in the saddle on top of the enemy
-// without attacking until it looted (Discord, RandomGnome). A mounted bot may always run the check, to get off.
+// without attacking until it looted (Discord). A mounted bot may always run the check, to get off.
 namespace CoaMountRule
 {
     inline bool CheckAllowed(unsigned botLevel, unsigned minMountLevel, bool botMounted, bool followsMountedMaster)

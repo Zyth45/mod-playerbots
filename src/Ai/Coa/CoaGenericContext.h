@@ -212,7 +212,7 @@ public:
     }
     std::string const getName() override { return "cast buff party::" + qualifier; }
     bool isUseful() override;
-    // A buff on a group member draws no threat: the threat hold kept party buffs back (ladiabale, 18/10).
+    // A buff on a group member draws no threat: the threat hold kept party buffs back (player report, 18/10).
     ActionThreatType getThreatType() override { return ActionThreatType::None; }
 };
 

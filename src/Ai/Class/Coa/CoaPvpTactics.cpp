@@ -635,7 +635,7 @@ namespace
             }
             // The current target too, not only the melee victim: a caster has none. And with every enemy behind a
             // pillar, the nearest of them: in 3v3 the last two stopped fighting until the player gave a follow
-            // (Yeh, 21/10). A player knows where the enemy went; the bot goes looking.
+            // (player report, 21/10). A player knows where the enemy went; the bot goes looking.
             Unit* victim = bot->GetVictim();
             if (!victim)
                 victim = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();

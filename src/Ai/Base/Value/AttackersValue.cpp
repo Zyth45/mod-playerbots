@@ -191,7 +191,7 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
         return false;
 
     // CoA: in an instance, not an enemy on another floor out of sight: a Runemaster spent 7 minutes and 13,454 failed
-    // casts on a Mana Feeder 85 yd below the group (ladiabale, Karazhan 20/10).
+    // casts on a Mana Feeder 85 yd below the group (player report, Karazhan 20/10).
     if (bot->GetMap()->IsDungeon() && std::fabs(attacker->GetPositionZ() - bot->GetPositionZ()) > 15.0f &&
         !bot->IsWithinLOSInMap(attacker))
         return false;
@@ -205,7 +205,7 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
 
     // Skip targets that are immune to all damage (e.g., Ice Block, Divine Shield). Not a boss: its immunity is a phase
     // of the fight. Keli'dan's 5 s before Fire Nova dropped him from the list, the bots went to their out-of-combat
-    // engine, a healer looted and nobody healed the group through the nova (ladiabale, Blood Furnace 18/10).
+    // engine, a healer looted and nobody healed the group through the nova (player report, Blood Furnace 18/10).
     Creature* const creature = attacker->ToCreature();
     bool const boss = creature && (creature->IsDungeonBoss() || creature->isWorldBoss());
     if (!boss && attacker->IsImmunedToDamage(SPELL_SCHOOL_MASK_NORMAL) &&

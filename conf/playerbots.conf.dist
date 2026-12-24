@@ -1784,19 +1784,19 @@ AiPlayerbot.CoaHealerHeavyAttackPct = 15
 AiPlayerbot.CoaGroupTelemetry = 0
 
 # Raids too, with AiPlayerbot.CoaGroupTelemetry = 1: one block per raid fight, one line per member.
-# The data a raid report needs to tell whether bots are too strong or too weak (ladiabale, 20/10).
+# The data a raid report needs to tell whether bots are too strong or too weak (player report, 20/10).
 # Default: 0 (5-player groups only)
 AiPlayerbot.CoaGroupTelemetryRaids = 0
 
 # One line in the log each time a bot changes its target or switches between its combat and out-of-combat engines,
 # with the reason when it is known (target dead, out of sight, no attackers left). Made to follow bots that lose
-# their enemy behind an arena pillar (ladiabale, 22/10). 0: off. 1: in arenas and battlegrounds. 2: every grouped bot.
+# their enemy behind an arena pillar (report, 22/10). 0: off. 1: in arenas and battlegrounds. 2: every grouped bot.
 # Default: 0 (off)
 AiPlayerbot.CoaLogTargets = 0
 
 # In a dungeon or raid a dead bot waits for a resurrection once the fight is over: as long as a living healer of its
 # group is on the map, and for at most this many seconds. 0 releases at once when the fight ends; a large value keeps
-# bots down for players who raise them with GM commands (ladiabale, 20/10).
+# bots down for players who raise them with GM commands (player report, 20/10).
 # Default: 120
 AiPlayerbot.CoaReleaseDelay = 120
 

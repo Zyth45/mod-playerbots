@@ -78,7 +78,7 @@ float MagtheridonWaitToAttackMultiplier::GetValue(Action* action)
     auto it = dpsWaitTimer.find(magtheridon->GetMap()->GetInstanceId());
     if (it != dpsWaitTimer.end() && time(nullptr) - it->second > dpsWaitSeconds)
     {
-        // Not before a tank has him: released with no tank alive on him, the healers took him (ladiabale, 20/10).
+        // Not before a tank has him: released with no tank alive on him, the healers took him (player report, 20/10).
         Unit* victim = magtheridon->GetVictim();
         Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
         if (!victim || (victimPlayer && botAI->IsTank(victimPlayer)) || time(nullptr) - it->second > 15)
@@ -143,7 +143,7 @@ float MagtheridonDebrisDangerMultiplier::GetValue(Action* action)
         return 1.0f;
     }
 
-    // A cube holder keeps its channel: cube 43159 stands 9.6 yd from a Debris spot (ladiabale, 20/10).
+    // A cube holder keeps its channel: cube 43159 stands 9.6 yd from a Debris spot (player report, 20/10).
     if (bot->HasAura(static_cast<uint32>(MagtheridonSpells::SPELL_SHADOW_GRASP)))
         return 1.0f;
 

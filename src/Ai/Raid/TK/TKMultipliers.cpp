@@ -34,7 +34,7 @@ float AlarMoveBetweenPlatformsMultiplier::GetValue(Action* action)
     if (isAlarInPhase2[alar->GetMap()->GetInstanceId()])
         return 1.0f;
 
-    // The CoA healer tether pulls toward a tank and undoes the positions this fight gives (ladiabale, TK 22/10).
+    // The CoA healer tether pulls toward a tank and undoes the positions this fight gives (player report, TK 22/10).
     if (action->getName() == "coa stay near tank")
         return 0.0f;
 
@@ -130,7 +130,7 @@ float VoidReaverMaintainPositionsMultiplier::GetValue(Action* action)
     if (!AI_VALUE2(Unit*, "find target", "void reaver"))
         return 1.0f;
 
-    // The CoA healer tether pulls toward a tank and undoes the positions this fight gives (ladiabale, TK 22/10).
+    // The CoA healer tether pulls toward a tank and undoes the positions this fight gives (player report, TK 22/10).
     if (action->getName() == "coa stay near tank")
         return 0.0f;
 
@@ -149,7 +149,7 @@ float HighAstromancerSolarianMaintainPositionMultiplier::GetValue(Action* action
     if (!astromancer || astromancer->HasAura(SPELL_SOLARIAN_TRANSFORM))
         return 1.0f;
 
-    // The CoA healer tether pulls toward a tank and undoes the positions this fight gives (ladiabale, TK 22/10).
+    // The CoA healer tether pulls toward a tank and undoes the positions this fight gives (player report, TK 22/10).
     if (action->getName() == "coa stay near tank")
         return 0.0f;
 

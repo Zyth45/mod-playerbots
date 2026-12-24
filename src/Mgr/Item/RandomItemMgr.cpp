@@ -1429,7 +1429,7 @@ bool RandomItemMgr::IsValidItem(ItemTemplate const* proto)
         return false;
 
     // CoA's Bronze to Rune Amulets (586-592) carry 635 armor on a level 10 rare that any level 1 can wear, and their
-    // level-scaled copies too: a level 30 tank bot wore one (Yeh, 21/10). Tank jewelry with armor is real (Naglering,
+    // level-scaled copies too: a level 30 tank bot wore one (report, 21/10). Tank jewelry with armor is real (Naglering,
     // Smoking Heart of the Mountain, Void Star Talisman: at most 9 armor per item level); 20 and more is a data error.
     if ((proto->InventoryType == INVTYPE_NECK || proto->InventoryType == INVTYPE_FINGER ||
          proto->InventoryType == INVTYPE_TRINKET) && proto->Armor > 20 * std::max<uint32>(proto->ItemLevel, 1))

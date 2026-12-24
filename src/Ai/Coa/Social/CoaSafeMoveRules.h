@@ -315,7 +315,7 @@ inline bool IndoorDismount(bool mounted, bool outdoors, bool inFlight, bool onTr
     return mounted && !outdoors && !inFlight && !onTransport && !inBattleground;
 }
 
-// 3.2.3 (player Agares216, 24/11: bots "cover" trainers, bankers, flight masters and mailboxes, taurens most): a bot
+// 3.2.3 (player report, 24/11: bots "cover" trainers, bankers, flight masters and mailboxes, taurens most): a bot
 // stops by a still NPC or object off its axis, on an angle its guid fixes in an arc of the NPC's front, ASIDE_MIN_DEG
 // to ASIDE_MIN_DEG + (ASIDE_STEPS - 1) * ASIDE_STEP_DEG off its facing, left or right; at the NPC's reach plus its own
 // size plus ASIDE_GAP, and at least ASIDE_LATERAL yards off the axis; never past the wanted distance.

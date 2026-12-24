@@ -80,12 +80,12 @@ static bool CoaPullsAheadOfTank(Player* bot, Unit* target)
 
 // A spell for the bot itself or a friend: no effect aims at an enemy, and the spell is helpful or lands only on the
 // caster or its friends. A rotation line "cast::" aims at the current target: Mana Module, Auto Resuscitation Device,
-// Essence of Malygos and Void Shield were aimed at the enemy and never cast (ladiabale, 16/10).
+// Essence of Malygos and Void Shield were aimed at the enemy and never cast (player report, 16/10).
 static bool CoaSpellForSelfOrFriend(SpellInfo const* info)
 {
     // Auto Attack and Auto Shot have no target in their effects, yet strike the enemy: taken for the bot itself,
     // "cast melee::Auto Attack" passed its range check on the bot and ended the tick before "reach melee", two
-    // melee bots stood 50 yd from Maulgar the whole council (ladiabale, Gruul 2.5).
+    // melee bots stood 50 yd from Maulgar the whole council (player report, Gruul 2.5).
     if (info->HasEffect(SPELL_EFFECT_ATTACK) || info->IsAutoRepeatRangedSpell())
         return false;
 
@@ -666,7 +666,7 @@ bool CoaCanCastTrigger::IsActive()
 bool CoaCanCastTrigger::CanCastNow()
 {
     // A spell the bot has not learnt yet: CanCastSpell logged "No spellid" for it on every tick, ~10% of the
-    // playerbots log of a level 17 group (ladiabale, 24/10).
+    // playerbots log of a level 17 group (player report, 24/10).
     uint32 const id = AI_VALUE2(uint32, "spell id", spell);
     if (!id || !SpellCanBeCastTrigger::IsActive())
         return false;
@@ -741,7 +741,7 @@ bool CoaCanCastTrigger::CanCastNow()
                 if (travelUtility(triggered))
                     return false;
         // Build: Mechano-Bear summons a pet: rebuilt while it stood, it was only healed and moved, ~93 of
-        // 98 builds and ~23% of the fight time of a Tinker Invention healer (ladiabale, 24/10).
+        // 98 builds and ~23% of the fight time of a Tinker Invention healer (player report, 24/10).
         if (effect.Effect == SPELL_EFFECT_SUMMON || effect.Effect == SPELL_EFFECT_SUMMON_PET)
         {
             summons = true;

@@ -30,7 +30,7 @@ struct Position;
 #define ANGLE_120_DEG (2.f * static_cast<float>(M_PI) / 3.f)
 
 // CoA: enemy ground effects (pools, clouds: DynamicObjects with periodic damage) around a bot in an instance. "avoid aoe"
-// only steps out of one the bot already stands in; these let moves keep out of them (ladiabale's ZG captures, 22/10).
+// only steps out of one the bot already stands in; these let moves keep out of them (a player's ZG captures, 22/10).
 struct CoaGround
 {
     float x, y, radius;

@@ -17,8 +17,9 @@
 
 // CoA 3.3.2 (AiPlayerbot.CoaLive.QuestFollowNotice): a bot of the player's group that cannot take the quest the player
 // takes or shares, or cannot hand in the one the player hands in because it never had it, says why, once per quest:
-// one line in the middle of the screen and in the chat for all the group's bots (Rot, 28/11: one or two alts stuck at
-// level 1-2 while the group levels, with nothing said). The causes are those CoaAltAddon::StateOf sends the addon.
+// one line in the middle of the screen and in the chat for all the group's bots (player report, 28/11: one or two alts
+// stuck at level 1-2 while the group levels, with nothing said). The causes are those CoaAltAddon::StateOf
+// sends the addon.
 namespace CoaQuestNoticeRules
 {
 constexpr uint64_t WAIT_MS = 1000;        // the group's answers to one quest come together

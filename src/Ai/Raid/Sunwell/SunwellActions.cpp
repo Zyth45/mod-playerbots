@@ -40,7 +40,7 @@ bool KalecgosAttackSathrovarrAction::Execute(Event /*event*/)
         return false;
 
     // Bots sent through by Spectral Blast kept Kalecgos as their target and did nothing in the realm
-    // (ladiabale, Kalecgos 22/10).
+    // (player report, Kalecgos 22/10).
     return Attack(sathrovarr);
 }
 
@@ -51,7 +51,7 @@ bool KalecgosMoveToFlankAction::Execute(Event /*event*/)
         return false;
 
     // The nearer flank, 90 degrees from his facing. "set behind" put the melee in the Tail Lash cone
-    // (ladiabale, Kalecgos 22/10).
+    // (player report, Kalecgos 22/10).
     float const relative = kalecgos->GetRelativeAngle(bot);
     float const flank = relative < static_cast<float>(M_PI) ? static_cast<float>(M_PI / 2) :
                                                               static_cast<float>(3 * M_PI / 2);
