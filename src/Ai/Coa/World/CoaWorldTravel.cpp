@@ -275,6 +275,11 @@ namespace
             if (!t)
                 return;
 
+            // Invited by a player meanwhile, or taken by a group: it no longer waits for the transport.
+            for (uint32 side = 0; side < 2; ++side)
+                for (ObjectGuid const& guid : ForgetTaken(route.Owner(side)))
+                    std::erase_if(route.waiting[side], [&guid](Waiter const& w) { return w.guid == guid; });
+
             int32 docked = -1;
             for (int32 i = 0; i < 2; ++i)
                 if (t->GetMapId() == route.docks[i].mapId && t->GetExactDist2d(&route.docks[i].node) < DOCKED_RANGE)

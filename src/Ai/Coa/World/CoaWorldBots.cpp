@@ -323,6 +323,24 @@ namespace CoaWorld
             g_borrowed.erase(itr);
     }
 
+    std::vector<ObjectGuid> ForgetTaken(uint32 owner)
+    {
+        std::vector<ObjectGuid> taken;
+        for (ObjectGuid const& guid : BorrowedBots(owner))
+        {
+            Player* bot = ObjectAccessor::FindPlayer(guid);
+            if (!CoaWorldFreeRules::Taken(DoingOf(bot)))
+                continue;
+            // It no longer heads for the event; one that follows a player is that player's to lead.
+            if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); botAI && !botAI->GetMaster())
+                if (NewRpgStatus const status = botAI->rpgInfo.GetStatus(); status == RPG_GO_GRIND || status == RPG_WANDER_RANDOM)
+                    botAI->rpgInfo.ChangeToIdle();
+            ForgetBot(owner, guid);
+            taken.push_back(guid);
+        }
+        return taken;
+    }
+
     std::vector<ObjectGuid> BorrowedBots(uint32 owner)
     {
         std::vector<ObjectGuid> out;

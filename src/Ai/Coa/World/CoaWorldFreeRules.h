@@ -36,6 +36,13 @@ inline bool Free(Doing const& d)
            !d.lent;
 }
 
+// Someone else has it now: a player or a group above all, who come before the simulation. It is given up for good, where a
+// fight, a death or a flight on the way only waits.
+inline bool Taken(Doing const& d)
+{
+    return d.inWorld && (d.grouped || d.pvp || d.instance || d.lfg || d.mastered || d.lent);
+}
+
 // A simulated run needs that many bots to go in.
 constexpr std::size_t RUN_MIN = 3;
 

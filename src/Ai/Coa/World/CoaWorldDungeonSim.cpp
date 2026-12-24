@@ -554,6 +554,9 @@ namespace
             {
                 case Phase::Gathering:
                 {
+                    // Invited by a player meanwhile, or taken by a group: the run goes on without it, or not at all.
+                    for (ObjectGuid const& guid : ForgetTaken(run.Owner()))
+                        std::erase(run.members, guid);
                     uint32 there = 0;
                     uint32 online = 0;
                     for (ObjectGuid const& guid : run.members)

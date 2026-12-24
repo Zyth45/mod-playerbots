@@ -33,6 +33,12 @@ int main()
         assert(!MayGoIn({ d, true, false }) && !MayGoIn({ d, false, false }) && !MayGoIn({ d, true, true }));
     }
 
+    // Taken by someone else, a player's invitation first: given up at once. A fight, a death or a flight on the way, or
+    // one gone offline: not taken.
+    for (std::size_t i = 0; i < busy.size(); ++i)
+        assert(Taken(busy[i]) == (i >= 4));
+    assert(!Taken(idle) && !Taken({}));
+
     // Free: at the door always, elsewhere only unseen.
     assert(MayGoIn({ idle, true, true }) && MayGoIn({ idle, true, false }) && MayGoIn({ idle, false, false }));
     assert(!MayGoIn({ idle, false, true }));
