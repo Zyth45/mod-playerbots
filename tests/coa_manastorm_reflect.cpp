@@ -1,0 +1,14 @@
+// A hurt bot waits for a reflecting creature to stop; the tank, the kicks and the taunts go on.
+#include "Ai/Coa/Combat/Manastorm/CoaManastormReflectRule.h"
+
+#include <cassert>
+#include <cstdio>
+
+int main()
+{
+    using namespace CoaManastormReflectRule;
+    assert(HoldsFire(false, false, 59.0f) && !HoldsFire(false, false, 60.0f));
+    assert(!HoldsFire(true, false, 10.0f) && !HoldsFire(false, true, 10.0f));
+    std::puts("coa_manastorm_reflect: ok");
+    return 0;
+}
