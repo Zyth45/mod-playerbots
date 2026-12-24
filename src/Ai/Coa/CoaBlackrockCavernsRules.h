@@ -91,7 +91,9 @@ inline bool GrateErupts(uint32_t stacks, int32_t leftMs, float karshToFountain)
 // the group at 100. The stacks of either fade 15 s after the last one: a zealot covered for 15 s starts again.
 // Normal (2 zealots): one player stays those 15 s, at some 60 stacks, and has time to lose them before the next turn.
 // Heroic and Mythic (3 zealots): nobody can stay 15 s, so two take turns at each beam, which a group of five cannot do
-// for the three of them: the last one summoned is left to rise, and the group fights it.
+// for the three of them: the last one summoned is left to rise, and the group fights it. Two beams take four bots, and
+// a group of five has three besides its tank and its healer: the healer is the fourth, the last one called, and only
+// to a beam from where its heals still reach the tanks and the players (Member::reaches).
 constexpr float BEAM_HALF_WIDTH = 1.5f;      // the core's own
 constexpr float BEAM_BEFORE_ZEALOT = 4.0f;   // where the bot stands on the line
 constexpr float BEAM_STEP_ASIDE = 5.0f;      // the beams are some 11 yards apart at the zealots
@@ -101,6 +103,9 @@ constexpr uint32_t BEAM_LEAVE = 80;          // it leaves, relieved or not
 constexpr uint32_t BEAM_PASSING = 24;        // stacks of a bot on its way that make it leave, blocked in a beam
 constexpr uint32_t BEAM_TANK_LEAVE = 40;     // a tank only stands in a beam by accident
 constexpr uint32_t BEAM_PLAYER_HOLDS = 16;   // stacks of a player who stands in a beam, and does not just cross it
+constexpr uint32_t BEAM_REACH_MS = 2000;     // a healer whose heals reached the group this long ago keeps to its beam
+
+inline bool KeepsReach(uint32_t sinceMs) { return sinceMs < BEAM_REACH_MS; }
 
 enum Role : uint8_t
 {
@@ -119,6 +124,7 @@ struct Member  // a living player of the room
     int beam;         // the beam it stands in, or -1
     int going = -1;   // the beam it was sent to and has not reached
     bool excused = false;  // it was sent and never got there: another one goes, if there is any
+    uint32_t reaches = ~0u;  // a healer: the beams, a bit each, from where it reaches those it has to keep alive
 };
 
 enum class BeamAction : uint8_t
@@ -167,7 +173,10 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
 {
     Member const& me = members[self];
     // On its way through another beam, whose few stacks do not matter: it keeps to the one it was sent to.
-    auto const passes = [](Member const& member) { return member.going >= 0 && member.going != member.beam; };
+    auto const reaches = [](Member const& member, size_t beam)
+    { return member.role != ROLE_HEALER || (beam < 32 && (member.reaches >> beam & 1)); };
+    auto const passes = [&](Member const& member)
+    { return member.going >= 0 && member.going != member.beam && reaches(member, size_t(member.going)); };
     if (passes(me) && size_t(me.going) < zealots.size() && me.stacks < BEAM_PASSING)
         return { BeamAction::ENTER, me.going };
     auto const works = [](Member const& member) { return member.bot && member.role != ROLE_TANK; };
@@ -178,6 +187,9 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
         for (size_t i = 0; i < members.size(); ++i)
             relieved |= heroic && i != self && works(members[i]) && members[i].beam == me.beam &&
                         !passes(members[i]) && members[i].stacks < me.stacks;
+        // Those it heals have moved out of its reach: the beam comes after them.
+        if (works(me) && !reaches(me, size_t(me.beam)))
+            return { BeamAction::LEAVE, me.beam };
         if (me.stacks >= BEAM_LEAVE || (me.stacks >= BEAM_CALL_RELIEF && relieved) || (me.stacks && !zealots[me.beam]) ||
             (me.role == ROLE_TANK && me.stacks >= BEAM_TANK_LEAVE))
             return { BeamAction::LEAVE, me.beam };
@@ -190,7 +202,10 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
     std::vector<size_t> free;
     for (size_t i = 0; i < members.size(); ++i)
     {
-        if (!works(members[i]))
+        bool canGo = false;
+        for (size_t beam = 0; beam < zealots.size(); ++beam)
+            canGo |= reaches(members[i], beam);
+        if (!works(members[i]) || !canGo)
             continue;
         ++workers;
         if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]))
@@ -236,9 +251,16 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
     }
     // The most urgent first: often one bot alone is clean, and the other beam can wait for the next one.
     std::stable_sort(calls.begin(), calls.end(), [](Call const& a, Call const& b) { return a.stacks > b.stacks; });
-    for (size_t i = 0; i < calls.size() && i < free.size(); ++i)
-        if (free[i] == self)
-            return { BeamAction::ENTER, int(calls[i].beam) };
+    for (Call const& call : calls)
+    {
+        auto const next =
+            std::find_if(free.begin(), free.end(), [&](size_t i) { return reaches(members[i], call.beam); });
+        if (next == free.end())
+            continue;
+        if (*next == self)
+            return { BeamAction::ENTER, int(call.beam) };
+        free.erase(next);
+    }
     return {};
 }
 }  // namespace CoaBlackrockCavernsRules

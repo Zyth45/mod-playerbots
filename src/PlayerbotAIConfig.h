@@ -880,7 +880,7 @@ public:
     bool coaCombatBossPoolsEnable = false;
     bool coaCombatKillOrderEnable = false;
     bool coaCombatGreenchEnable = false;
-    bool coaCombatBlackrockCavernsEnable = false;
+    bool coaCombatBlackrockCavernsEnable = true;  // on by default, unlike the other boss rules
     bool coaCombatBuruEggsEnable = false;
     bool coaCombatBasalthaneEnable = false;
     bool coaCombatWakingTearsEnable = false;

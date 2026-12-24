@@ -7393,10 +7393,10 @@ AiPlayerbot.CoaCombat.Greench.Enable = 0
 # AiPlayerbot.CoaCombat.BlackrockCaverns.Enable
 #     Description: Blackrock Caverns: Rom'ogg's chains, Karsh's lava fountain, Corla's nether beams.
 #                  Read when a bot logs in: restart after a change.
-#     Default:     0 - (Disabled)
-#                  1 - (Enabled)
+#     Default:     1 - (Enabled)
+#                  0 - (Disabled)
 
-AiPlayerbot.CoaCombat.BlackrockCaverns.Enable = 0
+AiPlayerbot.CoaCombat.BlackrockCaverns.Enable = 1
 # AiPlayerbot.CoaCombat.BuruEggs.Enable
 #     Description: Buru the Gorger: his prey leads him to his eggs, the ranged bots burst them. Needs
 #                  AiPlayerbot.CoaCombat.AhnQiraj.Enable.

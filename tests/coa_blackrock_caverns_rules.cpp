@@ -257,6 +257,31 @@ static void CorlaRules()
     assert(Corla(1, last, { 45, 90 }, true).beam == 1);
     assert(Corla(1, last, { 90, 45 }, true).beam == 0);
 
+    // The healer: the last one called, only to a beam it still heals from, and out of it when they have moved away.
+    std::vector<Member> healing = group;
+    healing[2].stacks = 10;
+    assert(Corla(1, healing, { 45, 90 }, false).beam == 0 && Corla(3, healing, { 45, 90 }, false).beam == 1);
+    healing[1].reaches = 2;  // the second beam only: it goes to none, the ranged bot takes the most urgent
+    assert(Corla(1, healing, { 45, 90 }, false).action == BeamAction::NONE);
+    assert(Corla(3, healing, { 45, 90 }, false).beam == 1);
+    healing[3].stacks = 10;
+    assert(Corla(1, healing, { 90, 45 }, false).beam == 1);
+    healing[1].beam = 1;
+    healing[1].stacks = 20;
+    assert(Corla(1, healing, { 10, 45 }, false).action == BeamAction::HOLD);
+    healing[1].reaches = 1;
+    assert(Corla(1, healing, { 10, 45 }, false).action == BeamAction::LEAVE);
+    // Out of sight for a moment, behind a pillar: it goes on.
+    assert(KeepsReach(0) && KeepsReach(BEAM_REACH_MS - 1) && !KeepsReach(BEAM_REACH_MS));
+    // On its way when they move away: it gives up, and the next one is called.
+    std::vector<Member> onWay = group;
+    onWay[1].going = 0;
+    assert(Corla(1, onWay, { 60, 0 }, false).action == BeamAction::ENTER);
+    assert(Corla(3, onWay, { 60, 0 }, false).action == BeamAction::NONE);
+    onWay[1].reaches = 0;
+    assert(Corla(1, onWay, { 60, 0 }, false).action == BeamAction::NONE);
+    assert(Corla(3, onWay, { 60, 0 }, false).beam == 0);
+
     // Three minutes. Normal: two bots besides the tank hold both beams, nobody turns.
     for (float walk : { 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f })
         for (float stepOut : { 0.5f, 1.0f, 1.5f })
@@ -285,6 +310,12 @@ static void CorlaRules()
                 room.Run(walk, 180.0f);
                 assert(room.risen == 5 - bots && room.turned == 0 && room.most < 95);
             }
+            // The healer stays out of the beams: as with three bots, one zealot more rises, and nobody turns.
+            Room away = MakeRoom(true, 4);
+            away.members[1].reaches = 0;
+            away.stepOut = stepOut;
+            away.Run(walk, 180.0f);
+            assert(away.risen == 2 && away.turned == 0 && away.most < 95);
             // One of the four dies: the beams it leaves are taken up again as far as the others can, and nobody turns.
             Room fallen = MakeRoom(true, 4);
             fallen.stepOut = stepOut;
