@@ -7044,6 +7044,15 @@ AiPlayerbot.CoaCombat.SunkenTemple.Enable = 1
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.Telegraph.Enable = 0
+# AiPlayerbot.CoaCombat.QuietWay.Enable
+#     Description: In a five-man dungeon, a healer waits up to 5 seconds rather than walk past an idle pack to an
+#                  ally above half health, unless a player tanks. Out of a fight, a bot does the same on its way
+#                  to a loot, then passes it for 30 seconds. See AiPlayerbot.CoaReachPathGuard.Enable for the
+#                  way to an enemy.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.QuietWay.Enable = 0
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).

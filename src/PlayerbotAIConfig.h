@@ -864,6 +864,7 @@ public:
     // Telegraphs (Targorr): leave a listed ground marker that announces a hit. New everywhere, Dungeon Clear runs too.
     bool coaCombatTelegraphEnable = false;
     // Pursuit stop: no chase of a fleeing mob beyond 20 yd from the tank. New everywhere, Dungeon Clear runs too.
+    bool coaCombatQuietWayEnable = false;
     bool coaCombatPursuitStopEnable = false;
     // Off-tank: a second tank takes the loose adds and never taunts what another tank holds.
     bool coaCombatOffTankEnable = false;

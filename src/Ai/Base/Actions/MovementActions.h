@@ -67,6 +67,9 @@ protected:
     bool ChaseTo(WorldObject* obj, float distance = 0.0f);
     bool ReachCombatTo(Unit* target, float distance = 0.0f);
     bool WaitsForPackOnWay(Unit* target, PathGenerator const& path);
+    bool WaitsToHeal(Unit* target, PathGenerator const& path);
+    bool IdlePackOnWay(WorldObject* target, PathGenerator const& path);
+    bool PlayerTanksHere();
     float MoveDelay(float distance, bool backwards = false);
     void WaitForReach(float distance);
     void SetNextMovementDelay(float delayMillis);
@@ -256,6 +259,9 @@ public:
     MoveToLootAction(PlayerbotAI* botAI) : MovementAction(botAI, "move to loot") {}
 
     bool Execute(Event event) override;
+
+private:
+    CoaReachPathRule::Wait packOnWay;  // of its own: a loot does not use up the wait of the next fight
 };
 
 class MoveOutOfEnemyContactAction : public MovementAction
