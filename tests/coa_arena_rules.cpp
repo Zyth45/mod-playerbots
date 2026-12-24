@@ -92,10 +92,12 @@ int main()
     // The teams there are: three at least for the players, none under twenty level 60 bots.
     assert(There(12, twos, 800) == 12 && There(0, threes, 50) == 3 && There(2, twos, 19) == 0 && There(1, {1, false, true}, 5) == 1);
 
-    // Those that play: complete ones online first, then the same as before.
+    // Those that play: complete ones online first, then the same as before. The first team has a member away for long.
     using Order60 = std::vector<std::size_t>;
-    assert((Order({{1, true}, {2, false}, {2, true}, {0, false}, {1, false}}, 2) == Order60{2, 1, 0, 4, 3}));
-    // One that played keeps its place while a member is away, for a few minutes.
+    assert((Order({{1, true, 5}, {2, false}, {2, true}, {0, false}, {1, false}}, 2) == Order60{2, 1, 0, 4, 3}));
+    // One that played keeps its place while a member is away, for a few minutes: before a complete one that did not play,
+    // after a complete one that did.
+    assert((Order({{1, true}, {2, false}, {2, true}, {0, false}, {1, false}}, 2) == Order60{2, 0, 1, 4, 3}));
     assert((Order({{2, false}, {1, true, 4}}, 2) == Order60{1, 0}) && (Order({{2, false}, {1, true, 5}}, 2) == Order60{0, 1}));
     assert(Order({}, 2).empty());
 
