@@ -5318,7 +5318,11 @@ AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 AiPlayerbot.RandomBotArenaPairing = 1
 
 # The bots that live for the rated arenas, in percent of the random bots of the server: 60 at 1,500 bots, in 12 teams of
-# 2v2 and 12 of 3v3. 2v2 comes first with few of them. 0 = no match between bots, their teams only play against players.
+# 2v2 and 12 of 3v3. 2v2 comes first with few of them.
+# 0 = no match between bots while the 2v2 and 3v3 team counts are at -1; their teams still play against players.
+# 5v5 is not part of this share: it follows its own two counts (RandomBotArenaTeam5v5Count and
+# RandomBotAutoJoinBGRatedArena5v5Count). To have no match between bots at all, whatever the team counts, set the three
+# RandomBotAutoJoinBGRatedArena*Count to 0.
 # Default: 4
 AiPlayerbot.RandomBotArenaPct = 4
 
