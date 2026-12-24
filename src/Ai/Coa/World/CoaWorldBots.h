@@ -100,8 +100,8 @@ namespace CoaWorld
     // only, for what picks its bots without IsFreeBot (the duels before the capitals).
     bool IsLeftToItsPlayers(Player* bot);
 
-    // The same as IsFreeBot for a bot already borrowed, asked again right before it is teleported or logged out for the event: minutes
-    // after it was picked, a player or a Dungeon Clear group may have it.
+    // The same as IsFreeBot for a bot already borrowed, asked again right before it is teleported or logged out for the
+    // event: minutes after it was picked, a player or a Dungeon Clear group may have it.
     bool MayLeaveWorld(Player* bot);
     CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor);
 

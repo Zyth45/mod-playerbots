@@ -207,7 +207,7 @@ bool IsFree(Player* bot, TeamId team, uint32 minLevel)
         return false;
     if (RandomBotLevelMgr::IsHeld(bot->GetGUID()) || CityDuels::IsDuellist(bot->GetGUID()))
         return false;
-    // Asked here only: a duel under way when a player of its guild logs in goes to its end.
+    // Asked here only: a bot already duelling when a player of its guild logs in ends its turn (RotationMinutes).
     return sLFGMgr->GetState(bot->GetGUID()) == lfg::LFG_STATE_NONE && !CoaWorld::IsLeftToItsPlayers(bot);
 }
 
