@@ -10,6 +10,7 @@
 #include "CoaGearScore.h"
 #include "CoaLive.h"
 #include "CoaRollRule.h"
+#include "CoaSpecLookup.h"
 #include "CoaSpecStatWeights.h"
 #include "CoaSpecialization.h"
 #include "ObjectAccessor.h"
