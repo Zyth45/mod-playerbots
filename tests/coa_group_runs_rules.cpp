@@ -113,8 +113,27 @@ int main()
         none.bossesTotal = 0;
         none.Judge();
         assert(!none.cleared && !none.Judged());
-        none.bossesTotal = 5;
-        assert(none.Judged() && !none.cleared);
+        none.bossesTotal = 5;  // its script counts them, but its end is not known
+        assert(!none.cleared && !none.Judged() && none.TotalShown() == 0);
+
+        // No encounter at this difficulty: the core credits none, so nothing is asked and the run is not known.
+        for (uint32_t finder : { 0u, 272u })
+        {
+            Run heroic;
+            heroic.lasts = LastEncounters({}, maraudon, finder);
+            heroic.bossesTotal = 8;
+            heroic.Judge();
+            assert(heroic.lasts.empty() && !heroic.cleared && !heroic.Judged() && heroic.TotalShown() == 0);
+        }
+
+        // Bosses down before the first pass that sees the group: not known, until the last one falls in this run.
+        Run back = run(272, {}, 8);
+        assert(back.Judged());
+        back.before = true;
+        assert(!back.cleared && !back.Judged() && back.TotalShown() == 0);
+        back.done.insert(vyletongue);
+        back.Judge();
+        assert(back.cleared && back.Judged() && back.TotalShown() == 8);
 
         // A dungeon with one end (the Deadmines): the same for any group. An optional boss left alive changes nothing.
         {
@@ -163,11 +182,17 @@ int main()
         now.lasts = LastEncounters(maraudon, maraudon, 0);
         wings.Seen(now, 1000);
         wings.Encounter(21, razorlash);
-        wings.Close(1000 + RUN_GONE_S, 0);
+        now.instance = 22;  // the first pass alone says whether bosses were down before
+        now.lasts = LastEncounters(maraudon, maraudon, 272);
+        wings.Seen(now, 1000);
+        now.before = true;
+        wings.Seen(now, 1010);
+        wings.Close(1010 + RUN_GONE_S, 0);
         std::string const w = wings.Json();
-        assert(w.find("\"runs\":2,\"cleared\":1,\"wipes\":0,\"bossKills\":0}") != std::string::npos);
+        assert(w.find("\"runs\":3,\"cleared\":1,\"wipes\":0,\"bossKills\":0}") != std::string::npos);
         assert(w.find("\"result\":\"clear\",\"bossesKilled\":0,\"bossesTotal\":8,") != std::string::npos);
         assert(w.find("\"result\":\"left\",\"bossesKilled\":0,\"bossesTotal\":0,") != std::string::npos);
+        assert(w.find("\"result\":\"left\",\"bossesKilled\":0,\"bossesTotal\":8,") != std::string::npos);
     }
     return 0;
 }

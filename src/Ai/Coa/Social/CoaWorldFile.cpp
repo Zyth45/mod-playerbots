@@ -111,7 +111,10 @@ void RunsPass(int64 now)
                 r.difficulty = uint32(map->GetDifficulty());
                 if (InstanceMap* instance = map->ToInstanceMap())
                     if (InstanceScript* script = instance->GetInstanceScript())
+                    {
                         r.bossesTotal = int32(script->GetEncounterCount());
+                        r.before = script->GetCompletedEncounterMask() != 0;  // saved with the instance
+                    }
                 r.lasts = LastEncounters(Encounters(r.map, map->GetDifficulty()), Encounters(r.map, DUNGEON_DIFFICULTY_NORMAL),
                                          group->isLFGGroup() ? sLFGMgr->GetDungeon(group->GetGUID()) : 0);
                 // Most old dungeons' scripts count no boss: the core's encounters then, where a last one is known.

@@ -43,11 +43,14 @@ struct EncounterLine
 // The last encounters a group must have done for its run to be cleared. finder: the Dungeon Finder dungeon of the group
 // (0: none), its own last encounter is enough. Else nobody knows which wing it came for: those of every wing. now: the
 // encounters at this difficulty; normal: at the normal one, asked for too, as some lines of the others are not loaded.
-// Empty: not known.
+// Empty: not known. So it is without encounters at this difficulty: the core then credits none, and a run would never be
+// cleared.
 inline std::set<Credit> LastEncounters(std::vector<EncounterLine> const& now, std::vector<EncounterLine> const& normal,
                                        uint32_t finder)
 {
     std::set<Credit> all;
+    if (now.empty())
+        return all;
     for (EncounterLine const& line : now)
     {
         if (finder && line.lastOf == finder)
@@ -81,6 +84,8 @@ struct Run
     uint32_t wipes = 0;
     std::set<Credit> lasts;     // LastEncounters
     std::set<Credit> done;      // the encounters credited in this run
+    bool before = false;        // the first pass that sees it finds bosses down already: killed in an earlier run, before
+                                // that pass or before a restart, and nobody knows which
     bool cleared = false;
     bool lastWasWipe = false;
 
@@ -88,12 +93,12 @@ struct Run
     {
         cleared = cleared || (!lasts.empty() && std::includes(done.begin(), done.end(), lasts.begin(), lasts.end()));
     }
-    // Can it be said whether the run was cleared? Not when one wing's last boss is down and another's is not, nor in an
-    // instance of which no last encounter is known, unless its script counts its bosses.
+    // Can it be said whether the run was cleared? Not when one wing's last boss is down and another's is not, nor when
+    // bosses were down before it, nor where no last encounter is known.
     bool Judged() const
     {
-        if (cleared || lasts.empty())
-            return cleared || bossesTotal > 0;
+        if (cleared || before || lasts.empty())
+            return cleared;
         return lasts.size() == 1 ||
                std::none_of(lasts.begin(), lasts.end(), [this](Credit const& last) { return done.count(last) != 0; });
     }
