@@ -84,7 +84,13 @@ int main()
     // The tank who holds Gehennas in his Rain of Fire takes him out of it: wherever he stops behind the tank, within
     // melee reach, he is out of the 10 yd rain, and the melee can stand all round but on the rain's side.
     {
-        static_assert(TakesBossOut(19717, 12259, true));
+        for (std::uint32_t rainSpell : {19717u, 2105407u, 2105408u, 2105409u, 2105410u})
+        {
+            assert(TakesBossOut(rainSpell, 12259, true));
+            assert(!TakesBossOut(rainSpell, 12259, false) && !TakesBossOut(rainSpell, 12118, true));
+        }
+        // 2105406: Incinerate; 2105411: Unquenchable Flames, the rain's debuff.
+        static_assert(!TakesBossOut(2105406, 12259, true) && !TakesBossOut(2105411, 12259, true));
         static_assert(!TakesBossOut(19717, 12259, false));  // not the off tank, nor a tank who lost him
         // Nor on one of his adds, nor for another spell.
         static_assert(!TakesBossOut(19717, 11661, true) && !TakesBossOut(19718, 12259, true));

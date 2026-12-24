@@ -62,12 +62,13 @@ namespace CoaStepOutRule
         float bossRoom = 0.0f;
     };
 
-    // Gehennas' Rain of Fire (19717, 10 yd): the tank stepped just out of it, the boss stopped inside, and the melee
-    // had nowhere to stand but in front of him. Only this spell and this boss: dragging a boss further is not safe
-    // everywhere (idle packs, a boss that must stay put).
+    // Gehennas' Rain of Fire (10 yd): the tank stepped just out of it, the boss stopped inside, and the melee had
+    // nowhere to stand but in front of him. CoA casts 2105407 to 2105410, by difficulty, at the tank for 20 s
+    // (coa_boss_schedule); 19717 is the stock script's. Only this rain and this boss: dragging a boss
+    // further is not safe everywhere (idle packs, a boss that must stay put).
     constexpr bool TakesBossOut(std::uint32_t spell, std::uint32_t bossEntry, bool holdsBoss)
     {
-        return holdsBoss && spell == 19717 && bossEntry == 12259;
+        return holdsBoss && bossEntry == 12259 && (spell == 19717 || (spell >= 2105407 && spell <= 2105410));
     }
 
     // Past the cloud's reach by this much, so a wall that cuts the step a little short still leaves the bot out.

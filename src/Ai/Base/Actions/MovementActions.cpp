@@ -2812,9 +2812,11 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
         if (!live.empty() && (CoaHazard::PointIsHot(live, x, y, z) || CoaHazard::PointIsInVacateBand(live, x, y, z)))
             continue;
         // A spot by an idle pack (IsBodyPullRisk) is taken only when no other is clear: out of the cloud by a pack
-        // still beats the old flee, which never asked.
-        if (IsBodyPullRisk(x, y, z))
+        // still beats the old flee, which never asked. The tank's longer walk with the boss is never worth a pack.
+        if (IsBodyPullRisk(x, y, z, spot.tier < 0))
         {
+            if (spot.tier < 0)
+                continue;
             if (!haveRisky)
             {
                 haveRisky = true;
