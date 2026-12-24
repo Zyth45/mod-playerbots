@@ -1070,7 +1070,7 @@ void RandomPlayerbotFactory::LoadArenaTeamData()
         uint32 disbanded = 0;
         for (uint32 teamId : _botArenaTeamRegistry[type])
             disbanded += DisbandBotArenaTeam(sArenaTeamMgr->GetArenaTeamById(teamId));
-        LOG_INFO("playerbots", "Disbanded {} random bot {}v{} arena teams (count set to 0), {} kept with a player in them",
+        LOG_INFO("server.loading", "Disbanded {} random bot {}v{} arena teams (count set to 0), {} kept with a player in them",
                  disbanded, uint32(type), uint32(type), _botArenaTeamRegistry[type].size() - disbanded);
         _botArenaTeamRegistry[type].clear();
     }
