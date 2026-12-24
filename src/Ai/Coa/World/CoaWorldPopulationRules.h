@@ -283,15 +283,9 @@ inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& lev
     return first;
 }
 
-// What Rerolls = -1 (the shipped value) means on a self-found realm. The one constant to change: false until the
-// recycling bench is green, true then. The shipped key stays -1 either way, so that a player's own 0 is never moved.
-constexpr bool RerollsByThemselves = false;
-
-// Rerolls: 1 on, 0 off, -1 as RerollsByThemselves; only on a self-found realm (CoaSelfFound = 1, up to 59 or to 60).
-inline bool RerollsOn(std::int32_t key, bool selfFound, bool byThemselves = RerollsByThemselves)
-{
-    return selfFound && (key > 0 || (key < 0 && byThemselves));
-}
+// Rerolls: 1 on, and only on a self-found realm (CoaSelfFound = 1, up to 59 or to 60). 0 and -1 off: -1, the shipped value,
+// says that nobody chose. Squid World gets its 1 from the launcher, a realm built by hand from its owner.
+inline bool RerollsOn(std::int32_t key, bool selfFound) { return selfFound && key > 0; }
 
 // RecycleRerolls, with the rerolls on: they go together (-1, 1) unless it is 0.
 inline bool RecycleOn(std::int32_t key) { return key != 0; }

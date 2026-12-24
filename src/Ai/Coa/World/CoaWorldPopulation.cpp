@@ -50,9 +50,8 @@
  *  - the plainest first (Rules::RecycleOrder), deleted as the core deletes a character from the client's list
  *    (Player::DeleteFromDB, CharDelete.Method). What the core and the module leave under its guid goes later, once
  *    its row in `characters` is gone (Sweep).
- * Rerolls: the one switch of all this. -1 is by itself on a self-found realm (Rules::RerollsByThemselves), to 60 or to
- * 59; never on any other realm.
- * Rerolls = 0: none of this, no character made, nothing written.
+ * Rerolls: the one switch of all this. 1 only, on a self-found realm, to 60 or to 59; never on any other realm.
+ * Rerolls = 0, or -1 as shipped: none of this, no character made, nothing written.
  * One line a pass in playerbots.coa: bots online by band before and after the pass, the floors, the bots sent off.
  * World thread. Config: AiPlayerbot.CoaWorld.Population.*, no effect off a self-found realm.
  */
@@ -1432,7 +1431,7 @@ namespace
     {
         auto key = [](char const* name) { return std::string(PREFIX) + name; };
         bool const wasOn = settings.rerolls;
-        // Never off a self-found realm; -1 is by itself on one.
+        // 1 only, and never off a self-found realm.
         int32 const rerollsKey = SwitchKey(key("Rerolls"));
         settings.rerolls = Rules::RerollsOn(rerollsKey, sPlayerbotAIConfig.coaSelfFound);
         settings.on = settings.rerolls ||
@@ -1480,7 +1479,7 @@ namespace
                  rerollsKey,
                  settings.create ? "on" : settings.rerolls ? "on, but no new bot can be made here"
                  : !sPlayerbotAIConfig.coaSelfFound ? "off (CoaSelfFound = 0)"
-                 : rerollsKey < 0 ? "off (not on by itself in this version)" : "off",
+                 : rerollsKey < 0 ? "off (-1: nobody turned it on)" : "off",
                  recycle, settings.recycle ? "on" : !settings.rerolls ? "off (Rerolls off)" : "off");
     }
 }
