@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <unordered_set>
 
 enum class BotCheatMask : uint32
 {
@@ -166,6 +167,7 @@ public:
     std::vector<uint32> randomBotMaps;
     std::vector<uint32> randomBotQuestItems;
     std::vector<uint32> randomBotAccounts;
+    std::unordered_set<uint32> randomBotAccountSet;  // the same ids, for IsInRandomAccountList
     std::vector<uint32> randomBotSpellIds;
     std::vector<uint32> randomBotQuestIds;
     uint32 randomBotTeleportDistance;

@@ -9,20 +9,21 @@
 #include "Playerbots.h"
 
 ChatCommandTrigger::ChatCommandTrigger(PlayerbotAI* botAI, std::string const command)
-    : Trigger(botAI, command), triggered(false)
+    : Trigger(botAI, command)
 {
+    eventGate.driven = true;
 }
 
 void ChatCommandTrigger::ExternalEvent(std::string const paramName, Player* eventPlayer)
 {
     param = paramName;
     ownerGuid = eventPlayer ? eventPlayer->GetGUID() : ObjectGuid::Empty;
-    triggered = true;
+    eventGate.Arrive();
 }
 
 Event ChatCommandTrigger::Check()
 {
-    if (!triggered)
+    if (!eventGate.pending)
         return Event();
 
     // The sender may have logged out since the command arrived: looked up again by guid.
@@ -30,4 +31,4 @@ Event ChatCommandTrigger::Check()
     return Event(getName(), param, owner);
 }
 
-void ChatCommandTrigger::Reset() { triggered = false; }
+void ChatCommandTrigger::Reset() { eventGate.Clear(); }

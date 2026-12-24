@@ -31,5 +31,13 @@ int main()
     assert(CoaChat::GoodbyeNow(true, false, false));
     assert(!CoaChat::GoodbyeNow(false, false, false) && !CoaChat::GoodbyeNow(true, true, false) &&
            !CoaChat::GoodbyeNow(true, false, true));
+
+    // A bot's guild line: every client, a clientless bot only when it could answer.
+    assert(CoaChat::HearsBotGuildLine(false, false, false, false));  // a player
+    assert(CoaChat::HearsBotGuildLine(false, true, false, false));   // a selfbot
+    assert(!CoaChat::HearsBotGuildLine(true, true, false, false));   // a bot: it would drop it
+    assert(CoaChat::HearsBotGuildLine(true, true, false, true));     // its master speaks
+    assert(CoaChat::HearsBotGuildLine(true, true, true, false));     // CoaLive.LegacyChat
+    assert(CoaChat::HearsBotGuildLine(true, false, false, false));   // no AI yet: as before
     return 0;
 }

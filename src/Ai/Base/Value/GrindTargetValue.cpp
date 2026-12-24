@@ -58,25 +58,6 @@ Unit* GrindTargetValue::Calculate()
     if (group)
         memberCount = group->GetMembersCount();
 
-    Unit* target = nullptr;
-    uint32 assistCount = 0;
-    while (!target && assistCount < memberCount)
-    {
-        target = FindTargetForGrinding(assistCount++);
-    }
-
-    return target;
-}
-
-Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
-{
-    Group* group = bot->GetGroup();
-    Player* master = GetMaster();
-
-    if (master && (master == bot || master->GetMapId() != bot->GetMapId() || master->IsBeingTeleported() ||
-                   !GET_PLAYERBOT_AI(master)))
-        master = nullptr;
-
     GuidVector attackers = context->GetValue<GuidVector>("attackers")->Get();
     for (ObjectGuid const guid : attackers)
     {
@@ -87,9 +68,32 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
         return unit;
     }
 
-    GuidVector targets = *context->GetValue<GuidVector>("possible targets");
+    // 3.7.0: searched once, no longer once per member of the group. A turn differs from the one before only by the
+    // number of members allowed on a target: when that number left nobody out, the next turn would find nothing either.
+    GuidVector const targets = context->GetValue<GuidVector>("possible targets")->Get();
     if (targets.empty())
         return nullptr;
+
+    Unit* target = nullptr;
+    uint32 assistCount = 0;
+    bool targeted = true;
+    while (!target && targeted && assistCount < memberCount)
+    {
+        targeted = false;
+        target = FindTargetForGrinding(targets, assistCount++, targeted);
+    }
+
+    return target;
+}
+
+Unit* GrindTargetValue::FindTargetForGrinding(GuidVector const& targets, uint32 assistCount, bool& targeted)
+{
+    Group* group = bot->GetGroup();
+    Player* master = GetMaster();
+
+    if (master && (master == bot || master->GetMapId() != bot->GetMapId() || master->IsBeingTeleported() ||
+                   !GET_PLAYERBOT_AI(master)))
+        master = nullptr;
 
     float distance = 0;
     Unit* result = nullptr;
@@ -118,7 +122,10 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
             continue;
 
         if (!bot->InBattleground() && GetTargetingPlayerCount(unit) > assistCount)
+        {
+            targeted = true;
             continue;
+        }
 
         // if (!bot->InBattleground() && master && master->GetDistance(unit) >= sPlayerbotAIConfig.grindDistance &&
         // !sRandomPlayerbotMgr.IsRandomBot(bot)) continue;

@@ -415,6 +415,9 @@ public:
     }
     void QueueChatResponse(const ChatQueuedReply reply);
     void HandleBotOutgoingPacket(WorldPacket const& packet);
+    // Whether a packet sent to a player can matter to a bot (its own, or its master's): false for every opcode that
+    // HandleBotOutgoingPacket and HandleMasterOutgoingPacket would drop.
+    static bool ReadsOutgoingOpcode(uint16 opcode);
     void HearChat(WorldPacket const& packet);
     void HandleMasterIncomingPacket(WorldPacket const& packet);
     void HandleMasterOutgoingPacket(WorldPacket const& packet);

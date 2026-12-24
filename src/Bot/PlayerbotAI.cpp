@@ -39,6 +39,7 @@
 #include "CoaWildcard.h"
 #include "CoaReborn.h"
 #include "CoaMissionMgr.h"
+#include "AiClock.h"
 #include "AiFactory.h"
 #include "BudgetValues.h"
 #include "CellImpl.h"
@@ -101,7 +102,9 @@
 #include "Vehicle.h"
 #include "AscensionSpecialization.h"
 #include <array>
+#include <bitset>
 #include <cmath>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -396,6 +399,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     if (!bot || !bot->GetSession() || !bot->IsInWorld() || bot->IsBeingTeleported() ||
         bot->GetSession()->isLogingOut() || bot->IsDuringRemoveFromWorld())
         return;
+
+    AiClock::Update const clock(getMSTime());  // the cached values of this update share one time
 
     if (coaTeamTimer > elapsed)
         coaTeamTimer -= elapsed;
@@ -1689,6 +1694,26 @@ void PlayerbotAI::HearChat(WorldPacket const& packet)
             return;
         }
     }
+}
+
+// 3.7.0: asked first for every packet sent, most of them (auras, moves, object updates) of no use to a bot. The two
+// opcode tables come from the registry; the list below is what HandleBotOutgoingPacket reads by itself: an opcode
+// added there is added here too (tests/coa_outgoing_opcodes.cpp compares them).
+bool PlayerbotAI::ReadsOutgoingOpcode(uint16 opcode)
+{
+    static auto const read = []
+    {
+        auto opcodes = std::make_unique<std::bitset<0x10000>>();
+        for (uint16 const own : {SMSG_QUESTGIVER_QUEST_DETAILS, SMSG_GROUP_INVITE, SMSG_TRADE_STATUS, SMSG_GROUP_DECLINE,
+                                 SMSG_SPELL_FAILURE, SMSG_SPELL_DELAYED, SMSG_EMOTE, SMSG_MESSAGECHAT,
+                                 SMSG_FORCE_MOVE_ROOT, SMSG_FORCE_MOVE_UNROOT, SMSG_MOVE_KNOCK_BACK, SMSG_DISMOUNT})
+            opcodes->set(own);
+        for (std::size_t const outgoing : {std::size_t(1), std::size_t(2)})
+            for (auto const& handler : PacketHandlerRegistry()[outgoing])
+                opcodes->set(handler.first);
+        return opcodes;
+    }();
+    return read->test(opcode);
 }
 
 void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
@@ -3689,7 +3714,21 @@ bool PlayerbotAI::SayToGuild(std::string const& msg)
             {
                 return false;
             }
-            guild->BroadcastToGuild(bot->GetSession(), false, msg.c_str(), LANG_UNIVERSAL);
+            // As Guild::BroadcastToGuild, but not to the bots without a client that would drop the line in HearChat:
+            // with the older chat off, a bot only answers its own master.
+            WorldPacket data;
+            ChatHandler::BuildChatPacket(data, CHAT_MSG_GUILD, LANG_UNIVERSAL, bot, nullptr, msg);
+            bool const botsListen = CoaLive::LegacyChatOn();
+            auto deliver = [&](Player* member)
+            {
+                PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+                if (!CoaChat::HearsBotGuildLine(member->GetSession()->IsHeadlessBot(), memberAI != nullptr, botsListen,
+                                                memberAI && memberAI->GetMaster() == bot))
+                    return;
+                if (guild->HasRankRight(member, GR_RIGHT_GCHATLISTEN) && !member->GetSocial()->HasIgnore(bot->GetGUID()))
+                    member->SendDirectMessage(&data);
+            };
+            guild->BroadcastWorker(deliver);
             LogChat("says in guild", msg);
             return true;
         }
