@@ -5,8 +5,8 @@
  */
 
 // The specializations whose stat weights (CoaSpecStatWeights.h) changed in 3.7.0. A random bot of one of them is geared
-// again once (RandomPlayerbotMgr, mark "coaWeights370"): it wore what the old weights chose. A self-found bot is not,
-// for as long as it is self-found. Kept here alone, unit tested (tests/coa_spec_stat_weights.cpp).
+// again once (RandomPlayerbotMgr, mark "coaGearedWeights370"): it wore what the old weights chose. A self-found bot is
+// not, for as long as it is self-found. Kept here alone, unit tested (tests/coa_spec_stat_weights.cpp).
 
 #ifndef PLAYERBOTS_COASPECSTATWEIGHTFIXES_H
 #define PLAYERBOTS_COASPECSTATWEIGHTFIXES_H

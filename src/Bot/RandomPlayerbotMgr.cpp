@@ -4845,7 +4845,7 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     uint32 const took = GetMSTimeDiffToNow(startedAt);
     if (newWeights)
     {
-        SetEventValue(botId, "coaWeights370", 1, 365 * DAY);
+        SetEventValue(botId, "coaGearedWeights370", 1, 365 * DAY);
         WeightRegearDone(botId, took);
     }
     LOG_INFO("playerbots.coa", "coa gear: {} {} gear, item level limit {}{}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
@@ -4971,13 +4971,13 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
     {
         uint32 const botId = bot->GetGUID().GetCounter();
         CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot);
-        switch (CoaWeightRegearAtLogin(GetValue(bot, "coaWeights370") != 0,
+        switch (CoaWeightRegearAtLogin(GetValue(bot, "coaGearedWeights370") != 0,
                                        GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR,
                                        !IsCoaClass(bot) || GetAscensionActiveSpecialization(bot),
                                        coa && CoaSpecWeightsChanged370(coa->classId, coa->specId)))
         {
             case CoaWeightRegearStep::Done:
-                SetEventValue(botId, "coaWeights370", 1, 365 * DAY);
+                SetEventValue(botId, "coaGearedWeights370", 1, 365 * DAY);
                 break;
             case CoaWeightRegearStep::Ask:
                 SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 365 * DAY);
