@@ -13,8 +13,10 @@
 #include <unordered_set>
 #include <utility>
 
+#include "CoaWorldBots.h"
 #include "DatabaseEnv.h"
 #include "Guild.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "ScriptMgr.h"
@@ -25,9 +27,11 @@ namespace
 {
 // Read again this long after the last change: the core writes the members to the database behind us.
 constexpr uint32 RELOAD_AFTER_MS = 30 * IN_MILLISECONDS;
+constexpr uint32 ONLINE_EVERY_MS = 5 * IN_MILLISECONDS;
 
 std::shared_mutex guildsLock;  // the bots are looked at from the map threads
 std::unordered_set<uint32> guilds;
+std::unordered_set<uint32> online;  // those with a player online
 bool loaded = false;
 std::atomic<uint32> changedAt{0};  // getMSTime, 0: nothing to read again
 
@@ -89,8 +93,16 @@ class CoaPlayerGuildsWorld : public WorldScript
 public:
     CoaPlayerGuildsWorld() : WorldScript("CoaPlayerGuildsWorld", { WORLDHOOK_ON_UPDATE }) {}
 
-    void OnUpdate(uint32 /*diff*/) override
+    void OnUpdate(uint32 diff) override
     {
+        if (_onlineIn > diff)
+            _onlineIn -= diff;
+        else
+        {
+            _onlineIn = ONLINE_EVERY_MS;
+            ReadOnline();
+        }
+
         uint32 const at = changedAt;
         if (!at || GetMSTimeDiffToNow(at) < RELOAD_AFTER_MS)
             return;
@@ -102,6 +114,20 @@ public:
         changedAt = 0;
         CoaPlayerGuilds::Init();
     }
+
+private:
+    static void ReadOnline()
+    {
+        std::unordered_set<uint32> found;
+        for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
+            if (player && player->GetGuildId() && player->GetSession() && !player->GetSession()->IsBot() &&
+                !CoaWorld::IsTestDriver(player))
+                found.insert(player->GetGuildId());
+        std::unique_lock<std::shared_mutex> guard(guildsLock);
+        online = std::move(found);
+    }
+
+    uint32 _onlineIn = 0;
 };
 }  // namespace
 
@@ -125,6 +151,12 @@ bool CoaPlayerGuilds::Known()
 {
     std::shared_lock<std::shared_mutex> guard(guildsLock);
     return loaded;
+}
+
+bool CoaPlayerGuilds::PlayerOnline(uint32 guildId)
+{
+    std::shared_lock<std::shared_mutex> guard(guildsLock);
+    return online.count(guildId) != 0;
 }
 
 void AddSC_coa_player_guilds()

@@ -356,8 +356,9 @@ namespace
             std::vector<RaidCandidate> candidates;
             std::unordered_map<uint32, Player*> byId;
             for (auto const& [guid, bot] : RandomBots())
-                if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= 60 && IsFreeBot(bot) &&
-                    !IsHeld(guid.GetCounter()) && !SimExcluded(bot))
+                if (bot && bot->IsInWorld() && bot->GetTeamId() == team && bot->GetLevel() >= 60 &&
+                    IsFreeBot(bot, CoaWorldFreeRules::Purpose::EveningRaid) && !IsHeld(guid.GetCounter()) &&
+                    !SimExcluded(bot))
                 {
                     uint32 const id = guid.GetCounter();
                     candidates.push_back({ id, WornItemLevel(bot), Locked(raid, id, week), bot->GetGuildId() });

@@ -81,7 +81,8 @@ uint32 FreeGuildBots(Player* player)
 {
     uint32 n = 0;
     for (auto const& [guid, bot] : RandomBots())
-        if (bot && bot->GetGuildId() == player->GetGuildId() && IsFreeBot(bot))
+        if (bot && bot->GetGuildId() == player->GetGuildId() &&
+            IsFreeBot(bot, CoaWorldFreeRules::Purpose::PlayerGather))
             ++n;
     return n;
 }
@@ -319,6 +320,7 @@ std::vector<std::string> CoaWorldGuildActivityStart(Player* player, std::vector<
         request.rally = player->GetPosition();
         request.team = uint8(player->GetTeamId());
         request.count = urand(3, 8);
+        request.purpose = CoaWorldFreeRules::Purpose::PlayerGather;
         request.nearRadius = 400.0f;
         request.teleport = false;  // the far ones wait where they are, brought later (BringFar)
         request.holdFar = true;

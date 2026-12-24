@@ -175,6 +175,37 @@ int main()
         ++errors;
     }
 
+    // The events and the simulated runs ask whether a player of the guild is online; the gathering a player starts and
+    // the evening raid do not. Never where a bot already gone is asked about, nor where one that is stuck is freed.
+    std::string const world = "Ai/Coa/World/", bots = Read(world + "CoaWorldBots.cpp");
+    std::string const recovery = Read(world + "CoaWorldRecovery.cpp");
+    std::string const gather = Read(world + "CoaWorldGuildActivities.cpp"), raid = Read(world + "CoaWorldRaidSim.cpp");
+    auto const has = [](std::string const& text, char const* what) { return text.find(what) != std::string::npos; };
+    auto const indented = [&bots](std::string const& from, std::string const& to)
+    {
+        std::size_t const begin = bots.find(from), end = bots.find(to, begin);
+        return end == std::string::npos ? std::string() : bots.substr(begin, end - begin);
+    };
+    std::string const asked = indented("        bool LeftToItsPlayers(", "\n        }\n");
+    if (!has(asked, "IsGuildKeptBot(") || !has(asked, "CoaPlayerGuilds::PlayerOnline(") ||
+        !has(indented("        bool IsFreeImpl(", "\n        }\n"), "LeftToItsPlayers(bot, purpose)") ||
+        !has(gather, "IsFreeBot(bot, CoaWorldFreeRules::Purpose::PlayerGather)") ||
+        !has(gather, "request.purpose = CoaWorldFreeRules::Purpose::PlayerGather;") ||
+        !has(raid, "IsFreeBot(bot, CoaWorldFreeRules::Purpose::EveningRaid)"))
+    {
+        std::puts("events and simulated runs: take the bots of a player online, or refuse them to the player");
+        ++errors;
+    }
+    std::string const doing = indented("        CoaWorldFreeRules::Doing DoingOf(", "\n        }\n");
+    std::string const leaves = indented("    bool MayLeaveWorld(", "\n    }\n");
+    if (doing.empty() || leaves.empty() || recovery.empty() || has(doing, "LeftToItsPlayers(") ||
+        has(leaves, "LeftToItsPlayers(") || has(leaves, "IsFreeImpl(") || has(recovery, "IsFreeBot(") ||
+        has(recovery, "LeftToItsPlayers("))
+    {
+        std::puts("a bot already gone, or stuck, is held by the players of its guild");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)
