@@ -1631,22 +1631,19 @@ void RandomPlayerbotMgr::CheckBgQueue()
         CountRatedSoloNeeds();
 
     // If enabled, wait for the bots to have logged in before queueing for arenas and battlegrounds
-    // (CoaArenaRules::BotsAreIn). Never for all of them: a few are always logging out and in again.
-    static uint32 mostBots = 0;
-    static time_t mostBotsAt = time(nullptr);
-    if (playerBots.size() > mostBots)
-    {
-        mostBots = playerBots.size();
-        mostBotsAt = time(nullptr);
-    }
-    bool const botsAreIn =
-        CoaArenaRules::BotsAreIn(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr) - mostBotsAt);
+    // (CoaArenaRules::BotsIn). Never for all of them: a few are always logging out and in again.
+    static CoaArenaRules::BotsIn botsIn;
+    bool const botsAreIn = botsIn.Update(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr));
     static bool saidIn = false;
-    if (botsAreIn && !saidIn && sPlayerbotAIConfig.randomBotAutoJoinBG)
+    if (botsAreIn != saidIn && sPlayerbotAIConfig.randomBotAutoJoinBG)
     {
-        saidIn = true;
-        LOG_INFO("server.loading", "coa battles: {} of {} bots are in, arenas and battlegrounds of their own may start",
-                 playerBots.size(), GetMaxAllowedBotCount());
+        saidIn = botsAreIn;
+        if (botsAreIn)
+            LOG_INFO("server.loading", "coa battles: {} of {} bots are in, arenas and battlegrounds of their own may start",
+                     playerBots.size(), GetMaxAllowedBotCount());
+        else
+            LOG_INFO("server.loading", "coa battles: only {} of {} bots are in, no new arena or battleground of their own "
+                     "until they are back", playerBots.size(), GetMaxAllowedBotCount());
     }
     // CoA World (BgSim.ReplaceAutoJoin, default 1): no battle of bots only; the bots fill real players' queues.
     if (sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() && botsAreIn)
@@ -1732,6 +1729,28 @@ void RandomPlayerbotMgr::CheckBgQueue()
         updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_3v3, randomBotAutoJoinArenaBracket, arenas.three);
         updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_5v5, randomBotAutoJoinArenaBracket,
                                       randomBotAutoJoinBGRatedArena5v5Count);
+
+        // The matches stopped, or back: written, as nothing else shows it.
+        BattlegroundInfo const& twos = BattlegroundData[BATTLEGROUND_QUEUE_2v2][randomBotAutoJoinArenaBracket];
+        BattlegroundInfo const& threes = BattlegroundData[BATTLEGROUND_QUEUE_3v3][randomBotAutoJoinArenaBracket];
+        static CoaArenaRules::Quiet quiet;
+        uint32 seconds = 0;
+        CoaArenaRules::Quiet::Says const says = quiet.Update(
+            arenas.two + arenas.three != 0, twos.ratedArenaInstanceCount + threes.ratedArenaInstanceCount, time(nullptr),
+            seconds);
+        if (says == CoaArenaRules::Quiet::Says::Stopped)
+        {
+            uint32 inBattlegrounds = 0;
+            for (auto const& entry : playerBots)
+                if (Player* bot = entry.second; bot && bot->IsInWorld() && bot->InBattleground() && !bot->InArena() &&
+                                                bot->GetLevel() >= RandomPlayerbotFactory::ArenaTeamMinLevel())
+                    ++inBattlegrounds;
+            LOG_INFO("server.loading", "coa arenas: no rated match for {} min: {} bots queued for 2v2 and {} for 3v3, {} "
+                     "of the arena level in battlegrounds", seconds / MINUTE, twos.ratedArenaBotCount,
+                     threes.ratedArenaBotCount, inBattlegrounds);
+        }
+        else if (says == CoaArenaRules::Quiet::Says::Back)
+            LOG_INFO("server.loading", "coa arenas: rated matches are back after {} min", seconds / MINUTE);
 
         plan(BATTLEGROUND_QUEUE_IC, icBrackets, randomBotAutoJoinBGICCount);
         plan(BATTLEGROUND_QUEUE_AV, avBrackets, randomBotAutoJoinBGAVCount);

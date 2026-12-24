@@ -385,6 +385,65 @@ inline bool BotsAreIn(std::uint32_t online, std::uint32_t asked, std::uint32_t s
     return std::uint64_t(online) * 100 >= std::uint64_t(asked) * 95 ||
            (std::uint64_t(online) * 2 >= asked && secondsSinceMost >= 5 * 60);
 }
+
+// Once in, they stay so while half of them are online: each new most reopened the wait of five minutes, without a match,
+// and the arena teams went to the battlegrounds meanwhile (24/12/2026: from 79 to 123 bots of 130, no match for the
+// next twenty minutes). Under half, they are waited for again as at the start.
+class BotsIn
+{
+public:
+    // now: in seconds, never going back.
+    bool Update(std::uint32_t online, std::uint32_t asked, std::int64_t now)
+    {
+        bool const half = online && std::uint64_t(online) * 2 >= asked;
+        if (online > most || (in && !half))
+        {
+            most = online;
+            mostAt = now;
+        }
+        in = half && (in || BotsAreIn(online, asked, std::uint32_t(now - mostAt)));
+        return in;
+    }
+
+private:
+    bool in = false;
+    std::uint32_t most = 0;
+    std::int64_t mostAt = 0;
+};
+
+// The rated matches of the bots stopped although some are wanted, or are back: said once each, for the server log.
+class Quiet
+{
+public:
+    enum class Says : std::uint8_t
+    {
+        Nothing,
+        Stopped,  // none for ten minutes
+        Back
+    };
+
+    // seconds, with Back or Stopped: how long there was none.
+    Says Update(bool wanted, std::uint32_t running, std::int64_t now, std::uint32_t& seconds)
+    {
+        if (!wanted || running || !since)
+        {
+            seconds = since ? std::uint32_t(now - since) : 0;
+            bool const back = said && running;
+            since = now;
+            said = said && !running && wanted;
+            return back ? Says::Back : Says::Nothing;
+        }
+        seconds = std::uint32_t(now - since);
+        if (said || seconds < 10 * 60)
+            return Says::Nothing;
+        said = true;
+        return Says::Stopped;
+    }
+
+private:
+    std::int64_t since = 0;  // the last time a match was running, or none was wanted
+    bool said = false;
+};
 }  // namespace CoaArenaRules
 
 #endif

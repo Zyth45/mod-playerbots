@@ -199,5 +199,36 @@ int main()
 
     assert(BotsAreIn(950, 1000, 0) && !BotsAreIn(916, 1000, 299) && BotsAreIn(916, 1000, 300));
     assert(BotsAreIn(1394, 1500, 300) && !BotsAreIn(499, 1000, 9999));
+
+    // The bench of 24/12/2026: the wait of the start, then two new mosts that stop nothing.
+    {
+        BotsIn bots;
+        assert(!bots.Update(79, 130, 1000) && !bots.Update(79, 130, 1299) && bots.Update(79, 130, 1300));
+        assert(bots.Update(103, 130, 2000) && bots.Update(123, 130, 2060) && bots.Update(98, 130, 2100));
+        // Down to half they stay in; under it they are waited for again, five minutes without a new most.
+        assert(bots.Update(65, 130, 2200) && !bots.Update(64, 130, 2300) && !bots.Update(80, 130, 2400));
+        assert(!bots.Update(80, 130, 2699) && bots.Update(80, 130, 2700));
+        // The count asked is raised: over half of it, nothing stops.
+        assert(bots.Update(80, 160, 2800) && !bots.Update(80, 161, 2900));
+    }
+    {
+        // 95 % at once, and no bot at all is never "in", whatever is asked.
+        BotsIn bots;
+        assert(!bots.Update(0, 0, 10) && !bots.Update(0, 100, 5000) && bots.Update(95, 100, 5001));
+    }
+    {
+        using Says = Quiet::Says;
+        Quiet quiet;
+        std::uint32_t seconds = 0;
+        assert(quiet.Update(true, 0, 1000, seconds) == Says::Nothing && quiet.Update(true, 0, 1599, seconds) == Says::Nothing);
+        assert(quiet.Update(true, 0, 1600, seconds) == Says::Stopped && seconds == 600);
+        assert(quiet.Update(true, 0, 9000, seconds) == Says::Nothing);
+        assert(quiet.Update(true, 1, 9100, seconds) == Says::Back && seconds == 8100);
+        assert(quiet.Update(true, 2, 9200, seconds) == Says::Nothing && quiet.Update(true, 0, 9799, seconds) == Says::Nothing);
+        assert(quiet.Update(true, 0, 9800, seconds) == Says::Stopped);
+        // None wanted any more: nothing to say, and the ten minutes start again.
+        assert(quiet.Update(false, 0, 9900, seconds) == Says::Nothing && quiet.Update(true, 0, 10499, seconds) == Says::Nothing);
+        assert(quiet.Update(true, 0, 10500, seconds) == Says::Stopped);
+    }
     return 0;
 }
