@@ -82,6 +82,28 @@ bool ArenaTeamIsNeeded(Player* bot)
     return false;
 }
 
+// Whether the bot leads the group its arena team plays with: full, and of its members only.
+bool LeadsArenaGroup(Player* bot, ArenaTeam* team)
+{
+    Group* group = bot->GetGroup();
+    if (!team || !group || !group->IsLeader(bot->GetGUID()) || group->GetMembersCount() != uint32(team->GetType()))
+        return false;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (Player* member = ref->GetSource(); member && !team->IsMember(member->GetGUID()))
+            return false;
+    return true;
+}
+
+// The same, for any of its teams. That group is not queued for a battleground of bots: its team could not play until
+// the end of it, or for as long as it waited there.
+bool LeadsArenaGroup(Player* bot)
+{
+    for (ArenaType type : {ARENA_TYPE_2v2, ARENA_TYPE_3v3, ARENA_TYPE_5v5})
+        if (LeadsArenaGroup(bot, sArenaTeamMgr->GetArenaTeamByCaptain(bot->GetGUID(), type)))
+            return true;
+    return false;
+}
+
 // Whether enough of its members for a match are online, out of the battlegrounds and their queues, and not lent to
 // another module. Its captain leads the group: never without it. One at a CoA World event is seen in the world thread
 // only (ArenaGroupFormationOperation).
@@ -190,16 +212,8 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type)
 
     // The group is formed in the world thread (ArenaGroupFormationOperation, below): this bot leads it, full and of
     // the team's members only, on a later try.
-    if (Group* formed = bot->GetGroup(); formed && formed->IsLeader(bot->GetGUID()) &&
-                                         formed->GetMembersCount() == (uint32)arenateam->GetType())
-    {
-        bool teamOnly = true;
-        for (GroupReference* ref = formed->GetFirstMember(); ref && teamOnly; ref = ref->next())
-            if (Player* member = ref->GetSource())
-                teamOnly = arenateam->IsMember(member->GetGUID());
-        if (teamOnly)
-            return true;
-    }
+    if (LeadsArenaGroup(bot, arenateam))
+        return true;
 
     GuidVector members;
 
@@ -378,7 +392,7 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
         return false;
 
     // Its arena team first: it plays only with all its members, and a battleground has other bots to fill it.
-    if (ArenaTeamIsNeeded(bot))
+    if (ArenaTeamIsNeeded(bot) || LeadsArenaGroup(bot))
         return false;
 
     // Check if bots should join Battleground
@@ -563,6 +577,13 @@ bool BGJoinAction::JoinQueue(uint32 type)
     ArenaType arenaType = ArenaType(BattlegroundMgr::BGArenaType(queueTypeId));
     if (arenaType != ARENA_TYPE_NONE)
         isArena = true;
+
+    // Sent here by a battlemaster it met (RpgQueueBgAction), without the checks of shouldJoinBg.
+    if (!isArena && !FactionMissing(queueTypeId) && LeadsArenaGroup(bot))
+    {
+        botAI->GetAiObjectContext()->GetValue<uint32>("bg type")->Set(0);
+        return false;
+    }
 
     // get battlemaster
     // Unit* unit = botAI->GetUnit(AI_VALUE2(CreatureData const*, "bg master", bgTypeId));

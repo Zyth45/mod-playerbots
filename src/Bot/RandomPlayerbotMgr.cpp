@@ -1296,13 +1296,19 @@ static RatedSolo GetRatedSolo(Player* player, BattlegroundQueueTypeId queueTypeI
     return RatedSolo::None;
 }
 
+namespace
+{
+bool InPlayersGroup(Player* bot);
+}
+
 // A random bot leaves a battleground queue that will not start: 2 minutes after the last real player of that queue
 // left it, or after 10 minutes in any case. Bots had filled a queue to 26/20 for a duo who then left it; the battle
 // never started and the next players of that bracket waited behind them. Queues the bots fill on their own
-// (RandomBotAutoJoinBG) keep them while no player is queued.
+// (RandomBotAutoJoinBG) keep them while no player is queued. A group of bots leaves too, each of them here in the same
+// pass, as they joined together; one with a player in it waits for as long as the player wants.
 static bool LeavesStuckBgQueue(Player* bot, BattlegroundQueueTypeId queueTypeId, BattlegroundInfo const& info)
 {
-    if (bot->InBattleground() || bot->GetGroup())
+    if (bot->InBattleground() || InPlayersGroup(bot))
         return false;
     BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(queueTypeId);
     GroupQueueInfo ginfo;
