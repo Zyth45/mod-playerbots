@@ -8,6 +8,7 @@
 #include "CoaBotUpkeep.h"
 #include "CoaLongAbsentRules.h"
 #include "CoaArenaRules.h"
+#include "CoaArenaPairing.h"
 #include "CoaBgAutoJoinRules.h"
 #include "CoaBusyBotRules.h"
 #include "CoaUpkeepTurnRules.h"
@@ -1476,7 +1477,10 @@ void RandomPlayerbotMgr::CheckBgQueue()
                 if (BattlegroundMgr::BGArenaType(queueTypeId))
                 {
                     if (isRated)
+                    {
                         BattlegroundData[queueTypeId][bracketId].activeRatedArenaQueue = 1;
+                        BattlegroundData[queueTypeId][bracketId].ratedArenaPlayerWaits = true;
+                    }
                     else
                         BattlegroundData[queueTypeId][bracketId].activeSkirmishArenaQueue = 1;
                 }
@@ -1660,10 +1664,13 @@ void RandomPlayerbotMgr::CheckBgQueue()
     static CoaArenaRules::Quiet quiet;
     uint32 seconds = 0;
     if (!ownBattles)
+    {
         quiet.Update(false, 0, time(nullptr), seconds);  // a pause is not counted as a time without a match
+        CoaArenaPairing::SetMatches(0, 0, 0);
+    }
     if (ownBattles)
     {
-        uint32 randomBotAutoJoinArenaBracket = sPlayerbotAIConfig.randomBotAutoJoinArenaBracket;
+        uint32 const randomBotAutoJoinArenaBracket = CoaArenaPairing::Bracket();
         uint32 randomBotAutoJoinBGRatedArena2v2Count = sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count;
         uint32 randomBotAutoJoinBGRatedArena3v3Count = sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count;
         uint32 randomBotAutoJoinBGRatedArena5v5Count = sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena5v5Count;
@@ -1680,13 +1687,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
         std::vector<uint32> abBrackets = parseBrackets(sPlayerbotAIConfig.randomBotAutoJoinABBrackets);
         std::vector<uint32> wsBrackets = parseBrackets(sPlayerbotAIConfig.randomBotAutoJoinWSBrackets);
 
-        auto updateRatedArenaInstanceCount = [&](uint32 queueType, uint32 bracket, uint32 minCount)
-        {
-            BattlegroundInfo& info = BattlegroundData[queueType][bracket];
-            uint32 const running = std::max<uint32>(info.ratedArenaInstanceCount, info.ratedArenaInstances.size());
-            info.activeRatedArenaQueue = CoaArenaRules::Waiting(minCount, running, info.activeRatedArenaQueue > 0);
-        };
-
         // Check both bgInstanceCount / bgInstances.size
         // to help counter against potentional inconsistencies
         auto updateBGInstanceCount = [&](uint32 queueType, std::vector<uint32> brackets, uint32 minCount)
@@ -1698,6 +1698,13 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     BattlegroundData[queueType][bracket].bgInstances.size() < minCount)
                     BattlegroundData[queueType][bracket].activeBgQueue = 1;
             }
+        };
+
+        auto updateRatedArenaInstanceCount = [&](uint32 queueType, uint32 bracket, uint32 minCount)
+        {
+            BattlegroundInfo& info = BattlegroundData[queueType][bracket];
+            uint32 const running = std::max<uint32>(info.ratedArenaInstanceCount, info.ratedArenaInstances.size());
+            info.activeRatedArenaQueue = CoaArenaRules::Waiting(minCount, running, info.activeRatedArenaQueue > 0);
         };
 
         // Update battleground instance counts
@@ -1730,6 +1737,9 @@ void RandomPlayerbotMgr::CheckBgQueue()
                                                 bot->GetLevel() <= range->maxLevel && IsRandomBot(bot))
                     ++bots;
             arenas = CoaArenaRules::Share(asked, bots, sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct);
+            // No more than there are teams for.
+            arenas.two = std::min(arenas.two, RandomPlayerbotFactory::ArenaTeamShare(ARENA_TYPE_2v2) / 2);
+            arenas.three = std::min(arenas.three, RandomPlayerbotFactory::ArenaTeamShare(ARENA_TYPE_3v3) / 2);
 
             static CoaArenaRules::Matches said;
             static bool saidOnce = false;
@@ -1740,10 +1750,14 @@ void RandomPlayerbotMgr::CheckBgQueue()
             said = arenas;
             saidOnce = true;
         }
-        updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_2v2, randomBotAutoJoinArenaBracket, arenas.two);
-        updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_3v3, randomBotAutoJoinArenaBracket, arenas.three);
-        updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_5v5, randomBotAutoJoinArenaBracket,
-                                      randomBotAutoJoinBGRatedArena5v5Count);
+        CoaArenaPairing::SetMatches(arenas.two, arenas.three, randomBotAutoJoinBGRatedArena5v5Count);
+        if (!CoaArenaPairing::Enabled())
+        {
+            updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_2v2, randomBotAutoJoinArenaBracket, arenas.two);
+            updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_3v3, randomBotAutoJoinArenaBracket, arenas.three);
+            updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_5v5, randomBotAutoJoinArenaBracket,
+                                          randomBotAutoJoinBGRatedArena5v5Count);
+        }
 
         // The matches stopped, or back: written, as nothing else shows it.
         BattlegroundInfo const& twos = BattlegroundData[BATTLEGROUND_QUEUE_2v2][randomBotAutoJoinArenaBracket];
@@ -3342,34 +3356,39 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
                           [](Player* bot) { return CoaWorldIsPvpRegular(bot->GetGUID().GetCounter()); });
 #endif
 
-    // As many teams as the server has bots for.
-    uint32 const pct = sPlayerbotAIConfig.randomBotAutoJoinBGMaxSharePct;
-    CoaArenaRules::Matches const matches = CoaArenaRules::Share(
-        {sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count, sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count},
-        bots, pct);
-    uint32 const teams2v2 = CoaArenaRules::Teams(sPlayerbotAIConfig.randomBotArenaTeam2v2Count, CoaArenaRules::TEAMS_2V2,
-                                                 matches.two, CoaArenaRules::TEAMS_SEATS, bots, pct);
-    uint32 const teams3v3 = CoaArenaRules::Teams(sPlayerbotAIConfig.randomBotArenaTeam3v3Count, CoaArenaRules::TEAMS_3V3,
-                                                 matches.three, CoaArenaRules::TEAMS_SEATS, bots, pct);
+    // The teams that play are a share of the bots; the others there are wait for a player.
+    CoaArenaRules::Asked const twos{sPlayerbotAIConfig.randomBotArenaTeam2v2Count,
+                                    sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_BY_SHARE,
+                                    sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count != 0};
+    CoaArenaRules::Asked const threes{sPlayerbotAIConfig.randomBotArenaTeam3v3Count,
+                                      sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_BY_SHARE,
+                                      sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count != 0};
+    static CoaArenaRules::Steady steady;
+    uint32 const population = steady.Update(
+        CoaArenaRules::Population(GetTargetBotCount(), sPlayerbotAIConfig.randomBotArenaPct, bots,
+                                  sPlayerbotAIConfig.randomBotArenaMaxPctOfLevel60));
+    CoaArenaRules::Teams const playing = CoaArenaRules::Playing(population, twos, threes);
     // Each format apart: a count of the owner's own is made whole, whatever the sides.
     RandomPlayerbotFactory::SetArenaTeamTargets(
-        teams2v2, teams3v3, pct && sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_2V2,
-        pct && sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_3V3, bySide);
+        {CoaArenaRules::There(playing.two, twos, bots), CoaArenaRules::There(playing.three, threes, bots)}, playing,
+        twos.ours, threes.ours, bySide);
 
     static time_t saidAt = 0;
     if (time(nullptr) >= saidAt + HOUR)
     {
         saidAt = time(nullptr);
         auto const running = [this](BattlegroundQueueTypeId queue)
-        { return BattlegroundData[queue][sPlayerbotAIConfig.randomBotAutoJoinArenaBracket].ratedArenaInstanceCount; };
-        LOG_INFO("playerbots.coa", "arenas: {} matches 2v2, {} matches 3v3, teams {}/{}, {} pvp regulars of {} bots",
+        { return BattlegroundData[queue][CoaArenaPairing::Bracket()].ratedArenaInstanceCount; };
+        LOG_INFO("playerbots.coa", "arenas: {} matches 2v2, {} matches 3v3, teams {}/{}, {} 2v2 and {} 3v3 of them play "
+                 "between bots, {} pvp regulars of {} bots",
                  running(BATTLEGROUND_QUEUE_2v2),
                  running(BATTLEGROUND_QUEUE_3v3),
                  RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2) +
                      RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3),
                  RandomPlayerbotFactory::ArenaTeamTarget(ARENA_TYPE_2v2) +
                      RandomPlayerbotFactory::ArenaTeamTarget(ARENA_TYPE_3v3),
-                 regulars, bots);
+                 RandomPlayerbotFactory::ArenaTeamsToPlay(ARENA_TYPE_2v2).size(),
+                 RandomPlayerbotFactory::ArenaTeamsToPlay(ARENA_TYPE_3v3).size(), regulars, bots);
     }
 
     // A player's friend, or a bot in the Dungeon Finder or offered by it: somebody counts on it.
@@ -3414,11 +3433,20 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
     {
         if (!count)
             continue;
-        for (ArenaTeam* team : RandomPlayerbotFactory::ArenaTeamsToPlay(type))
+        std::vector<ArenaTeam*> teams = RandomPlayerbotFactory::ArenaTeamsToPlay(type);
+        std::size_t const toPlay = teams.size();
+        // Then those a player may meet, as many as the server has teams.
+        for (ArenaTeam* team : RandomPlayerbotFactory::ArenaTeamsForPlayers(type))
+            if (teams.size() < RandomPlayerbotFactory::ArenaTeamTarget(type))
+                teams.push_back(team);
+        for (std::size_t i = 0; i < teams.size(); ++i)
         {
+            ArenaTeam* team = teams[i];
             if (Player* captain = ObjectAccessor::FindConnectedPlayer(team->GetCaptain()))
                 if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(captain))
-                    botAI->coaArenaCaptain = true;  // asleep, it would never queue its team (AllowActive)
+                    // Awake between its matches, ready for the next (AllowActive). Asleep, a captain that queues its team
+                    // itself never would, not even for a player.
+                    botAI->coaArenaCaptain = i < toPlay || !CoaArenaPairing::Enabled();
 
             // The captain, then as many others as a match takes.
             std::vector<ObjectGuid> members{team->GetCaptain()};
@@ -3492,8 +3520,8 @@ void RandomPlayerbotMgr::InitArenaTeams()
     RandomPlayerbotFactory::LoadArenaTeamData();
 
     LOG_INFO("playerbots", "Bot arena teams: 2v2={}/{}, 3v3={}/{}, 5v5={}/{}",
-             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2), sPlayerbotAIConfig.randomBotArenaTeam2v2Count,
-             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3), sPlayerbotAIConfig.randomBotArenaTeam3v3Count,
+             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2), int32(sPlayerbotAIConfig.randomBotArenaTeam2v2Count),
+             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3), int32(sPlayerbotAIConfig.randomBotArenaTeam3v3Count),
              RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_5v5), sPlayerbotAIConfig.randomBotArenaTeam5v5Count);
 }
 
@@ -4887,7 +4915,10 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
 
     // AiPlayerbot.CoaGearHighRiskPvp = 0: a High Risk bot wears PvP gear only in a battleground or an arena, as the
     // others (the test servers' boss bench measures every bot in PvE gear).
+    // A bot of an arena team that plays stays in it between its matches: the server queues two teams that meet at once,
+    // and the time in the queue was the one its gear went on in.
     bool const pvp = (sPlayerbotAIConfig.coaGearHighRiskPvp && bot->HasAura(COA_RULESET_HIGH_RISK)) ||
+                     (!IsRealPlayer(botAI->GetMaster()) && !InPlayersGroup(bot) && CoaArenaPairing::Plays(bot)) ||
                      bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
 
     // The level 60 honor sets: Knight-Lieutenant's (rare 66), Knight-Captain's (rare 68), Lieutenant Commander's

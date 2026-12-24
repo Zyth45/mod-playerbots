@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <limits>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // The rated arenas the teams of random bots keep going on their own (RandomPlayerbotMgr::CheckBgQueue).
@@ -22,9 +23,10 @@ namespace CoaArenaRules
 // Our defaults, the only counts the share of bots holds back: another count is the server owner's own choice.
 inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
-inline constexpr std::uint32_t TEAMS_2V2 = 10;
-inline constexpr std::uint32_t TEAMS_3V3 = 10;
-inline constexpr std::uint32_t TEAMS_SEATS = TEAMS_2V2 * 2 + TEAMS_3V3 * 3;
+// The default count of teams, -1 in the configuration: the share of the bots decides (Playing).
+inline constexpr std::uint32_t TEAMS_BY_SHARE = std::numeric_limits<std::uint32_t>::max();
+inline constexpr std::uint32_t TEAMS_BEFORE = 12;  // of each format then, before the first count of the bots
+inline constexpr std::uint32_t TEAMS_READY = 3;  // of each format at our default count, for the players who queue
 
 // The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
 // field after them, the honor points: a bot with honor passed for a team member, and got no team.
@@ -218,9 +220,10 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
     return kept;
 }
 
-// The matches worth of teams that may wait in the queue. One more than are missing: the core only pairs teams within
-// 150 points of matchmaking rating for the first ten minutes, so two teams alone often waited for nothing. The same
-// for a player who waits, up to two matches more than asked: the bots of those would play each other all the same.
+// When the captains queue their teams themselves (AiPlayerbot.RandomBotArenaPairing = 0), the matches worth of teams that
+// may wait in the queue. One more than are missing: the core only pairs teams within 150 points of matchmaking rating for
+// the first ten minutes, so two teams alone often waited for nothing. The same for a player who waits, up to two matches
+// more than asked: the bots of those would play each other all the same.
 inline constexpr std::uint32_t FOR_PLAYER = 2;
 
 inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool playerWaits)
@@ -230,26 +233,106 @@ inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool p
     return playerWaits && running < wanted + FOR_PLAYER ? 2 : 0;
 }
 
-// Places still open in the matches of a format, running and waiting. A team of that format comes first to them: while
-// there are some, its members take no place in a battleground of bots, where they would keep it from playing.
+// Places still open in the matches of a format then, running and waiting. A team of that format comes first to them:
+// while there are some, its members take no place in a battleground of bots, where they would keep it from playing.
 inline bool PlacesOpen(std::uint32_t taken, std::uint32_t teamSize, std::uint32_t waiting, std::uint32_t running)
 {
     return taken < 2 * teamSize * (waiting + running);
 }
 
-// The teams of a format. Our default count is for a server whose level 60 bots fill it with maxPct of them; a smaller
-// one has its share of it, enough for the matches it keeps going, and none under BOTS_LEAST. A count of the owner's own
-// is kept.
-// seats: of all the formats at their default count.
-inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::uint32_t matches, std::uint32_t seats,
-                           std::uint32_t bots, std::uint32_t maxPct)
+// A format: the count of teams configured, whether it is TEAMS_BY_SHARE, and whether bots keep matches of it going.
+struct Asked
 {
-    if (configured != ours || !maxPct || std::uint64_t(seats) * 100 <= std::uint64_t(bots) * maxPct)
-        return configured;
-    if (bots < BOTS_LEAST)
-        return 0;
-    std::uint32_t const share = std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
-    return std::min(configured, std::max(share, 2 * matches));
+    std::uint32_t configured = 0;
+    bool ours = false;
+    bool matches = false;
+};
+
+struct Teams
+{
+    std::uint32_t two = 0;
+    std::uint32_t three = 0;
+
+    bool operator==(Teams const& other) const { return two == other.two && three == other.three; }
+};
+
+// The bots that live for the arena: pct of the realm's, and maxPct of its level 60 bots at most (0: no such limit), so
+// that the first ones to get there run dungeons. realm: the bots asked for, of all levels.
+inline std::uint32_t Population(std::uint32_t realm, std::uint32_t pct, std::uint32_t level60, std::uint32_t maxPct)
+{
+    std::uint64_t const share = std::uint64_t(realm) * pct / 100;
+    std::uint64_t const most = maxPct ? std::uint64_t(level60) * maxPct / 100 : level60;
+    return std::uint32_t(std::min(share, most));
+}
+
+// The level 60 bots come and go: the count goes up at once, and down only when it was lower for ten passes, one a minute.
+// A team changed its life each time one of them left.
+struct Steady
+{
+    std::uint32_t kept = 0;
+    std::uint32_t lower = 0;  // passes
+
+    std::uint32_t Update(std::uint32_t wanted)
+    {
+        lower = wanted < kept ? lower + 1 : 0;
+        if (wanted >= kept || lower >= 10)
+        {
+            kept = wanted;
+            lower = 0;
+        }
+        return kept;
+    }
+};
+
+// Their teams: three of 2v2 first, then two of 3v3, then as many of each. One alone has nobody to play against. A count
+// of the owner's own is kept, and the other format has its part of the bots, two fifths in 2v2.
+inline Teams Playing(std::uint32_t population, Asked const& two, Asked const& three)
+{
+    Teams teams{two.ours ? 0 : two.configured, three.ours ? 0 : three.configured};
+    bool const twos = two.ours && two.matches;
+    bool const threes = three.ours && three.matches;
+    if (twos && threes)
+    {
+        for (std::uint32_t left = population;;)
+        {
+            if (teams.two >= 3 && !teams.three && left >= 6)
+            {
+                teams.three = 2;
+                left -= 6;
+            }
+            else if (teams.three && teams.three <= teams.two && left >= 3)
+            {
+                ++teams.three;
+                left -= 3;
+            }
+            else if (left >= 2)
+            {
+                ++teams.two;
+                left -= 2;
+            }
+            else
+                break;
+        }
+    }
+    else if (twos)
+        teams.two = (teams.three && three.matches ? population * 2 / 5 : population) / 2;
+    else if (threes)
+        teams.three = (teams.two && two.matches ? population * 3 / 5 : population) / 3;
+    if (two.ours && teams.two == 1)
+        teams.two = 0;
+    if (three.ours && teams.three == 1)
+        teams.three = 0;
+    return teams;
+}
+
+// The teams there are of a format at our default count: those that play, and three at least, or a player who queues on a
+// small realm, or a new one, would find nobody. The bots of the others live as the rest do, and play only against a
+// player. None under BOTS_LEAST.
+inline std::uint32_t There(std::uint32_t playing, Asked const& asked, std::uint32_t level60)
+{
+    if (!asked.ours)
+        return asked.configured;
+    return level60 < BOTS_LEAST ? 0 : std::max(playing, TEAMS_READY);
 }
 
 // The teams of each side (Alliance, Horde): a team is of one faction, and half of a side's level 60 bots at most are in
@@ -344,6 +427,27 @@ inline void SetTargets(Format& twos, Format& threes, std::uint32_t two, std::uin
     threes.bySide = ours3v3;
     threes.perSide = sides.three;
     threes.both = three;
+}
+
+// The teams that play the matches of bots, best first: those with everyone online, then those that played already, so
+// that they stay the same, then those with the most members online. The others are for the players. One that played
+// keeps its place while a member is away for less than five passes, one a minute.
+struct Whole
+{
+    std::uint32_t online = 0;
+    bool played = false;
+    std::uint32_t away = 0;  // passes without everyone
+};
+
+inline std::vector<std::size_t> Order(std::vector<Whole> const& teams, std::uint32_t size)
+{
+    std::vector<std::size_t> order(teams.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    auto const rank = [&](std::size_t i)
+    { return std::tuple(teams[i].online >= size || (teams[i].played && teams[i].away < 5), teams[i].played, teams[i].online); };
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rank(a) > rank(b); });
+    return order;
 }
 
 // The incomplete teams of a format that no longer fill up: their members are free for the rest.

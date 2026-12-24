@@ -81,7 +81,7 @@ int main()
     check(Count(join, "ratedList.push_back(") == 2 && Count(join, "MembersAreFree(captainTeam, type)") == 2,
           "a rated arena is listed without its check");
     std::string const operations = Read(src / "Script/WorldThr/PlayerbotOperations.h");
-    std::size_t const grouped = operations.find("RandomPlayerbotFactory::GroupedWithPlayer("), taken = operations.find("// Step 1: Remove all members");
+    std::size_t const grouped = operations.find("CoaArenaPairing::InGroupOfPlayer("), taken = operations.find("// Step 1: Remove all members");
     check(grouped < taken && taken != std::string::npos, "a bot is taken out of a player's group");
 
     // No other file touches an arena team.

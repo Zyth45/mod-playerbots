@@ -69,11 +69,14 @@ public:
     // Arena team management
     // drawn: by the pass that fills the teams; without it, nothing while that pass runs (AiPlayerbot.RandomBotJoinBG).
     static void AssignBotToArenaTeam(Player* bot, bool drawn = false);
-    // The teams this server has bots for (CoaArenaRules::Teams), never more than the configuration asks.
+    // The teams this server has bots for (CoaArenaRules::There), and those of them that play the matches of bots
+    // (Playing).
     // ours: the format is at our default count, its teams are shared out by side (CoaArenaRules::Place); a count of the
     // server owner's own is made whole. bots: those online of the arena level, Alliance then Horde.
-    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, bool ours2v2, bool ours3v3,
-                                    std::array<uint32, 2> const& bots);
+    static void SetArenaTeamTargets(CoaArenaRules::Teams const& there, CoaArenaRules::Teams const& playing, bool ours2v2,
+                                    bool ours3v3, std::array<uint32, 2> const& bots);
+    // The teams that are to play the matches of bots.
+    static uint32 ArenaTeamShare(ArenaType type);
     static uint32 ArenaTeamTarget(ArenaType type);
     static uint32 ArenaTeamMinLevel();
     static void DeleteBotArenaTeams();
@@ -83,12 +86,14 @@ public:
     // fourth reads the field that follows them, the honor points, so a bot with honor passed for a team member.
     // Its own team of the rated solo queue is none.
     static bool InArenaTeam(Player* bot);
-    // Whether its arena team plays or fills up. One in an incomplete team over the count is free for the rest. Any thread.
+    // Whether its arena team plays or fills up. One in another team is free for the rest. Any thread.
     static bool KeptForArena(Player* bot);
     static bool IsPersonalArenaTeam(ArenaTeam* team, std::string const& captain);
     static uint32 GetBotArenaTeamCount(ArenaType type);
-    // The full teams of bots the server keeps going, those with the most members online first.
+    // The full teams of bots that play the matches between bots, and the others, which only play against a player: those
+    // with the most members online first.
     static std::vector<ArenaTeam*> ArenaTeamsToPlay(ArenaType type);
+    static std::vector<ArenaTeam*> ArenaTeamsForPlayers(ArenaType type);
     static void LoadArenaTeamData();
     static bool IsBotArenaTeam(ArenaTeam const* team);
     static bool HasPlayerMember(ArenaTeam* team);
@@ -118,7 +123,11 @@ private:
     static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // the formats at our default count
     static inline std::array<uint32, 2> _sideSeats{};                       // half of the bots of each side
     static inline std::mutex _idleTeamsLock;
-    static inline std::unordered_set<uint32> _idleTeams;  // incomplete, no longer filled
+    static inline std::unordered_set<uint32> _idleTeams;  // incomplete and no longer filled, or only for the players
+    static std::vector<ArenaTeam*> WholeArenaTeams(ArenaType type);
+    static inline std::map<ArenaType, uint32> _teamShares;
+    static inline std::map<ArenaType, std::unordered_set<uint32>> _playingTeams;
+    static inline std::unordered_map<uint32, uint32> _awayPasses;  // of those, the ones with a member offline
 };
 
 #endif

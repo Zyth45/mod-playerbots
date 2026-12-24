@@ -10,8 +10,10 @@
 #include "Battleground.h"
 #include "Chat.h"
 #include "Config.h"
+#include "Engine.h"
 #include "GameObject.h"
 #include "GameTime.h"
+#include "LastMovementValue.h"
 #include "Log.h"
 #include "Map.h"
 #include "Player.h"
@@ -265,6 +267,45 @@ namespace
     }
 }
 
+namespace
+{
+    constexpr uint32 LONG_MATCH_MS = 3 * MINUTE * IN_MILLISECONDS;
+
+    // A match that lasts: where each bot alive is and what it does, every three minutes (three of them stayed one against
+    // one until the core's limit on the Ruins of Lordaeron, and nothing said why). World thread, the maps are done.
+    void SayLongMatch(Battleground* bg)
+    {
+        for (auto const& [guid, player] : bg->GetPlayers())
+        {
+            PlayerbotAI* botAI = player && player->IsInWorld() && player->IsAlive() ? GET_PLAYERBOT_AI(player) : nullptr;
+            if (!botAI)
+                continue;
+            Player* enemy = nullptr;
+            for (auto const& [other, foe] : bg->GetPlayers())
+                if (foe && foe->IsInWorld() && foe->IsAlive() && foe->GetBgTeamId() != player->GetBgTeamId() &&
+                    (!enemy || player->GetExactDist(foe) < player->GetExactDist(enemy)))
+                    enemy = foe;
+            AiObjectContext* context = botAI->GetAiObjectContext();
+            Unit* target = context->GetValue<Unit*>("current target")->Get();
+            LastMovement const& move = context->GetValue<LastMovement&>("last movement")->Get();
+            Engine* engine = botAI->GetEngine(botAI->GetState());
+            LOG_INFO("playerbots.coa", "coa arena long: arena {} map {} after {} s, {} side {} at {:.1f} {:.1f} {:.1f}, {}{}{}, "
+                     "victim {}, target {}, nearest enemy {} at {:.0f} yd {}{}, {} possible targets, last action {}, last "
+                     "move to {:.1f} {:.1f} {:.1f} {} s ago",
+                     bg->GetInstanceID(), bg->GetMapId(), bg->GetStartTime() / IN_MILLISECONDS, player->GetName(),
+                     uint32(player->GetBgTeamId()), player->GetPositionX(), player->GetPositionY(), player->GetPositionZ(),
+                     player->isMoving() ? "moving" : "standing", player->IsInCombat() ? " in combat" : "",
+                     player->HasStealthAura() ? " stealthed" : "", player->GetVictim() ? player->GetVictim()->GetName() : "none",
+                     target ? target->GetName() : "none", enemy ? enemy->GetName() : "none",
+                     enemy ? player->GetExactDist(enemy) : 0.0f, enemy && player->IsWithinLOSInMap(enemy) ? "in sight" : "out of sight",
+                     enemy && !player->CanSeeOrDetect(enemy) ? " unseen" : "",
+                     context->GetValue<GuidVector>("possible targets")->Get().size(),
+                     engine ? engine->GetLastExecutedAction() : "none", move.lastMoveToX, move.lastMoveToY, move.lastMoveToZ,
+                     move.msTime ? getMSTimeDiff(move.msTime, getMSTime()) / IN_MILLISECONDS : 0);
+        }
+    }
+}
+
 class CoaArenaReadyBattleground : public AllBattlegroundScript
 {
 public:
@@ -281,6 +322,9 @@ public:
     {
         if (!bg || !bg->isArena())
             return;
+        if (uint32 const at = bg->GetStartTime(); bg->GetStatus() == STATUS_IN_PROGRESS &&
+                                                  at / LONG_MATCH_MS != (at - std::min(at, diff)) / LONG_MATCH_MS)
+            SayLongMatch(bg);
 
         ArenaReadyWork work;
         {

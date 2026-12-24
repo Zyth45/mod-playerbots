@@ -5528,12 +5528,15 @@ AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
 AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 
 # Arena battles count:
-# Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
-# they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket, counted apart from the
-# battlegrounds: all five from 65 level 60 bots, fewer on a smaller server (said in the log), one
-# of each from 20, none with fewer. Any other count is your own choice, not held back by that share; 0 = none.
-# The matches need teams all the same: with the team counts below at their default, there are none under 20 level 60
-# bots; raise those counts too for matches on a smaller server.
+# Rated matches the bots keep going between them, players or not (3.7.0; one of each before). Each needs two teams: with
+# the team counts at -1 below, about 200 level 60 bots on a server of 750 bots are enough for all five, fewer have a part
+# of them, and 2v2 comes first. With these defaults, the matches also hold at most RandomBotAutoJoinBGMaxSharePct of the
+# level 60 bots online, counted apart from the battlegrounds, and there are none under 20 of them. 0 = none.
+# With RandomBotArenaPairing at 1 (below), every 5 seconds the server picks two free teams of bots within the rating
+# limit of the core (Arena.MaxRatingDifference)
+# that did not just play each other, and queues both. It goes up to one match more than these counts, so that they hold
+# while one ends and the next starts. A team of players that waits in the queue comes first; one with a player in it is
+# never queued by the server.
 # Default: 2 (2v2), 3 (3v3)
 AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
 AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
@@ -5542,17 +5545,42 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Randombot arena team count
 # Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# With these defaults, a server with fewer than 125 level 60 bots online has a part of them, enough for its matches,
-# none under 20, and never more than half of the level 60 bots of a faction in teams.
-# Any other count is made whole, each format apart. Teams already made are never disbanded for this: those above the
-# count stay, and an incomplete one is then no longer filled.
-# Default: 2v2: 10 (20 bots), 3v3: 10 (30 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
+# -1: the count follows RandomBotArenaPct and RandomBotArenaMaxPctOfLevel60 below, on a large server as on a small one.
+# Any other count is your own choice: made whole, each format apart, and the other format keeps its part of the bots.
+# The bots of the teams that play between them are kept for the arenas (RandomBotArenaPairing = 1): no battleground between
+# bots, no flight, and PvP gear all the time. From 20 level 60 bots, two or three teams of each format are there at least, with no more than half of
+# those of a faction: the teams over the share live as the other bots do, and play only when a player waits in the queue.
+# Two matches of a format at once take 8 teams of it to be there most of the time, 12 to be there nearly always.
+# Teams already made are never disbanded for this; an incomplete one over the count is no longer filled.
+# Default: 2v2 and 3v3: -1 (3.7.0; 10 before), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
 # A count of 0 disbands the bot teams of that format at start, never one with a player in it. Such a team is not filled
 # nor signed up for matches by the server: its player does it. If its bot captain is deleted for good, the player
 # becomes captain (not from the character screen with CharDelete.Method = 1 in worldserver.conf).
-AiPlayerbot.RandomBotArenaTeam2v2Count = 10
-AiPlayerbot.RandomBotArenaTeam3v3Count = 10
+AiPlayerbot.RandomBotArenaTeam2v2Count = -1
+AiPlayerbot.RandomBotArenaTeam3v3Count = -1
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
+
+# How the teams of bots get to their rated matches (3.7.0). 1: the server picks two teams that can play each other every
+# five seconds and queues them together. 0: as before, each captain queues its team on its own and waits there for
+# another; the teams then keep no PvP gear on between their matches, and go to battlegrounds when their matches are full.
+# The number of teams follows the same settings either way.
+# Default: 1
+AiPlayerbot.RandomBotArenaPairing = 1
+
+# The bots that live for the rated arenas, in percent of the random bots of the server: 60 at 1,500 bots, in 12 teams of
+# 2v2 and 12 of 3v3. 2v2 comes first with few of them.
+# 0 = no match between bots while the 2v2 and 3v3 team counts are at -1; their teams still play against players.
+# 5v5 is not part of this share: it follows its own two counts (RandomBotArenaTeam5v5Count and
+# RandomBotAutoJoinBGRatedArena5v5Count). To have no match between bots at all, whatever the team counts, set the three
+# RandomBotAutoJoinBGRatedArena*Count to 0. Either way, unless a player waits in the queue with RandomBotArenaPairing = 0:
+# two teams of bots that come for the player may then meet.
+# Default: 4
+AiPlayerbot.RandomBotArenaPct = 4
+
+# They are never more than this percentage of the level 60 bots online: on a new server, the first bots to reach level 60
+# go to dungeons. At 1,500 bots, 200 level 60 bots give 30 of them (6 teams of each format), 50 give 7 (3 teams of 2v2).
+# 0 = no such limit. Default: 15
+AiPlayerbot.RandomBotArenaMaxPctOfLevel60 = 15
 
 # Arena rating is randomized on team creation, then moves with the matches. Close to each other, the teams find
 # opponents from the first day (the core pairs within 150 points). Teams already made keep their rating.

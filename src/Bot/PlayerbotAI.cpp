@@ -5846,7 +5846,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
     if (bot->InBattlegroundQueue())
         return true;
 
-    // captain of an arena team of bots: asleep, it never queues its team
+    // captain of an arena team of bots: awake between its matches, alive and out of combat for the next
     if (coaArenaCaptain)
         return true;
 

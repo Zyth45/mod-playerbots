@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaArenaPairing.h"
 #include "CoaQuestMenu.h"
 #include "CoaSoul.h"
 
@@ -1622,6 +1623,9 @@ bool NewRpgBaseAction::CheckRpgStatusAvailable(NewRpgStatus status)
         }
         case RPG_TRAVEL_FLIGHT:
         {
+            // Its arena team would wait for it to land.
+            if (CoaArenaPairing::Plays(bot))
+                return false;
             uint32 flightMasterEntry = 0;
             WorldPosition flightMasterPos;
             std::vector<uint32> path;
