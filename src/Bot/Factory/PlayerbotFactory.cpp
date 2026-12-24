@@ -6,6 +6,8 @@
 
 #include "PlayerbotFactory.h"
 #include "CoaBotUpkeep.h"
+#include "CoaGuildRecruitRules.h"
+#include "CoaPlayerGuilds.h"
 
 #include "CoaProfessionRules.h"
 #include "CoaProfessions.h"
@@ -892,10 +894,26 @@ void PlayerbotFactory::Prepare()
     }
 }
 
+static uint32 WornPieces(Player* bot)
+{
+    uint32 worn = 0;
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+            ++worn;
+    return worn;
+}
+
 void PlayerbotFactory::Randomize(bool incremental)
 {
     // The achievements of a bot made or levelled here are earned, not announced around it (CoA Live).
     CoaQuietAchievements::Scope quietAchievements(bot);
+    // KeepRealGuildBots: a bot of a player's guild gets its upkeep, at the level it has, and keeps all it owns.
+    if (IsGuildKeptBot(bot))
+    {
+        level = bot->GetLevel();
+        Refresh();
+        return;
+    }
     // if (sPlayerbotAIConfig.disableRandomLevels)
     //     return;
 
@@ -1199,7 +1217,7 @@ void PlayerbotFactory::Refresh()
     //     InitEquipment(true);
     // }
     InitAttunementQuests();
-    if (CoaRefreshClearsInventory(KeepsBags(), sPlayerbotAIConfig.refreshClearsInventory))
+    if (CoaRefreshClearsInventory(KeepsBags() || IsGuildKeptBot(bot), sPlayerbotAIConfig.refreshClearsInventory))
         ClearInventory();
     // A self-found bot left with no weapon at all gets its starting one, once (AiPlayerbot.CoaSelfFound.StarterWeapon).
     CoaStarterWeapon::Ensure(bot);
@@ -2868,6 +2886,9 @@ void PlayerbotFactory::SetRandomProperty(Player* bot, Item* item, int32 randomPr
 
 uint32 PlayerbotFactory::UnequipAboveLevel(Player* bot)
 {
+    // KeepRealGuildBots: its gear stays on.
+    if (IsGuildKeptBot(bot))
+        return 0;
     if (!sRandomPlayerbotMgr.IsRandomBot(bot))
         return 0;
 
@@ -2934,6 +2955,9 @@ bool PlayerbotFactory::IsCoaPvpItem(ItemTemplate const* proto)
 
 void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32 onlySlot)
 {
+    // KeepRealGuildBots: a bot of a player's guild wears what it wins, buys or is given, unless it is left naked.
+    if (IsGuildKeptBot(bot) && !CoaGuildRecruitRules::MayDressKept(bot->GetLevel(), WornPieces(bot)))
+        return;
     CoaWorld::StartGearScope const startGear;  // CoA World 3.3: what is worn here is "start" in coa_item_origin
     // A Wildcard Hero has no class starting outfit (the core's Wildcard kit goes to players at their first login):
     // it takes its gear from the regular search below at any level, else it stayed naked under level 5.
@@ -3567,6 +3591,9 @@ inline Item* StoreNewItemInInventorySlot(Player* player, uint32 newItemId, uint3
 
 void PlayerbotFactory::InitBags(bool destroyOld)
 {
+    // KeepRealGuildBots: its bags are its own.
+    if (IsGuildKeptBot(bot))
+        return;
     // CoA 3.3.1: a Classic bag on a Classic realm; a bag is only destroyed empty, and its slot no longer left bare.
     uint32 const newItemId = CoaGearExpansionRules::FactoryBag(sPlayerbotAIConfig.limitGearExpansion,
                                                                sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
@@ -4752,6 +4779,9 @@ void PlayerbotFactory::InitInstanceQuests()
 
 void PlayerbotFactory::ClearInventory()
 {
+    // KeepRealGuildBots: nothing is taken from its bags.
+    if (IsGuildKeptBot(bot))
+        return;
     // A bot that fished takes its weapons back first: put away in the bags, they would be destroyed with them and
     // the pole left in its hands (a refresh does not give gear back).
     CoaFishingGear::Restore(bot);
@@ -4770,6 +4800,9 @@ void PlayerbotFactory::ClearInventory()
 
 void PlayerbotFactory::ClearAllItems()
 {
+    // KeepRealGuildBots: nothing is taken from it.
+    if (IsGuildKeptBot(bot))
+        return;
     DestroyItemsVisitor visitor(bot);
     IterateItems(&visitor, ITERATE_ALL_ITEMS);
 }
@@ -4778,6 +4811,9 @@ bool PlayerbotFactory::KeepsBags() const { return SelfFound() || sPlayerbotAICon
 
 void PlayerbotFactory::ClearEquippedItems()
 {
+    // KeepRealGuildBots: its gear stays on.
+    if (IsGuildKeptBot(bot))
+        return;
     DestroyItemsVisitor visitor(bot);
     IterateItems(&visitor, ITERATE_ITEMS_IN_EQUIP);
 }
@@ -4876,11 +4912,7 @@ bool PlayerbotFactory::IsCoaNakedSelfFoundBot(Player* bot)
 {
     if (!bot || SelfFoundAt(bot->GetLevel()) || !IsSelfFoundBot(bot))
         return false;
-    uint32 worn = 0;
-    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
-        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
-            ++worn;
-    return worn <= 1;
+    return WornPieces(bot) <= 1;
 }
 
 bool PlayerbotFactory::GearCoaNakedSelfFoundBot(Player* bot)
@@ -4905,6 +4937,23 @@ bool PlayerbotFactory::MayGearItself(Player* bot)
     return !botAI || !botAI->HasGameClientMaster();
 }
 
+namespace
+{
+thread_local uint32 gearOrders = 0;
+}
+
+PlayerbotFactory::OrderScope::OrderScope() { ++gearOrders; }
+PlayerbotFactory::OrderScope::~OrderScope() { --gearOrders; }
+
+bool PlayerbotFactory::IsGuildKeptBot(Player* bot)
+{
+    // The account rather than IsRandomBot: the reserve bots (addclass, the Dungeon Finder fill) are not "random bots".
+    if (!sPlayerbotAIConfig.coaRecruitKeepRealGuildBots || !bot || !bot->GetGuildId() || !bot->GetSession())
+        return false;
+    return CoaGuildRecruitRules::Kept(true, sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()),
+                                      CoaPlayerGuilds::Has(bot->GetGuildId()), gearOrders != 0);
+}
+
 uint32 PlayerbotFactory::CalcMixedGearScore(uint32 gs, uint32 quality)
 {
     return gs * PlayerbotAI::GetItemScoreMultiplier(ItemQualities(quality));
@@ -4912,6 +4961,9 @@ uint32 PlayerbotFactory::CalcMixedGearScore(uint32 gs, uint32 quality)
 
 void PlayerbotFactory::DestroyEquippedGear(Player* bot)
 {
+    // KeepRealGuildBots: its gear stays on.
+    if (IsGuildKeptBot(bot))
+        return;
     for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
     {
         if (slot == EQUIPMENT_SLOT_TABARD || slot == EQUIPMENT_SLOT_BODY)
@@ -5376,6 +5428,9 @@ void PlayerbotFactory::InitReagents()
 
 void PlayerbotFactory::CleanupConsumables() // remove old consumables as part of randombot level-up maintenance
 {
+    // KeepRealGuildBots: nothing is taken from its bags.
+    if (IsGuildKeptBot(bot))
+        return;
     std::vector<Item*> itemsToDelete;
 
     std::vector<Item*> items;
@@ -5981,6 +6036,12 @@ void PlayerbotFactory::InitGuild()
     }
     else
     {
+        // CoA: the name of a guild just made is still given as a free one, and a player may have joined it since.
+        if (CoaPlayerGuilds::Has(guild->GetId()))
+        {
+            PlayerbotGuildMgr::instance().OnGuildUpdate(guild);  // the name is taken
+            return;
+        }
         if (guild->AddMember(bot->GetGUID(),urand(GR_OFFICER, GR_INITIATE)))
             PlayerbotGuildMgr::instance().OnGuildUpdate(guild);
         else
@@ -6179,6 +6240,9 @@ void PlayerbotFactory::ApplyEnchantTemplate(uint8 spec)
 
 void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/)
 {
+    // KeepRealGuildBots: its enchantments stay as they are.
+    if (IsGuildKeptBot(bot))
+        return;
     // Self-found: no gem or enchantment is made for a bot of the self-found range.
     if (SelfFound())
         return;

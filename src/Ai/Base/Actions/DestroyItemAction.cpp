@@ -8,6 +8,7 @@
 #include "CoaAltBagsRules.h"
 #include "Event.h"
 #include "ItemCountValue.h"
+#include "PlayerbotFactory.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
 #include <algorithm>
@@ -76,7 +77,8 @@ bool SmartDestroyItemAction::Execute(Event /*event*/)
         return false;
 
     // Only destroy grey items when the master is a real player or selfbot, and the bot is in a real guild.
-    if (botAI->HasGameClientMaster() && botAI->IsInRealGuild())
+    // So with any bot of a player's guild (KeepRealGuildBots): it sells the rest itself.
+    if ((botAI->HasGameClientMaster() && botAI->IsInRealGuild()) || PlayerbotFactory::IsGuildKeptBot(bot))
     {
         FindItemsToTradeByQualityVisitor visitor(ITEM_QUALITY_POOR, 5);
         IterateItems(&visitor, ITERATE_ITEMS_IN_BAGS);

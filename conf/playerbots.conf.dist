@@ -2652,6 +2652,31 @@ AiPlayerbot.CoaHealsExcluded = "Nanobot Reconstruction"
 AiPlayerbot.CoaRecruitSameFaction = 1
 
 #
+#    AiPlayerbot.CoaRecruit.KeepRealGuildBots
+#        Description: A random bot in a guild with at least one player's character (leader or not,
+#                     online or not) grows by playing, with the player. Alone or grouped, it keeps its
+#                     level, its gear, its enchantments and its bags: the regular upkeep, a login, a
+#                     level up, a change of specialization, the change of gear for battlegrounds or
+#                     for the player's item level (AiPlayerbot.CoaGearMatchGroup), the level brackets
+#                     and the guild activities of CoA World no longer strip or rebuild it, whatever
+#                     AiPlayerbot.RefreshClearsInventory says. It still wears what it loots, buys or
+#                     is given.
+#                     It is recruited (lfg bot, .playerbots coa tank|heal|dps and raid, the SquidBots
+#                     buttons) only when it is within 2 levels of the player (or
+#                     AiPlayerbot.CoaLfgLevelRange when wider, for lfg bot) and already plays the
+#                     role: another bot is picked instead. One invited by hand that would have to
+#                     change level for the Dungeon Finder (AiPlayerbot.CoaLive.InviteFinderLevel)
+#                     declines and says why.
+#                     The orders autogear, autogear bis and init=... still give it new gear.
+#                     An addclass bot no longer takes the level of the player who calls it (init=auto
+#                     does); maintenance leaves its bags and enchantments; levelup and random only do
+#                     the upkeep. It still moves around the world like any other bot.
+#        Default:     1 - on
+#                     0 - off: such a bot is rebuilt like any other
+
+AiPlayerbot.CoaRecruit.KeepRealGuildBots = 1
+
+#
 #    AiPlayerbot.CoaLfgBots
 #        Description: Bots answer players looking for a group in chat. A player who says
 #                     "lfg bot heal", "lfg bot tank", "lfg bot dps", "lfg bot heal tank dps" or just

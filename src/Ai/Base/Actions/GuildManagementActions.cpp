@@ -7,6 +7,7 @@
 #include "GuildManagementActions.h"
 #include "BroadcastHelper.h"
 #include "CoaLive.h"
+#include "CoaPlayerGuilds.h"
 #include "GuildMgr.h"
 #include "GuildPackets.h"
 #include "Playerbots.h"
@@ -188,6 +189,10 @@ bool GuildManageNearbyAction::Execute(Event /*event*/)
         PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
 
         if (!sPlayerbotAIConfig.randomBotInvitePlayer && botAi && IsSelfBot(player))
+            continue;
+
+        // CoA: the players of a guild choose its bots (as PlayerbotGuildMgr::AssignToGuild).
+        if (botAi && !IsSelfBot(player) && CoaPlayerGuilds::Has(bot->GetGuildId()))
             continue;
 
         if (botAi)

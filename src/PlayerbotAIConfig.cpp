@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaPlayerGuilds.h"
 #include "CoaPopulationRules.h"
 #include "PlayerbotAIConfig.h"
 #include "BisListMgr.h"
@@ -939,6 +940,8 @@ bool PlayerbotAIConfig::Initialize()
     coaArenaPurge = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaArenaPurge", true, false);
     coaBossKnowledge = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaBossKnowledge", true);
     coaRecruitSameFaction = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaRecruitSameFaction", true);
+    coaRecruitKeepRealGuildBots =
+        sConfigMgr->GetOption<bool>("AiPlayerbot.CoaRecruit.KeepRealGuildBots", true, false);
     coaThreatHold = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaThreatHold", 90);
     coaTankThreatBonus = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaTankThreatBonus", 0);
     coaAttackLoop = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaAttackLoop", true);
@@ -1077,6 +1080,7 @@ bool PlayerbotAIConfig::Initialize()
         {
             return true;
         }
+        CoaPlayerGuilds::Init();  // knows a player's character from a bot's by the accounts just read
         ApplyCoaBotSurnames();
 
         // Assign account types after accounts are created

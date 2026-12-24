@@ -426,6 +426,7 @@ bool BisGearAction::RunAutogearFallback(uint16 effectiveIlvl)
 
 bool BisGearAction::Execute(Event event)
 {
+    PlayerbotFactory::OrderScope const order;  // asked for: a bot of a player's guild obeys
     CoaWorld::StartGearScope const startGear;  // CoA World 3.3: the auto-gear's pieces are "start" in coa_item_origin
     if (PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot))
     {
@@ -692,6 +693,7 @@ static uint32 GetWornItemLevelAverage(Player* player)
 
 bool AutoGearAction::Execute(Event event)
 {
+    PlayerbotFactory::OrderScope const order;  // asked for: a bot of a player's guild obeys
     if (PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot))
     {
         botAI->TellError("Self-found realm: I only wear what I find, loot or am given.");

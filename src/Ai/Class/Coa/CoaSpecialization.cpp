@@ -6,6 +6,7 @@
 
 #include "CoaSpecialization.h"
 #include "CoaFinderLevelRules.h"
+#include "CoaGuildRecruitRules.h"
 #include "CoaMainTankRules.h"
 #include "CoaLfgChatRules.h"
 #include "CoaTalentOfferRules.h"
@@ -992,6 +993,14 @@ Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<Obj
         bool const fits = FitsRole(bot, role, hard);
         if (!fits && !ClassCanPlay(bot->getClass(), role, hard))
             continue;
+
+        // A bot of a player's guild is not changed to join: another one is picked instead.
+        if (bot->GetGuildId() &&
+            !CoaGuildRecruitRules::MayTake(true, fits, CoaRecruitNeedsRebuild(
+                master, bot, CoaGuildRecruitRules::LevelRange(levelTolerance))) &&
+            PlayerbotFactory::IsGuildKeptBot(bot))
+            continue;
+
         bool const sameMap = bot->GetMap() == master->GetMap();
         float const distance = sameMap ? master->GetDistance(bot) : 0.0f;
         // A bot close to the master's level needs no rebuild below, and keeps its own gear.
@@ -1053,6 +1062,18 @@ void CoaRestoreAncestralCombat(Player* bot)
 bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosenFits, uint32 levelTolerance,
                        std::string& message)
 {
+    // Recruiting never changes a bot of a player's guild (FindCoaRecruit leaves out one that would be): checked before
+    // anything below touches it.
+    bool const guildProtected = PlayerbotFactory::IsGuildKeptBot(chosen);
+    if (guildProtected)
+    {
+        levelTolerance = CoaGuildRecruitRules::LevelRange(levelTolerance);
+        if (!CoaGuildRecruitRules::MayTake(true, chosenFits, CoaRecruitNeedsRebuild(master, chosen, levelTolerance)))
+        {
+            message = chosen->GetName() + " is of a player's guild and keeps its level and specialization.";
+            return false;
+        }
+    }
     // At the master's level, down as well as up. CoA scales every creature to the highest level
     // player in its sight, so a level 42 tank beside a level 22 player turns every pull into a
     // skull. The bot is rebuilt the way a random bot is - gear, talents and spells of that level -
@@ -1153,7 +1174,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
         if (PlayerbotFactory::MayGearItself(chosen))
             PlayerbotFactory(chosen, chosen->GetLevel()).InitEquipment(false);
     }
-    else if (CoaSpecNeedsShootingWeapon(chosen) && PlayerbotFactory::MayGearItself(chosen))
+    else if (!guildProtected && CoaSpecNeedsShootingWeapon(chosen) && PlayerbotFactory::MayGearItself(chosen))
     {
         // A bot geared before the rule still holds a wand or an idol and cannot fire its shots.
         Item const* ranged = chosen->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED);
@@ -1343,6 +1364,12 @@ bool CoaPrepareInvitedBot(Player* master, Player* bot, std::string& message)
         CoaFinderLevelRules::BlocksFinder(master->GetLevel(), bot->GetLevel(), maxLevel), sRandomPlayerbotMgr.IsRandomBot(bot),
         CoaRecruitKeepsLevel(master, bot));
     uint32 const wasLevel = bot->GetLevel();
+    if (what == Invited::Rebuild && PlayerbotFactory::IsGuildKeptBot(bot))
+    {
+        message = CoaGuildRecruitRules::Refusal(bot->GetName(), wasLevel, master->GetLevel() >= maxLevel,
+                                                uint8(master->GetSession()->GetSessionDbLocaleIndex()));
+        return false;
+    }
     message = CoaFinderLevelRules::Text(what, bot->GetName(), wasLevel, master->GetLevel(), maxLevel, CoaKeptLevelMode());
     if (what != Invited::Rebuild)
         return what != Invited::Refuse;

@@ -495,6 +495,7 @@ public:
     bool coaArenaPurge;
     bool coaBossKnowledge;
     bool coaRecruitSameFaction;
+    bool coaRecruitKeepRealGuildBots = true;  // AiPlayerbot.CoaRecruit.KeepRealGuildBots
     uint32 coaThreatHold;
     uint32 coaTankThreatBonus;
     bool coaAttackLoop;

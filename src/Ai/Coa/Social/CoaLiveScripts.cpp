@@ -14,6 +14,7 @@
 #include "CoaMind.h"
 #include "CoaMoveAudit.h"
 #include "CoaPathProbe.h"
+#include "CoaPlayerGuilds.h"
 #include "CoaQuietAchievements.h"
 
 void AddCoaLiveScripts()
@@ -26,4 +27,5 @@ void AddCoaLiveScripts()
     AddSC_coa_bot_why();
     AddSC_coa_mind();
     AddSC_coa_live_mind();
+    AddSC_coa_player_guilds();
 }

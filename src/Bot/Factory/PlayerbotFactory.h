@@ -128,6 +128,18 @@ public:
     static bool IsCoaWorldforged(uint32 itemId);
     void InitPet();
     void InitAmmo();
+    // AiPlayerbot.CoaRecruit.KeepRealGuildBots: a random bot in a guild with a player's character. No upkeep empties its
+    // bags, changes its gear, its enchantments or its level: it grows by playing. False within an OrderScope.
+    static bool IsGuildKeptBot(Player* bot);
+    // A player asked for new gear (autogear, init=...): the bots of a player's guild obey as the others, on this thread
+    // until the end of the scope.
+    struct OrderScope
+    {
+        OrderScope();
+        ~OrderScope();
+        OrderScope(OrderScope const&) = delete;
+        OrderScope& operator=(OrderScope const&) = delete;
+    };
     static uint32 CalcMixedGearScore(uint32 gs, uint32 quality);
     static bool MayGearItself(Player* bot);
     // A self-found random bot (CoaSelfFoundBotsPercent) of level 10 or more wearing at most one piece was raised by
