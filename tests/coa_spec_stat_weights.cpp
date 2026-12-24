@@ -4,6 +4,7 @@
 
 #include <cassert>
 #include <cstring>
+#include <initializer_list>
 
 namespace
 {
@@ -196,15 +197,75 @@ int main()
     static_assert(COA_GEAR_SCORE_REGEAR > 65535u && COA_GEAR_SCORE_REGEAR <= 2147483647u, "regear mark");
 
     // The line that ends the regear: once, with nobody left, a minute after the last, nearly all bots online.
-    static_assert(CoaWeightRegearOver(false, 3, 0, 60, 950, 1000));
-    static_assert(!CoaWeightRegearOver(true, 3, 0, 60, 950, 1000) && !CoaWeightRegearOver(false, 0, 0, 60, 950, 1000));
-    static_assert(!CoaWeightRegearOver(false, 3, 1, 60, 950, 1000) && !CoaWeightRegearOver(false, 3, 0, 59, 950, 1000));
-    static_assert(!CoaWeightRegearOver(false, 3, 0, 60, 949, 1000));
+    static_assert(CoaWeightRegearAllIn(950, 1000) && !CoaWeightRegearAllIn(949, 1000) && !CoaWeightRegearAllIn(0, 0));
+    {
+        using Line = CoaWeightRegearLine;
+        static_assert(CoaWeightRegearSays(Line::None, 3, 0, 60) == Line::Over);
+        static_assert(CoaWeightRegearSays(Line::None, 3, 0, 59) == Line::None);
+        static_assert(CoaWeightRegearSays(Line::Over, 3, 0, 9000) == Line::None);
+        // A realm of self-found bots only: said once.
+        static_assert(CoaWeightRegearSays(Line::None, 0, 0, 60) == Line::Nothing);
+        static_assert(CoaWeightRegearSays(Line::Nothing, 0, 0, 9000) == Line::None);
+        // One left that cannot be geared: after 15 minutes without anyone geared, once, then the end when it was.
+        static_assert(CoaWeightRegearSays(Line::None, 3, 1, 899) == Line::None);
+        static_assert(CoaWeightRegearSays(Line::None, 3, 1, 900) == Line::StillWaiting);
+        static_assert(CoaWeightRegearSays(Line::None, 0, 1, 900) == Line::StillWaiting);
+        static_assert(CoaWeightRegearSays(Line::StillWaiting, 3, 1, 9000) == Line::None);
+        static_assert(CoaWeightRegearSays(Line::StillWaiting, 4, 0, 60) == Line::Over);
+        // It logged out before anyone was geared: nothing more to say.
+        static_assert(CoaWeightRegearSays(Line::StillWaiting, 0, 0, 60) == Line::None);
+    }
 
     // The specs geared again once in 3.7.0 are exactly those whose table changed, and each has a row.
     assert(CoaSpecWeightsChanged370(25, 40) && CoaSpecWeightsChanged370(26, 44));
     assert(!CoaSpecWeightsChanged370(16, 13) && !CoaSpecWeightsChanged370(0, 0));
     for (CoaSpecWeightFix const& fix : CoaSpecWeightFixes370)
         assert(GetCoaSpecStats(fix.classId, fix.specId));
+    // The one-time regear: a bot that cannot be geared today keeps its turn.
+    {
+        using Step = CoaWeightRegearStep;
+        struct Bot { bool done = false; bool asked = false; };
+        auto const login = [](Bot& bot, bool changed)
+        {
+            Step const step = CoaWeightRegearAtLogin(bot.done, bot.asked, true, changed);
+            bot.done |= step == Step::Done;
+            bot.asked |= step == Step::Ask;
+        };
+        // One look of CoaUpdateGear: true when the bot is geared again.
+        auto const gear = [](Bot& bot, bool byContent, bool selfFound, uint32_t level)
+        {
+            if (!CoaWeightRegearPossible(bot.asked, byContent, selfFound, level))
+                return false;
+            bot.asked = false;
+            return bot.done = true;
+        };
+        // Geared at once, and only once.
+        Bot plain;
+        login(plain, true);
+        assert(!plain.done && gear(plain, true, false, 60));
+        login(plain, true);
+        assert(plain.done && !plain.asked && !gear(plain, true, false, 60));
+        // Self-found, CoaGearByContent = 0, level 9: nothing over several logins, then once when that is over.
+        struct Case { bool byContent, selfFound; uint32_t level; };
+        for (Case const& now : { Case{true, true, 60}, Case{false, false, 60}, Case{true, false, 9} })
+        {
+            Bot bot;
+            for (int session = 0; session < 3; ++session)
+            {
+                login(bot, true);
+                assert(!gear(bot, now.byContent, now.selfFound, now.level) && !bot.done && bot.asked);
+            }
+            assert(gear(bot, true, false, 10) && bot.done);
+            login(bot, true);
+            assert(!gear(bot, true, false, 10));
+        }
+        // Weights unchanged: done without gearing. No specialization yet: looked at again next login.
+        Bot same;
+        login(same, false);
+        assert(same.done && !gear(same, true, false, 60));
+        assert(CoaWeightRegearAtLogin(false, false, false, true) == Step::Nothing);
+        assert(CoaWeightRegearAtLogin(false, false, false, false) == Step::Nothing);
+    }
+
     return 0;
 }

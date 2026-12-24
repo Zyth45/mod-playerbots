@@ -897,6 +897,7 @@ bool PlayerbotAIConfig::Initialize()
     coaReachPathGuard = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaReachPathGuard.Enable", true, false);
     coaAvoidLava = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaAvoidLava.Enable", true, false);
     coaBusyBotsKeepPlace = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaBusyBotsKeepPlace.Enable", true, false);
+    coaUpkeepInTurn = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaUpkeepInTurn.Enable", true, false);
     coaKeepTargetOutOfSight = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaKeepTargetOutOfSight", true, false);
     coaFocusRunners = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaFocusRunners", true, false);
     coaStickyTarget = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaStickyTarget", true, false);

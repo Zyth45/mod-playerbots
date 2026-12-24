@@ -57,6 +57,9 @@ int main()
     // The dungeon's own range still holds, whatever the players.
     assert(!BotLevelFits(14, 15, 59, true, true));
     assert(!BotLevelFits(60, 15, 59, true, true));
+    // An older client's 59, raised to 60 by the core: a bot of level 60 comes, for a named dungeon and a random one.
+    assert(BotLevelFits(60, 15, 60, true, NearPlayers(60, 60, 60, 0)));
+    assert(BotLevelFits(60, 15, 60, false, NearPlayers(60, 60, 60, 0)));
     // No known player levels: the stock cap, named dungeons only.
     assert(BotLevelFits(25, 15, 59, true, std::nullopt));
     assert(!BotLevelFits(26, 15, 59, true, std::nullopt));
