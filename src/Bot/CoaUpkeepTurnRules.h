@@ -28,12 +28,16 @@ inline std::vector<std::uint32_t> InTurn(std::vector<std::uint32_t> bots, std::u
     return bots;
 }
 
+// How many bots a pass looks after. A share under one bot (a small RandomBotsPerInterval) is one: at none, no bot
+// would ever be revived or moved, and counting down from none had no end, so the pass took them all.
+inline std::uint32_t Share(std::uint32_t asked) { return std::max<std::uint32_t>(asked, 1); }
+
 // Since when each online bot has waited for its upkeep. One the upkeep leaves alone (in a group, in flight, lent...)
 // does not wait: Seen with free false forgets it.
 class Waits
 {
 public:
-    // For each bot online, once a pass, then EndPass: those not seen in the pass are dropped.
+    // For each bot online, at each count, then EndPass: those not seen in it are dropped.
     void Seen(std::uint32_t bot, bool free, std::int64_t now)
     {
         if (!free)

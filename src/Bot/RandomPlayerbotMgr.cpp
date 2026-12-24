@@ -585,14 +585,21 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
             ? maxAllowedBotCount - onlineBotCount
             : 0;
     uint32 loginBots = std::min(sPlayerbotAIConfig.randomBotsPerInterval - updateBots, maxNewBots);
+    updateBots = CoaUpkeepTurnRules::Share(updateBots);
 
     if (!availableBots.empty())
     {
         time_t const now = time(nullptr);
-        for (uint32 bot : availableBots)
-            if (Player* player = GetPlayerBot(bot))
-                upkeepWaits.Seen(bot, UpkeepIsFree(player), now);
-        upkeepWaits.EndPass();
+        // The waits are counted once a minute, for the hourly line alone.
+        static time_t countedAt = 0;
+        if (now >= countedAt + MINUTE)
+        {
+            countedAt = now;
+            for (uint32 bot : availableBots)
+                if (Player* player = GetPlayerBot(bot))
+                    upkeepWaits.Seen(bot, UpkeepIsFree(player), now);
+            upkeepWaits.EndPass();
+        }
 
         // Update bots
         std::vector<uint32> const turn =
@@ -4651,7 +4658,9 @@ struct WeightRegear
     uint32 maxMs = 0;
     time_t firstAt = 0;
     time_t lastAt = 0;
-    bool said = false;
+    time_t allInAt = 0;
+    time_t lookedAt = 0;
+    CoaWeightRegearLine said = CoaWeightRegearLine::None;
 };
 WeightRegear weightRegear;
 
@@ -4683,19 +4692,48 @@ void WeightRegearDone(uint32 bot, uint32 ms)
 }
 }  // namespace
 
-// The end of the one-time regear, said once per start (CoaWeightRegearOver). The bots that come back later have theirs,
-// and a line of their own.
+// The end of the one-time regear, said once per start (CoaWeightRegearSays): everyone geared, nobody to gear, or the
+// bots left that cannot be geared for now. The bots that come back later have theirs, and a line of their own.
 void RandomPlayerbotMgr::CoaReportWeightRegear()
 {
+    using Line = CoaWeightRegearLine;
     std::lock_guard<std::mutex> guard(weightRegear.lock);
-    if (weightRegear.said || !weightRegear.done || time(nullptr) - weightRegear.lastAt < MINUTE)
+    time_t const now = time(nullptr);  // under the lock: never before lastAt
+    if (weightRegear.said == Line::Over || weightRegear.said == Line::Nothing || now - weightRegear.lookedAt < MINUTE ||
+        !CoaWeightRegearAllIn(playerBots.size(), GetMaxAllowedBotCount()))
         return;
+    weightRegear.lookedAt = now;
+    if (!weightRegear.allInAt)
+        weightRegear.allInAt = now;
     std::erase_if(weightRegear.waiting, [this](uint32 bot)
                   { return !WeightRegearPending(GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot))); });
-    if (!CoaWeightRegearOver(weightRegear.said, weightRegear.done, weightRegear.waiting.size(),
-                             time(nullptr) - weightRegear.lastAt, playerBots.size(), GetMaxAllowedBotCount()))
+    Line const line = CoaWeightRegearSays(weightRegear.said, weightRegear.done, weightRegear.waiting.size(),
+                                          now - std::max(weightRegear.lastAt, weightRegear.allInAt));
+    if (line == Line::None)
         return;
-    weightRegear.said = true;
+    weightRegear.said = line;
+    if (line == Line::Nothing)
+    {
+        LOG_INFO("server.loading", "coa gear: new stat weights: nothing to re-gear among the bots online");
+        return;
+    }
+    if (line == Line::StillWaiting)
+    {
+        uint32 dead = 0;
+        uint32 grouped = 0;
+        for (uint32 bot : weightRegear.waiting)
+            if (Player* player = GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot)))
+            {
+                if (!player->IsAlive())
+                    ++dead;
+                else if (InPlayersGroup(player))
+                    ++grouped;
+            }
+        LOG_INFO("server.loading", "coa gear: new stat weights: {} bots re-geared, {} still waiting ({} dead, {} grouped "
+                 "with a player, {} busy otherwise)", weightRegear.done, weightRegear.waiting.size(), dead, grouped,
+                 weightRegear.waiting.size() - dead - grouped);
+        return;
+    }
     LOG_INFO("server.loading", "coa gear: new stat weights: {} bots re-geared in {} min ({} ms each on average, {} ms at "
              "most), none left among the bots online", weightRegear.done,
              (weightRegear.lastAt - weightRegear.firstAt + 59) / MINUTE, weightRegear.totalMs / weightRegear.done,

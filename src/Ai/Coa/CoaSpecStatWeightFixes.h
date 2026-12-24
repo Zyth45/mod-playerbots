@@ -17,12 +17,32 @@
 // ever has it, 0 included (a bot on its own in PvE). It fits the signed INT column of playerbots_random_bots.
 inline constexpr uint32_t COA_GEAR_SCORE_REGEAR = 999999;
 
-// Whether the line that says the regear is over may be written: once per start, when nearly all bots are online (as for
-// the battlegrounds), somebody was geared, nobody online waits any more, and a minute has passed since the last one.
-inline constexpr bool CoaWeightRegearOver(bool said, uint32_t done, uint32_t waiting, uint32_t secondsSinceLast,
-                                          uint32_t online, uint32_t wanted)
+// Nearly all bots are online (as for the battlegrounds): the lines about the regear wait for that.
+inline constexpr bool CoaWeightRegearAllIn(uint32_t online, uint32_t wanted)
 {
-    return !said && done && !waiting && secondsSinceLast >= 60 && uint64_t(online) * 100 >= uint64_t(wanted) * 95;
+    return online && uint64_t(online) * 100 >= uint64_t(wanted) * 95;
+}
+
+// The line about the regear, once per start; after StillWaiting the end is said as well.
+enum class CoaWeightRegearLine : uint8_t
+{
+    None,
+    Nothing,       // no bot online had to be geared again
+    StillWaiting,  // some cannot be geared now, and nobody was for 15 minutes
+    Over           // everyone was
+};
+
+// said: the last line written. waiting: bots online still to gear. quiet: seconds since the last one geared, or since
+// nearly all bots are online when that is later.
+inline constexpr CoaWeightRegearLine CoaWeightRegearSays(CoaWeightRegearLine said, uint32_t done, uint32_t waiting,
+                                                         uint32_t quiet)
+{
+    using Line = CoaWeightRegearLine;
+    if (said == Line::Nothing || said == Line::Over || quiet < 60)
+        return Line::None;
+    if (!waiting)
+        return done ? Line::Over : said == Line::None ? Line::Nothing : Line::None;
+    return said == Line::None && quiet >= 15 * 60 ? Line::StillWaiting : Line::None;
 }
 
 // What a login does about it.

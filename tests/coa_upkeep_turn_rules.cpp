@@ -40,6 +40,17 @@ int main()
     assert((InTurn({30, 10, 20}, 15) == Bots{20, 30, 10}) && (InTurn({30, 10, 20}, 30) == Bots{10, 20, 30}));
     assert(InTurn({}, 5).empty() && (InTurn({7}, 7) == Bots{7}));
 
+    assert(Share(0) == 1 && Share(1) == 1 && Share(45) == 45);
+    // The countdown of a pass, every bot due: one for a share of none, not all of them.
+    for (std::uint32_t asked : {0u, 1u, 45u})
+    {
+        std::uint32_t left = Share(asked);
+        std::uint32_t handled = 0;
+        for (std::uint32_t i = 0; i < 1000 && left; ++i, --left)
+            ++handled;
+        assert(handled == std::max(asked, 1u));
+    }
+
     // Every bot within ceil(N / 45) passes, from any starting point, and none twice in a pass.
     for (std::uint32_t count : {1u, 44u, 45u, 46u, 400u, 1000u, 3000u})
         for (std::uint32_t start : {0u, 1u, count / 2, count, count + 50})
