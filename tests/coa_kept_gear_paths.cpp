@@ -86,6 +86,18 @@ int main()
     Before("change of gear: full bags", Part(factory, "void PlayerbotFactory::InitEquipment("),
            "// fail to store in bag\n        if (oldItem)\n            continue;", "bot->EquipNewItem(dest, bestItemForSlot");
 
+    // The shop never buys what would be released at once.
+    Before("purchase of a piece kept", Read("Ai/Coa/World/CoaWorldBgSim.cpp"), "!buyer.WouldKeep(proto)", "pieces.push_back(");
+
+    // A table missing (its file not applied) never stops the server: looked for before the first query.
+    std::string const gear = Read("Mgr/Item/CoaKeptGear.cpp");
+    Before("table of the kept pieces", Part(gear, "void CoaKeptGear::Load()"), "table_name = 'playerbots_coa_kept_gear'",
+           "FROM `playerbots_coa_kept_gear`");
+    Before("table of the kept pieces: purchase", Part(gear, "void CoaKeptGear::Keep("), "!stored.load(", "PlayerbotsDatabase.Execute(");
+    Before("table of the weights", Part(Read("Mgr/Alt/CoaStatWeights.cpp"), "void CoaStatWeights::Load()"),
+           "table_name = 'playerbots_coa_stat_weights'", "FROM `playerbots_coa_stat_weights`");
+    Before("marks dropped: of their owner", Part(gear, "void Review(Player* bot)"), "WHERE `owner` = {} AND `item` IN", "gone);");
+
     // What it buys is marked; no mark outlives its character.
     Before("purchase", Part(Read("Ai/Coa/World/CoaWorldBgSim.cpp"), "GetItemTemplate(best->item);"), "CoaKeptGear::Keep(bot, item);",
            "LogEvent(");

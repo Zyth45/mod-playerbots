@@ -45,6 +45,16 @@ std::vector<bool> Needed(std::vector<Piece> const& pieces, SlotsOf slotsOf)
     return needed;
 }
 
+// Whether a piece bought now would be kept: one that would not is released at once, destroyed at the next change of gear
+// and bought again. The slot the shop looks at may wear a weak piece (the first trinket, which the factory sets in PvP)
+// while better ones wait in the bags.
+template <class SlotsOf>
+bool WouldKeep(std::vector<Piece> kept, Piece const& fresh, SlotsOf slotsOf)
+{
+    kept.push_back(fresh);
+    return Needed(kept, slotsOf).back();
+}
+
 // Where a kept piece goes back: among the slots it fits, the one wearing the lowest score, if the piece beats it; -1
 // for none. An empty slot scores 0.
 inline int SlotToTake(float score, std::vector<float> const& worn)

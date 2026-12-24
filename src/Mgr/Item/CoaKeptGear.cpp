@@ -6,7 +6,6 @@
 
 #include "CoaKeptGear.h"
 
-#include "CoaKeptGearRules.h"
 #include "CoaMissionMgr.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
@@ -14,7 +13,6 @@
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "RandomPlayerbotMgr.h"
-#include "StatsWeightCalculator.h"
 
 #include <algorithm>
 #include <atomic>
@@ -37,6 +35,8 @@ struct Kept
 std::shared_mutex lock;
 std::unordered_map<ObjectGuid::LowType, std::vector<Kept>> all;
 std::atomic<bool> any{false};
+// Whether the table is there: a query on a missing one stops the server.
+std::atomic<bool> stored{false};
 
 bool Active() { return any.load(std::memory_order_relaxed) && sPlayerbotAIConfig.coaGearByContent; }
 
@@ -128,7 +128,9 @@ void Review(Player* bot)
             all[bot->GetGUID().GetCounter()] = left;
         any.store(!all.empty(), std::memory_order_relaxed);
     }
-    PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_kept_gear` WHERE `item` IN ({})", gone);
+    // The owner too: the id of an item gone may be another bot's piece by now.
+    PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_kept_gear` WHERE `owner` = {} AND `item` IN ({})",
+                               bot->GetGUID().GetCounter(), gone);
 }
 // At start, under the lock: the marks whose piece is gone or changed hands (destroyed, sold, disenchanted, mailed, traded,
 // its owner deleted). By item id, 500 at a time. Returns how many went.
@@ -178,6 +180,15 @@ void CoaKeptGear::Load()
 {
     std::unique_lock<std::shared_mutex> guard(lock);
     all.clear();
+    any.store(false, std::memory_order_relaxed);
+    stored.store(PlayerbotsDatabase.Query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND "
+                                          "table_name = 'playerbots_coa_kept_gear'") != nullptr);
+    if (!stored.load())
+    {
+        LOG_ERROR("server.loading", "Table playerbots_coa_kept_gear is missing (2026_12_24_01_coa_kept_gear.sql not applied): "
+                                    "the bots lose the pieces they bought when they change gear");
+        return;
+    }
     uint32 pieces = 0;
     auto read = [&pieces](QueryResult result)
     {
@@ -222,9 +233,27 @@ void CoaKeptGear::Load()
     LOG_INFO("server.loading", ">> Loaded {} bought pieces kept by {} bots", pieces, all.size());
 }
 
+CoaKeptGear::Buyer::Buyer(Player* bot)
+    : _active(stored.load(std::memory_order_relaxed) && sPlayerbotAIConfig.coaGearByContent), _pvp(bot), _pve(bot)
+{
+    SetUp(_pvp, true);
+    SetUp(_pve, false);
+    if (!_active)
+        return;
+    for (Kept const& entry : Of(bot))
+        if (Item const* item = Find(bot, entry))
+            _kept.push_back({ GroupOf(item->GetTemplate()), ScoreOf(_pvp, item), ScoreOf(_pve, item) });
+}
+
+bool CoaKeptGear::Buyer::WouldKeep(ItemTemplate const* proto)
+{
+    return !_active || CoaKeptGearRules::WouldKeep(
+                           _kept, { GroupOf(proto), _pvp.CalculateItem(proto->ItemId), _pve.CalculateItem(proto->ItemId) }, SlotsOf);
+}
+
 void CoaKeptGear::Keep(Player* bot, Item* item)
 {
-    if (!bot || !item)
+    if (!bot || !item || !stored.load(std::memory_order_relaxed))
         return;
     ObjectGuid::LowType const owner = bot->GetGUID().GetCounter();
     ObjectGuid::LowType const guid = item->GetGUID().GetCounter();

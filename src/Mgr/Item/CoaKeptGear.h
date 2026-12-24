@@ -7,18 +7,37 @@
 #ifndef PLAYERBOTS_COAKEPTGEAR_H
 #define PLAYERBOTS_COAKEPTGEAR_H
 
+#include "CoaKeptGearRules.h"
 #include "ObjectGuid.h"
+#include "StatsWeightCalculator.h"
+
+#include <vector>
 
 class Item;
 class Player;
+struct ItemTemplate;
 
 // CoA 3.7: the pieces a random bot bought at the honor and the reputation shop. The change between its PvP and its PvE
 // gear destroyed them with the pieces the factory had made, and the bot bought them again. They now wait in the bags,
 // neither sold, disenchanted nor destroyed, and go back on when they beat what the factory found. Kept in
-// playerbots_coa_kept_gear; nothing is kept with AiPlayerbot.CoaGearByContent off, as no bot changes its gear.
+// playerbots_coa_kept_gear; nothing is kept with AiPlayerbot.CoaGearByContent off, as no bot changes its gear, nor
+// when that table is missing (said in the log at start).
 namespace CoaKeptGear
 {
 void Load();
+// What a bot would do with a piece on sale, its kept pieces scored once for a visit of the shop.
+class Buyer
+{
+public:
+    explicit Buyer(Player* bot);
+    // False for a piece the ones already kept beat in both profiles.
+    bool WouldKeep(ItemTemplate const* proto);
+
+private:
+    bool _active;
+    StatsWeightCalculator _pvp, _pve;
+    std::vector<CoaKeptGearRules::Piece> _kept;
+};
 // A piece just bought. The pieces it makes useless in both profiles are released.
 void Keep(Player* bot, Item* item);
 bool IsKept(Item const* item);

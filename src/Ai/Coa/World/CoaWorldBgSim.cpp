@@ -741,6 +741,7 @@ private:
         // first, ItemUsage refused all those it was asked, and the bot kept its honor.
         if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass()))
             calc.SetPvpSpec(true);
+        CoaKeptGear::Buyer buyer(bot);
         std::vector<HonorPiece> pieces;
         std::vector<Offer const*> pieceOffers;
         std::vector<uint8> pieceSlots;
@@ -793,6 +794,9 @@ private:
             Item* worn = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
             float const wornScore = worn ? calc.CalculateItem(worn->GetEntry(), worn->GetItemRandomPropertyId()) : 0.0f;
             float const gain = calc.CalculateItem(offer.item) - wornScore;
+            // Not a piece beaten by those it already bought and keeps: it would go at once and be bought again.
+            if (gain > 0.0f && !buyer.WouldKeep(proto))
+                continue;
             if (gold && worn && wornScore > 0.0f)
             {
                 ItemTemplate const* wornProto = worn->GetTemplate();

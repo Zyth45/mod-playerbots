@@ -93,6 +93,50 @@ int main()
     // Grouped with a player of item level 60, a piece of 78 waits; alone it does not.
     assert(!FitsGroup(78, 60) && FitsGroup(60, 60) && FitsGroup(78, 0));
 
+    // Bought only if it would be kept.
+    assert(!WouldKeep({ { CHEST, 900, 290 } }, { CHEST, 300, 280 }, SlotsOf));
+    assert(WouldKeep({ { CHEST, 900, 290 } }, { CHEST, 300, 295 }, SlotsOf) && WouldKeep({}, { CHEST, 300, 280 }, SlotsOf));
+
+    // The honor trinkets of a level 60 bot (Talisman of Arathor 21119, 21118, 21117, 20071 and an insignia): at each change
+    // to PvP the factory puts a trinket of no score in the first slot, where nothing is put back. The shop sees that weak
+    // slot and offers what the two best, one of them in the bags, already beat. Without WouldKeep: bought, released and
+    // destroyed at each change.
+    for (bool const asked : { false, true })
+    {
+        std::vector<Piece> const shop = { { RING, 330, 330 }, { RING, 430, 430 }, { RING, 530, 530 }, { RING, 630, 630 },
+                                          { RING, 600, 1 } };
+        std::vector<int> kept;
+        std::vector<int> times(shop.size(), 0);
+        auto const pieces = [&]()
+        {
+            std::vector<Piece> of;
+            for (int id : kept)
+                of.push_back(shop[id]);
+            return of;
+        };
+        for (int change = 0; change < 100; ++change)
+        {
+            float first = 1.0f;  // the factory's trinket
+            for (int id = 0; id < int(shop.size()); ++id)
+            {
+                if (std::find(kept.begin(), kept.end(), id) != kept.end() || shop[id].pvp < 1.1f * first ||
+                    (asked && !WouldKeep(pieces(), shop[id], SlotsOf)))
+                    continue;
+                ++times[id];
+                first = shop[id].pvp;
+                kept.push_back(id);
+                std::vector<bool> const needed = Needed(pieces(), SlotsOf);
+                std::vector<int> left;
+                for (std::size_t i = 0; i < kept.size(); ++i)
+                    if (needed[i])
+                        left.push_back(kept[i]);
+                kept = left;
+            }
+        }
+        int const most = *std::max_element(times.begin(), times.end());
+        assert(asked ? most == 1 : most > 50);
+    }
+
     // Honor without end and 400 changes of gear, for 50 bots: no piece is bought twice, none the bot keeps is lost, the
     // purchases stop, and it never keeps more than two sets.
     std::mt19937 rng(24);
@@ -154,8 +198,11 @@ int main()
             {
                 std::vector<CoaWorldBgSimRules::HonorPiece> offers;
                 std::vector<Ware> wares;
+                std::vector<Piece> kept;
+                for (Ware const& ware : bot.kept)
+                    kept.push_back({ ware.group, ware.pvp, ware.pve });
                 for (Ware const& ware : shop)
-                    if (!bot.Holds(ware.id))
+                    if (!bot.Holds(ware.id) && WouldKeep(kept, { ware.group, ware.pvp, ware.pve }, SlotsOf))
                     {
                         Ware const& worn = bot.worn[ware.group][bot.Lowest(ware.group, pvp)];
                         offers.push_back({ ware.honor, ware.Score(pvp) - worn.Score(pvp) });

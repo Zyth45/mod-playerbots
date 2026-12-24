@@ -9,6 +9,7 @@
 #include "AiFactory.h"
 #include "CoaSpecLookup.h"
 #include "DatabaseEnv.h"
+#include "Log.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
@@ -27,6 +28,8 @@ using Key = std::pair<ObjectGuid::LowType, uint32>;
 std::shared_mutex lock;
 std::map<Key, CoaStatWeights::Weights> all;
 std::atomic<uint32> count{0};
+// Whether the table is there: a query on a missing one stops the server.
+bool stored = false;
 
 constexpr uint32 STOCK_CLASS_SPEC = 1000;  // a class with talent tabs: this + its tab, apart from the CoA spec ids
 
@@ -43,6 +46,15 @@ void CoaStatWeights::Load()
 {
     std::unique_lock<std::shared_mutex> guard(lock);
     all.clear();
+    stored = PlayerbotsDatabase.Query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND "
+                                      "table_name = 'playerbots_coa_stat_weights'") != nullptr;
+    if (!stored)
+    {
+        LOG_ERROR("server.loading", "Table playerbots_coa_stat_weights is missing (2026_12_23_00_coa_stat_weights.sql not "
+                                    "applied): the stat weights set with \"weights\" last until the restart only");
+        Recount();
+        return;
+    }
     if (QueryResult result =
             PlayerbotsDatabase.Query("SELECT `guid`, `spec`, `stat`, `weight` FROM `playerbots_coa_stat_weights`"))
     {
@@ -85,7 +97,8 @@ void CoaStatWeights::Set(Player* player, StatsType stat, float weight)
         weights.emplace_back(stat, weight);
         Recount();
     }
-    PlayerbotsDatabase.Execute(
+    if (stored)
+        PlayerbotsDatabase.Execute(
         "REPLACE INTO `playerbots_coa_stat_weights` (`guid`, `spec`, `stat`, `weight`) VALUES ({}, {}, {}, {})", key.first,
         key.second, uint32(stat), weight);
 }
@@ -103,7 +116,8 @@ void CoaStatWeights::Reset(Player* player, StatsType stat)
             all.erase(found);
         Recount();
     }
-    PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_stat_weights` WHERE `guid` = {} AND `spec` = {} AND `stat` = {}",
+    if (stored)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_stat_weights` WHERE `guid` = {} AND `spec` = {} AND `stat` = {}",
                                key.first, key.second, uint32(stat));
 }
 
@@ -116,7 +130,8 @@ void CoaStatWeights::ResetAll(Player* player)
             return;
         Recount();
     }
-    PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_stat_weights` WHERE `guid` = {} AND `spec` = {}", key.first,
+    if (stored)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_stat_weights` WHERE `guid` = {} AND `spec` = {}", key.first,
                                key.second);
 }
 
@@ -129,5 +144,6 @@ void CoaStatWeights::Forget(ObjectGuid guid)
             return;
         Recount();
     }
-    PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_stat_weights` WHERE `guid` = {}", low);
+    if (stored)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_stat_weights` WHERE `guid` = {}", low);
 }
