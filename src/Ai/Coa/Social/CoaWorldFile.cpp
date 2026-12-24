@@ -31,6 +31,7 @@
 #include "RandomPlayerbotMgr.h"
 #include "UpdateTime.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -38,6 +39,7 @@
 #include <ctime>
 #include <map>
 #include <mutex>
+#include <set>
 #include <shared_mutex>
 #include <sstream>
 #include <thread>
@@ -75,6 +77,16 @@ std::vector<EncounterLine> Encounters(uint32 map, Difficulty difficulty)
     return lines;
 }
 
+// How many encounters the core knows of a map.
+int32 EncounterCount(uint32 map, Difficulty difficulty)
+{
+    std::set<uint32> ids;  // several creatures may credit the same one
+    if (DungeonEncounterList const* encounters = sObjectMgr->GetDungeonEncounterList(map, difficulty))
+        for (DungeonEncounter const* encounter : *encounters)
+            ids.insert(encounter->dbcEntry->id);
+    return int32(ids.size());
+}
+
 // The groups in a dungeon or a raid now, every 10 s (world thread); the runs gone 5 min end.
 void RunsPass(int64 now)
 {
@@ -102,6 +114,10 @@ void RunsPass(int64 now)
                         r.bossesTotal = int32(script->GetEncounterCount());
                 r.lasts = LastEncounters(Encounters(r.map, map->GetDifficulty()), Encounters(r.map, DUNGEON_DIFFICULTY_NORMAL),
                                          group->isLFGGroup() ? sLFGMgr->GetDungeon(group->GetGUID()) : 0);
+                // Most old dungeons' scripts count no boss: the core's encounters then, where a last one is known.
+                if (r.bossesTotal <= 0 && !r.lasts.empty())
+                    r.bossesTotal = std::max(EncounterCount(r.map, map->GetDifficulty()),
+                                             EncounterCount(r.map, DUNGEON_DIFFICULTY_NORMAL));
                 if (Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID()))
                     r.leader = leader->GetName();
             }

@@ -39,14 +39,14 @@ int main()
     book.Close(1500 + RUN_GONE_S, 0);
     assert(book.Running() == 0);
     j = book.Json();
-    assert(j.find("\"today\":{\"since\":0,\"runs\":1,\"cleared\":1,\"wipes\":1,\"bossKills\":2,\"judged\":1}") != std::string::npos);
+    assert(j.find("\"today\":{\"since\":0,\"runs\":1,\"cleared\":1,\"wipes\":1,\"bossKills\":2}") != std::string::npos);
     assert(j.find("\"last\":[{\"instance\":7,") != std::string::npos);
     assert(j.find("\"difficulty\":0,\"level\":20,\"startedAt\":1000,\"endedAt\":1500,") != std::string::npos);
     assert(MeanLevel(0, 0) == 0 && MeanLevel(59, 2) == 30 && MeanLevel(58, 2) == 29 && MeanLevel(300, 5) == 60);
     assert(j.find("\"startedAt\":1000,\"endedAt\":1500,\"result\":\"clear\",\"bossesKilled\":2,\"bossesTotal\":6,"
                   "\"wipes\":1,") != std::string::npos);
     assert(j.find("\"byDungeon\":[{\"dungeon\":null,\"map\":36,\"dungeonName\":\"The Deadmines\",\"runs\":1,"
-                  "\"cleared\":1,\"wipes\":1,\"medianS\":500,\"bestS\":500,\"judged\":1}]") != std::string::npos);
+                  "\"cleared\":1,\"wipes\":1,\"medianS\":500,\"bestS\":500}]") != std::string::npos);
 
     // A wipe and then the group gone: "wipe"; nothing: "left".
     Run other = seen;
@@ -105,7 +105,9 @@ int main()
         assert(!run(272, { razorlash, other }).cleared && run(272, { razorlash }).Judged());  // not its wing: not cleared
         assert(!run(0, { other }).cleared && run(0, { other }).Judged());                    // no wing done: not cleared
         assert(!run(0, { razorlash }).cleared && !run(0, { razorlash }).Judged());           // one wing of three: not known
-        assert(!run(0, { razorlash }, 23).Judged());
+        assert(!run(0, { razorlash }, 23).Judged() && run(0, { razorlash }, 23).TotalShown() == 0);
+        assert(run(272, { razorlash }, 8).TotalShown() == 8 && run(272, { vyletongue }, 8).TotalShown() == 8);
+        assert(Run().TotalShown() == -1);  // a map with neither script nor table: null, as before
         assert(run(0, { razorlash, vyletongue, theradras }).cleared);
         Run none;
         none.bossesTotal = 0;
@@ -114,13 +116,45 @@ int main()
         none.bossesTotal = 5;
         assert(none.Judged() && !none.cleared);
 
+        // A dungeon with one end (the Deadmines): the same for any group. An optional boss left alive changes nothing.
+        {
+            Credit const vancleef{ 0, 639 }, cookie{ 0, 645 };
+            std::vector<EncounterLine> const deadmines{ { cookie, 0 }, { vancleef, 6 } };
+            for (uint32_t finder : { 0u, 6u })
+            {
+                Run r;
+                r.bossesTotal = 0;
+                r.lasts = LastEncounters(deadmines, deadmines, finder);
+                r.done.insert(cookie);
+                r.Judge();
+                assert(!r.cleared && r.Judged());
+                r.done.insert(vancleef);
+                r.Judge();
+                assert(r.cleared && r.Judged() && std::string(r.Result()) == "clear");
+            }
+            // A wipe after the last boss does not take it back.
+            RunBook book2;
+            Run now;
+            now.instance = 30;
+            now.map = 36;
+            now.bossesTotal = 0;
+            now.lasts = LastEncounters(deadmines, deadmines, 0);
+            book2.Seen(now, 1000);
+            book2.Encounter(30, vancleef);
+            book2.Wipe(30);
+            now.lasts.clear();  // nor a later pass that knows nothing
+            book2.Seen(now, 1100);
+            book2.Close(1100 + RUN_GONE_S, 0);
+            assert(book2.Json().find("\"result\":\"clear\"") != std::string::npos);
+        }
+
         // In the book: credited, then gone.
         RunBook wings;
         Run now;
         now.instance = 20;
         now.map = 349;
         now.name = "Maraudon";
-        now.bossesTotal = 0;
+        now.bossesTotal = 8;
         now.lasts = LastEncounters(maraudon, maraudon, 272);
         wings.Seen(now, 1000);
         wings.Encounter(20, vyletongue);
@@ -131,9 +165,9 @@ int main()
         wings.Encounter(21, razorlash);
         wings.Close(1000 + RUN_GONE_S, 0);
         std::string const w = wings.Json();
-        assert(w.find("\"runs\":2,\"cleared\":1,\"wipes\":0,\"bossKills\":0,\"judged\":1}") != std::string::npos);
-        assert(w.find("\"judged\":true,\"dc\":null}") != std::string::npos);
-        assert(w.find("\"judged\":false,\"dc\":null}") != std::string::npos);
+        assert(w.find("\"runs\":2,\"cleared\":1,\"wipes\":0,\"bossKills\":0}") != std::string::npos);
+        assert(w.find("\"result\":\"clear\",\"bossesKilled\":0,\"bossesTotal\":8,") != std::string::npos);
+        assert(w.find("\"result\":\"left\",\"bossesKilled\":0,\"bossesTotal\":0,") != std::string::npos);
     }
     return 0;
 }

@@ -97,6 +97,8 @@ struct Run
         return lasts.size() == 1 ||
                std::none_of(lasts.begin(), lasts.end(), [this](Credit const& last) { return done.count(last) != 0; });
     }
+    // The bosses of an ended run, as the dashboard reads it: 0 is "cannot say whether it was cleared".
+    int32_t TotalShown() const { return Judged() ? bossesTotal : std::min(bossesTotal, 0); }
     char const* Result() const { return cleared ? "clear" : lastWasWipe ? "wipe" : "left"; }
 };
 
@@ -175,13 +177,11 @@ public:
             {
                 ++today_.runs;
                 today_.cleared += r.cleared;
-                today_.judged += r.Judged();
             }
             Stats& s = byMap_[r.map];
             s.name = r.name;
             ++s.runs;
             s.cleared += r.cleared;
-            s.judged += r.Judged();
             s.wipes += r.wipes;
             if (r.cleared)
             {
@@ -212,8 +212,7 @@ public:
         }
         out += "],\"today\":{\"since\":" + std::to_string(today_.since) + ",\"runs\":" + std::to_string(today_.runs) +
                ",\"cleared\":" + std::to_string(today_.cleared) + ",\"wipes\":" + std::to_string(today_.wipes) +
-               ",\"bossKills\":" + std::to_string(today_.bossKills) +
-               ",\"judged\":" + std::to_string(today_.judged) + "},\"byDungeon\":[";
+               ",\"bossKills\":" + std::to_string(today_.bossKills) + "},\"byDungeon\":[";
         first = true;
         for (auto const& [map, s] : byMap_)
         {
@@ -224,8 +223,7 @@ public:
             out += std::string(first ? "" : ",") + "{\"dungeon\":null,\"map\":" + std::to_string(map) +
                    ",\"dungeonName\":" + Quote(s.name) + ",\"runs\":" + std::to_string(s.runs) + ",\"cleared\":" +
                    std::to_string(s.cleared) + ",\"wipes\":" + std::to_string(s.wipes) + ",\"medianS\":" +
-                   Num(median) + ",\"bestS\":" + Num(best) + ",\"judged\":" +
-                   std::to_string(s.judged) + "}";
+                   Num(median) + ",\"bestS\":" + Num(best) + "}";
             first = false;
         }
         out += "],\"last\":[";
@@ -237,9 +235,9 @@ public:
                    std::to_string(r.difficulty) + ",\"level\":" + std::to_string(r.level) + ",\"startedAt\":" +
                    std::to_string(r.startedAt) + ",\"endedAt\":" +
                    std::to_string(r.endedAt) + ",\"result\":\"" + r.Result() + "\",\"bossesKilled\":" +
-                   std::to_string(r.bosses.size()) + ",\"bossesTotal\":" + Num(r.bossesTotal) + ",\"wipes\":" +
+                   std::to_string(r.bosses.size()) + ",\"bossesTotal\":" + Num(r.TotalShown()) + ",\"wipes\":" +
                    std::to_string(r.wipes) + "," + MixJson(r.mix).substr(1, MixJson(r.mix).size() - 2) +
-                   ",\"judged\":" + (r.Judged() ? "true" : "false") + ",\"dc\":null}";
+                   ",\"dc\":null}";
         }
         return out + "]}";
     }
@@ -252,7 +250,6 @@ private:
         int64_t since = 0;
         uint32_t runs = 0;
         uint32_t cleared = 0;
-        uint32_t judged = 0;  // the runs of which it can be said (Run::Judged)
         uint32_t wipes = 0;
         uint32_t bossKills = 0;
     };
@@ -261,7 +258,6 @@ private:
         std::string name;
         uint32_t runs = 0;
         uint32_t cleared = 0;
-        uint32_t judged = 0;  // the runs of which it can be said (Run::Judged)
         uint32_t wipes = 0;
         std::vector<int64_t> clearS;
     };
