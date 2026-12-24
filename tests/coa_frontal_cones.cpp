@@ -24,7 +24,7 @@ int main()
 
     FrontalCone const* const hurley = Row("hurley blackbreath");
     assert(hurley && hurley->spell && std::string(hurley->spell) == "Flame Breath");  // only during the cast
-    assert(hurley->reach == 15.0f && std::fabs(hurley->halfArc - 12.0f * deg) < 0.0001f);
+    assert(hurley->reach == 15.0f && std::fabs(hurley->halfArc - 26.5f * deg) < 0.0001f);
     FrontalCone const* const seethrel = Row("seeth'rel");
     assert(seethrel && !seethrel->spell && seethrel->reach == 10.0f);  // unchanged, always on
     assert(std::size(BlackrockDepths::FRONTAL_CONES) == 2);
@@ -32,25 +32,32 @@ int main()
     auto const in = [&](float distance, float degrees)
     { return InCone(distance, degrees * deg, hurley->reach, hurley->halfArc, bossReach); };
 
-    // Everything the breath hits (core: 12 degrees each side, 15 yd between the edges of the units) is in the cone.
+    // Everything the breath hits (spell_cone: 26.5 degrees each side, 15 yd between the edges of the
+    // units) is in the cone.
     for (float distance = 0.5f; distance <= 15.0f + bossReach + botReach; distance += 0.5f)
-        for (float degrees = -12.0f; degrees <= 12.0f; degrees += 1.0f)
+        for (float degrees = -26.5f; degrees <= 26.5f; degrees += 1.0f)
             assert(in(distance, degrees));
 
     // 15 degrees of margin on each side, 15 + 1.5 + 2 yd of reach, nothing beside or behind him.
-    assert(in(10.0f, 26.0f) && !in(10.0f, 28.0f) && in(10.0f, -26.0f) && !in(10.0f, -28.0f));
+    assert(in(10.0f, 41.0f) && !in(10.0f, 42.0f) && in(10.0f, -41.0f) && !in(10.0f, -42.0f));
     assert(in(18.4f, 0.0f) && !in(18.6f, 0.0f));
     assert(!in(5.0f, 90.0f) && !in(5.0f, 180.0f));
 
-    // The way out ends outside the cone, on the bot's own side, and leaves the 2 s breath in time at 7 yd/s.
+    // The way out ends outside the cone, on the bot's own side, and the bot is past the 26.5 degrees
+    // of the breath well before its 2 s are over, at 7 yd/s.
     for (float distance = 3.5f; distance <= 18.0f; distance += 0.5f)
-        for (float degrees = -26.0f; degrees <= 26.0f; degrees += 1.0f)
+        for (float degrees = -41.0f; degrees <= 41.0f; degrees += 1.0f)
         {
             float const exit = ConeExitAngle(degrees * deg, hurley->halfArc);
             assert(!InCone(distance, exit, hurley->reach, hurley->halfArc, bossReach));
             assert((degrees >= 0.0f) == (exit > 0.0f));
-            float const walk = 2.0f * distance * std::sin(std::fabs(exit - degrees * deg) / 2.0f);
-            assert(walk / 7.0f < 2.0f);
+            if (std::fabs(degrees) >= 26.5f)
+                continue;
+            // The straight walk from (distance, degrees) to (distance, exit), up to the edge of the breath.
+            float const half = std::fabs(exit - degrees * deg) / 2.0f;
+            float const middle = std::fabs(exit + degrees * deg) / 2.0f;
+            float const walk = distance * std::cos(half) * (std::tan(half) - std::tan(middle - hurley->halfArc));
+            assert(walk / 7.0f < 1.5f);
         }
     return 0;
 }
