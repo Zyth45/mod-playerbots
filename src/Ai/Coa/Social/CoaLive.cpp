@@ -720,6 +720,7 @@ bool SayInNamedChannel(Player* bot, std::string const& name, std::string const& 
 // said the last ones. World thread.
 std::unordered_map<uint32, uint64> tradeLastMs;
 std::unordered_map<uint32, uint64> tradeGapMs;
+uint64 tradeLookMs = 0;  // when TradePace may look at the world again
 std::unordered_map<uint32, std::vector<uint64>> tradeSpeakers;
 
 void NoteTrade(Player* speaker)
@@ -1711,7 +1712,8 @@ bool TradeLine(Player* bot, std::string const& scope, ReactOptions const& opt, u
 
 // The Trade pace (AiPlayerbot.CoaLive.TradeMessagesPerMinute): while a real player stands in a capital of a faction
 // (or the bench key), its Trade never stays quiet longer than the gap drawn after the last line, whoever said it.
-// The world is looked at only when a faction's gap is over. World thread.
+// The world is looked at only when a faction's gap is over, and at most once a second: with nobody in a capital the
+// gap stays over, and every world update walked all the players for nothing. World thread.
 void TradePace(uint64 nowMs)
 {
     uint32 const perMinute = sPlayerbotAIConfig.coaLiveTradeMessagesPerMinute;
@@ -1725,8 +1727,9 @@ void TradePace(uint64 nowMs)
         if (nowMs >= tradeLastMs[team] + tradeGapMs[team])
             due = true;
     }
-    if (!due)
+    if (!due || nowMs < tradeLookMs)
         return;
+    tradeLookMs = nowMs + IN_MILLISECONDS;
 
     std::unordered_map<uint32, bool> realInCapital;
     std::unordered_map<uint32, std::vector<Player*>> capitalBots;

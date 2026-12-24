@@ -7477,6 +7477,22 @@ AiPlayerbot.CoaCombat.PursuitStop.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.OffTank.Enable = 0
+# AiPlayerbot.CoaCombat.CounterHold.Enable
+#     Description: Mr. Smite's Retaliation (Deadmines, Heroic and Mythic) answers each melee special with a strike of
+#                  his own for 10 s: the melee bots hold their specials meanwhile and go on with their white hits. The
+#                  tank goes on as before.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.CounterHold.Enable = 0
+# AiPlayerbot.CoaCombat.PvpReaction.Enable
+#     Description: Against a player, a bot interrupts a cast a quarter to two thirds of a second after it started, as a
+#                  person would, and never the instant it starts. Creatures are interrupted as before.
+#                  The bots interrupt players less often with it.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.PvpReaction.Enable = 0
 # AiPlayerbot.CoaCombat.GearScore.Enable
 #     Description: Item set bonuses and raid tokens count in the bots' choice of gear. A set piece is worth the set
 #                  bonus it unlocks with the pieces already worn (and swapping it out costs that bonus); a raid token

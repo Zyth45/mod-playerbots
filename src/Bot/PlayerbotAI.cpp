@@ -19,6 +19,8 @@
 #include "CoaPet.h"
 #include "CoaHearthWithMaster.h"
 #include "CoaBotMute.h"
+#include "CoaBossMoves.h"
+#include "CoaCounterRule.h"
 #include "CoaStatWeightsRules.h"
 #include "CoaAltGive.h"
 #include "CoaEconomyRules.h"
@@ -3203,6 +3205,21 @@ bool PlayerbotAI::WouldBeReflected(Unit* caster, SpellInfo const* spellInfo, Uni
     return reflected(spellInfo, 0);
 }
 
+bool PlayerbotAI::WouldBeCountered(Player* caster, SpellInfo const* spellInfo, Unit* target)
+{
+    if (!sPlayerbotAIConfig.coaCombatCounterHoldEnable || !caster || !spellInfo || !target || !target->IsCreature() ||
+        !caster->GetMap()->IsDungeon())
+        return false;
+
+    CoaCounterRule::Row const* row = CoaCounterRule::Find(caster->GetMapId(), target->GetEntry(),
+                                                          static_cast<uint8>(caster->GetMap()->GetDifficulty()));
+    if (!row || !CoaCounterRule::Holds(spellInfo->DmgClass == SPELL_DAMAGE_CLASS_MELEE, IsTank(caster),
+                                       target->HasAura(row->aura)))
+        return false;
+    CoaBossMoves::Sign(caster, "holds its melee specials");
+    return true;
+}
+
 bool PlayerbotAI::IsTank(Player* player, bool bySpec)
 {
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
@@ -4569,7 +4586,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
             // Otherwise, allow Deep Freeze even if immune
         }
 
-        if (WouldBeReflected(bot, spellInfo, target))
+        if (WouldBeReflected(bot, spellInfo, target) || WouldBeCountered(bot, spellInfo, target))
             return false;
 
         if (bot != target && ServerFacade::instance().GetDistance2d(bot, target) > sPlayerbotAIConfig.sightDistance)
@@ -4809,7 +4826,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
     if (!spellInfo)
         return false;
 
-    if (WouldBeReflected(bot, spellInfo, target))
+    if (WouldBeReflected(bot, spellInfo, target) || WouldBeCountered(bot, spellInfo, target))
         return false;
 
     Pet* pet = bot->GetPet();

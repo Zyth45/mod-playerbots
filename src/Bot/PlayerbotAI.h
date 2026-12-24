@@ -453,6 +453,8 @@ public:
     // The target would most likely send this spell back (Kalithresh's Warlord's Rage, a reflect stance): the spell
     // itself or the spells it triggers, two levels down.
     static bool WouldBeReflected(Unit* caster, SpellInfo const* spellInfo, Unit* target);
+    // The target answers each melee special for now, and this bot is no tank (CoaCounterRule.h).
+    static bool WouldBeCountered(Player* caster, SpellInfo const* spellInfo, Unit* target);
     // AiPlayerbot.CoaGearByContent: look at the bot's gear within the next two seconds (it just queued).
     void CoaCheckGearSoon() { coaGearCheckedAt = getMSTime() - 8000; }
     // The addon's "alt cmp|bags|sell|destroy" requests, answered in order on the bot's update (CoaAltBags::Drain).

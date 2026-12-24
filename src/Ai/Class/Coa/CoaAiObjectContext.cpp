@@ -18,6 +18,7 @@
 #include "CoaDungeonPriorities.h"
 #include "CoaBossMoves.h"
 #include "CoaKillFirstRules.h"
+#include "CoaPvpReactionRule.h"
 #include "CoaReborn.h"
 #include "CoaHealerHeavyAttackRules.h"
 #include "CoaRevealRules.h"
@@ -2962,6 +2963,17 @@ bool NoteKick(Player* bot, Unit* caster, uint32 enemySpellId, SpellInfo const* k
     return wasted;
 }
 
+// Whether the bot has had time to notice this cast. Only a player's cast asks for it: creatures are interrupted at once.
+bool HasNoticed(Player* bot, Unit* caster, Spell* cast)
+{
+    if (!sPlayerbotAIConfig.coaCombatPvpReactionEnable || !caster->IsPlayer())
+        return true;
+    // A channel counts down its duration, a cast its cast time.
+    SpellInfo const* const info = cast->GetSpellInfo();
+    int32 const whole = cast->getState() == SPELL_STATE_CASTING ? info->GetDuration() : cast->GetCastTime();
+    return CoaPvpReactionRule::Seen(bot->GetGUID().GetCounter(), info->Id, whole, cast->GetCastTimeRemaining());
+}
+
 // Whether the bot should go for this unit's cast: with coordination, only a cast one of its
 // kicks reaches, and only if it is the bot's turn.
 bool WorthKicking(PlayerbotAI* botAI, Player* bot, Unit* unit)
@@ -2969,7 +2981,7 @@ bool WorthKicking(PlayerbotAI* botAI, Player* bot, Unit* unit)
     if (!unit || !unit->IsAlive())
         return false;
     Spell* const cast = InterruptibleSpell(unit);
-    if (!cast)
+    if (!cast || !HasNoticed(bot, unit, cast))
         return false;
     if (CoordinateInterrupts() && !ReadyKickFor(botAI, bot, unit))
         return false;
