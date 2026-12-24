@@ -26,6 +26,7 @@ namespace CoaManastormZonesRule
         {663029, 10.0f, false}, // Vortex: at 3.9 s 93419 pulls and throws up everyone within 10 yd. The whirl it leaves
                                 // (93420, 3.5 yd, 20 s) is a damage area, already avoided
         {80914, 1.0f, false},   // Fungal: a mushroom (93379), Toxic Spores within 1 yd for 8 s
+        {80913, 1.0f, false},   // Bone Storm: it walks after the nearest player, 93370 within 1 yd every half second
     };
 
     inline Zone const* Find(std::uint32_t entry)

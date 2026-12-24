@@ -26,6 +26,7 @@ int main()
     assert(R::Find(663028) && !R::Concerns(*R::Find(663028), false));  // a warrior stays on its target
     assert(R::Find(663029));
     assert(R::Find(80914));
+    assert(R::Find(80913));
     std::puts("coa_manastorm_zones: ok");
     return 0;
 }
