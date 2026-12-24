@@ -36,6 +36,11 @@ bool Ready(Player* bot);
 // thread.
 void Formed(uint32 teamId, ObjectGuid group);
 
+// The group of the team was not made, one of its bots was not free (world thread). A captain that queues its team itself
+// does not ask again for three minutes: the places it takes meanwhile would stay empty (any thread).
+void Refused(uint32 teamId);
+bool JustRefused(uint32 teamId);
+
 // Whether the bot is in a team that plays these matches: it is kept for them (no battleground of bots, no flight, and
 // it stays in PvP gear), but while it is at an event or lent. Any thread.
 bool Plays(Player* bot);

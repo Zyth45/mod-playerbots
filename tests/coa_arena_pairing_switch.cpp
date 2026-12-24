@@ -61,6 +61,7 @@ int main()
     Before(update, "if (!Enabled())", "Pass(format", "Update: pairs the teams with the option off");
     Before(update, "if (!Enabled())", "Advance(way", "Update: queues the teams with the option off");
     Before(update, "        away.clear();\n        return;\n    }", "Pass(format", "Update: goes on with the option off");
+    Before(update, "ReleaseJoinedByPlayer();", "if (!Enabled())", "Update: the group of a team a player joined stays");
     Before(update, "ReleaseIdle(", "        away.clear();", "Update: the groups made for a match stay with the option off");
     Before(update, "playing.clear();", "Pass(format", "Update: the teams stay kept with the option off");
 

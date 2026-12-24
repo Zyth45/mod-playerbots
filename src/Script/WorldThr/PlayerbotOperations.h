@@ -328,7 +328,10 @@ public:
                                                    ? !CoaArenaPairing::Ready(ObjectAccessor::FindPlayer(guid))
                                                    : CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid) ||
                                                          CoaArenaPairing::InGroupOfPlayer(ObjectAccessor::FindPlayer(guid)); }))
+        {
+            CoaArenaPairing::Refused(m_arenaTeamId);
             return false;
+        }
 
         // Step 1: Remove all members from their existing groups
         for (ObjectGuid const& memberGuid : m_memberGuids)

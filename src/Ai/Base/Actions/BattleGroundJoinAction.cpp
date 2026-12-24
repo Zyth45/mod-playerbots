@@ -101,7 +101,7 @@ bool ArenaTeamIsNeeded(Player* bot)
 bool MembersAreFree(ArenaTeam* team, ArenaType type)
 {
     if (team->GetMembersSize() < uint32(type) || CoaBotLoan::IsWorldBotLent(team->GetCaptain()) ||
-        RandomPlayerbotFactory::HasPlayerMember(team))
+        RandomPlayerbotFactory::HasPlayerMember(team) || CoaArenaPairing::JustRefused(team->GetId()))
         return false;
     uint32 free = 0;
     for (ArenaTeamMember const& member : team->GetMembers())
