@@ -3587,6 +3587,13 @@ void RandomPlayerbotMgr::Randomize(Player* bot)
     if (bot->InBattleground())
         return;
 
+    // KeepRealGuildBots: a bot of a player's guild keeps its level, its place and its group.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
+    {
+        Refresh(bot);
+        return;
+    }
+
     // A bot below level 3 is rebuilt from scratch, which rolls its level again
     // inside the configured range. When that range tops out below 3 the roll can
     // only return the bot to where it started, so a level 1 population could never
@@ -3612,6 +3619,13 @@ void RandomPlayerbotMgr::Randomize(Player* bot)
 
 void RandomPlayerbotMgr::IncreaseLevel(Player* bot)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level, its place and its group.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
+    {
+        Refresh(bot);
+        return;
+    }
+
     uint32 maxLevel = sPlayerbotAIConfig.randomBotMaxLevel;
     if (maxLevel > sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL))
         maxLevel = sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL);
@@ -3638,6 +3652,13 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
         return;
+
+    // KeepRealGuildBots: a bot of a player's guild keeps its level, its place and its group.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
+    {
+        Refresh(bot);
+        return;
+    }
 
     uint32 maxLevel = sPlayerbotAIConfig.randomBotMaxLevel;
     if (maxLevel > sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL))
@@ -3742,6 +3763,13 @@ void RandomPlayerbotMgr::RandomizeMin(Player* bot)
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
         return;
+
+    // KeepRealGuildBots: a bot of a player's guild keeps its level, its place and its group.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
+    {
+        Refresh(bot);
+        return;
+    }
 
     PerfMonitorOperation* pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "RandomizeMin");
     uint32 level = sPlayerbotAIConfig.randomBotMinLevel;
@@ -4673,7 +4701,8 @@ bool WeightRegearPending(Player* bot)
     return bot && sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
            CoaWeightRegearPossible(sRandomPlayerbotMgr.GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR,
                                    sPlayerbotAIConfig.coaGearByContent,
-                                   PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot),
+                                   PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot) ||
+                                       PlayerbotFactory::IsGuildKeptBot(bot),
                                    bot->GetLevel());
 }
 
@@ -4752,6 +4781,9 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
         return;
     // Self-found: a bot keeps the gear it found, PvP or not.
     if (PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot))
+        return;
+    // KeepRealGuildBots: so does a bot of a player's guild, alone, grouped or in a battleground.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
         return;
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
@@ -4930,7 +4962,7 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
         uint32 const levelCap = std::min<uint32>(sPlayerbotAIConfig.randomBotMaxLevel,
                                                  sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
         if (levelCap && bot->GetLevel() > levelCap && !PlayerbotFactory::SelfFoundAt(levelCap) &&
-            !PlayerbotFactory::IsSelfFoundBot(bot) && !InPlayersGroup(bot))
+            !PlayerbotFactory::IsSelfFoundBot(bot) && !PlayerbotFactory::IsGuildKeptBot(bot) && !InPlayersGroup(bot))
         {
             uint32 const oldLevel = bot->GetLevel();
             if (bot->IsMounted())
@@ -4980,7 +5012,8 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
         for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END && !overLevel; ++slot)
             if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
                 overLevel = item->GetTemplate()->RequiredLevel > bot->GetLevel();
-        if (overLevel && !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot))
+        if (overLevel && !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot) &&
+            !PlayerbotFactory::IsGuildKeptBot(bot))
         {
             PlayerbotFactory::DestroyEquippedGear(bot);
             PlayerbotFactory factory(bot, bot->GetLevel());

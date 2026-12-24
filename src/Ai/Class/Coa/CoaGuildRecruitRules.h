@@ -9,12 +9,12 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <map>
 #include <string>
 
 // AiPlayerbot.CoaRecruit.KeepRealGuildBots: a recruit is made ready before it is even offered ("lfg bot"), so asking
 // for a tank turned the level 24 damage dealer of a player's guild into a level 40 tank, for good, invited or not.
-// Recruiting now takes a bot of a player's guild only when its level and specialization already suit.
+// Recruiting now takes a bot of a player's guild only when its level and specialization already suit. And no upkeep
+// strips or rebuilds it any more, alone or grouped: it grows by playing, with the player (PlayerbotFactory).
 namespace CoaGuildRecruitRules
 {
 constexpr uint32_t LEVEL_RANGE = 2;
@@ -23,29 +23,16 @@ constexpr uint32_t LEVEL_RANGE = 2;
 constexpr uint8_t FRENCH = 2;
 constexpr uint8_t GERMAN = 3;
 
-// ownGuild: the guild of the player asking; realGuild: another guild, led by a player; guildActivity: the guild
-// activities of CoA World, which bring the bots of the player's own guild to its level, never those of another one.
-inline bool Protected(uint32_t botGuild, bool ownGuild, bool realGuild, bool guildActivity)
+// Whether a bot keeps its level, its gear, its enchantments and its bags. keyOn: KeepRealGuildBots; botAccount: of a
+// random bot account (never a player's own character); playerGuild: its guild has a player's character; ordered: a
+// player asked for new gear (autogear, init=...), which is his to decide.
+inline bool Kept(bool keyOn, bool botAccount, bool playerGuild, bool ordered)
 {
-    return botGuild && (ownGuild ? !guildActivity : realGuild);
+    return keyOn && botAccount && playerGuild && !ordered;
 }
 
-// Whether each guild is led by a player, looked up once per guild. Only what holds for the whole guild goes in here.
-class RealGuilds
-{
-public:
-    template <typename Lookup>
-    bool Ask(uint32_t guildId, Lookup&& lookup)
-    {
-        auto known = _known.find(guildId);
-        if (known == _known.end())
-            known = _known.emplace(guildId, lookup(guildId)).first;
-        return known->second;
-    }
-
-private:
-    std::map<uint32_t, bool> _known;
-};
+// A kept bot is still dressed when it wears next to nothing: it can win nothing in its starting weapon alone.
+inline bool MayDressKept(uint32_t level, uint32_t worn) { return level >= 10 && worn <= 1; }
 
 // How far from the player's level a protected bot may be: a wider range set by the server is kept, as a bot inside it
 // is not rebuilt either.

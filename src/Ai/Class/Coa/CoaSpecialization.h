@@ -233,18 +233,16 @@ bool CoaQueueMainTankSync(Player* bot);
 // the role, nearest level), of that class when classId is not 0, none of those in `skip`. chosenFits
 // tells whether it already holds a specialization of the role.
 // With AiPlayerbot.CoaSelfFound, only a bot within levelTolerance of the master's level is taken.
-// With AiPlayerbot.CoaRecruit.KeepRealGuildBots so is a bot of a player's guild, already of the role; with
-// noInstance (only the guild activities of CoA World set it) a bot of the master's own guild is not held to it.
+// With AiPlayerbot.CoaRecruit.KeepRealGuildBots so is a bot of a player's guild, already of the role.
 Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<ObjectGuid> const& skip, bool& chosenFits,
                        uint32 levelTolerance = 0, uint32 onlyGuildId = 0, bool noInstance = false);
 
 // Makes the chosen bot ready to play `role` beside `master`: rebuilt at the master's level when more
 // than levelTolerance levels away, given a specialization of the role and its gear, talents spent.
 // With AiPlayerbot.CoaRecruit.KeepRealGuildBots a bot of a player's guild that would be rebuilt or change
-// specialization is refused, untouched; guildActivity (CoA World's guild activities) lets one of the master's own
-// guild be changed, never one of another player's guild.
+// specialization is refused, untouched.
 bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosenFits, uint32 levelTolerance,
-                       std::string& message, bool guildActivity = false);
+                       std::string& message);
 
 // Whether the bot's class has a specialization of `role` it could switch to (a Wildcard Hero never does here).
 bool CoaCanSwitchRole(Player* bot, CoaRole role);

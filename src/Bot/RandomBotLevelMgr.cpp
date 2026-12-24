@@ -393,6 +393,9 @@ int RandomBotLevelMgr::GetLevelRangeIndex(uint8 level, TeamId team)
 // be resized on a config reload.
 void RandomBotLevelMgr::AdjustBotToRange(Player* bot, int targetRangeIndex, TeamId team)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
+        return;
     // A bot on a gathering mission keeps its level and its place until the mission ends.
     if (sCoaMissionMgr.IsOnMission(bot))
         return;
@@ -968,6 +971,9 @@ uint8 RandomBotLevelMgr::ComputeResetChance(uint8 level) const
 // whichever is higher) via a full PlayerbotFactory randomize.
 void RandomBotLevelMgr::ResetBot(Player* player, uint8 currentLevel)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level.
+    if (PlayerbotFactory::IsGuildKeptBot(player))
+        return;
     if (sCoaMissionMgr.IsOnMission(player))
         return;
     uint8 levelToResetTo = sPlayerbotAIConfig.resetBotLevelResetTo;
@@ -993,6 +999,9 @@ void RandomBotLevelMgr::ResetBot(Player* player, uint8 currentLevel)
 // level, whichever is higher) via a full PlayerbotFactory randomize.
 void RandomBotLevelMgr::SkipBotLevel(Player* player, uint8 currentLevel)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level.
+    if (PlayerbotFactory::IsGuildKeptBot(player))
+        return;
     if (sCoaMissionMgr.IsOnMission(player))
         return;
     uint8 levelToSkipTo = sPlayerbotAIConfig.resetBotLevelSkipTo;

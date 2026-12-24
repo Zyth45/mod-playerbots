@@ -1,0 +1,117 @@
+// AiPlayerbot.CoaRecruit.KeepRealGuildBots: each path that strips or rebuilds a random bot asks PlayerbotFactory::
+// IsGuildKeptBot before it touches anything. Read in the sources: a path that loses its guard fails here.
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace
+{
+std::string root;
+
+std::string Read(std::string const& file)
+{
+    std::ifstream in(root + "/src/" + file, std::ios::binary);
+    std::stringstream content;
+    content << in.rdbuf();
+    std::string text = content.str(), clean;
+    for (char c : text)
+        if (c != '\r')
+            clean += c;
+    return clean;
+}
+
+// The body of the function whose definition starts so, to its closing brace at the start of a line.
+std::string Body(std::string const& file, std::string const& definition)
+{
+    std::string const text = Read(file);
+    std::size_t const begin = text.find("\n" + definition);
+    std::size_t const end = begin == std::string::npos ? begin : text.find("\n}", begin);
+    return end == std::string::npos ? "" : text.substr(begin, end - begin);
+}
+
+struct Path
+{
+    char const* what;
+    char const* file;
+    char const* definition;
+    char const* touches;  // the first thing that changes the bot: the guard comes before
+};
+}  // namespace
+
+int main()
+{
+    root = __FILE__;
+    root = root.substr(0, root.find_last_of("/\\"));
+    root = root.substr(0, root.find_last_of("/\\"));
+
+    char const* const factory = "Bot/Factory/PlayerbotFactory.cpp";
+    char const* const manager = "Bot/RandomPlayerbotMgr.cpp";
+    char const* const levels = "Bot/RandomBotLevelMgr.cpp";
+    std::vector<Path> const paths = {
+        {"upkeep: bags", factory, "void PlayerbotFactory::Refresh()", "ClearInventory();"},
+        {"upkeep: enchantments", factory, "void PlayerbotFactory::ApplyEnchantAndGemsNew(", "GetCurrentGemsCount"},
+        {"upkeep: full bags", "Ai/Base/Actions/DestroyItemAction.cpp", "bool SmartDestroyItemAction::Execute(",
+         "bestToDestroy"},
+        {"upkeep: Classic bags", "Ai/Coa/Social/CoaClassicBags.cpp", "void ", "bot->DestroyItem("},
+        {"rebuild", factory, "void PlayerbotFactory::Randomize(", "Prepare();"},
+        {"rebuild: gear and bags", factory, "void PlayerbotFactory::ClearAllItems()", "IterateItems("},
+        {"rebuild: gear", factory, "void PlayerbotFactory::ClearEquippedItems()", "IterateItems("},
+        {"rebuild: bags emptied", factory, "void PlayerbotFactory::ClearInventory()", "IterateItems("},
+        {"rebuild: bags replaced", factory, "void PlayerbotFactory::InitBags(", "DestroyItem("},
+        {"rebuild: gear above level", factory, "uint32 PlayerbotFactory::UnequipAboveLevel(", "DestroyItem("},
+        {"rebuild: worn gear", factory, "void PlayerbotFactory::DestroyEquippedGear(", "DestroyItem("},
+        {"timer: randomize", manager, "void RandomPlayerbotMgr::Randomize(", "PlayerbotFactory factory"},
+        {"timer: first level", manager, "void RandomPlayerbotMgr::RandomizeFirst(", "SetValue("},
+        {"timer: lowest level", manager, "void RandomPlayerbotMgr::RandomizeMin(", "SetValue("},
+        {"timer: one level more", manager, "void RandomPlayerbotMgr::IncreaseLevel(", "PlayerbotFactory factory"},
+        {"login: level cap", manager, "void RandomPlayerbotMgr::OnBotLoginInternal(", "SetValue(bot, \"level\", levelCap)"},
+        {"login: addclass at the player's level", "Bot/PlayerbotMgr.cpp", "void PlayerbotHolder::OnBotLogin(",
+         "factory.Randomize(false)"},
+        {"automatic regear: battlegrounds, player's item level, new weights", manager,
+         "void RandomPlayerbotMgr::CoaUpdateGear(", "SetEventValue("},
+        {"level up, change of specialization: gear made", factory, "void PlayerbotFactory::InitEquipment(",
+         "StoreCoaStarterItems"},
+        {"level up: consumables", factory, "void PlayerbotFactory::CleanupConsumables()", "DestroyItem("},
+        {"level brackets", levels, "void RandomBotLevelMgr::AdjustBotToRange(", "Dismount()"},
+        {"level reset", levels, "void RandomBotLevelMgr::ResetBot(", "Dismount()"},
+        {"level skip", levels, "void RandomBotLevelMgr::SkipBotLevel(", "Dismount()"},
+        {"recruiting, guild activities", "Ai/Class/Coa/CoaSpecialization.cpp", "bool PrepareCoaRecruit(",
+         "SwitchStockSpec("},
+        {"invited by hand", "Ai/Class/Coa/CoaSpecialization.cpp", "bool CoaPrepareInvitedBot(", "PrepareCoaRecruit("},
+    };
+
+    int errors = 0;
+    for (Path const& path : paths)
+    {
+        std::string body = Body(path.file, path.definition);
+        if (std::string(path.definition) == "void ")  // the one function of the file that destroys a bag
+            body = Read(path.file);
+        std::size_t const guard = body.find("IsGuildKeptBot("), touch = body.find(path.touches);
+        if (touch == std::string::npos || guard == std::string::npos || guard > touch)
+        {
+            std::printf("%s: %s\n", path.what,
+                        touch == std::string::npos ? "not found, the test must follow the code" : "not guarded");
+            ++errors;
+        }
+    }
+
+    // The orders of a player are carried out.
+    for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
+        if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)
+        {
+            std::printf("%s: no order scope\n", order);
+            ++errors;
+        }
+    std::string const command = Body("Bot/PlayerbotMgr.cpp", "std::string const PlayerbotHolder::ProcessBotCommand(");
+    if (command.find("OrderScope const order;") > command.find("factory.Randomize(false);"))
+    {
+        std::puts("init=...: no order scope");
+        ++errors;
+    }
+
+    if (!errors)
+        std::printf("coa_guild_kept_paths: OK, %u paths\n", unsigned(paths.size()));
+    return errors;
+}

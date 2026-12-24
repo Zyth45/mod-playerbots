@@ -12,6 +12,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
+#include "PlayerbotFactory.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
 #include "Timer.h"
@@ -43,7 +44,8 @@ void CoaClassicBags::Tick(PlayerbotAI* botAI)
     next = now + BAG_CHECK_MS;
     if (nextCheck.size() > 20000)
         nextCheck.clear();
-    if (!sRandomPlayerbotMgr.IsRandomBot(bot))
+    // KeepRealGuildBots: a bot of a player's guild keeps its bags.
+    if (!sRandomPlayerbotMgr.IsRandomBot(bot) || PlayerbotFactory::IsGuildKeptBot(bot))
         return;
     ItemTemplate const* proto = sObjectMgr->GetItemTemplate(target);
     if (!proto)

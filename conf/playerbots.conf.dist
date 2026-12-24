@@ -2651,18 +2651,21 @@ AiPlayerbot.CoaRecruitSameFaction = 1
 
 #
 #    AiPlayerbot.CoaRecruit.KeepRealGuildBots
-#        Description: A bot of the player's guild, or of any guild led by a player, is recruited (lfg
-#                     bot, .playerbots coa tank|heal|dps and raid, the SquidBots buttons) only when it
-#                     is within 2 levels of the player (or AiPlayerbot.CoaLfgLevelRange when wider,
-#                     for lfg bot) and already plays the role: recruiting does not change its level or
-#                     specialization, another bot is picked instead. One invited by hand that would
-#                     have to change level for the Dungeon Finder
-#                     (AiPlayerbot.CoaLive.InviteFinderLevel) declines and says why. The guild
-#                     activities of CoA World still bring the bots of the player's own guild to its
-#                     level, never those of another player's guild.
-#                     Only recruiting is concerned: once grouped, a bot still gets gear of the
-#                     player's item level (AiPlayerbot.CoaGearMatchGroup), and the regular upkeep of
-#                     the random bots and a direct order ("talents spec") work as before.
+#        Description: A random bot in a guild with at least one player's character (leader or not,
+#                     online or not) grows by playing, with the player. Alone or grouped, it keeps its
+#                     level, its gear, its enchantments and its bags: the regular upkeep, a login, a
+#                     level up, a change of specialization, the change of gear for battlegrounds or
+#                     for the player's item level (AiPlayerbot.CoaGearMatchGroup), the level brackets
+#                     and the guild activities of CoA World no longer strip or rebuild it, whatever
+#                     AiPlayerbot.RefreshClearsInventory says. It still wears what it loots, buys or
+#                     is given.
+#                     It is recruited (lfg bot, .playerbots coa tank|heal|dps and raid, the SquidBots
+#                     buttons) only when it is within 2 levels of the player (or
+#                     AiPlayerbot.CoaLfgLevelRange when wider, for lfg bot) and already plays the
+#                     role: another bot is picked instead. One invited by hand that would have to
+#                     change level for the Dungeon Finder (AiPlayerbot.CoaLive.InviteFinderLevel)
+#                     declines and says why.
+#                     The orders autogear, autogear bis and init=... still give it new gear.
 #        Default:     1 - on
 #                     0 - off: such a bot is rebuilt like any other
 
