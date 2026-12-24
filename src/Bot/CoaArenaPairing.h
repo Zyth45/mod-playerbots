@@ -1,0 +1,35 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
+#ifndef COA_ARENA_PAIRING_H
+#define COA_ARENA_PAIRING_H
+
+#include "Define.h"
+
+class ArenaTeam;
+class Player;
+
+// The rated matches between arena teams of bots: every five seconds the server picks two teams that may meet
+// (CoaArenaPairs), makes their groups and queues both together. A team with a player in it is never touched, nor are
+// the queues of players: one of their teams that waits there gets the next bot team that suits it.
+namespace CoaArenaPairing
+{
+// The matches bots keep going between them in each format; 0: none, only players are served. World thread.
+void SetMatches(uint32 twos, uint32 threes, uint32 fives);
+
+// World thread, on each tick.
+void Update();
+
+// Whether the bot is in a team that plays these matches: it is kept for them (no battleground of bots, no flight, and
+// it stays in PvP gear). Any thread.
+bool Plays(Player* bot);
+
+// Whether the bot leads the group its arena team plays with: full, and of its members only.
+bool LeadsTeamGroup(Player* bot, ArenaTeam* team);
+bool LeadsTeamGroup(Player* bot);  // for any of its teams
+}  // namespace CoaArenaPairing
+
+#endif

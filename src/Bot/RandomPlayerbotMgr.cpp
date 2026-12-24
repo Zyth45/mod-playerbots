@@ -8,6 +8,7 @@
 #include "CoaBotUpkeep.h"
 #include "CoaLongAbsentRules.h"
 #include "CoaArenaRules.h"
+#include "CoaArenaPairing.h"
 #include "CoaBgAutoJoinRules.h"
 #include "CoaBusyBotRules.h"
 #include "CoaUpkeepTurnRules.h"
@@ -556,6 +557,8 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
         if (time(nullptr) > (ArenaTeamCheckTimer + 60) &&
             (!sPlayerbotAIConfig.disabledWithoutRealPlayer || realPlayerIsLogged))
             KeepArenaTeamsOnline();
+
+        CoaArenaPairing::Update();
     }
 
     if (sPlayerbotAIConfig.randomBotJoinLfg /* && !players.empty()*/)
@@ -1474,9 +1477,7 @@ void RandomPlayerbotMgr::CheckBgQueue()
             {
                 if (BattlegroundMgr::BGArenaType(queueTypeId))
                 {
-                    if (isRated)
-                        BattlegroundData[queueTypeId][bracketId].activeRatedArenaQueue = 1;
-                    else
+                    if (!isRated)
                         BattlegroundData[queueTypeId][bracketId].activeSkirmishArenaQueue = 1;
                 }
                 else
@@ -1659,7 +1660,10 @@ void RandomPlayerbotMgr::CheckBgQueue()
     static CoaArenaRules::Quiet quiet;
     uint32 seconds = 0;
     if (!ownBattles)
+    {
         quiet.Update(false, 0, time(nullptr), seconds);  // a pause is not counted as a time without a match
+        CoaArenaPairing::SetMatches(0, 0, 0);
+    }
     if (ownBattles)
     {
         uint32 randomBotAutoJoinArenaBracket = sPlayerbotAIConfig.randomBotAutoJoinArenaBracket;
@@ -1678,13 +1682,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
         std::vector<uint32> avBrackets = parseBrackets(sPlayerbotAIConfig.randomBotAutoJoinAVBrackets);
         std::vector<uint32> abBrackets = parseBrackets(sPlayerbotAIConfig.randomBotAutoJoinABBrackets);
         std::vector<uint32> wsBrackets = parseBrackets(sPlayerbotAIConfig.randomBotAutoJoinWSBrackets);
-
-        auto updateRatedArenaInstanceCount = [&](uint32 queueType, uint32 bracket, uint32 minCount)
-        {
-            BattlegroundInfo& info = BattlegroundData[queueType][bracket];
-            uint32 const running = std::max<uint32>(info.ratedArenaInstanceCount, info.ratedArenaInstances.size());
-            info.activeRatedArenaQueue = CoaArenaRules::Waiting(minCount, running, info.activeRatedArenaQueue > 0);
-        };
 
         // Check both bgInstanceCount / bgInstances.size
         // to help counter against potentional inconsistencies
@@ -1739,10 +1736,7 @@ void RandomPlayerbotMgr::CheckBgQueue()
             said = arenas;
             saidOnce = true;
         }
-        updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_2v2, randomBotAutoJoinArenaBracket, arenas.two);
-        updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_3v3, randomBotAutoJoinArenaBracket, arenas.three);
-        updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_5v5, randomBotAutoJoinArenaBracket,
-                                      randomBotAutoJoinBGRatedArena5v5Count);
+        CoaArenaPairing::SetMatches(arenas.two, arenas.three, randomBotAutoJoinBGRatedArena5v5Count);
 
         // The matches stopped, or back: written, as nothing else shows it.
         BattlegroundInfo const& twos = BattlegroundData[BATTLEGROUND_QUEUE_2v2][randomBotAutoJoinArenaBracket];
@@ -3361,7 +3355,7 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
         {
             if (Player* captain = ObjectAccessor::FindConnectedPlayer(team->GetCaptain()))
                 if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(captain))
-                    botAI->coaArenaCaptain = true;  // asleep, it would never queue its team (AllowActive)
+                    botAI->coaArenaCaptain = true;  // awake between its matches, ready for the next (AllowActive)
 
             // The captain, then as many others as a match takes.
             std::vector<ObjectGuid> members{team->GetCaptain()};
@@ -4797,7 +4791,10 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
 
     // AiPlayerbot.CoaGearHighRiskPvp = 0: a High Risk bot wears PvP gear only in a battleground or an arena, as the
     // others (the test servers' boss bench measures every bot in PvE gear).
+    // A bot of an arena team that plays stays in it between its matches: the server queues two teams that meet at once,
+    // and the time in the queue was the one its gear went on in.
     bool const pvp = (sPlayerbotAIConfig.coaGearHighRiskPvp && bot->HasAura(COA_RULESET_HIGH_RISK)) ||
+                     (!IsRealPlayer(botAI->GetMaster()) && CoaArenaPairing::Plays(bot)) ||
                      bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
 
     // The level 60 honor sets: Knight-Lieutenant's (rare 66), Knight-Captain's (rare 68), Lieutenant Commander's

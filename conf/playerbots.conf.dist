@@ -5284,6 +5284,10 @@ AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 # of each from 20, none with fewer. Any other count is your own choice, not held back by that share; 0 = none.
 # The matches need teams all the same: with the team counts below at their default, there are none under 20 level 60
 # bots; raise those counts too for matches on a smaller server.
+# Every 5 seconds the server picks two free teams of bots within the rating limit of the core (Arena.MaxRatingDifference)
+# that did not just play each other, and queues both. It goes up to one match more than these counts, so that they hold
+# while one ends and the next starts. A team of players that waits in the queue comes first; one with a player in it is
+# never queued by the server.
 # Default: 2 (2v2), 3 (3v3)
 AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
 AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
@@ -5292,8 +5296,10 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Randombot arena team count
 # Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# With these defaults, a server with fewer than 180 level 60 bots online has a part of them, enough for its matches,
-# none under 20, and never more than half of the level 60 bots of a faction in teams.
+# With these defaults, a server with fewer than 180 level 60 bots online has a part of them, five of each at least where
+# there are bots for them, none under 20, and never more than half of the level 60 bots of a faction in teams.
+# The bots of these teams are kept for the arenas: no battleground between bots, no flight, and PvP gear all the time.
+# Two matches of a format at once most of the time take 8 teams of it; with five, they are there about 40 % of the time.
 # Any other count is made whole, each format apart. Teams already made are never disbanded for this: those above the
 # count stay, and an incomplete one is then no longer filled.
 # Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)

@@ -375,7 +375,7 @@ public:
                 continue;
             }
 
-            // An arena group is the team's size, no more (as BGJoinAction::gatherArenaTeam stopped at it).
+            // An arena group is the team's size, no more (CoaArenaPairing sends that many).
             if (newGroup->GetMembersCount() >= m_requiredSize)
                 break;
 

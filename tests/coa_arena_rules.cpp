@@ -67,13 +67,8 @@ int main()
     // No more members than there is room for.
     assert(ToFill({1, 2}, 2, 3, 2) == std::vector<std::size_t>{1} && !ToMake({1, 2}, 2, 3, 3) && ToMake({}, 4, 3, 7) == 2);
 
-    assert(Waiting(2, 0, false) == 3 && Waiting(2, 1, true) == 2);
-    assert(Waiting(2, 2, false) == 0 && Waiting(0, 0, false) == 0);
-    assert(Waiting(2, 2, true) == 2 && Waiting(0, 0, true) == 2);
-    assert(Waiting(2, 3, true) == 2 && Waiting(2, 4, true) == 0 && Waiting(0, 2, true) == 0);
-
-    // 12 teams of two and 16 of three from 180 bots of the bracket. With 65, just those of the five matches; with 20,
-    // two of each; with fewer, none.
+    // 12 teams of two and 16 of three from 180 bots of the bracket. With 65, one more than the five matches take; with 20,
+    // five of each, as far as half of each side goes (Place); with fewer, none.
     auto const teams = [](std::uint32_t bots)
     {
         Matches const kept = Share({DEFAULT_2V2, DEFAULT_3V3}, bots, 40);
@@ -81,9 +76,11 @@ int main()
                          Teams(TEAMS_3V3, TEAMS_3V3, kept.three, TEAMS_SEATS, bots, 40));
     };
     assert(TEAMS_SEATS == 72 && teams(180) == std::pair(12u, 16u) && teams(1000) == std::pair(12u, 16u));
-    assert(teams(65) == std::pair(4u, 6u) && teams(20) == std::pair(2u, 2u) && teams(19) == std::pair(0u, 0u));
+    assert(teams(65) == std::pair(5u, 7u) && teams(20) == std::pair(5u, 5u) && teams(19) == std::pair(0u, 0u));
     for (std::uint32_t bots = 0; bots < 400; ++bots)
-        assert(teams(bots).first >= 2 * Share(ours, bots, 40).two && teams(bots).second >= 2 * Share(ours, bots, 40).three);
+        assert(bots < BOTS_LEAST || (teams(bots).first > 2 * Share(ours, bots, 40).two && teams(bots).second > 2 * Share(ours, bots, 40).three));
+    // None for a format without a match, but the share of the server.
+    assert(Teams(TEAMS_2V2, TEAMS_2V2, 0, TEAMS_SEATS, 20, 40) == 1);
     // Matches of the owner's own count make no team under the floor.
     assert(Teams(TEAMS_2V2, TEAMS_2V2, 5, TEAMS_SEATS, 19, 40) == 0);
     assert(Teams(20, TEAMS_2V2, 2, TEAMS_SEATS, 10, 40) == 20 && Teams(TEAMS_2V2, TEAMS_2V2, 2, TEAMS_SEATS, 10, 0) == 12);
@@ -104,6 +101,9 @@ int main()
             assert(sides.two[0] + sides.two[1] != 1 && sides.three[0] + sides.three[1] != 1);
             assert(sides.two[0] + sides.two[1] <= two && sides.three[0] + sides.three[1] <= three);
         }
+    // A small server, 50 bots: five teams of two and four of three, 22 of its 24 seats.
+    Sides const little = Place(teams(50).first, teams(50).second, {25, 25});
+    assert(little.two == (Side{3, 2}) && little.three == (Side{2, 2}));
     Sides const big = Place(12, 16, {90, 90});
     assert(big.two[0] + big.two[1] == 12 && big.three[0] + big.three[1] == 16);
 
@@ -146,7 +146,7 @@ int main()
     assert(PlanOf(formats, 0, 0, {50, 50}).fill.empty() && PlanOf(formats, 0, 1, {50, 50}).fill.empty());
 
     // A small server, 14 and 12 bots: two teams of each format, the same ones when the sides change.
-    auto const [smallTwo, smallThree] = teams(26);
+    auto const [smallTwo, smallThree] = std::pair(2u, 2u);
     std::vector<Format> small(2);
     small[0].size = 2;
     small[1].size = 3;
@@ -193,9 +193,6 @@ int main()
     auto const isLent = [](int guid) { return guid == 3; };
     assert(MayGather(1, std::vector<int>{2}, isLent) && !MayGather(3, std::vector<int>{2}, isLent));
     assert(!MayGather(1, std::vector<int>{2, 3}, isLent));
-
-    // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
-    assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
 
     assert(BotsAreIn(950, 1000, 0) && !BotsAreIn(916, 1000, 299) && BotsAreIn(916, 1000, 300));
     assert(BotsAreIn(1394, 1500, 300) && !BotsAreIn(499, 1000, 9999));

@@ -24,6 +24,7 @@ inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
 inline constexpr std::uint32_t TEAMS_2V2 = 12;
 inline constexpr std::uint32_t TEAMS_3V3 = 16;
+inline constexpr std::uint32_t TEAMS_LEAST = 5;  // of each format, on a small server
 inline constexpr std::uint32_t TEAMS_SEATS = TEAMS_2V2 * 2 + TEAMS_3V3 * 3;
 
 // The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
@@ -218,28 +219,10 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
     return kept;
 }
 
-// The matches worth of teams that may wait in the queue. One more than are missing: the core only pairs teams within
-// 150 points of matchmaking rating for the first ten minutes, so two teams alone often waited for nothing. The same
-// for a player who waits, up to two matches more than asked: the bots of those would play each other all the same.
-inline constexpr std::uint32_t FOR_PLAYER = 2;
-
-inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool playerWaits)
-{
-    if (running < wanted)
-        return wanted - running + 1;
-    return playerWaits && running < wanted + FOR_PLAYER ? 2 : 0;
-}
-
-// Places still open in the matches of a format, running and waiting. A team of that format comes first to them: while
-// there are some, its members take no place in a battleground of bots, where they would keep it from playing.
-inline bool PlacesOpen(std::uint32_t taken, std::uint32_t teamSize, std::uint32_t waiting, std::uint32_t running)
-{
-    return taken < 2 * teamSize * (waiting + running);
-}
-
 // The teams of a format. Our default count is for a server whose level 60 bots fill it with maxPct of them; a smaller
-// one has its share of it, enough for the matches it keeps going, and none under BOTS_LEAST. A count of the owner's own
-// is kept.
+// one has its share of it, and none under BOTS_LEAST. With just two teams for each match, those out of one had only
+// their last opponent left: one more than that, and five at least (two matches at once for 40 % of the time instead of
+// 28 %). A count of the owner's own is kept.
 // seats: of all the formats at their default count.
 inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::uint32_t matches, std::uint32_t seats,
                            std::uint32_t bots, std::uint32_t maxPct)
@@ -249,7 +232,8 @@ inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::ui
     if (bots < BOTS_LEAST)
         return 0;
     std::uint32_t const share = std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
-    return std::min(configured, std::max(share, 2 * matches));
+    std::uint32_t const least = matches ? std::max(2 * matches + 1, TEAMS_LEAST) : 0;
+    return std::min(configured, std::max(share, least));
 }
 
 // The teams of each side (Alliance, Horde): a team is of one faction, and half of a side's level 60 bots at most are in
