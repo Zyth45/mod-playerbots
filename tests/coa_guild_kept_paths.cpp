@@ -165,6 +165,16 @@ int main()
         ++errors;
     }
 
+    // Nor does a bot of the guild change its name at startup, which reads the guilds first.
+    std::string const names = Body("Ai/Class/Coa/CoaBotNames.cpp", "void ApplyCoaBotSurnames()");
+    std::size_t const surnames = config.find("ApplyCoaBotSurnames();");
+    if (names.find("CoaPlayerGuilds::Has(") == std::string::npos || names.find("!kept &&") == std::string::npos ||
+        surnames == std::string::npos || surnames < guilds)
+    {
+        std::puts("ApplyCoaBotSurnames: renames a bot of a player's guild");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)
