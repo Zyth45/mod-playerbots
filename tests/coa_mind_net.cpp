@@ -24,7 +24,7 @@ std::string ChatWith(std::string const& line)
 {
     Sheet b;
     b.name = "Bollaine";
-    b.playerName = "Thechicken";
+    b.playerName = "Testplayer";
     return ChatBody("qwen3:8b", b, Memory(), {}, line, false, 0);
 }
 }  // namespace
