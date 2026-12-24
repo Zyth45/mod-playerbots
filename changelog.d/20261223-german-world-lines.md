@@ -1,0 +1,2 @@
+### Guilds, battlegrounds, charters and invasions speak German too
+With German chosen for the bots, the lines CoA World writes itself (guild greetings, orders and mails, simulated battlegrounds, charter requests, invasion yells) are in German, and a German player can answer a guild gift offer with "ja" or "nein". An English player in a German bots' guild no longer gets the bank's German greetings.

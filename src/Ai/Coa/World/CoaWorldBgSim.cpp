@@ -144,6 +144,7 @@ struct Match
     uint32 minLevel = 0, maxLevel = 0;
     std::vector<ObjectGuid> members;
     std::unordered_map<ObjectGuid, uint32> honor;  // still to give
+    std::unordered_set<uint32> guildsTold;  // the guilds that heard its result
     TeamId winner = TEAM_ALLIANCE;
     time_t until = 0;
     bool returning = false;
@@ -413,18 +414,21 @@ private:
         }
     }
 
-    // (Lines to move to IA MIND's phrase bank.)
+    // The bank's lines (bgsim_queue, bgsim_won, bgsim_lost); the fixed ones only on a bank that has none.
     void Announce(Player* bot, BgDef const& bg)
     {
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-        if (!botAI || BotLine(bot, "bgsim_queue", { { "bg", bg.name } }))
+        if (!botAI || BotLine(bot, "bgsim_queue", BgSlots(bg.mapId)) || BankHas("bgsim_queue"))
             return;
         static char const* const lines[] = { "queueing {}, anyone?", "{} time, who's in", "off to {}, wish us luck",
                                              "{} queue popped, brb" };
         static char const* const linesFr[] = { "je lance une file {}, quelqu'un ?", "c'est l'heure du {}, qui vient ?",
                                                "direction {}, souhaitez-nous bonne chance", "file {} lanc\u00e9e, brb" };
+        static char const* const linesDe[] = { "geh in die {} queue, wer noch?", "{} zeit, wer ist dabei",
+                                               "ab nach {}, dr\u00fcckt uns die daumen", "{} queue ist aufgegangen, brb" };
         bool const fr = BotsFrench();
-        std::string const text = Acore::StringFormat(fr ? linesFr[urand(0, 3)] : lines[urand(0, 3)], BgName(bg, fr));
+        std::string const text = Acore::StringFormat(fr ? linesFr[urand(0, 3)] : BotsGerman() ? linesDe[urand(0, 3)] : lines[urand(0, 3)],
+                                                     BgName(bg, fr));
         if (!BotChatOn())
             return;
         if (bot->GetGuildId())
@@ -469,20 +473,33 @@ private:
         return !match.honor.empty() && now < match.until;
     }
 
-    void Back(Player* bot, Match const& match)
+    void Back(Player* bot, Match& match)
     {
-        if (urand(0, 3))
-            return;  // a word from a few of them only
+        // A word from a few of them only, one a match in each guild (3.7: these were 39% of the guild chat).
+        if (urand(0, 9) || (bot->GetGuildId() && match.guildsTold.count(bot->GetGuildId())))
+            return;
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
         bool const won = bot->GetTeamId() == match.winner;
-        if (!botAI || BotLine(bot, won ? "bgsim_won" : "bgsim_lost", { { "bg", match.bg->name } }))
+        char const* const situation = won ? "bgsim_won" : "bgsim_lost";
+        if (!botAI)
             return;
+        if (BotLine(bot, situation, BgSlots(match.bg->mapId)))
+        {
+            match.guildsTold.insert(bot->GetGuildId());
+            return;
+        }
+        if (BankHas(situation))
+            return;
+        match.guildsTold.insert(bot->GetGuildId());
         static char const* const wonLines[] = { "gg, {} won", "easy {} win", "{} done, we won" };
         static char const* const lostLines[] = { "lost {} again", "gg, rough {}", "{} lost, next one" };
         static char const* const wonFr[] = { "gg, {} gagn\u00e9", "{} gagn\u00e9 facile", "{} fini, on a gagn\u00e9" };
         static char const* const lostFr[] = { "encore perdu {}", "gg, {} difficile", "{} perdu, au suivant" };
+        static char const* const wonDe[] = { "gg, {} gewonnen", "easy {} win", "{} durch, gewonnen" };
+        static char const* const lostDe[] = { "{} schon wieder verloren", "gg, {} war hart", "{} verloren, n\u00e4chste runde" };
         bool const fr = BotsFrench();
-        char const* const* pool = won ? (fr ? wonFr : wonLines) : (fr ? lostFr : lostLines);
+        bool const de = BotsGerman();
+        char const* const* pool = won ? (fr ? wonFr : de ? wonDe : wonLines) : (fr ? lostFr : de ? lostDe : lostLines);
         std::string const text = Acore::StringFormat(pool[urand(0, 2)], BgName(*match.bg, fr));
         if (bot->GetGuildId() && BotChatOn())
             botAI->SayToGuild(text);

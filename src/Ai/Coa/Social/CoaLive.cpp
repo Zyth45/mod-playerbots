@@ -102,6 +102,7 @@
 #include <atomic>
 #include <cctype>
 #include <cstdlib>
+#include <ctime>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -138,6 +139,7 @@ namespace
 constexpr uint32 SCAN_MS = 5000;        // how often a bot looks around
 constexpr float HEAR_RANGE = 30.0f;      // a real player this close hears the bot's /say
 constexpr uint32 GREET_PLAYER_CD_S = 3600;  // a bot greets the same player once an hour
+constexpr uint32 RECALL_PLAYER_CD_S = 6 * 3600;  // and recalls a moment lived together every 6 hours at most
 constexpr size_t QUEUE_MAX = 4096;
 
 std::mutex liveLock;
@@ -338,6 +340,19 @@ struct ReactOptions
     struct Said { uint64 dueMs = 0; std::string lead; std::string text; } * said = nullptr;  // filled when queued
 };
 
+// The server's local hour, for the lines that name a time of day (FitsHour).
+int LocalHour()
+{
+    time_t const now = GameTime::GetGameTime().count();
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    return local.tm_hour;
+}
+
 bool React(Player* bot, std::string const& situation, Player* subject, std::string const& scope,
            ReactOptions const& opt = {})
 {
@@ -409,7 +424,7 @@ bool React(Player* bot, std::string const& situation, Player* subject, std::stri
                                 : sPlayerbotAIConfig.coaLiveNoRepeatChannel;
     Ring& channelRing = channelRings.try_emplace(channelScope, ringSize).first->second;
     bool const rareRoll = rng.Roll(sPlayerbotAIConfig.coaLiveRareChance);
-    Who const who{bot->getRace(), bot->getClass(), bot->GetZoneId()};
+    Who const who{bot->getRace(), bot->getClass(), bot->GetZoneId(), LocalHour()};
     Pick pick = Draw(*current, situation, locale, LevelBand(bot->GetLevel()), soulArch, rareRoll, &botRing,
                      &channelRing, values, rng, who);
     for (uint32 again = 0; again < 6 && pick.line && !opt.avoidLead.empty() &&
@@ -623,6 +638,7 @@ std::unordered_map<uint64, uint8> mindGroupChatOf;  // IA MIND+: the chat of the
 CoaLiveMindRules::Floor mindFloor;  // IA MIND+: the bot that has the floor with each player, under liveLock
 CoaLiveMindRules::Pace mindPace;    // IA MIND+: one model answer per player's party lines, under liveLock
 MindGreeter mindGreeter;  // IA MIND+ L4, under liveLock
+MindMomentSource mindMoments;  // the moments lived together, under liveLock
 MindReadyCheck mindReady;  // IA MIND+ in the channels: CoaMind's model ready (RegisterMindReady), under liveLock
 struct Passing
 {
@@ -3580,6 +3596,9 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
         if (it != whisperHandlers.end())
             handler = it->second;
     }
+    if (pending || handler)
+        if (CoaMind::LineLanguage(normalized) >= 0)  // the language of their answer (SayLine); an "ok" keeps the last one
+            NoteMindLine(from, msg);
     if (pending && pending(from, to, lowered, intent))
         return true;
     if (handler && handler(from, to, lowered, intent))
@@ -3826,6 +3845,18 @@ uint32 SessionSeconds() { return SessionsEnabled() ? CoaSessions::SessionSeconds
 
 uint32 OfflineSeconds() { return SessionsEnabled() ? CoaSessions::OfflineSeconds(rng.between) : 0; }
 
+bool HasLines(std::string const& situation)
+{
+    if (!Enabled())
+        return false;
+    std::shared_ptr<Bank const> current;
+    {
+        std::lock_guard<std::mutex> guard(liveLock);
+        current = bank;
+    }
+    return current && current->RuleOf(situation) && current->LinesOf(situation, BotLocale());
+}
+
 bool SayLine(Player* bot, std::string const& situation, std::unordered_map<std::string, std::string> const& slots)
 {
     if (!ChatFeature(true) || !bot)  // AiPlayerbot.CoaLive.Chat.Enable = 0: no line
@@ -3852,6 +3883,13 @@ bool SayLine(Player* bot, std::string const& situation, std::unordered_map<std::
     ReactOptions opt;
     opt.force = force;
     opt.asked = asked;
+    // The player's language: a language order given to this bot, their last line, else the bots' (3.7: an artisan
+    // quoted in English to a player who had written in French).
+    if (asked)
+    {
+        std::string const last = MindLastLine(subject);
+        opt.locale = AnswerLocale(bot, subject, last.empty() ? BotLocale() : LocaleOfLine(last));
+    }
     opt.extra.insert(slots.begin(), slots.end());
     return React(bot, situation, subject, situation + "@w" + std::to_string(bot->GetGUID().GetCounter()), opt);
 }
@@ -5062,10 +5100,12 @@ void GreetPassings()
 {
     std::vector<Passing> noted;
     MindGreeter greeter;
+    MindMomentSource moments;
     {
         std::lock_guard<std::mutex> guard(liveLock);
         noted.swap(passings);
         greeter = mindGreeter;
+        moments = mindMoments;
     }
     float const greetRange = static_cast<float>(sPlayerbotAIConfig.coaLiveGreetRange);
     for (Passing const& p : noted)
@@ -5083,6 +5123,30 @@ void GreetPassings()
             GreetPace(bot, player, true);
             continue;
         }
+        // A moment lived together ("still thinking about our Deadmines run"): the bank's chance decides, the same bot
+        // recalls one to the same player at most every 6 hours.
+        std::string key, detail;
+        static std::unordered_map<uint64, uint64> recalled;  // bot and player -> when (world thread)
+        uint64 const recallNow = GameTime::GetGameTime().count();
+        uint64 const recallPair = (uint64(bot->GetGUID().GetCounter()) << 32) | player->GetGUID().GetCounter();
+        if (recalled.size() > 5000)
+            std::erase_if(recalled, [&](auto const& r) { return r.second + RECALL_PLAYER_CD_S <= recallNow; });
+        auto const lastRecall = recalled.find(recallPair);
+        if (how == MindGreet::Bank && moments &&
+            (lastRecall == recalled.end() || lastRecall->second + RECALL_PLAYER_CD_S <= recallNow) &&
+            moments(bot->GetGUID().GetCounter(), player->GetGUID().GetCounter(), key, detail))
+        {
+            ReactOptions recall;
+            recall.perSubjectCdS = GREET_PLAYER_CD_S;
+            recall.sayWhisper = true;  // between the two of them, not for everyone around
+            recall.extra["place"] = detail;
+            if (React(bot, "greet_" + key, player, scope, recall))
+            {
+                recalled[recallPair] = recallNow;
+                GreetPace(bot, player, true);
+                continue;
+            }
+        }
         ReactOptions opt;
         opt.perSubjectCdS = GREET_PLAYER_CD_S;
         if (how == MindGreet::Bank && React(bot, "greet_known", player, scope, opt))
@@ -5098,6 +5162,12 @@ void RegisterMindGreeter(MindGreeter greeter)
 {
     std::lock_guard<std::mutex> guard(liveLock);
     mindGreeter = std::move(greeter);
+}
+
+void RegisterMindMomentSource(MindMomentSource source)
+{
+    std::lock_guard<std::mutex> guard(liveLock);
+    mindMoments = std::move(source);
 }
 
 void RegisterMindReady(MindReadyCheck ready)

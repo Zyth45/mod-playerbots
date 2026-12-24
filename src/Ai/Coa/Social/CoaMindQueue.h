@@ -8,11 +8,17 @@
 // short lock on the queue and NOTHING called while it is held; the network call runs on the workers. A job that
 // cannot be queued (full, stopped, one already in flight for this pair) is refused at once: the caller says a bank
 // line instead, so a bot is never silent and never waits.
+//
+// A job with a deadline (Job::totalMs) waits in the queue for half of it at most, then comes back with the error "late"
+// (Drain, so even while every worker is held by a long call); its call gets only the time left. An answer is never
+// older than the deadline (3.7: nine lines behind a mute server waited 54 s).
 
 #ifndef PLAYERBOTS_COAMINDQUEUE_H
 #define PLAYERBOTS_COAMINDQUEUE_H
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -33,6 +39,8 @@ struct Job
     std::string body;    // request JSON
     uint32_t timeoutMs = 6000;
     uint64_t token = 0;  // the caller's id for the answer
+    uint32_t totalMs = 0;  // from Push to the answer; 0: no deadline (a load, a summary)
+    std::chrono::steady_clock::time_point queuedAt{};  // set by Push
 };
 
 struct Done
@@ -106,6 +114,7 @@ public:
                 return false;
             }
             busy_.insert(job.pair);
+            job.queuedAt = std::chrono::steady_clock::now();
             waiting_.push_back(std::move(job));
         }
         wake_.notify_one();
@@ -117,6 +126,17 @@ public:
     {
         std::vector<Done> out;
         std::lock_guard<std::mutex> g(lock_);
+        for (auto it = waiting_.begin(); it != waiting_.end();)
+            if (Late(*it))
+            {
+                Done d;
+                d.error = "late";
+                d.job = std::move(*it);
+                ready_.push_back(std::move(d));
+                it = waiting_.erase(it);
+            }
+            else
+                ++it;
         out.swap(ready_);
         for (Done const& d : out)
             busy_.erase(d.job.pair);
@@ -131,6 +151,12 @@ public:
     uint64_t Refused() const { return refused_.load(); }
 
 private:
+    static uint32_t WaitedMs(Job const& job)
+    {
+        return uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - job.queuedAt).count());
+    }
+    static bool Late(Job const& job) { return job.totalMs && WaitedMs(job) > job.totalMs / 2; }
+
     void Run()
     {
         for (;;)
@@ -149,7 +175,19 @@ private:
                 waiting_.pop_front();
                 call = call_;
             }
-            Done d = call(job, cancel_);  // no lock held here
+            Done d;
+            if (Late(job))
+                d.error = "late";
+            else
+            {
+                uint32_t const waited = job.totalMs ? WaitedMs(job) : 0;
+                if (job.totalMs)
+                    job.timeoutMs = std::max<uint32_t>(1, std::min(job.timeoutMs, job.totalMs - std::min(waited, job.totalMs)));
+                d = call(job, cancel_);  // no lock held here
+                // Cut before its whole time: the queue was slow, not surely the model.
+                if (d.error == "timeout" && waited > job.totalMs / 10)
+                    d.error = "late";
+            }
             d.job = std::move(job);
             std::lock_guard<std::mutex> g(lock_);
             ready_.push_back(std::move(d));

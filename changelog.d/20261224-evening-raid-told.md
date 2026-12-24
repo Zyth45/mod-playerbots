@@ -1,0 +1,2 @@
+### The evening raid is told in guild chat
+When at least three bots of your guild go to Molten Core, Zul'Gurub, Blackwing Lair or Onyxia's Lair in the evening, the guild chat follows it: the start, a boss on the way, the last boss, then the end or the epic one of them won. Three or four lines in about an hour, one raid an evening for a guild, only while a real player of the guild is online. `AiPlayerbot.CoaWorld.RaidSim.Announce = 0` turns it off. English, French and German, new file `zz_coa_live_3_7_3_raid.sql`.
