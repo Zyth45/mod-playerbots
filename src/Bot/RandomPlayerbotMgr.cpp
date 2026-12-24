@@ -3282,13 +3282,15 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
 
     // The teams that play are a share of the bots; the others there are wait for a player.
     CoaArenaRules::Asked const twos{sPlayerbotAIConfig.randomBotArenaTeam2v2Count,
-                                    sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_2V2,
+                                    sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_BY_SHARE,
                                     sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count != 0};
     CoaArenaRules::Asked const threes{sPlayerbotAIConfig.randomBotArenaTeam3v3Count,
-                                      sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_3V3,
+                                      sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_BY_SHARE,
                                       sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena3v3Count != 0};
-    uint32 const population = CoaArenaRules::Population(GetTargetBotCount(), sPlayerbotAIConfig.randomBotArenaPct, bots,
-                                                        sPlayerbotAIConfig.randomBotArenaMaxPctOfLevel60);
+    static CoaArenaRules::Steady steady;
+    uint32 const population = steady.Update(
+        CoaArenaRules::Population(GetTargetBotCount(), sPlayerbotAIConfig.randomBotArenaPct, bots,
+                                  sPlayerbotAIConfig.randomBotArenaMaxPctOfLevel60));
     CoaArenaRules::Teams const playing = CoaArenaRules::Playing(population, twos, threes);
     // Each format apart: a count of the owner's own is made whole, whatever the sides.
     RandomPlayerbotFactory::SetArenaTeamTargets(
@@ -3440,8 +3442,8 @@ void RandomPlayerbotMgr::InitArenaTeams()
     RandomPlayerbotFactory::LoadArenaTeamData();
 
     LOG_INFO("playerbots", "Bot arena teams: 2v2={}/{}, 3v3={}/{}, 5v5={}/{}",
-             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2), sPlayerbotAIConfig.randomBotArenaTeam2v2Count,
-             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3), sPlayerbotAIConfig.randomBotArenaTeam3v3Count,
+             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_2v2), int32(sPlayerbotAIConfig.randomBotArenaTeam2v2Count),
+             RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_3v3), int32(sPlayerbotAIConfig.randomBotArenaTeam3v3Count),
              RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_5v5), sPlayerbotAIConfig.randomBotArenaTeam5v5Count);
 }
 

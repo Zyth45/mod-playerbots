@@ -1018,8 +1018,10 @@ bool PlayerbotAIConfig::Initialize()
     standOffObjects = sConfigMgr->GetOption<bool>("AiPlayerbot.StandOffObjects", true);
 
     // arena
-    randomBotArenaTeam2v2Count = sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotArenaTeam2v2Count", CoaArenaRules::TEAMS_2V2);
-    randomBotArenaTeam3v3Count = sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotArenaTeam3v3Count", CoaArenaRules::TEAMS_3V3);
+    randomBotArenaTeam2v2Count =  // -1: CoaArenaRules::TEAMS_BY_SHARE
+        std::max(sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotArenaTeam2v2Count", -1), -1);
+    randomBotArenaTeam3v3Count =  // -1: CoaArenaRules::TEAMS_BY_SHARE
+        std::max(sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotArenaTeam3v3Count", -1), -1);
     randomBotArenaPct = std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.RandomBotArenaPct", 4), 100);
     randomBotArenaMaxPctOfLevel60 =
         std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.RandomBotArenaMaxPctOfLevel60", 15), 100);

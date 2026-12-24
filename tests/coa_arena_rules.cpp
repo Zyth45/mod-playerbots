@@ -72,7 +72,7 @@ int main()
     assert(Population(130, 4, 50, 15) == 5 && Population(1500, 0, 800, 15) == 0);
     assert(Population(1500, 100, 800, 0) == 800 && Population(0, 4, 0, 15) == 0);
     // Their teams: 2v2 first, up to three, then as many of each.
-    Asked const twos{TEAMS_2V2, true, true}, threes{TEAMS_3V3, true, true};
+    Asked const twos{TEAMS_BY_SHARE, true, true}, threes{TEAMS_BY_SHARE, true, true};
     assert((Playing(60, twos, threes) == Teams{12, 12}) && (Playing(50, twos, threes) == Teams{10, 10}));
     assert((Playing(30, twos, threes) == Teams{6, 6}) && (Playing(80, twos, threes) == Teams{16, 16}));
     assert((Playing(12, twos, threes) == Teams{3, 2}) && (Playing(11, twos, threes) == Teams{5, 0}));
@@ -88,14 +88,23 @@ int main()
     assert((Playing(60, {20, false, true}, threes) == Teams{20, 12}) && (Playing(60, twos, {4, false, true}) == Teams{12, 4}));
     assert((Playing(60, twos, {0, false, true}) == Teams{30, 0}) && (Playing(60, {5, false, false}, threes) == Teams{5, 20}));
     // No match of a format asked for: the bots play the other one.
-    assert((Playing(60, twos, {TEAMS_3V3, true, false}) == Teams{30, 0}));
+    assert((Playing(60, twos, {TEAMS_BY_SHARE, true, false}) == Teams{30, 0}));
     // The teams there are: three at least for the players, none under twenty level 60 bots.
     assert(There(12, twos, 800) == 12 && There(0, threes, 50) == 3 && There(2, twos, 19) == 0 && There(1, {1, false, true}, 5) == 1);
 
     // Those that play: complete ones online first, then the same as before.
     using Order60 = std::vector<std::size_t>;
     assert((Order({{1, true}, {2, false}, {2, true}, {0, false}, {1, false}}, 2) == Order60{2, 1, 0, 4, 3}));
+    // One that played keeps its place while a member is away, for a few minutes.
+    assert((Order({{2, false}, {1, true, 4}}, 2) == Order60{1, 0}) && (Order({{2, false}, {1, true, 5}}, 2) == Order60{0, 1}));
     assert(Order({}, 2).empty());
+
+    // Up at once, down after ten passes in a row.
+    Steady steady;
+    assert(steady.Update(30) == 30 && steady.Update(29) == 30 && steady.Update(30) == 30);
+    for (int pass = 0; pass < 9; ++pass)
+        assert(steady.Update(29) == 30);
+    assert(steady.Update(29) == 29 && steady.Update(60) == 60);
 
     // By side: never more than half of its bots, never a format with one team.
     using Side = std::array<std::uint32_t, 2>;

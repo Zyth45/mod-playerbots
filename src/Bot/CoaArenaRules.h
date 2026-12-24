@@ -23,8 +23,9 @@ namespace CoaArenaRules
 // Our defaults, the only counts the share of bots holds back: another count is the server owner's own choice.
 inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
-inline constexpr std::uint32_t TEAMS_2V2 = 12;
-inline constexpr std::uint32_t TEAMS_3V3 = 16;
+// The default count of teams, -1 in the configuration: the share of the bots decides (Playing).
+inline constexpr std::uint32_t TEAMS_BY_SHARE = std::numeric_limits<std::uint32_t>::max();
+inline constexpr std::uint32_t TEAMS_BEFORE = 12;  // of each format then, before the first count of the bots
 inline constexpr std::uint32_t TEAMS_READY = 3;  // of each format at our default count, for the players who queue
 
 // The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
@@ -219,8 +220,7 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
     return kept;
 }
 
-// A format: the count of teams configured, whether it is our default one, which stands for the share of the bots below,
-// and whether bots keep matches of it going.
+// A format: the count of teams configured, whether it is TEAMS_BY_SHARE, and whether bots keep matches of it going.
 struct Asked
 {
     std::uint32_t configured = 0;
@@ -244,6 +244,25 @@ inline std::uint32_t Population(std::uint32_t realm, std::uint32_t pct, std::uin
     std::uint64_t const most = maxPct ? std::uint64_t(level60) * maxPct / 100 : level60;
     return std::uint32_t(std::min(share, most));
 }
+
+// The level 60 bots come and go: the count goes up at once, and down only when it was lower for ten passes, one a minute.
+// A team changed its life each time one of them left.
+struct Steady
+{
+    std::uint32_t kept = 0;
+    std::uint32_t lower = 0;  // passes
+
+    std::uint32_t Update(std::uint32_t wanted)
+    {
+        lower = wanted < kept ? lower + 1 : 0;
+        if (wanted >= kept || lower >= 10)
+        {
+            kept = wanted;
+            lower = 0;
+        }
+        return kept;
+    }
+};
 
 // Their teams: three of 2v2 first, then two of 3v3, then as many of each. One alone has nobody to play against. A count
 // of the owner's own is kept, and the other format has its part of the bots, two fifths in 2v2.
@@ -391,11 +410,13 @@ inline void SetTargets(Format& twos, Format& threes, std::uint32_t two, std::uin
 }
 
 // The teams that play the matches of bots, best first: those with everyone online, then those that played already, so
-// that they stay the same, then those with the most members online. The others are for the players.
+// that they stay the same, then those with the most members online. The others are for the players. One that played
+// keeps its place while a member is away for less than five passes, one a minute.
 struct Whole
 {
     std::uint32_t online = 0;
     bool played = false;
+    std::uint32_t away = 0;  // passes without everyone
 };
 
 inline std::vector<std::size_t> Order(std::vector<Whole> const& teams, std::uint32_t size)
@@ -404,7 +425,7 @@ inline std::vector<std::size_t> Order(std::vector<Whole> const& teams, std::uint
     for (std::size_t i = 0; i < order.size(); ++i)
         order[i] = i;
     auto const rank = [&](std::size_t i)
-    { return std::tuple(teams[i].online >= size, teams[i].played, teams[i].online); };
+    { return std::tuple(teams[i].online >= size || (teams[i].played && teams[i].away < 5), teams[i].played, teams[i].online); };
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rank(a) > rank(b); });
     return order;
 }

@@ -5278,11 +5278,10 @@ AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
 AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 
 # Arena battles count:
-# Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
-# they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket, counted apart from the
-# battlegrounds: all five from 65 level 60 bots, fewer on a smaller server (said in the log), one
-# of each from 20, none with fewer. Any other count is your own choice, not held back by that share; 0 = none.
-# The matches need teams all the same, two for each: see the team counts and the share of the bots below.
+# Rated matches the bots keep going between them, players or not (3.7.0; one of each before). Each needs two teams: with
+# the team counts at -1 below, about 200 level 60 bots on a server of 750 bots are enough for all five, fewer have a part
+# of them, and 2v2 comes first. With these defaults, the matches also hold at most RandomBotAutoJoinBGMaxSharePct of the
+# level 60 bots online, counted apart from the battlegrounds, and there are none under 20 of them. 0 = none.
 # Every 5 seconds the server picks two free teams of bots within the rating limit of the core (Arena.MaxRatingDifference)
 # that did not just play each other, and queues both. It goes up to one match more than these counts, so that they hold
 # while one ends and the next starts. A team of players that waits in the queue comes first; one with a player in it is
@@ -5295,20 +5294,19 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Randombot arena team count
 # Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# At these defaults, 12 and 16, the count follows RandomBotArenaPct and RandomBotArenaMaxPctOfLevel60 below, on a large
-# server as on a small one. Any other count is your own choice: made whole, each format apart, and the other format
-# keeps its part of the bots.
+# -1: the count follows RandomBotArenaPct and RandomBotArenaMaxPctOfLevel60 below, on a large server as on a small one.
+# Any other count is your own choice: made whole, each format apart, and the other format keeps its part of the bots.
 # The bots of the teams that play between them are kept for the arenas: no battleground between bots, no flight, and PvP
-# gear all the time. There are three teams of each format at least from 20 level 60 bots, never more than half of those
-# of a faction: the teams over the share live as the other bots do, and play only when a player waits in the rated queue.
+# gear all the time. From 20 level 60 bots, two or three teams of each format are there at least, with no more than half of
+# those of a faction: the teams over the share live as the other bots do, and play only when a player waits in the queue.
 # Two matches of a format at once take 8 teams of it to be there most of the time, 12 to be there nearly always.
 # Teams already made are never disbanded for this; an incomplete one over the count is no longer filled.
-# Default: 2v2: 12, 3v3: 16 (= the share below), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
+# Default: 2v2 and 3v3: -1 (3.7.0; 10 before), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
 # A count of 0 disbands the bot teams of that format at start, never one with a player in it. Such a team is not filled
 # nor signed up for matches by the server: its player does it. If its bot captain is deleted for good, the player
 # becomes captain (not from the character screen with CharDelete.Method = 1 in worldserver.conf).
-AiPlayerbot.RandomBotArenaTeam2v2Count = 12
-AiPlayerbot.RandomBotArenaTeam3v3Count = 16
+AiPlayerbot.RandomBotArenaTeam2v2Count = -1
+AiPlayerbot.RandomBotArenaTeam3v3Count = -1
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 
 # The bots that live for the rated arenas, in percent of the random bots of the server: 60 at 1,500 bots, in 12 teams of

@@ -71,7 +71,8 @@ struct Sent
     std::vector<uint32> teams;
     std::vector<ObjectGuid> members;  // of all of them
     int64 at;
-    bool joined = false;  // their packets are sent
+    bool forPlayer = false;  // a team that only plays against a player
+    bool joined = false;     // their packets are sent
 };
 
 struct Report
@@ -166,18 +167,41 @@ CoaArenaPairs::Team TeamOf(ArenaTeam* team, uint32 rating, bool forPlayers)
     return {team->GetId(), rating, team->GetPreviousOpponents(), at != sentAt.end() ? at->second : 0, forPlayers};
 }
 
-// A team that only plays against a player: its bots go back to their lives after the match, each on its own.
-void Release(ArenaTeam* team)
+// A team that only plays against a player, and none waits: its bots leave the queue, and once out of a match they go back
+// to their lives, each on its own.
+void Release(ArenaTeam* team, FormatOf const& of)
 {
-    Player* captain = ObjectAccessor::FindConnectedPlayer(team->GetCaptain());
-    if (!captain || !CoaArenaPairing::LeadsTeamGroup(captain, team) ||
-        std::any_of(sent.begin(), sent.end(), [&](Sent const& way)
+    if (std::any_of(sent.begin(), sent.end(), [&](Sent const& way)
                     { return std::find(way.teams.begin(), way.teams.end(), team->GetId()) != way.teams.end(); }))
         return;
-    for (GroupReference* ref = captain->GetGroup()->GetFirstMember(); ref; ref = ref->next())
-        if (!IsReady(ref->GetSource()))
-            return;
-    captain->GetGroup()->Disband();
+    Group* group = nullptr;
+    for (ArenaTeamMember const& member : team->GetMembers())
+        if (Player* player = ObjectAccessor::FindConnectedPlayer(member.Guid); player && !group)
+            group = player->GetGroup();
+    if (!group || group->isBGGroup() || group->GetMembersCount() > uint32(of.type) ||
+        !std::all_of(group->GetMemberSlots().begin(), group->GetMemberSlots().end(),
+                     [&](Group::MemberSlot const& slot) { return team->IsMember(slot.guid); }))
+        return;
+
+    BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(of.queue);
+    bool ready = true;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* player = ref->GetSource();
+        GroupQueueInfo info;
+        if (player && player->InBattlegroundQueue() && queue.GetPlayerGroupInfoData(player->GetGUID(), &info) &&
+            info.IsRated && !info.IsInvitedToBGInstanceGUID)
+        {
+            // As BGStatusAction leaves a queue.
+            WorldPacket* packet = new WorldPacket(CMSG_BATTLEFIELD_PORT, 20);
+            *packet << uint8(of.type) << uint8(0) << uint32(BattlegroundMgr::BGTemplateId(of.queue)) << uint16(0x1F90)
+                    << uint8(0);
+            player->GetSession()->QueuePacket(packet);
+        }
+        ready = ready && IsReady(player);
+    }
+    if (ready)
+        group->Disband();
 }
 
 // Queues a formed team, as its captain did at the battlemaster (BGJoinAction::JoinQueue).
@@ -192,6 +216,20 @@ void Join(ArenaTeam* team, Player* captain)
     WorldPacket* packet = new WorldPacket(CMSG_BATTLEMASTER_JOIN_ARENA, 20);
     *packet << (master ? master : captain->GetGUID()) << uint8(team->GetSlot()) << uint8(1) << uint8(1);
     captain->GetSession()->QueuePacket(packet);
+}
+
+// Whether a team with a player waits for a match in the queue of the format.
+bool PlayerWaits(std::size_t format)
+{
+    BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(FORMATS[format].queue);
+    for (uint32 side : {BG_QUEUE_PREMADE_ALLIANCE, BG_QUEUE_PREMADE_HORDE})
+        for (GroupQueueInfo const* group : queue.m_QueuedGroups[CoaArenaPairing::Bracket()][side])
+            if (group->IsRated && group->Players.size() == uint32(FORMATS[format].type) &&
+                !group->IsInvitedToBGInstanceGUID &&
+                std::any_of(group->Players.begin(), group->Players.end(),
+                            [](ObjectGuid const& guid) { return !IsBotAccount(guid); }))
+                return true;
+    return false;
 }
 
 // Joins the teams of one Sent once all their groups are made. False: it is over, one way or the other.
@@ -210,6 +248,12 @@ bool Advance(Sent& way, int64 now)
     }
     if (way.joined && inQueue)
         return false;
+    // The player it was sent for left the queue or has a match, or one joined a team meanwhile: who queues it is theirs
+    // to say.
+    if (!way.joined && ((way.forPlayer && !PlayerWaits(way.format)) ||
+                        std::any_of(captains.begin(), captains.end(), [](auto const& each)
+                                    { return each.first && RandomPlayerbotFactory::HasPlayerMember(each.first); })))
+        return false;
     if (way.joined || !ready)
     {
         if (now - way.at < (way.joined ? JOIN_SECONDS : GATHER_SECONDS))
@@ -226,9 +270,9 @@ bool Advance(Sent& way, int64 now)
     return true;
 }
 
-void Send(std::size_t format, std::vector<ArenaTeam*> const& teams, int64 now)
+void Send(std::size_t format, std::vector<ArenaTeam*> const& teams, bool forPlayer, int64 now)
 {
-    Sent way{format, {}, {}, now};
+    Sent way{format, {}, {}, now, forPlayer};
     for (ArenaTeam* team : teams)
     {
         std::vector<Player*> const lineUp = LineUp(team);
@@ -289,7 +333,8 @@ void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays, std::
     bool const onWay = std::any_of(sent.begin(), sent.end(), [&](Sent const& way) { return way.format == which; });
     std::vector<ArenaTeam*> const others = RandomPlayerbotFactory::ArenaTeamsForPlayers(of.type);
     if (!players)
-        std::for_each(others.begin(), others.end(), Release);
+        for (ArenaTeam* team : others)
+            Release(team, of);
     if (!matches[which] && !players && !onWay && format.queued.empty())
         return;
 
@@ -348,15 +393,19 @@ void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays, std::
         sBattlegroundMgr->GetMaxRatingDifference(), sBattlegroundMgr->GetRatingDiscardTimer() / IN_MILLISECONDS,
         sWorld->getIntConfig(CONFIG_ARENA_PREV_OPPONENTS_DISCARD_TIMER) / IN_MILLISECONDS};
     std::vector<ArenaTeam*> chosen;
+    bool forPlayer = false;
     for (std::size_t team : CoaArenaPairs::Choose(format, limits))
+    {
         chosen.push_back(free[team]);
+        forPlayer = forPlayer || format.free[team].forPlayers;
+    }
     if (chosen.empty())
         return;
     ++(chosen.size() == 2 ? report.pairs : players ? report.forPlayers : report.alone);
     LOG_DEBUG("playerbots.coa", "coa arenas: {} {}{}{} sent to the queue, {} matches of {}", of.name,
               chosen.front()->GetName(), chosen.size() == 2 ? " and " : "",
               chosen.size() == 2 ? chosen.back()->GetName() : "", format.running, format.target);
-    Send(which, chosen, now);
+    Send(which, chosen, forPlayer, now);
 }
 }  // namespace
 

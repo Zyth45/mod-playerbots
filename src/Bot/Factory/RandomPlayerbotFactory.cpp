@@ -1220,7 +1220,9 @@ uint32 RandomPlayerbotFactory::MissingArenaSeats(TeamId side)
 uint32 RandomPlayerbotFactory::ArenaTeamTarget(ArenaType type)
 {
     auto const set = _teamTargets.find(type);
-    return set != _teamTargets.end() ? set->second : _configTargets[type];
+    if (set != _teamTargets.end())
+        return set->second;
+    return _configTargets[type] == CoaArenaRules::TEAMS_BY_SHARE ? CoaArenaRules::TEAMS_BEFORE : _configTargets[type];
 }
 
 uint32 RandomPlayerbotFactory::ArenaTeamShare(ArenaType type)
@@ -1268,6 +1270,17 @@ void RandomPlayerbotFactory::SetArenaTeamTargets(CoaArenaRules::Teams const& the
         _teamTargets[ARENA_FORMATS[i]] = target;
         _teamShares[ARENA_FORMATS[i]] = std::min(target, i ? playing.three : playing.two);
     }
+    std::unordered_map<uint32, uint32> away;
+    for (ArenaType type : ARENA_FORMATS)
+        for (ArenaTeam* team : ArenaTeamsToPlay(type))
+        {
+            uint32 online = 0;
+            for (ArenaTeamMember const& member : team->GetMembers())
+                online += ObjectAccessor::FindConnectedPlayer(member.Guid) != nullptr;
+            if (online < uint32(type))
+                away[team->GetId()] = _awayPasses[team->GetId()] + 1;
+        }
+    _awayPasses = std::move(away);
     for (ArenaType type : ARENA_FORMATS)
     {
         std::vector<ArenaTeam*> const whole = WholeArenaTeams(type);
@@ -1428,7 +1441,8 @@ std::vector<ArenaTeam*> RandomPlayerbotFactory::WholeArenaTeams(ArenaType type)
         uint32 online = 0;
         for (ArenaTeamMember const& member : team->GetMembers())
             online += ObjectAccessor::FindConnectedPlayer(member.Guid) != nullptr;
-        whole.push_back({online, plays.contains(teamId)});
+        auto const away = _awayPasses.find(teamId);
+        whole.push_back({online, plays.contains(teamId), away != _awayPasses.end() ? away->second : 0});
         teams.push_back(team);
     }
     std::vector<ArenaTeam*> ordered;

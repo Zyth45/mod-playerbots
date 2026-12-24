@@ -133,9 +133,9 @@ SETTINGS = [
      'The arena bots are never more than this percentage of the level 60 bots, so that the first ones on a new server go '
      'to dungeons. 0 = no limit.'),
     ('RandomBotArenaTeam2v2Count', 'activities', 'Bot arena teams (2v2)',
-     'Number of 2v2 arena teams of bots; at 12, the default, it follows the share of bots playing arenas. Each has a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
+     'Number of 2v2 arena teams of bots. -1, the default: it follows the share of bots playing arenas. Each has a rating kept between restarts. A bot is in one team at most.'),
     ('RandomBotArenaTeam3v3Count', 'activities', 'Bot arena teams (3v3)',
-     'Number of 3v3 arena teams of bots; at 16, the default, it follows the share of bots playing arenas. Each has a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
+     'Number of 3v3 arena teams of bots. -1, the default: it follows the share of bots playing arenas. Each has a rating kept between restarts. A bot is in one team at most.'),
     ('RandomBotArenaTeam5v5Count', 'activities', 'Bot arena teams (5v5)',
      'Number of 5v5 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
     ('CoaRulesetForBots', 'activities', 'High Risk and War Mode bots',

@@ -120,6 +120,7 @@ private:
     static std::vector<ArenaTeam*> WholeArenaTeams(ArenaType type);
     static inline std::map<ArenaType, uint32> _teamShares;
     static inline std::map<ArenaType, std::unordered_set<uint32>> _playingTeams;
+    static inline std::unordered_map<uint32, uint32> _awayPasses;  // of those, the ones with a member offline
 };
 
 #endif
