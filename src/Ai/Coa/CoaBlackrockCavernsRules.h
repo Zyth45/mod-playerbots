@@ -103,6 +103,9 @@ constexpr uint32_t BEAM_LEAVE = 80;          // it leaves, relieved or not
 constexpr uint32_t BEAM_PASSING = 24;        // stacks of a bot on its way that make it leave, blocked in a beam
 constexpr uint32_t BEAM_TANK_LEAVE = 40;     // a tank only stands in a beam by accident
 constexpr uint32_t BEAM_PLAYER_HOLDS = 16;   // stacks of a player who stands in a beam, and does not just cross it
+constexpr uint32_t BEAM_REACH_MS = 2000;     // a healer whose heals reached the group this long ago keeps to its beam
+
+inline bool KeepsReach(uint32_t sinceMs) { return sinceMs < BEAM_REACH_MS; }
 
 enum Role : uint8_t
 {

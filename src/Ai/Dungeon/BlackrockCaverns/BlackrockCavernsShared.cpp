@@ -212,6 +212,26 @@ void SetErrand(Player* bot, ObjectGuid zealot)
         beamErrands[bot->GetGUID().GetRawValue()] = {zealot, getMSTime()};
 }
 
+// The beam from where a healer last reached the group. Shared by the threads, as the errands are.
+struct BeamReach
+{
+    ObjectGuid zealot;
+    uint32 at = 0;
+};
+
+std::mutex beamReachGuard;
+std::unordered_map<uint64, BeamReach> beamReach;
+
+// For a healer in a beam or on its way to it: `now`, or a moment ago. A pillar passed on the way does not turn it back.
+bool KeepsReach(Player* healer, ObjectGuid zealot, bool now)
+{
+    std::lock_guard<std::mutex> lock(beamReachGuard);
+    BeamReach& last = beamReach[healer->GetGUID().GetRawValue()];
+    if (now)
+        last = {zealot, getMSTime()};
+    return now || (last.zealot == zealot && Rules::KeepsReach(getMSTimeDiff(last.at, getMSTime())));
+}
+
 // In front of the zealot, on the line of its beam.
 Position BeamSpot(Creature* zealot)
 {
@@ -231,7 +251,7 @@ bool HealsFrom(Player* healer, Position const& spot, float range, Creature* corl
             (!PlayerbotAI::IsTank(player) && !IsRealPlayer(player)))
             continue;
         if (player->GetExactDist(&spot) > range ||
-            !player->IsWithinLOS(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ() + 2.0f))
+            !player->IsWithinLOS(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ()))
             return false;
     }
     return true;
@@ -296,9 +316,10 @@ Order CorlaOrder(Player* bot, Creature* corla)
             member.reaches = 0;
             for (size_t beam = 0; beam < zealots.size(); ++beam)
             {
-                bool const there = member.beam == int(beam) || member.going == int(beam);
+                bool const there = (member.going >= 0 ? member.going : member.beam) == int(beam);
                 float const range = sPlayerbotAIConfig.healDistance - (there ? 0.0f : HEAL_MARGIN);
-                if (HealsFrom(player, BeamSpot(zealots[beam]), range, corla))
+                bool const now = HealsFrom(player, BeamSpot(zealots[beam]), range, corla);
+                if (there ? KeepsReach(player, zealots[beam]->GetGUID(), now) : now)
                     member.reaches |= 1u << beam;
             }
         }

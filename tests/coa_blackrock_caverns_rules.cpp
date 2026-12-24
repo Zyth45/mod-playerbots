@@ -271,6 +271,8 @@ static void CorlaRules()
     assert(Corla(1, healing, { 10, 45 }, false).action == BeamAction::HOLD);
     healing[1].reaches = 1;
     assert(Corla(1, healing, { 10, 45 }, false).action == BeamAction::LEAVE);
+    // Out of sight for a moment, behind a pillar: it goes on.
+    assert(KeepsReach(0) && KeepsReach(BEAM_REACH_MS - 1) && !KeepsReach(BEAM_REACH_MS));
     // On its way when they move away: it gives up, and the next one is called.
     std::vector<Member> onWay = group;
     onWay[1].going = 0;
