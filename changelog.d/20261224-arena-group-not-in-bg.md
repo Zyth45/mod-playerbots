@@ -1,0 +1,2 @@
+### An arena team of bots no longer gets stuck in a battleground queue
+I fixed the captain of a bot arena team signing its whole group up for a battleground of bots: the team did not play again until that battleground was over. Such a group now keeps to its arenas, unless a player waits in that battleground's queue and their side is short of players. I also made a group of bots alone leave a battleground queue that does not start after ten minutes, as a single bot did already.

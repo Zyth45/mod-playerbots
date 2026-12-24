@@ -91,6 +91,11 @@ public:
     static std::vector<ArenaTeam*> ArenaTeamsToPlay(ArenaType type);
     static void LoadArenaTeamData();
     static bool IsBotArenaTeam(ArenaTeam const* team);
+    static bool HasPlayerMember(ArenaTeam* team);
+    // Whether a player is in the bot's group, offline or not. World thread.
+    static bool GroupedWithPlayer(Player* bot);
+    // A character deleted for good: a team it led with a player in it goes to that player.
+    static void PassArenaTeams(ObjectGuid deleted);
 
 private:
     friend class ArenaTeamAssignOperation;
@@ -100,6 +105,7 @@ private:
 
     static void AssignBotToArenaTeamInternal(Player* bot);
     static void CollectJoinableBotArenaTeams(ArenaType type, TeamId faction, std::vector<ArenaTeam*>& out);
+    static bool DisbandBotArenaTeam(ArenaTeam* team);
     static void CreateBotArenaTeam(Player* bot, ArenaType type);
     static std::string CreateRandomArenaTeamName();
 

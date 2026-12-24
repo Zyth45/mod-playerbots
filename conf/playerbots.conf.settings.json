@@ -462,7 +462,7 @@
    "title": "Bot arena teams (2v2)",
    "description": "Number of 2v2 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
-   "default": 12,
+   "default": 10,
    "coa": false
   },
   {
@@ -471,7 +471,7 @@
    "title": "Bot arena teams (3v3)",
    "description": "Number of 3v3 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
-   "default": 16,
+   "default": 10,
    "coa": false
   },
   {

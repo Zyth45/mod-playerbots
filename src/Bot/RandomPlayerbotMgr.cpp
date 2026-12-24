@@ -1296,13 +1296,23 @@ static RatedSolo GetRatedSolo(Player* player, BattlegroundQueueTypeId queueTypeI
     return RatedSolo::None;
 }
 
+namespace
+{
+bool InPlayersGroup(Player* bot);
+}
+
+// Whether the random bots are in, for the battles of their own (CheckBgQueue) and the line about the regear
+// (CoaReportWeightRegear). World thread.
+static CoaArenaRules::BotsIn botsIn;
+
 // A random bot leaves a battleground queue that will not start: 2 minutes after the last real player of that queue
 // left it, or after 10 minutes in any case. Bots had filled a queue to 26/20 for a duo who then left it; the battle
 // never started and the next players of that bracket waited behind them. Queues the bots fill on their own
-// (RandomBotAutoJoinBG) keep them while no player is queued.
+// (RandomBotAutoJoinBG) keep them while no player is queued. A group of bots leaves too, each of them here in the same
+// pass, as they joined together; one with a player in it waits for as long as the player wants.
 static bool LeavesStuckBgQueue(Player* bot, BattlegroundQueueTypeId queueTypeId, BattlegroundInfo const& info)
 {
-    if (bot->InBattleground() || bot->GetGroup())
+    if (bot->InBattleground() || InPlayersGroup(bot))
         return false;
     BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(queueTypeId);
     GroupQueueInfo ginfo;
@@ -1631,25 +1641,26 @@ void RandomPlayerbotMgr::CheckBgQueue()
         CountRatedSoloNeeds();
 
     // If enabled, wait for the bots to have logged in before queueing for arenas and battlegrounds
-    // (CoaArenaRules::BotsAreIn). Never for all of them: a few are always logging out and in again.
-    static uint32 mostBots = 0;
-    static time_t mostBotsAt = time(nullptr);
-    if (playerBots.size() > mostBots)
-    {
-        mostBots = playerBots.size();
-        mostBotsAt = time(nullptr);
-    }
-    bool const botsAreIn =
-        CoaArenaRules::BotsAreIn(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr) - mostBotsAt);
+    // (CoaArenaRules::BotsIn). Never for all of them: a few are always logging out and in again.
+    bool const botsAreIn = botsIn.Update(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr));
     static bool saidIn = false;
-    if (botsAreIn && !saidIn && sPlayerbotAIConfig.randomBotAutoJoinBG)
+    if (botsAreIn != saidIn && sPlayerbotAIConfig.randomBotAutoJoinBG)
     {
-        saidIn = true;
-        LOG_INFO("server.loading", "coa battles: {} of {} bots are in, arenas and battlegrounds of their own may start",
-                 playerBots.size(), GetMaxAllowedBotCount());
+        saidIn = botsAreIn;
+        if (botsAreIn)
+            LOG_INFO("server.loading", "coa battles: {} of {} bots are in, arenas and battlegrounds of their own may start",
+                     playerBots.size(), GetMaxAllowedBotCount());
+        else
+            LOG_INFO("server.loading", "coa battles: only {} of {} bots are in, no new arena or battleground of their own "
+                     "until they are back", playerBots.size(), GetMaxAllowedBotCount());
     }
     // CoA World (BgSim.ReplaceAutoJoin, default 1): no battle of bots only; the bots fill real players' queues.
-    if (sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() && botsAreIn)
+    bool const ownBattles = sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() && botsAreIn;
+    static CoaArenaRules::Quiet quiet;
+    uint32 seconds = 0;
+    if (!ownBattles)
+        quiet.Update(false, 0, time(nullptr), seconds);  // a pause is not counted as a time without a match
+    if (ownBattles)
     {
         uint32 randomBotAutoJoinArenaBracket = sPlayerbotAIConfig.randomBotAutoJoinArenaBracket;
         uint32 randomBotAutoJoinBGRatedArena2v2Count = sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count;
@@ -1732,6 +1743,26 @@ void RandomPlayerbotMgr::CheckBgQueue()
         updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_3v3, randomBotAutoJoinArenaBracket, arenas.three);
         updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_5v5, randomBotAutoJoinArenaBracket,
                                       randomBotAutoJoinBGRatedArena5v5Count);
+
+        // The matches stopped, or back: written, as nothing else shows it.
+        BattlegroundInfo const& twos = BattlegroundData[BATTLEGROUND_QUEUE_2v2][randomBotAutoJoinArenaBracket];
+        BattlegroundInfo const& threes = BattlegroundData[BATTLEGROUND_QUEUE_3v3][randomBotAutoJoinArenaBracket];
+        CoaArenaRules::Quiet::Says const says = quiet.Update(
+            arenas.two + arenas.three != 0, twos.ratedArenaInstanceCount + threes.ratedArenaInstanceCount, time(nullptr),
+            seconds);
+        if (says == CoaArenaRules::Quiet::Says::Stopped)
+        {
+            uint32 inBattlegrounds = 0;
+            for (auto const& entry : playerBots)
+                if (Player* bot = entry.second; bot && bot->IsInWorld() && bot->InBattleground() && !bot->InArena() &&
+                                                bot->GetLevel() >= RandomPlayerbotFactory::ArenaTeamMinLevel())
+                    ++inBattlegrounds;
+            LOG_INFO("server.loading", "coa arenas: no rated match for {} min: {} bots queued for 2v2 and {} for 3v3, {} "
+                     "of the arena level in battlegrounds", seconds / MINUTE, twos.ratedArenaBotCount,
+                     threes.ratedArenaBotCount, inBattlegrounds);
+        }
+        else if (says == CoaArenaRules::Quiet::Says::Back)
+            LOG_INFO("server.loading", "coa arenas: rated matches are back after {} min", seconds / MINUTE);
 
         plan(BATTLEGROUND_QUEUE_IC, icBrackets, randomBotAutoJoinBGICCount);
         plan(BATTLEGROUND_QUEUE_AV, avBrackets, randomBotAutoJoinBGAVCount);
@@ -4760,7 +4791,7 @@ void RandomPlayerbotMgr::CoaReportWeightRegear()
     std::lock_guard<std::mutex> guard(weightRegear.lock);
     time_t const now = time(nullptr);  // under the lock: never before lastAt
     if (weightRegear.said == Line::Over || weightRegear.said == Line::Nothing || now - weightRegear.lookedAt < MINUTE ||
-        !CoaWeightRegearAllIn(playerBots.size(), GetMaxAllowedBotCount()))
+        !botsIn.Update(playerBots.size(), GetMaxAllowedBotCount(), now))
         return;
     weightRegear.lookedAt = now;
     if (!weightRegear.allInAt)
