@@ -29,6 +29,7 @@
 #include "CoaBotWhy.h"
 #include "CoaStranded.h"
 #include "CoaMoveAudit.h"
+#include "CoaDungeonLimitRules.h"
 #include "CurrentTargetValue.h"
 
 #include <set>
@@ -312,6 +313,42 @@ void PacketHandlingHelper::AddPacket(WorldPacket const& packet)
         std::lock_guard<std::mutex> lock(queueLock);
         queue.push(WorldPacket(packet));
     }
+}
+
+// The core turned the bot away from a dungeon for its hourly limit, at the door or on a summons (both go through
+// MapMgr::PlayerCannotEnter, which sends the reason to the bot): it tells the players of its group, once per copy.
+static void CoaTellDungeonLimit(PlayerbotAI* botAI, WorldPacket const& packet)
+{
+    static_assert(CoaDungeonLimitRules::TOO_MANY_INSTANCES == TRANSFER_ABORT_TOO_MANY_INSTANCES);
+    static CoaDungeonLimitRules::Told told;
+
+    if (packet.size() < sizeof(uint32) + sizeof(uint8))
+        return;
+    WorldPacket p(packet);
+    p.rpos(0);
+    uint32 mapId;
+    uint8 reason;
+    p >> mapId >> reason;
+    Player* bot = botAI->GetBot();
+    if (reason != CoaDungeonLimitRules::TOO_MANY_INSTANCES || IsSelfBot(bot))
+        return;
+
+    std::vector<Player*> const players = botAI->GetRealPlayersInGroup();
+    if (players.empty())
+        return;
+    uint32 copy = 0;  // the one a player of the group is in
+    for (Player* player : players)
+        if (!copy && player->IsInWorld() && player->GetMapId() == mapId)
+            copy = player->GetInstanceId();
+    if (!told.Say(bot->GetGUID().GetRawValue(), mapId, copy, GameTime::GetGameTime().count()))
+        return;
+
+    std::string const text = PlayerbotTextMgr::instance().GetBotTextOrDefault(
+        "coa_dungeon_limit", "I cannot come in: I have entered too many dungeons this hour.", {});
+    if (bot->GetGroup()->isRaidGroup())
+        botAI->SayToRaid(text);
+    else
+        botAI->SayToParty(text);
 }
 
 PlayerbotAI::PlayerbotAI()
@@ -1707,7 +1744,8 @@ bool PlayerbotAI::ReadsOutgoingOpcode(uint16 opcode)
         auto opcodes = std::make_unique<std::bitset<0x10000>>();
         for (uint16 const own : {SMSG_QUESTGIVER_QUEST_DETAILS, SMSG_GROUP_INVITE, SMSG_TRADE_STATUS, SMSG_GROUP_DECLINE,
                                  SMSG_SPELL_FAILURE, SMSG_SPELL_DELAYED, SMSG_EMOTE, SMSG_MESSAGECHAT,
-                                 SMSG_FORCE_MOVE_ROOT, SMSG_FORCE_MOVE_UNROOT, SMSG_MOVE_KNOCK_BACK, SMSG_DISMOUNT})
+                                 SMSG_FORCE_MOVE_ROOT, SMSG_FORCE_MOVE_UNROOT, SMSG_MOVE_KNOCK_BACK, SMSG_DISMOUNT,
+                                 SMSG_TRANSFER_ABORTED})
             opcodes->set(own);
         for (std::size_t const outgoing : {std::size_t(1), std::size_t(2)})
             for (auto const& handler : PacketHandlerRegistry()[outgoing])
@@ -1733,6 +1771,9 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
     // long for an answer. Take it now; the meal can wait.
     if (packet.GetOpcode() == SMSG_GROUP_INVITE)
         SetNextCheckDelay(0);
+
+    if (packet.GetOpcode() == SMSG_TRANSFER_ABORTED)
+        CoaTellDungeonLimit(this, packet);
 
     // CoA Economy 3.4.2: a trade window's status is run at the next update, outside the engine's queue, where
     // "accept trade" lost its turn and expired (a random bot never opened a player's window). CoaRunTradeStatus.
