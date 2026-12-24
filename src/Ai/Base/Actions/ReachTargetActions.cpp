@@ -17,6 +17,7 @@
 #include <cmath>
 #include "SpellMgr.h"
 #include "SpellInfo.h"
+#include "ZGHelpers.h"
 #include "GridNotifiersImpl.h"
 #include "GridNotifiers.h"
 #include "DynamicObject.h"
@@ -165,6 +166,9 @@ bool ReachTargetAction::IsChaseLeashed(Unit* target) const
 {
     if (!sPlayerbotAIConfig.coaChaseLeash || !target || !bot->GetGroup() || !bot->IsInCombat() ||
         !bot->GetMap()->IsDungeon())
+        return false;
+
+    if (ZulGurubHelpers::GoesForJindoTotem(bot, target))
         return false;
 
     if (PlayerbotAI::IsTank(bot))
