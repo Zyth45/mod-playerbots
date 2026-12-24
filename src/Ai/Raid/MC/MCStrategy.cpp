@@ -48,6 +48,11 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("mc magmadar lava bomb",
                         { NextAction("mc move from ground effect", ACTION_RAID) }));
 
+    // CoA Combat: his heads' Scorching Breath, 30 yd in front of each.
+    triggers.push_back(
+        new TriggerNode("mc magmadar head breath",
+                        { NextAction("mc magmadar leave head breath", ACTION_RAID + 2) }));
+
     // Gehennas
     triggers.push_back(
         new TriggerNode("mc gehennas shadow resistance",

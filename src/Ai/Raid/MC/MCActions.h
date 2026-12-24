@@ -8,6 +8,7 @@
 #define PLAYERBOTS_MCACTIONS_H
 
 #include "AttackAction.h"
+#include "DungeonBossHelpers.h"
 #include "MovementActions.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
@@ -162,6 +163,15 @@ class McMajordomoStopAttackAction : public Action
 public:
     McMajordomoStopAttackAction(PlayerbotAI* botAI, std::string const name = "mc majordomo stop attack")
         : Action(botAI, name) {};
+    bool Execute(Event event) override;
+};
+
+// CoA Combat: in front of one of Magmadar's heads while it breathes, neither tank nor target.
+class McMagmadarLeaveHeadBreathAction : public DungeonBossMovementAction
+{
+public:
+    McMagmadarLeaveHeadBreathAction(PlayerbotAI* botAI)
+        : DungeonBossMovementAction(botAI, "mc magmadar leave head breath") {}
     bool Execute(Event event) override;
 };
 

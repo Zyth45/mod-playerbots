@@ -5,6 +5,8 @@
  */
 
 #include "MCTriggers.h"
+#include "DungeonBossHelpers.h"
+#include "MCBreathCones.h"
 #include "MCHelpers.h"
 #include "SharedDefines.h"
 #include "Group.h"
@@ -304,4 +306,13 @@ bool McGarrFireswornEruptionTrigger::IsActive()
     // Tanks hold their add through the Eruption; the melee damage dealers step out and the ranged finish it.
     return McCoaFixesOn() && !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMelee(bot) &&
            FindDyingFireswornNear(bot, FIRESWORN_ERUPTION_YARDS + 1.0f);
+}
+
+bool McMagmadarHeadBreathTrigger::IsActive()
+{
+    if (!McCoaFixesOn() || PlayerbotAI::IsTank(bot))
+        return false;
+
+    DungeonBoss::FrontalCone const* cone = nullptr;
+    return DungeonBoss::ConeOver(botAI, context, bot, MoltenCoreHelpers::MAGMADAR_HEAD_BREATHS, cone) != nullptr;
 }

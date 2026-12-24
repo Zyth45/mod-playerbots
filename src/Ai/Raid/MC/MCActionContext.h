@@ -55,6 +55,7 @@ public:
         creators["mc gehennas clear flame orb spawn"] = &RaidMcActionContext::gehennas_clear_flame_orb_spawn;
         creators["mc gehennas move from flame orb"] = &RaidMcActionContext::gehennas_move_from_flame_orb;
         creators["mc shazzrah backup taunt"] = &RaidMcActionContext::shazzrah_backup_taunt;
+        creators["mc magmadar leave head breath"] = &RaidMcActionContext::magmadar_leave_head_breath;
     }
 
 private:
@@ -122,6 +123,7 @@ private:
                                               MoltenCoreHelpers::FLAME_ORB_AVOID_DISTANCE);
     }
     static Action* shazzrah_backup_taunt(PlayerbotAI* botAI) { return new RaidBackupTauntAction(botAI, "mc shazzrah backup taunt", "shazzrah"); }
+    static Action* magmadar_leave_head_breath(PlayerbotAI* botAI) { return new McMagmadarLeaveHeadBreathAction(botAI); }
 };
 
 #endif

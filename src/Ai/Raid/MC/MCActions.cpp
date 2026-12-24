@@ -5,6 +5,7 @@
  */
 
 #include "MCActions.h"
+#include "MCBreathCones.h"
 #include "MCHelpers.h"
 #include "MCTriggers.h"
 #include "Playerbots.h"
@@ -510,4 +511,11 @@ bool McRaidDispelAction::Execute(Event /*event*/)
     if (!target || !spellId || !botAI->CanCastSpell(spellId, target))
         return false;
     return botAI->CastSpell(spellId, target);
+}
+
+bool McMagmadarLeaveHeadBreathAction::Execute(Event /*event*/)
+{
+    DungeonBoss::FrontalCone const* cone = nullptr;
+    Unit* caster = DungeonBoss::ConeOver(botAI, context, bot, MoltenCoreHelpers::MAGMADAR_HEAD_BREATHS, cone);
+    return caster && MoveOutOfCone(caster, *cone);
 }
