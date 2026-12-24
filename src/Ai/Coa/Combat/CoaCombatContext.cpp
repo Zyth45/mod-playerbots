@@ -13,6 +13,7 @@
 #include "CoaPursuitStrategy.h"
 #include "CoaTelegraph.h"
 #include "Curse/CoaGraveCurse.h"
+#include "Lava/CoaLava.h"
 
 CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strategy>(false, true)
 {
@@ -28,6 +29,7 @@ CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strate
 
 CoaCombatTriggerContext::CoaCombatTriggerContext() : NamedObjectContext<Trigger>(false, true)
 {
+    creators["coa in lava"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaLavaTrigger(ai); };
     creators["coa combat break stuck combat"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaBreakStuckCombatTrigger(ai); };
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaTelegraphTrigger(ai); };
     creators["coa combat grave curse dispel"] = [](PlayerbotAI* ai) -> Trigger* { return new CoaGraveCurseDispelTrigger(ai); };
@@ -39,6 +41,7 @@ CoaCombatTriggerContext::CoaCombatTriggerContext() : NamedObjectContext<Trigger>
 
 CoaCombatActionContext::CoaCombatActionContext() : NamedObjectContext<Action>(false, true)
 {
+    creators["coa leave lava"] = [](PlayerbotAI* ai) -> Action* { return new CoaLeaveLavaAction(ai); };
     creators["coa combat break stuck combat"] = [](PlayerbotAI* ai) -> Action* { return new CoaBreakStuckCombatAction(ai); };
     creators["coa combat telegraph"] = [](PlayerbotAI* ai) -> Action* { return new CoaTelegraphAction(ai); };
     creators["coa combat grave curse dispel"] = [](PlayerbotAI* ai) -> Action* { return new CoaGraveCurseDispelAction(ai); };

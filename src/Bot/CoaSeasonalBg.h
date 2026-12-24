@@ -8,6 +8,7 @@
 #define _PLAYERBOT_COASEASONALBG_H
 
 #include "Battleground.h"
+#include "BattlegroundMgr.h"
 #include "CoaCtfBgRules.h"
 #include "CoaSeasonalBgRules.h"
 #include "SharedDefines.h"
@@ -45,6 +46,19 @@ inline bool CoaIsDataCtfBgType(BattlegroundTypeId type)
     (void)type;
     return false;
 #endif
+}
+
+inline constexpr uint32 COA_BG_AKHEN_CITY_RUINS = 836;
+
+// The queue of Akhen City Ruins: the core numbers it at startup. None on a core without it, or while it is disabled.
+inline BattlegroundQueueTypeId CoaAkhenQueue()
+{
+#ifdef COA_CTF_BG
+    BattlegroundTypeId const type = BattlegroundTypeId(COA_BG_AKHEN_CITY_RUINS);
+    if (Ctf::Find(type) && Ctf::IsEnabled(type))
+        return BattlegroundMgr::BGQueueTypeId(type, 0);
+#endif
+    return BATTLEGROUND_QUEUE_NONE;
 }
 
 // The battleground whose rules a type follows: itself, unless it is a seasonal version or a capture-the-flag map of

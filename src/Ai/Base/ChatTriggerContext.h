@@ -22,6 +22,7 @@ public:
         creators["unlock traded item"] = &ChatTriggerContext::unlock_traded_item;
         creators["quests"] = &ChatTriggerContext::quests;
         creators["stats"] = &ChatTriggerContext::stats;
+        creators["weights"] = &ChatTriggerContext::weights;
         creators["mount"] = &ChatTriggerContext::mount;
         creators["leave"] = &ChatTriggerContext::leave;
         creators["rep"] = &ChatTriggerContext::reputation;
@@ -262,6 +263,7 @@ private:
     static Trigger* drop(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "drop"); }
     static Trigger* share(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "share"); }
     static Trigger* quests(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "quests"); }
+    static Trigger* weights(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "weights"); }
     static Trigger* stats(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "stats"); }
     static Trigger* mount(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "mount"); }
     static Trigger* leave(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "leave"); }

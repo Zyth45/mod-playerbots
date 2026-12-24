@@ -75,7 +75,7 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
             moved = Follow(AI_VALUE(Unit*, target));
         else
         {
-            WorldLocation loc = formation->GetLocation();
+            WorldLocation loc = formation->GetSafeLocation();
             if (Formation::IsNullLocation(loc) || loc.GetMapId() == MAPID_INVALID)
                 return false;
 

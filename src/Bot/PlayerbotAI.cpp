@@ -16,6 +16,7 @@
 #include "CoaPet.h"
 #include "CoaHearthWithMaster.h"
 #include "CoaBotMute.h"
+#include "CoaStatWeightsRules.h"
 #include "CoaAltGive.h"
 #include "CoaEconomyRules.h"
 #include "CoaWorldBots.h"
@@ -969,6 +970,12 @@ void PlayerbotAI::HandleCommands()
             continue;
         }
 
+        if (it->GetType() != CHAT_MSG_WHISPER && CoaStatWeightsRules::IsCommand(command))
+        {
+            it = chatCommands.erase(it);
+            continue;
+        }
+
         if (!helper.ParseChatCommand(command, owner, it->GetType() == CHAT_MSG_WHISPER) &&
             it->GetType() == CHAT_MSG_WHISPER)
         {
@@ -1434,8 +1441,9 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         (filtered.size() > 3 && filtered.substr(0, 3) == "do "))
     {
         std::string const action = filtered.substr(filtered.find(" ") + 1);
-        // Same rule as the other HandleCommand: party chat goes through this one.
-        DoSpecificAction(action, Event(), type != CHAT_MSG_WHISPER);
+        // Same rule as the other HandleCommand: party chat goes through this one. The sender goes with the order, as
+        // there: "do join" read the group of an owner that was not given.
+        DoSpecificAction(action, Event("do", "", fromPlayer), type != CHAT_MSG_WHISPER);
     }
     else if (type != CHAT_MSG_WHISPER && filtered.size() > 6 && filtered.substr(0, 6) == "queue ")
     {
@@ -2034,7 +2042,8 @@ void PlayerbotAI::ChangeEngineOnNonCombat()
 
 void PlayerbotAI::DoNextAction(bool min)
 {
-    if (!bot->IsInWorld() || bot->IsBeingTeleported() || (GetMaster() && GetMaster()->IsBeingTeleported()))
+    // Only a far teleport of the master holds its bots: Blink and the like are near ones.
+    if (!bot->IsInWorld() || bot->IsBeingTeleported() || (GetMaster() && GetMaster()->IsBeingTeleportedFar()))
     {
         SetNextCheckDelay(sPlayerbotAIConfig.globalCoolDown);
         return;
@@ -5747,6 +5756,10 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
 
     // bot is waiting in a BG queue — stay active to speed up join
     if (bot->InBattlegroundQueue())
+        return true;
+
+    // captain of an arena team of bots: asleep, it never queues its team
+    if (coaArenaCaptain)
         return true;
 
     // a dungeon finder proposal is pending: the bot must answer before it expires

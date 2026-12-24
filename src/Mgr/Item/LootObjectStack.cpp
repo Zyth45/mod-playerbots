@@ -16,9 +16,11 @@
 #include "Playerbots.h"
 #include "Unit.h"
 
+#include <algorithm>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #define MAX_LOOT_OBJECT_COUNT 200
 
@@ -106,6 +108,29 @@ LootObject::LootObject(Player* bot, ObjectGuid guid) : guid(), skillId(SKILL_NON
     Refresh(bot, guid);
 }
 
+namespace
+{
+// False on a core whose loot templates do not list their items. Otherwise onlyQuestItems tells whether every item is
+// one of a quest; the entries that drop only for a quest count as such.
+template <typename Template>
+bool ReadOnlyQuestItems(Template const& loot, bool& onlyQuestItems)
+{
+    std::vector<LootStoreItem const*> drops;
+    if constexpr (requires { loot.CollectItems(drops); })
+    {
+        loot.CollectItems(drops);
+        onlyQuestItems = std::none_of(drops.begin(), drops.end(), [](LootStoreItem const* drop)
+        {
+            ItemTemplate const* proto = drop->needs_quest ? nullptr : sObjectMgr->GetItemTemplate(drop->itemid);
+            return proto && proto->Class != ITEM_CLASS_QUEST;
+        });
+        return true;
+    }
+    else
+        return false;
+}
+}  // namespace
+
 void LootObject::Refresh(Player* bot, ObjectGuid lootGUID)
 {
     skillId = SKILL_NONE;
@@ -183,8 +208,11 @@ void LootObject::Refresh(Player* bot, ObjectGuid lootGUID)
         if (lootEntry == 0)
             return;
 
-        // Check the main loot template
-        if (LootTemplate const* lootTemplate = LootTemplates_Gameobject.GetLootFor(lootEntry))
+        // Check the main loot template: every item it can drop, not one roll of it, whose bad luck made a chest look
+        // like it held only quest items. A core that cannot list them (CollectItems) rolls it, as before.
+        LootTemplate const* lootTemplate = LootTemplates_Gameobject.GetLootFor(lootEntry);
+        bool const undecided = !neededQuestItem && hasAnyQuestItems && onlyHasQuestItems;
+        if (lootTemplate && undecided && !ReadOnlyQuestItems(*lootTemplate, onlyHasQuestItems))
         {
             Loot loot;
             lootTemplate->Process(loot, LootTemplates_Gameobject, 1, bot);

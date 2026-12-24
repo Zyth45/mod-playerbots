@@ -76,6 +76,7 @@
 #include "AscensionLiveBaselineData.h"
 #include "AscensionTaughtAbilityData.h"
 #include <cstdio>
+#include <limits>
 #include <mutex>
 #include <unordered_map>
 #include "AscensionSpecialization.h"
@@ -839,7 +840,8 @@ uint8 PlayerbotFactory::GetPreferredArmorType(uint8 cls)
 
 void PlayerbotFactory::Prepare()
 {
-    if (bot->isDead())
+    // Not isDead(): it is false for a bot that died in this very update, and a dead bot can wear nothing.
+    if (!bot->IsAlive())
         bot->ResurrectPlayer(1.0f, false);
 
     bot->CombatStop(true);
@@ -3214,7 +3216,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
             continue;
         }
 
-        float bestScoreForSlot = -1;
+        float bestScoreForSlot = std::numeric_limits<float>::lowest();  // an all-negative slot is not left empty
         uint32 bestItemForSlot = 0;
         int32 bestRandomPropForSlot = 0;
         for (size_t index = 0; index < ids.size(); index++)
@@ -3349,7 +3351,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance, int32
             if (ids.empty())
                 continue;
 
-            float bestScoreForSlot = -1;
+            float bestScoreForSlot = std::numeric_limits<float>::lowest();  // an all-negative slot is not left empty
             uint32 bestItemForSlot = 0;
             int32 bestRandomPropForSlot = 0;
             for (size_t index = 0; index < ids.size(); index++)

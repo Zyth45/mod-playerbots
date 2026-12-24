@@ -131,6 +131,9 @@ void AutoMaintenanceOnLevelupAction::AutoTeleportForLevel()
     if (CoaLfgOfferedToOther(bot, nullptr) || bot->GetGroupInvite())
         return;
 
+    if (bot->GetTransport())
+        return;
+
     // CoA 3.3 (bench 2 of 3.3: bots under level 10 teleported at each level up): under level 6 the hubs are the
     // races' starting points, where the bot already is; it stays where it fights (AiPlayerbot.CoaLive.
     // LevelupTeleportGuard, read at each level up).

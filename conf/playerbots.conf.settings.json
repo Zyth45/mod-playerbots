@@ -433,7 +433,7 @@
    "title": "Rated 2v2 arenas between bots",
    "description": "How many rated 2v2 arenas the bot teams keep going at once. Bot teams also queue when a player joins a rated queue. 0 = none.",
    "type": "int",
-   "default": 1,
+   "default": 2,
    "default_if_missing": 0,
    "coa": false
   },
@@ -443,7 +443,7 @@
    "title": "Rated 3v3 arenas between bots",
    "description": "How many rated 3v3 arenas the bot teams keep going at once. Bot teams also queue when a player joins a rated queue. 0 = none.",
    "type": "int",
-   "default": 1,
+   "default": 3,
    "default_if_missing": 0,
    "coa": false
   },
@@ -460,25 +460,25 @@
    "key": "AiPlayerbot.RandomBotArenaTeam2v2Count",
    "group": "activities",
    "title": "Bot arena teams (2v2)",
-   "description": "Number of 2v2 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.",
+   "description": "Number of 2v2 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
-   "default": 10,
+   "default": 12,
    "coa": false
   },
   {
    "key": "AiPlayerbot.RandomBotArenaTeam3v3Count",
    "group": "activities",
    "title": "Bot arena teams (3v3)",
-   "description": "Number of 3v3 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.",
+   "description": "Number of 3v3 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
-   "default": 10,
+   "default": 16,
    "coa": false
   },
   {
    "key": "AiPlayerbot.RandomBotArenaTeam5v5Count",
    "group": "activities",
    "title": "Bot arena teams (5v5)",
-   "description": "Number of 5v5 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.",
+   "description": "Number of 5v5 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
    "default": 0,
    "coa": false

@@ -275,12 +275,15 @@ public:
 
     std::string randomBotAutoJoinICBrackets;
     std::string randomBotAutoJoinEYBrackets;
+    std::string randomBotAutoJoinAkhenBrackets;
     std::string randomBotAutoJoinAVBrackets;
     std::string randomBotAutoJoinABBrackets;
     std::string randomBotAutoJoinWSBrackets;
 
     uint32 randomBotAutoJoinBGICCount;
     uint32 randomBotAutoJoinBGEYCount;
+    uint32 randomBotAutoJoinBGAkhenCount;
+    uint32 randomBotAutoJoinBGMaxSharePct;
     uint32 randomBotAutoJoinBGAVCount;
     uint32 randomBotAutoJoinBGABCount;
     uint32 randomBotAutoJoinBGWSCount;
@@ -440,6 +443,9 @@ public:
     uint32 coaPlayersReplaceBotsMin;
     bool coaChaseLeash;
     bool coaBodyPullGuard;
+    bool coaReachPathGuard;
+    bool coaAvoidLava = true;           // AiPlayerbot.CoaAvoidLava.Enable
+    bool coaBusyBotsKeepPlace = true;   // AiPlayerbot.CoaBusyBotsKeepPlace.Enable
     bool coaKeepTargetOutOfSight;
     bool coaFocusRunners;
     bool coaStickyTarget;
@@ -765,6 +771,8 @@ public:
     bool coaSelfFoundRollLog = false;  // AiPlayerbot.CoaSelfFound.RollLog: each bot vote and simulated-dungeon gift logged  // AiPlayerbot.CoaSelfFound.StarterWeapon: once, for a bot with none
     bool coaMute = true;       // AiPlayerbot.CoaMute.Enable: the addon's Mute button (CoaBotMute)
     bool coaGiveToAlt = true;  // AiPlayerbot.CoaGiveToAlt.Enable: "give" an item from an alt to another (CoaAltGive)
+    bool coaLongAbsentFirst = true;  // AiPlayerbot.CoaLongAbsentFirst.Enable: a start's draw, bots away for 10 days
+    bool coaStatWeights = true;  // AiPlayerbot.CoaStatWeights.Enable: "weights", a player's stat weights for an alt
     bool coaTrust = true;      // AiPlayerbot.CoaTrust.Enable: the trust of a player in his bots (CoaTrust)
     uint32 coaTrustKill = 1;        // AiPlayerbot.CoaTrust.Kill: points for a monster killed together
     uint32 coaTrustBoss = 25;       // AiPlayerbot.CoaTrust.Boss: for a boss outside a raid
@@ -776,11 +784,6 @@ public:
     // AiPlayerbot.CoaLfgRoleMinGear (CoA Live): pieces a random bot from level 10 must wear (nine armor slots and the main
     // hand) to queue on its own as tank or healer; else it queues as a damage dealer. 0: no check.
     uint32 coaLfgRoleMinGear = 3;
-    // AiPlayerbot.CoaBgGuildFirstSeconds (CoA Live, "Play with your guild"): on Squid World and in self-found mode, while a
-    // real player waits in a battleground queue or plays in one, the free bots of the player's guild take that queue
-    // first; the other random bots of the player's side wait until those have queued, at most this long after the
-    // player was first seen queued or in the battle. Experimental, 0 (default): off.
-    uint32 coaBgGuildFirstSeconds = 0;
     bool coaLfgRolePriority = true;  // AiPlayerbot.CoaLfgRolePriority: a bot of the missing role queues first (3.2.1)
     uint32 coaLiveStrandedMinutes = 10;  // AiPlayerbot.CoaLive.StrandedMinutes: a stranded random bot freed (3.3.1)
     bool coaLiveLootNeedRecipe = true;  // AiPlayerbot.CoaLive.LootNeedRecipe: Need on a recipe it can learn (3.3.1)

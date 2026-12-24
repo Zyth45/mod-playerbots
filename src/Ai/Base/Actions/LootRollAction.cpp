@@ -10,6 +10,9 @@
 #include "CoaGearScore.h"
 #include "CoaLive.h"
 #include "CoaRollRule.h"
+#include "CoaSpecLookup.h"
+#include "CoaSpecStatWeights.h"
+#include "CoaSpecialization.h"
 #include "ObjectAccessor.h"
 #include "Event.h"
 #include "Group.h"
@@ -18,6 +21,11 @@
 #include "ObjectMgr.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "RandomItemMgr.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
+
+#include <algorithm>
 
 #include <map>
 #include <mutex>
@@ -57,6 +65,58 @@ static uint32 RollSeenForMs(Player* bot, ObjectGuid lootGuid)
         itr = getMSTimeDiff(itr->second, now) > 120000 ? firstSeen.erase(itr) : std::next(itr);
     auto const [itr, inserted] = firstSeen.emplace(std::make_pair(bot->GetGUID(), lootGuid), now);
     return inserted ? 0 : getMSTimeDiff(itr->second, now);
+}
+
+// Whether the bot's spec wears that armor type by choice (CoaRollRule::AsksForLighter), as Battle Priest asks for cloth.
+static bool WearsArmorTypeByChoice(Player* bot, uint32 type)
+{
+    for (auto const& [spellId, spell] : bot->GetSpellMap())
+        if (spell->State != PLAYERSPELL_REMOVED && spell->Active)
+            if (SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+                info && info->IsPassive() && info->EquippedItemClass == ITEM_CLASS_ARMOR &&
+                info->EquippedItemSubClassMask > 0 &&
+                CoaRollRule::AsksForLighter(info->EquippedItemSubClassMask, type, info->HasEffect(SPELL_EFFECT_PROFICIENCY)))
+                return true;
+    return false;
+}
+
+// Whether a weapon or a piece of armor is of a kind this bot wears, whatever it scores.
+static bool IsOwnKind(Player* bot, ItemTemplate const* proto)
+{
+    if (proto->Class == ITEM_CLASS_WEAPON)
+        return sRandomItemMgr.CanEquipWeapon(proto, bot->getClass());
+    if (proto->InventoryType == INVTYPE_HOLDABLE)
+    {
+        std::string_view shape;
+        if (CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot))
+        {
+            CoaSpecStats const* stats = GetCoaSpecStats(coa->classId, coa->specId);
+            if (!stats)
+                stats = GetCoaDefaultSpecStats(coa->classId);
+            if (stats)
+                shape = stats->weapon;
+        }
+        return CoaRollRule::HoldsInOffHand(shape, PlayerbotAI::IsCaster(bot, true));
+    }
+    if (proto->SubClass < ITEM_SUBCLASS_ARMOR_CLOTH || proto->SubClass > ITEM_SUBCLASS_ARMOR_SHIELD ||
+        proto->InventoryType == INVTYPE_CLOAK)
+        return true;
+
+    uint32 const level = std::max<uint32>(bot->GetLevel(), proto->RequiredLevel);
+    bool const lighterOk = PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot) ||
+                           WearsArmorTypeByChoice(bot, proto->SubClass);
+    return sRandomItemMgr.CanEquipArmor(proto, bot->getClass(), level, lighterOk);
+}
+
+// A weapon or a piece of armor this bot rolls Need on (CoaRollRule::GearNeed).
+static bool GearIsNeed(Player* bot, ItemTemplate const* proto, ItemUsage usage, int32 randomProperty)
+{
+    bool const upgrade = usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE;
+    bool const badEquip = usage == ITEM_USAGE_BAD_EQUIP;
+    if (!upgrade && !badEquip)
+        return false;
+    return CoaRollRule::GearNeed(upgrade, badEquip, IsOwnKind(bot, proto),
+                                 badEquip && CoaGearScore::UpgradeGain(bot, proto->ItemId, randomProperty) > 0.0f);
 }
 
 bool LootRollAction::Execute(Event /*event*/)
@@ -125,9 +185,9 @@ bool LootRollAction::Execute(Event /*event*/)
             {
                 case ITEM_CLASS_WEAPON:
                 case ITEM_CLASS_ARMOR:
-                    if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE || usage == ITEM_USAGE_BAD_EQUIP)
+                    if (GearIsNeed(bot, proto, usage, randomProperty))
                         vote = NEED;
-                    else if (usage == ITEM_USAGE_KEEP)
+                    else if (usage == ITEM_USAGE_KEEP && IsOwnKind(bot, proto))
                         vote = NEED;  // an upgrade a few levels on (LootNeedLevelLookahead)
                     else if (usage != ITEM_USAGE_NONE)
                         vote = GREED;
@@ -263,9 +323,9 @@ RollVote LootRollAction::CalculateRollVote(ItemTemplate const* proto, ItemUsage 
         case ITEM_USAGE_EQUIP:
         case ITEM_USAGE_REPLACE:
         case ITEM_USAGE_GUILD_TASK:
-        case ITEM_USAGE_BAD_EQUIP:
             needVote = NEED;
             break;
+        case ITEM_USAGE_BAD_EQUIP:
         case ITEM_USAGE_SKILL:
         case ITEM_USAGE_USE:
         case ITEM_USAGE_AH:
@@ -383,7 +443,7 @@ bool RollAction::Execute(Event event)
     {
         case ITEM_CLASS_WEAPON:
         case ITEM_CLASS_ARMOR:
-        if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE || usage == ITEM_USAGE_BAD_EQUIP)
+        if (GearIsNeed(bot, proto, usage, 0))
         {
             bot->DoRandomRoll(0,100);
         }

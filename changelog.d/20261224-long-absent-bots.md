@@ -1,0 +1,2 @@
+### Bots away for a long time come back
+The bots online are drawn by chance at each server start, and an unlucky one could stay away for weeks while its mail expired. Up to one place in four of that draw now goes to a bot away for ten days or more, in the place of another of the same faction and level band. A bot of a guild with a real player in it never gives its place. The number of bots online does not change. Option `AiPlayerbot.CoaLongAbsentFirst.Enable` (1 by default).

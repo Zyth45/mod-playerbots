@@ -10,6 +10,7 @@
 #include "CoaAckHush.h"
 #include "CoaAltAddon.h"
 #include "CoaBotWhy.h"
+#include "Ai/Coa/Combat/PullGuard/CoaReachPathRule.h"
 #include "Chat.h"
 #include "ChatFilter.h"
 #include "ChatHelper.h"
@@ -457,6 +458,14 @@ public:
     bool coaCastOrdered = false;
     // Last time the bot was seen in a battleground, an arena or their queue (RandomPlayerbotMgr::CoaUpdateGear).
     uint32 coaGearPvpSeenAt = 0;
+    // When it last left lava in a fight (CoaLava::StaysOutOf); 0: never.
+    uint32 coaLeftLavaAtMs = 0;
+    // It leads an arena team of bots that play on their own (RandomPlayerbotMgr::KeepArenaTeamsOnline).
+    bool coaArenaCaptain = false;
+    // When the random bots' timer first saw it aboard a boat or a zeppelin; 0: not aboard (CoaBusyBotRules).
+    uint32 coaAboardSince = 0;
+    // How long this bot has held for an idle pack on its way to a target (MovementAction::WaitsForPackOnWay).
+    CoaReachPathRule::Wait coaPackOnWay;
     static bool IsHeal(Player* player, bool bySpec = false);
     static bool IsDps(Player* player, bool bySpec = false);
     static bool IsRanged(Player* player, bool bySpec = false);
