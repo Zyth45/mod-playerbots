@@ -525,12 +525,13 @@ private:
                 Field* f = result->Fetch();
                 conditioned.emplace(f[0].Get<uint32>(), uint32(f[1].Get<uint64>()));
             } while (result->NextRow());
+        // Map 530 as a whole: Silvermoon and the Exodar are on it, but on CoA the two races start in the old world.
         std::set<std::tuple<uint32, uint32, uint32, int32>> known;  // item, cost, faction, event
         if (QueryResult result = WorldDatabase.Query(
                 "SELECT DISTINCT t.`entry`, t.`faction`, t.`gossip_menu_id`, CAST(IFNULL(g.`eventEntry`, 0) AS SIGNED) "
                 "FROM `creature` c JOIN `creature_template` t ON t.`entry` = c.`{}` "
                 "LEFT JOIN `game_event_creature` g ON g.`guid` = c.`guid` "
-                "WHERE t.`npcflag` & 128 AND c.`map` NOT IN (530, 571)",  // not from the maps of Outland and Northrend
+                "WHERE t.`npcflag` & 128 AND c.`map` NOT IN (530, 571)",
                 entryColumn))
         {
             do
@@ -713,6 +714,16 @@ private:
         auto const last = _arenaBoughtAt.find(guid);
         return ArenaShopDue(int64(now), last == _arenaBoughtAt.end() ? 0 : int64(last->second), int64(_arenaShopStart),
                             CoaWorldPvpRegularsRules::Rank(guid + uint32(_arenaShopStart)), settings.arenaPiecesPerWeek, CoaWorldIsPvpRegular(guid));
+    }
+
+    // Why a bot buys nothing for arena points now, for its diagnostic line.
+    char const* ArenaWait(uint32 guid, time_t now) const
+    {
+        if (!settings.arenaPiecesPerWeek)
+            return " (off)";
+        if (!_arenaShopStart)
+            return " (table not read)";
+        return ArenaDue(guid, now) ? "" : " (not its time)";
     }
 
     // A bot worth queuing: honor or arena points for the cheapest piece, or gold beyond the reputation shop's floor.
@@ -918,7 +929,7 @@ private:
                  "{} offers, {} affordable, "
                  "refused:{}, {} allowed, {} with a gain, {} refused by item usage, best gain {:.1f} [{}]{}",
                  bot->GetName(), bot->GetLevel(), when, why, bot->GetHonorPoints(), bot->GetArenaPoints(),
-                 ArenaDue(bot->GetGUID().GetCounter(), now) ? "" : " (not its time)", look->offers, look->affordable,
+                 ArenaWait(bot->GetGUID().GetCounter(), now), look->offers, look->affordable,
                  refused.empty() ? " none" : refused, look->allowed, look->upgrades, look->usageRefused, look->bestGain,
                  look->bestItem, look->noRoom ? ", bags full" : "");
     }
