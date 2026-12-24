@@ -22,6 +22,7 @@ namespace CoaManastormZonesRule
 
     inline constexpr Zone ZONES[] = {
         {663025, 6.0f, false},  // Meteor: 93317 marks the spot, 93319 lands on it after 3 s, 6 yd
+        {663028, 9.0f, true},   // Mana Bomb: at 4 s 93365 burns half the mana, 93489 drains more for 5 s, 9 yd
     };
 
     inline Zone const* Find(std::uint32_t entry)
