@@ -1,0 +1,3 @@
+### Bots keep their varied lines after days online
+A place remembered its last 200 lines, more than most situations have (20): once all were said, guild greetings, dungeon calls and other talk fell silent or fell back to four fixed sentences until the next restart. The line said the longest ago now comes back.
+Bots say "evening" in the evening, "morning" in the morning and "gn" at night, by the server's clock. A bot that reaches the last level has its own lines instead of "60, one step closer" (new files `zz_coa_live_3_7_0_ding_max.sql` and `zz_coa_live_3_7_4_morning.sql`). The fixed dungeon calls no longer look for more people with a full group, and an artisan quotes a price in the language the player wrote in.

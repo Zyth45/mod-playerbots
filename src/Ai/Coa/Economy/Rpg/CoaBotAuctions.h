@@ -29,6 +29,11 @@ namespace CoaEconomy::BotAuctions
     // Map thread: the bot stands by an auctioneer. False when the visit is not queued (off, cooldown, queue full).
     bool RequestVisit(Player* bot, ObjectGuid auctioneer);
 
+    // 3.7.0: the bot's last turn at the house left this piece for a vendor, who pays it better once the cut is taken. No
+    // reason to go to an auctioneer any more, and a vendor stop sells it whatever its quality. Any thread.
+    bool IsLeftForVendor(ObjectGuid item);
+    void ForgetLeftForVendor(ObjectGuid item);
+
     // 3.2 (BotAuctions.Shop.*): the bot has gold enough to buy an upgrade and its last visit is old enough, so it goes
     // to an auctioneer even with nothing to sell.
     bool WantsToShop(Player* bot);

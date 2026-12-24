@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotAI.h"
+#include "BlackrockCavernsShared.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
@@ -40,6 +41,7 @@
 #include "CoaWildcard.h"
 #include "CoaReborn.h"
 #include "CoaMissionMgr.h"
+#include "AiClock.h"
 #include "AiFactory.h"
 #include "BudgetValues.h"
 #include "CellImpl.h"
@@ -102,7 +104,9 @@
 #include "Vehicle.h"
 #include "AscensionSpecialization.h"
 #include <array>
+#include <bitset>
 #include <cmath>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -434,6 +438,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         bot->GetSession()->isLogingOut() || bot->IsDuringRemoveFromWorld())
         return;
 
+    AiClock::Update const clock(getMSTime());  // the cached values of this update share one time
+
     if (coaTeamTimer > elapsed)
         coaTeamTimer -= elapsed;
     else
@@ -498,7 +504,7 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         if (currentSpell->getState() == SPELL_STATE_PREPARING)
         {
             // Allow external scripts to interrupt a cast in progress
-            if (spellInterruptRequested)
+            if (spellInterruptRequested || BlackrockCavernsShared::MustDropCast(bot, currentSpell))
             {
                 spellInterruptRequested = false;
                 bot->InterruptSpell(currentSpell->GetCurrentContainer());
@@ -1728,6 +1734,27 @@ void PlayerbotAI::HearChat(WorldPacket const& packet)
     }
 }
 
+// 3.7.0: asked first for every packet sent, most of them (auras, moves, object updates) of no use to a bot. The two
+// opcode tables come from the registry; the list below is what HandleBotOutgoingPacket reads by itself: an opcode
+// added there is added here too (tests/coa_outgoing_opcodes.cpp compares them).
+bool PlayerbotAI::ReadsOutgoingOpcode(uint16 opcode)
+{
+    static auto const read = []
+    {
+        auto opcodes = std::make_unique<std::bitset<0x10000>>();
+        for (uint16 const own : {SMSG_QUESTGIVER_QUEST_DETAILS, SMSG_GROUP_INVITE, SMSG_TRADE_STATUS, SMSG_GROUP_DECLINE,
+                                 SMSG_SPELL_FAILURE, SMSG_SPELL_DELAYED, SMSG_EMOTE, SMSG_MESSAGECHAT,
+                                 SMSG_FORCE_MOVE_ROOT, SMSG_FORCE_MOVE_UNROOT, SMSG_MOVE_KNOCK_BACK, SMSG_DISMOUNT,
+                                 SMSG_TRANSFER_ABORTED})
+            opcodes->set(own);
+        for (std::size_t const outgoing : {std::size_t(1), std::size_t(2)})
+            for (auto const& handler : PacketHandlerRegistry()[outgoing])
+                opcodes->set(handler.first);
+        return opcodes;
+    }();
+    return read->test(opcode);
+}
+
 void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
 {
     if (packet.empty())
@@ -2353,7 +2380,7 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
 {
     static const std::vector<std::string> allInstanceStrategies =
     {
-        "aq20", "aq40", "blacktemple", "bwl", "coa-other-side", "coa-vaults", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon", "moltencore", "naxx",
+        "aq20", "aq40", "blacktemple", "bwl", "coa-atalzul", "coa-blackrock-caverns", "coa-other-side", "coa-vaults", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon", "moltencore", "naxx",
         "onyxia", "rs", "ssc", "sunwell", "tbc-ac", "tbc-mech", "tbc-mgt", "tbc-seth", "tbc-ub", "tempestkeep", "ulduar",
         "vanilla-bfd", "vanilla-brd", "vanilla-brs", "vanilla-dm", "vanilla-mara", "vanilla-rfc", "vanilla-rfd", "vanilla-rfk",
         "vanilla-scholo", "vanilla-sfk", "vanilla-sm", "vanilla-st", "vanilla-strat", "vanilla-ulda", "vanilla-wc", "voa", "wotlk-an",
@@ -2547,6 +2574,16 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
             break;
         case 937:
             strategyName = "coa-other-side";  // Road to De Other Side
+            break;
+        case 890:
+            // Atal'zul, the Soulreaver (CoA world boss map)
+            if (sPlayerbotAIConfig.coaCombatAtalzulEnable)
+                strategyName = "coa-atalzul";
+            break;
+        case 645:
+            // Blackrock Caverns: nothing to add, nor to tell the master, with its options off.
+            if (sPlayerbotAIConfig.coaCombatBlackrockCavernsEnable || sPlayerbotAIConfig.coaCombatKillOrderEnable)
+                strategyName = "coa-blackrock-caverns";
             break;
         default:
             break;
@@ -3726,7 +3763,21 @@ bool PlayerbotAI::SayToGuild(std::string const& msg)
             {
                 return false;
             }
-            guild->BroadcastToGuild(bot->GetSession(), false, msg.c_str(), LANG_UNIVERSAL);
+            // As Guild::BroadcastToGuild, but not to the bots without a client that would drop the line in HearChat:
+            // with the older chat off, a bot only answers its own master.
+            WorldPacket data;
+            ChatHandler::BuildChatPacket(data, CHAT_MSG_GUILD, LANG_UNIVERSAL, bot, nullptr, msg);
+            bool const botsListen = CoaLive::LegacyChatOn();
+            auto deliver = [&](Player* member)
+            {
+                PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+                if (!CoaChat::HearsBotGuildLine(member->GetSession()->IsHeadlessBot(), memberAI != nullptr, botsListen,
+                                                memberAI && memberAI->GetMaster() == bot))
+                    return;
+                if (guild->HasRankRight(member, GR_RIGHT_GCHATLISTEN) && !member->GetSocial()->HasIgnore(bot->GetGUID()))
+                    member->SendDirectMessage(&data);
+            };
+            guild->BroadcastWorker(deliver);
             LogChat("says in guild", msg);
             return true;
         }

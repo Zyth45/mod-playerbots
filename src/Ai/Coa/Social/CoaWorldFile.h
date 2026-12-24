@@ -10,6 +10,7 @@
 #include "Common.h"
 
 class Creature;
+class Map;
 class Player;
 
 // world.json for the CoA Dashboard (AiPlayerbot.CoaLive.DataFile.Enable, CoaWorldFileRules.h): every 10 s, only
@@ -21,6 +22,8 @@ void Tick(uint64 nowMs);
 // "groups" (CoaGroupRunsRules.h): a boss down, a death in an instance (any thread; the run book has its lock).
 void NoteBossKill(Player* killer, Creature* boss);
 void NoteDeath(Player* dead);
+// The core credited an encounter there (type: EncounterCreditType).
+void NoteEncounter(Map* map, uint32 type, uint32 entry);
 }  // namespace CoaWorldFile
 
 #endif

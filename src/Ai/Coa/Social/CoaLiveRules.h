@@ -76,15 +76,88 @@ struct Line
     uint8_t race = 0;   // night bank filters (0: any): the bot's race, class, zone
     uint8_t cls = 0;
     uint32_t zone = 0;
+    uint8_t dayPart = 0;  // DayPart, read from the text when the bank takes the line
 };
 
-// The bot a line is drawn for (the night bank's filters).
+// The bot a line is drawn for (the night bank's filters), and the hour it speaks at.
 struct Who
 {
     uint8_t race = 0;
     uint8_t cls = 0;
     uint32_t zone = 0;
+    int hour = -1;  // the server's local hour, 0-23; -1: not known, every line fits
 };
+
+// The hours a line makes sense at, from its own words ("evening all" was said at 9 in the morning, 3.7).
+enum DayPart : uint8_t
+{
+    DAY_ANY = 0,
+    DAY_MORNING = 1,  // "morning all": 5 to 11
+    DAY_EVENING = 2,  // "evening all": 17 to 4
+    DAY_NIGHT = 3,    // "gn": 20 to 5
+    DAY_TONIGHT = 4,  // "a run tonight?": noon to 4
+};
+
+inline uint8_t DayPartOf(std::string const& text)
+{
+    // The words alone, one space around each: "Evening, %player!" is " evening player ".
+    std::string words = " ";
+    for (char const c : text)
+    {
+        unsigned char const u = static_cast<unsigned char>(c);
+        if (u >= 'A' && u <= 'Z')
+            words += char(u + 32);
+        else if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || u >= 0x80)
+            words += c;
+        else if (words.back() != ' ')
+            words += ' ';
+    }
+    if (words.back() != ' ')
+        words += ' ';
+    auto has = [&words](char const* w) { return words.find(w) != std::string::npos; };
+    auto starts = [&words](char const* w) { return words.rfind(w, 0) == 0; };
+
+    bool const morning = starts(" morning ") || has(" good morning ") || has(" guten morgen ") ||
+                         (starts(" bonjour ") && has(" ce matin "));
+    bool const evening = starts(" evening ") || has(" good evening ") || has(" bonsoir ") || starts(" abend ") ||
+                         starts(" nabend ") || starts(" n abend ") || has(" guten abend ");
+    // Both in one line, or "morning... or whatever time it is": the joke is that the speaker does not know.
+    if ((morning && evening) || has(" whatever time ") || (evening && has(" bonjour ")))
+        return DAY_ANY;
+    if (morning)
+        return DAY_MORNING;
+    if (evening)
+        return DAY_EVENING;
+    // "night all", "nacht!"; not "night elves are...", "night shift reporting in".
+    static char const* const notBye[] = {" night elf ", " night elves ", " night shift ", " night owls ", " night owl ", " night elfs "};
+    bool night = starts(" night ") || starts(" nacht ");
+    for (char const* other : notBye)
+        night = night && !starts(other);
+    if (night || has(" gn ") || has(" gn8 ") || has(" good night ") || has(" bonne nuit ") || has(" gute nacht "))
+        return DAY_NIGHT;
+    if (has(" tonight ") || has(" ce soir ") || has(" heute abend ") || has(" heut abend "))
+        return DAY_TONIGHT;
+    return DAY_ANY;
+}
+
+inline bool FitsHour(uint8_t dayPart, int hour)
+{
+    if (hour < 0)
+        return true;
+    switch (dayPart)
+    {
+        case DAY_MORNING:
+            return hour >= 5 && hour < 12;
+        case DAY_EVENING:
+            return hour >= 17 || hour < 5;
+        case DAY_NIGHT:
+            return hour >= 20 || hour < 6;
+        case DAY_TONIGHT:
+            return hour >= 12 || hour < 5;
+        default:
+            return true;
+    }
+}
 
 struct Rule
 {
@@ -828,7 +901,11 @@ struct Bank
     std::map<uint8_t, std::vector<Intent>> intents;  // sorted by priority
     std::map<uint8_t, std::vector<std::pair<std::string, std::string>>> slang;  // longest phrases first
 
-    void Add(Line line) { lines[line.situation][line.locale].push_back(std::move(line)); }
+    void Add(Line line)
+    {
+        line.dayPart = DayPartOf(line.text);
+        lines[line.situation][line.locale].push_back(std::move(line));
+    }
 
     void AddIntent(uint8_t locale, uint32_t priority, std::string const& intent, std::string const& keywords)
     {
@@ -911,6 +988,12 @@ public:
             ids_.pop_front();
     }
     size_t Size() const { return ids_.size(); }
+    // How many lines were said since this one: 0 the last said, SIZE_MAX not in the ring.
+    size_t Age(uint32_t id) const
+    {
+        auto const it = std::find(ids_.rbegin(), ids_.rend(), id);
+        return it == ids_.rend() ? SIZE_MAX : size_t(it - ids_.rbegin());
+    }
 
 private:
     size_t size_;
@@ -926,6 +1009,8 @@ struct Pick
 // The draw: the lines of the situation (locale, then English), of the bot's level band or of any band, outside both
 // rings, rare lines only when rareRoll; weighted by the bot's soul. A line whose placeholders do not all fill is
 // skipped and the draw goes on with the others.
+// Every line of the situation in a ring: the half said the longest ago is drawn from. The ring of a place (200 lines)
+// is longer than most situations (20 lines), which went silent there for good, until the next start (3.7).
 inline Pick Draw(Bank const& bank, std::string const& situation, uint8_t locale, uint8_t levelBand, Archetype soul,
                  bool rareRoll, Ring const* botRing, Ring const* channelRing,
                  std::map<std::string, std::string> const& values, Rng const& rng, Who const& who = Who{})
@@ -936,6 +1021,7 @@ inline Pick Draw(Bank const& bank, std::string const& situation, uint8_t locale,
         return pick;
 
     std::vector<Line const*> pool;
+    std::vector<std::pair<size_t, Line const*>> said;  // its age in the rings, the line
     for (Line const& line : *all)
     {
         if (line.levelBand && line.levelBand != levelBand)
@@ -945,37 +1031,57 @@ inline Pick Draw(Bank const& bank, std::string const& situation, uint8_t locale,
             continue;
         if (line.rare && !rareRoll)
             continue;
-        if ((botRing && botRing->Has(line.id)) || (channelRing && channelRing->Has(line.id)))
+        if (!FitsHour(line.dayPart, who.hour))
             continue;
-        pool.push_back(&line);
+        size_t const age = std::min(botRing ? botRing->Age(line.id) : SIZE_MAX,
+                                    channelRing ? channelRing->Age(line.id) : SIZE_MAX);
+        if (age != SIZE_MAX)
+            said.emplace_back(age, &line);
+        else
+            pool.push_back(&line);
     }
 
-    while (!pool.empty())
-    {
-        uint32_t total = 0;
-        for (Line const* l : pool)
-            total += soul == ARCH_NONE ? 10u : l->weight[soul];
-        if (total == 0)
-            return pick;
-        uint32_t roll = rng.between(0, total - 1);
-        size_t chosen = 0;
-        for (; chosen < pool.size(); ++chosen)
+    auto drawFrom = [&](std::vector<Line const*> from) {
+        while (!from.empty())
         {
-            uint32_t const w = soul == ARCH_NONE ? 10u : pool[chosen]->weight[soul];
-            if (roll < w)
-                break;
-            roll -= w;
+            uint32_t total = 0;
+            for (Line const* l : from)
+                total += soul == ARCH_NONE ? 10u : l->weight[soul];
+            if (total == 0)
+                return;
+            uint32_t roll = rng.between(0, total - 1);
+            size_t chosen = 0;
+            for (; chosen < from.size(); ++chosen)
+            {
+                uint32_t const w = soul == ARCH_NONE ? 10u : from[chosen]->weight[soul];
+                if (roll < w)
+                    break;
+                roll -= w;
+            }
+            Line const* line = from[std::min(chosen, from.size() - 1)];
+            std::string filled;
+            if (Fill(line->text, values, filled))
+            {
+                pick.line = line;
+                pick.text = filled;
+                return;
+            }
+            from.erase(std::find(from.begin(), from.end(), line));
         }
-        Line const* line = pool[std::min(chosen, pool.size() - 1)];
-        std::string filled;
-        if (Fill(line->text, values, filled))
-        {
-            pick.line = line;
-            pick.text = filled;
-            return pick;
-        }
-        pool.erase(std::find(pool.begin(), pool.end(), line));
-    }
+    };
+    drawFrom(std::move(pool));
+    if (pick.line)
+        return pick;
+
+    // Nothing new to say: the lines whose placeholders fill, the oldest half.
+    std::string filled;
+    std::erase_if(said, [&](auto const& s) { return !Fill(s.second->text, values, filled); });
+    std::stable_sort(said.begin(), said.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+    said.resize((said.size() + 1) / 2);
+    std::vector<Line const*> oldest;
+    for (auto const& [age, line] : said)
+        oldest.push_back(line);
+    drawFrom(std::move(oldest));
     return pick;
 }
 
@@ -1032,8 +1138,9 @@ inline std::string NightSelfLfg(std::string const& event, std::string const& tex
     if (event != "idle_lfg")
         return text;
     static std::regex const self(
-        R"(\b(?:(?:lvl|level|lv)\s*)?\d{1,2}\s+(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|mage|warlock|)"
-        R"(lock|druid|shaman|death knight|dk)\b(?:\s+lvl\b)?)",
+        R"(\b(?:(?:(?:lvl|level|lv)\s*)?\d{1,2}\s+(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|mage|warlock|)"
+        R"(lock|druid|shaman|death knight|dk)\b(?:\s+lvl\b)?|(?:warrior|warr|paladin|pala|pally|priest|rogue|hunter|)"
+        R"(mage|warlock|lock|druid|shaman|death knight|dk)\s+(?:lvl|level|lv)\s*\d{1,2}\b))",  // or "druid lvl 50"
         std::regex::icase);
     return std::regex_replace(text, self, "%level %class");
 }

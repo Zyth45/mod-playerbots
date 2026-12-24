@@ -17,13 +17,14 @@ namespace CoaWorldDungeonSimRules
 {
 constexpr uint32_t BOTS_PER_GROUP = 250;  // 3.2.3: one simulated group a side for every 250 bots online
 constexpr uint32_t MAX_GROUPS = 10;
+constexpr uint32_t MAX_GROUPS_SET = 40;  // when GroupsPerFaction is set by hand: 200 bots a side
 
 // Runs a side may have going at once: the configured count (1 to 10), or with 0 one for every 250 bots online, at
 // least 1 (500 bots = 2, 1 000 = 4, 2 000 = 8).
 inline uint32_t GroupsPerFaction(uint32_t configured, uint32_t botsOnline)
 {
     if (configured)
-        return std::min(configured, MAX_GROUPS);
+        return std::min(configured, MAX_GROUPS_SET);
     return std::clamp<uint32_t>(botsOnline / BOTS_PER_GROUP, 1, MAX_GROUPS);
 }
 
@@ -86,7 +87,7 @@ inline uint32_t Level60Groups(uint32_t level60Online, uint32_t runsPerDay, uint3
     uint64_t const seats = uint64_t(level60Online) * runsPerDay * LEVEL60_RUN_MINUTES;
     uint64_t const perGroup = 5ull * 24 * 60;
     uint64_t const away = uint64_t(level60Online) * awayPct / 100 / 5;
-    return uint32_t(std::min<uint64_t>({ (seats + perGroup - 1) / perGroup, away, MAX_LEVEL60_GROUPS }));
+    return uint32_t(std::min<uint64_t>({ (seats + perGroup - 1) / perGroup, away, uint64_t(awayPct > 25 ? 2 * MAX_LEVEL60_GROUPS : MAX_LEVEL60_GROUPS) }));
 }
 
 // The level 60 of a run (3.5.3): those with the fewest runs today first, so every level 60 gets its runs and not the

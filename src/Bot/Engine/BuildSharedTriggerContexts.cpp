@@ -81,6 +81,8 @@ void AiObjectContext::BuildSharedTriggerContexts(SharedNamedObjectContextList<Tr
     triggerContexts.Add(new VanillaDungeonMaraTriggerContext());
     triggerContexts.Add(new CoaDungeonOtherSideTriggerContext());
     triggerContexts.Add(new CoaDungeonVaultsTriggerContext());
+    triggerContexts.Add(new CoaAtalzulTriggerContext());
+    triggerContexts.Add(new CoaBlackrockCavernsTriggerContext());
     triggerContexts.Add(new VanillaDungeonDMTriggerContext());
     triggerContexts.Add(new TbcDungeonAuchenaiCryptsTriggerContext());
     triggerContexts.Add(new TbcDungeonSethekkHallsTriggerContext());

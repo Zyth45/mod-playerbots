@@ -8,6 +8,7 @@
 #define PLAYERBOTS_TRIGGER_H
 
 #include "Action.h"
+#include "EventGate.h"
 #include <memory>
 
 class PlayerbotAI;
@@ -42,7 +43,12 @@ public:
     // CoA World (SlowIdleTriggers, Engine::ProcessTriggers): last check while slowed.
     uint32_t coaSlowCheckedAt = 0;
 
+    // 3.7.0: see EventGate.
+    bool WaitsForEvent() const { return eventGate.Waits(); }
+    bool HasPendingEvent() const { return eventGate.pending; }
+
 protected:
+    EventGate eventGate;
     int32_t checkInterval;
     uint32_t lastCheckTime;
 };
@@ -60,6 +66,7 @@ public:
 
     Trigger* getTrigger() { return trigger; }
     void setTrigger(Trigger* trigger) { this->trigger = trigger; }
+    bool unknownName = false;  // no context creates it: not looked for again
     const std::string getName() { return definition->name; }
 
     std::vector<NextAction> getHandlers()

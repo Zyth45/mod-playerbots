@@ -90,6 +90,16 @@ int main()
     // Stock: up to 2 stacks of 20; a bargain at 90 % of the market or less.
     assert(KeepsInStock(40, 20, 2) && !KeepsInStock(41, 20, 2));
     assert(KeepsInStock(1, 0, 1));
+    // One sale, stack by stack, leaves the stock: three or five stacks for a stock of two, two are left.
+    for (std::uint32_t stacks : {1u, 2u, 3u, 5u})
+    {
+        std::uint32_t sold = 0;
+        for (std::uint32_t i = 0; i < stacks; ++i)
+            if (!KeepsInStock(HeldAfterSale(stacks * 20, sold), 20, 2))
+                sold += 20;
+        assert(stacks * 20 - sold == std::min(stacks, 2u) * 20);
+    }
+    assert(HeldAfterSale(10, 20) == 0);
     assert(StockBargain(90, 100, 90) && !StockBargain(91, 100, 90) && !StockBargain(1, 0, 90));
 
     // Guild stock: what a gatherer keeps, its kinds, the intermediates, the guild's share of the house.

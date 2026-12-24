@@ -10,13 +10,20 @@
 
 #include "CoaTargetExclusion.h"
 
+#include "CoaBossMoves.h"
+#include "CoaKillFirstRules.h"
 #include "Creature.h"
 #include "GameObject.h"
+#include "Group.h"
 #include "InstanceScript.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
+#include "PlayerbotAIConfig.h"
+#include "Playerbots.h"
+#include "RtiTargetValue.h"
 
 #include <list>
+#include <string>
 
 namespace
 {
@@ -106,9 +113,44 @@ namespace
                 return HorEscapeRunning(bot);
             case Gate::PaletressShielded:
                 return PaletressShielded(bot);
+            case Gate::YeggethShielded:
+            {
+                Creature* yeggeth = bot ? bot->FindNearestCreature(15386, 100.0f, true) : nullptr;
+                return yeggeth && yeggeth->HasAura(2112325);
+            }
         }
         return false;
     }
+
+    // The raid icon the bot follows is on this creature. The bots never mark what is barred (MarkRtiAction), so a player
+    // did: their choice wins over the order of a fight.
+    bool PlayerMarked(Player* bot, uint32 entry)
+    {
+        Group* group = bot->GetGroup();
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        if (!group || !botAI)
+            return false;
+        int32 const index =
+            RtiTargetValue::GetRtiIndex(botAI->GetAiObjectContext()->GetValue<std::string>("rti")->Get());
+        if (index < 0)
+            return false;
+        ObjectGuid const guid = group->GetTargetIcon(index);
+        return guid.IsCreature() && guid.GetEntry() == entry;
+    }
+
+    // An add that explodes on whoever comes near (CoaKillFirstRules.h).
+    bool RangedOnly(Player* bot, uint32 mapId, uint32 entry)
+    {
+        if (!bot || !sPlayerbotAIConfig.coaCombatKillFirstEnable)
+            return false;
+        CoaKillFirst::Row const* row = CoaKillFirst::Find(mapId, entry);
+        return row && row->rangedOnly && !PlayerbotAI::IsRanged(bot);
+    }
+}
+
+bool CoaTargetExclusion::HasRows(uint32 mapId)
+{
+    return HasRowsFor(mapId, sPlayerbotAIConfig.coaCombatKillOrderEnable) || (sPlayerbotAIConfig.coaCombatKillFirstEnable && CoaKillFirst::HasRangedOnlyFor(mapId));
 }
 
 void CoaTargetExclusion::SetRunHooks(RunHooks hooks)
@@ -118,5 +160,24 @@ void CoaTargetExclusion::SetRunHooks(RunHooks hooks)
 
 bool CoaTargetExclusion::IsExcluded(Player* bot, uint32 mapId, uint32 entry, bool forTank)
 {
-    return Decide(mapId, entry, forTank, [bot](Gate gate) { return InForce(bot, gate); });
+    bool const coaRow = IsCoaRow(mapId, entry);
+    if (coaRow && !sPlayerbotAIConfig.coaCombatKillOrderEnable)
+        return false;
+    bool barred = Decide(mapId, entry, forTank, [bot](Gate gate) { return InForce(bot, gate); });
+    if (barred && !coaRow)
+        return true;
+    if (!barred && !forTank && bot && sPlayerbotAIConfig.coaCombatKillOrderEnable)
+        barred = OrderHolds(mapId, entry, [bot](uint32 before)
+        {
+            Creature* first = bot->FindNearestCreature(before, 100.0f, true);
+            return first && first->IsInCombat();
+        });
+    if (barred && !coaRow && PlayerMarked(bot, entry))
+        return false;
+    // The icon does not count here: a ranged bot may have put it there.
+    if (!barred && !forTank)
+        barred = RangedOnly(bot, mapId, entry);
+    if (barred && bot && bot->IsInCombat())
+        CoaBossMoves::Sign(bot, "leaves creature " + std::to_string(entry) + " alone for now");
+    return barred;
 }

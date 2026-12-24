@@ -594,7 +594,7 @@
    "key": "AiPlayerbot.BotTextLocale",
    "group": "chat",
    "title": "Language of the bots' chat",
-   "description": "Language of what the bots say in chat (without AI): Auto follows the client language of the players online, or one language for everybody. Nearly all texts exist in French and German; about half in Spanish and Russian.",
+   "description": "Language of what the bots say in chat, and the language IA MIND+ answers in by default: Auto follows the client language of the players online for the stock texts (IA MIND+ and the CoA lines: English), or one language for everybody. IA MIND+ speaks English, Français, Español and Deutsch (Русский: English); a player can still ask a bot for another language in game. Nearly all stock texts exist in French and German; about half in Spanish and Russian. Read at server start.",
    "type": "int",
    "default": -1,
    "min": -1,

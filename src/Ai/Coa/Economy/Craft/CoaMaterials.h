@@ -41,7 +41,8 @@ namespace CoaEconomy::Materials
     // The reagents an artisan keeps (empty when the stock is off or it has no recipe).
     std::unordered_set<uint32> StockReagents(Player* bot);
     // Kept from the sale: one of those reagents, while the bot holds no more than Stock.MaxStacks stacks of it.
-    bool KeepsInStock(Player* bot, Item* item, std::unordered_set<uint32> const& reagents);
+    // inThisSale: how many of it the sale under way already takes.
+    bool KeepsInStock(Player* bot, Item* item, std::unordered_set<uint32> const& reagents, uint32 inThisSale = 0);
 
     // Buys one lot of a stock reagent below Stock.BuyBelowPercent of its market price, within budget (buyout). With
     // the guild stock: only within the guild's daily share of the house (CoaEconomyRules::GuildMayBuy).

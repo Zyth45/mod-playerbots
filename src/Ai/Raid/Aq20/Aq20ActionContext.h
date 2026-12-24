@@ -9,6 +9,7 @@
 
 #include "Action.h"
 #include "Aq20Actions.h"
+#include "Aq20BuruEggs.h"
 #include "NamedObjectContext.h"
 
 class RaidAq20ActionContext : public NamedObjectContext<Action>
@@ -19,12 +20,16 @@ public:
         creators["aq20 use crystal"] = &RaidAq20ActionContext::use_crystal;
         creators["aq20 buru avoid devastate"] = &RaidAq20ActionContext::buru_avoid_devastate;
         creators["aq20 ossirian shelter"] = &RaidAq20ActionContext::ossirian_shelter;
+        creators["aq20 buru lead to egg"] = &RaidAq20ActionContext::buru_lead;
+        creators["aq20 buru burst egg"] = &RaidAq20ActionContext::buru_burst;
     }
 
 private:
     static Action* use_crystal(PlayerbotAI* ai) { return new Aq20UseCrystalAction(ai); }
     static Action* buru_avoid_devastate(PlayerbotAI* ai) { return new Aq20BuruAvoidDevastateAction(ai); }
     static Action* ossirian_shelter(PlayerbotAI* ai) { return new Aq20OssirianShelterAction(ai); }
+    static Action* buru_lead(PlayerbotAI* ai) { return new Aq20BuruLeadAction(ai); }
+    static Action* buru_burst(PlayerbotAI* ai) { return new Aq20BuruBurstAction(ai); }
 };
 
 #endif

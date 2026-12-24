@@ -520,8 +520,20 @@ bool LootObject::IsLootPossible(Player* bot)
     return true;
 }
 
+void LootObjectStack::Pass(ObjectGuid guid, uint32 forMs)
+{
+    uint32 const now = getMSTime();
+    std::erase_if(passedAtMs, [now](auto const& passed) { return int32(now - passed.second) >= 0; });
+    passedAtMs[guid] = now + forMs;
+    Remove(guid);
+}
+
 bool LootObjectStack::Add(ObjectGuid guid)
 {
+    if (!passedAtMs.empty())
+        if (auto passed = passedAtMs.find(guid); passed != passedAtMs.end() && int32(getMSTime() - passed->second) < 0)
+            return false;
+
     if (availableLoot.size() >= MAX_LOOT_OBJECT_COUNT)
     {
         availableLoot.shrink(time(nullptr) - 30);

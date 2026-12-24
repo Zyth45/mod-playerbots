@@ -11,6 +11,7 @@
 #include "CoaHazard.h"
 
 #include "CoaHazardValues.h"
+#include "CoaWakingTears.h"
 #include "DynamicObject.h"
 #include "GameObject.h"
 #include "ObjectAccessor.h"
@@ -36,9 +37,13 @@ CoaHazard::LiveSet CoaHazard::Sample(Player* bot)
     // Each kind is gated on its own bool, so a map that registers only a pool or only a trap never computes the
     // values it has no rows for.
     uint32 const mapId = bot->GetMapId();
-    bool const wantEmitters = CoaHazardRegistry::HasEmitters(mapId);
-    bool const wantGround = CoaHazardRegistry::HasGroundHazards(mapId);
+    bool const wantEmitters = CoaHazardRegistry::HasEmitters(mapId, sPlayerbotAIConfig.coaCombatBossPoolsEnable);
+    bool const wantGround = CoaHazardRegistry::HasGroundHazards(mapId, sPlayerbotAIConfig.coaCombatBossPoolsEnable);
     bool const wantTraps = CoaHazardRegistry::HasTrapHazards(mapId);
+    // Soggoth's tears have no object: they come from the casts, not from the registry.
+    for (CoaWakingTearsRule::Tear const& tear : CoaWakingTears::Around(bot))
+        live.push_back({tear.x, tear.y, tear.z, CoaWakingTearsRule::RADIUS + 1.0f, 6.0f, CoaWakingTearsRule::RADIUS,
+                        1.5f, 3.0f, true});
     if (!wantEmitters && !wantGround && !wantTraps)
         return live;
 

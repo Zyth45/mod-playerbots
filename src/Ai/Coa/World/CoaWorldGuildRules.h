@@ -588,6 +588,23 @@ namespace CoaWorldGuildRules
         }
         return greeting && count <= 4;
     }
+
+    // Guilds.PlayerGuildOnline: of the `members` random bot members of a real player's guild (all of them, online
+    // or not), the number to have online while that player is: `percent` of them, rounded up (100: all).
+    inline std::uint32_t PresenceTarget(std::uint32_t members, std::uint32_t percent)
+    {
+        return std::uint32_t((std::uint64_t(members) * std::min<std::uint32_t>(percent, 100) + 99) / 100);
+    }
+
+    // The members to bring in now, each in place of a bot from outside (the bot count never changes): what the
+    // target still lacks once the online ones and those on their way are counted, at most `budget`.
+    inline std::uint32_t PresenceSwaps(std::uint32_t target, std::uint32_t online, std::uint32_t coming, std::uint32_t budget)
+    {
+        std::uint64_t const have = std::uint64_t(online) + coming;
+        if (have >= target)
+            return 0;
+        return std::min<std::uint32_t>(std::uint32_t(target - have), budget);
+    }
 }
 
 #endif

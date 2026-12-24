@@ -59,6 +59,7 @@ The values of `playerbots.conf.dist` are already the ones a CoA realm wants. The
 |---|---|---|---|
 | `AiPlayerbot.MinRandomBots` / `MaxRandomBots` | playerbots.conf | 500 / 500 | how many random bots are online; more bots need more memory and more map threads |
 | `MapUpdate.Threads` | worldserver.conf | 1 | raise it (for example to half your CPU threads) for hundreds of bots |
+| `AiPlayerbot.CoaWorld.Population.Rerolls` | playerbots.conf | -1 (off) | set 1 on a self-found realm (Squid World) set up without the launcher: low level bots keep coming, and bots then **delete** some of the level 60 characters this option made, never one of your guild; back up your database first |
 | `AiPlayerbot.CoaClassesOnly` | playerbots.conf | 1 | random bots only take the CoA classes |
 | `AiPlayerbot.RandomBotMaxLevel` | playerbots.conf | 60 | random bots spread over levels 1 to 60 |
 | `AiPlayerbot.LevelBrackets.Enabled` | playerbots.conf | 1 | bots are rebalanced across level brackets |

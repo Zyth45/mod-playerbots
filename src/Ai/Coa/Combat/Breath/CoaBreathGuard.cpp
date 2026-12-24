@@ -67,6 +67,13 @@ void CoaBreathGuard::Tick(uint32 diffMs)
         if (tank && !tank->IsUnderWater())
             LastDrySpot[tank->GetGUID()] = tank->GetPosition();
 
+        // A player's own character is never teleported, even run as a bot; its dry spots still serve the others.
+        if (IsSelfBot(bot))
+        {
+            UnderWaterMs.erase(guid);
+            continue;
+        }
+
         uint32& ms = UnderWaterMs[guid];
         if (!CoaBreathRule::Step(ms, diffMs, bot->IsUnderWater(), bot->IsInCombat()))
             continue;

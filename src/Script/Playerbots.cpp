@@ -12,6 +12,7 @@
 #include "CoaTrust.h"
 #include "CoaQuestTriggers.h"
 #include "CoaSeasonalBg.h"
+#include "CoaWorldBots.h"
 #include "CoaWorldGuilds.h"
 #include "CoaWorldAiBudget.h"
 #include <chrono>
@@ -50,7 +51,7 @@
 #include <algorithm>
 
 // Shown to players at login: bump it with every CoA Bots release.
-static constexpr char const* COA_BOTS_VERSION = "3.6.0";
+static constexpr char const* COA_BOTS_VERSION = "3.6.1";
 
 // For ".playerbots version", which still answers when a host removed the login message.
 char const* CoaBotsVersion() { return COA_BOTS_VERSION; }
@@ -518,12 +519,16 @@ public:
 
     void OnPlayerGiveXP(Player* player, uint32& amount, Unit* /*victim*/, uint8 /*xpSource*/) override
     {
-        // early return
-        if (sPlayerbotAIConfig.randomBotXPRate == 1.0 || !player)
+        if (!player)
             return;
 
         // no XP multiplier, when player is no bot.
         if (!player->GetSession()->IsBot() || !sRandomPlayerbotMgr.IsRandomBot(player))
+            return;
+
+        // CoA World: the rerolls under level 20 have a rate of their own (Population.RerollXpRateBelow20).
+        float const rate = CoaWorldPopulationXpRate(player, sPlayerbotAIConfig.randomBotXPRate);
+        if (rate == 1.0f)
             return;
 
         // no XP multiplier, when bot is in a group with a real player.
@@ -541,7 +546,7 @@ public:
         }
 
         // otherwise apply bot XP multiplier.
-        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * sPlayerbotAIConfig.randomBotXPRate));
+        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * rate));
     }
 };
 
@@ -712,7 +717,7 @@ public:
 
     void OnPlayerbotPacketSent(Player* player, WorldPacket const* packet) override
     {
-        if (player == nullptr)
+        if (player == nullptr || !PlayerbotAI::ReadsOutgoingOpcode(packet->GetOpcode()))
             return;
 
         PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);

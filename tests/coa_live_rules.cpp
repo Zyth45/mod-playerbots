@@ -66,7 +66,70 @@ int main()
     Ring botRing(2), channelRing(200);
     botRing.Push(1);
     channelRing.Push(2);
-    assert(!Draw(bank, "greet_pass", 0, 2, ARCH_NONE, false, &botRing, &channelRing, {{"player", "Jaina"}}, rng).line);
+    // Both lines said already: the one said the longest ago, never silence for good (3.7).
+    channelRing.Push(1);
+    assert(channelRing.Age(1) == 0 && channelRing.Age(2) == 1 && channelRing.Age(3) == SIZE_MAX);
+    {
+        Ring const none(50);
+        for (int i = 0; i < 50; ++i)
+            assert(Draw(bank, "greet_pass", 0, 2, ARCH_NONE, false, &none, &channelRing, {{"player", "Jaina"}}, rng)
+                       .line->id == 2);
+    }
+    // A place with 20 lines and a ring of 200: 500 draws, all said, and no line again within the 9 before it.
+    {
+        Bank twenty;
+        for (uint32_t id = 1; id <= 20; ++id)
+            twenty.Add(L(id, "dsim_lfm", 0, "line"));
+        Ring place(200);
+        for (int i = 0; i < 500; ++i)
+        {
+            Pick const p = Draw(twenty, "dsim_lfm", 0, 2, ARCH_NONE, false, nullptr, &place, {}, rng);
+            assert(p.line && place.Age(p.line->id) >= 9);
+            place.Push(p.line->id);
+        }
+    }
+
+    // A new line that cannot be filled does not keep the situation silent.
+    {
+        Bank two;
+        two.Add(L(1, "s", 0, "hey"));
+        two.Add(L(2, "s", 0, "%subzone is nice"));
+        Ring place(200);
+        place.Push(1);
+        assert(Draw(two, "s", 0, 2, ARCH_NONE, false, nullptr, &place, {}, rng).line->id == 1);
+    }
+
+    // The hour: "evening all" in the evening, "gn" at night, "morning" in the morning; "tonight" from noon.
+    assert(DayPartOf("evening all") == DAY_EVENING && DayPartOf("Evening, %player!") == DAY_EVENING);
+    assert(DayPartOf("bonsoir la guilde") == DAY_EVENING && DayPartOf("abend, was ist der plan?") == DAY_EVENING);
+    assert(DayPartOf("LFG %dungeon, %role, free all evening") == DAY_ANY);
+    assert(DayPartOf("morning all") == DAY_MORNING && DayPartOf("guten morgen ironforge") == DAY_MORNING);
+    assert(DayPartOf("morning... or whatever time it is") == DAY_ANY);
+    assert(DayPartOf("bonjour... ou bonsoir, je sais plus") == DAY_ANY);
+    assert(DayPartOf("time for bed, gn") == DAY_NIGHT && DayPartOf("bonne nuit !") == DAY_NIGHT);
+    for (char const* s : {"night all", "night!", "night all o/", "night %player", "nacht!", "nacht alle o/", "night night"})
+        assert(DayPartOf(s) == DAY_NIGHT);
+    for (char const* s : {"night elves are the best", "Night elf haben die besten ohren", "night shift reporting in", "night owls unite",
+                          "nachtschicht meldet sich", "nachts farmen ist das beste", "bonjour la guilde"})
+        assert(DayPartOf(s) == DAY_ANY);
+    assert(DayPartOf("bonjour la guilde, qui est debout ce matin ?") == DAY_MORNING);
+    assert(DayPartOf("what's the plan tonight?") == DAY_TONIGHT && DayPartOf("wer macht heut abend brd") == DAY_TONIGHT);
+    assert(DayPartOf("razorfen downs morgen, lf heal") == DAY_ANY && DayPartOf("signed up") == DAY_ANY);
+    assert(DayPartOf("") == DAY_ANY);
+    assert(!FitsHour(DAY_EVENING, 9) && FitsHour(DAY_EVENING, 17) && FitsHour(DAY_EVENING, 4) && !FitsHour(DAY_EVENING, 5));
+    assert(FitsHour(DAY_MORNING, 5) && !FitsHour(DAY_MORNING, 12) && !FitsHour(DAY_NIGHT, 19) && FitsHour(DAY_NIGHT, 5));
+    assert(!FitsHour(DAY_TONIGHT, 11) && FitsHour(DAY_TONIGHT, 12) && FitsHour(DAY_EVENING, -1));
+    {
+        Bank hours;
+        hours.Add(L(1, "guild_login", 0, "evening all"));
+        hours.Add(L(2, "guild_login", 0, "hey all"));
+        for (int i = 0; i < 100; ++i)
+            assert(Draw(hours, "guild_login", 0, 2, ARCH_NONE, false, nullptr, nullptr, {}, rng, Who{0, 0, 0, 9}).line->id == 2);
+        std::set<uint32_t> late;
+        for (int i = 0; i < 100; ++i)
+            late.insert(Draw(hours, "guild_login", 0, 2, ARCH_NONE, false, nullptr, nullptr, {}, rng, Who{0, 0, 0, 21}).line->id);
+        assert(late.size() == 2);
+    }
     botRing.Push(9);
     botRing.Push(10);  // the ring forgets the oldest id
     assert(!botRing.Has(1) && botRing.Size() == 2);
@@ -470,6 +533,12 @@ int main()
     assert(NightSelfLfg("idle_lfg", "zul'farrak lfg, anyone need a lvl 48 druid") ==
            "zul'farrak lfg, anyone need a %level %class");
     assert(NightSelfLfg("idle_lfg", "53 warr lfg 40+ group") == "%level %class lfg 40+ group");
+    // 3.6.2: the class first ("druid lvl 50", the night bank's lines 5035 and 5042).
+    assert(NightSelfLfg("idle_lfg", "lfg blackrock depths, druid lvl 50, hi there everyone") ==
+           "lfg blackrock depths, %level %class, hi there everyone");
+    assert(NightSelfLfg("idle_lfg", "hi, hunter lvl 50 lfg, need healers") == "hi, %level %class lfg, need healers");
+    assert(NightSelfLfg("idle_lfg", "lfg, mage level 30 here") == "lfg, %level %class here");
+    assert(NightSelfLfg("idle_lfg", "lfg, rogue lvl, need tank") == "lfg, rogue lvl, need tank");
     // Counts and other events stay: "3 dps", "2 heals", someone else's level and class.
     assert(NightSelfLfg("idle_lfg", "lfg deadmines, need 3 dps") == "lfg deadmines, need 3 dps");
     assert(NightSelfLfg("idle_server", "just lost a duel to a level 5 rogue") == "just lost a duel to a level 5 rogue");

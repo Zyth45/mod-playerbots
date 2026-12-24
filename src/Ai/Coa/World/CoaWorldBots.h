@@ -27,6 +27,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Player;
@@ -35,6 +36,8 @@ struct QuestStatusData;
 
 namespace CoaWorld
 {
+    std::unordered_set<std::string> GoneNames();  // CoaWorldPopulation.cpp: names of deleted rerolls, not given again
+
     enum BotOwner : uint32
     {
         BOT_OWNER_INVASION_BASE = 100,  // + invasion index
@@ -116,11 +119,17 @@ namespace CoaWorld
     using Slots = std::unordered_map<std::string, std::string>;
     std::string WorldLine(Player* reader, char const* situation, Slots const& slots, std::string const& fallback);
     bool BotLine(Player* bot, char const* situation, Slots const& slots);
+    // The bank has lines for the situation: BotLine refused by the pace then stays silent, no fixed text instead (3.7).
+    bool BankHas(char const* situation);
+    // The bank's placeholders for a battleground, its name as the bots say it in their language (CoaWorldBgTalk.h).
+    Slots BgSlots(uint32 mapId);
     // A few of owner's bots borrowed since index "from" say a line of the situation (at most "most" of them).
     void BorrowedSay(uint32 owner, size_t from, char const* situation, Slots const& slots, uint32 most);
-    // The bots speak French: AiPlayerbot.BotTextLocale = 2, or -1 with French first among the players' locales
-    // (as CoaLive's lines). Tr: the text in that language.
+    // The bots speak French: AiPlayerbot.BotTextLocale = 2 (-1: English, as CoaLive's BotLocale). Tr: the text in
+    // that language.
     bool BotsFrench();
+    // The bots speak German: AiPlayerbot.BotTextLocale = 3 (the launcher's German, 3.6.1).
+    bool BotsGerman();
     // The bots' chat is on (AiPlayerbot.CoaLive.Chat.Enable, the launcher's "Bot chat"): the lines CoA World writes
     // itself are said only then; the actions around them (events, mails) go on either way.
     bool BotChatOn();
@@ -128,6 +137,8 @@ namespace CoaWorld
     // not a person (level 1, always GM, invisible). Never counted as a real player here.
     bool IsTestDriver(Player* player);
     inline char const* Tr(char const* en, char const* fr) { return BotsFrench() ? fr : en; }
+    // The same with German (AiPlayerbot.BotTextLocale = 3); English for -1, 0 and 2 as above.
+    inline char const* Tr(char const* en, char const* fr, char const* de) { return BotsFrench() ? fr : BotsGerman() ? de : en; }
     // The invader of an event in the reader's language (IA MIND's %event, never at the start of a line).
     std::string EventName(Player* reader, std::string const& key);
 
@@ -186,5 +197,15 @@ void CoaWorldDensityOrderAccounts(std::vector<uint32>& accounts);
 // keep the order (off, or not a self-found realm).
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
                                                       std::vector<uint32> const& guids);
+
+// This bot is a character another bot started (Rerolls on): it keeps its level at its first login.
+bool CoaWorldPopulationIsReroll(Player* bot);
+
+// The XP rate of this random bot: `rate` (AiPlayerbot.RandomBotXPRate), or Population.RerollXpRateBelow20 for a
+// character a bot started (Rerolls on) under level 20. Map threads.
+float CoaWorldPopulationXpRate(Player* bot, float rate);
+
+// A bot Population sent offline (Rerolls on) is in a fight or a battleground: its logout waits.
+bool CoaWorldPopulationStillBusy(Player* bot);
 
 #endif

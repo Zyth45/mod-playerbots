@@ -2131,7 +2131,8 @@ bool RandomPlayerbotMgr::IsNearLfgPlayerLevels(TeamId team, uint32 dungeonId, ui
 std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level)
 {
     // Seen: bots of level 18-19 joined a player of 13 in Ragefire Chasm through the random dungeon.
-    // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5.
+    // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5
+    // (AiPlayerbot.CoaWorld.LfgBotLevelWindow: a fixed window, or any level the dungeon takes).
     std::lock_guard<std::mutex> lock(lfgPlayerLevelsLock);
     auto const teamLevels = lfgPlayerLevels.find(team);
     if (teamLevels == lfgPlayerLevels.end())
@@ -2145,7 +2146,8 @@ std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 
     if (auto const teamWaited = lfgPlayerWaited.find(team); teamWaited != lfgPlayerWaited.end())
         if (auto const w = teamWaited->second.find(dungeonId); w != teamWaited->second.end())
             waited = w->second;
-    return CoaWorldLfgLevelRules::NearPlayers(level, levels->second.first, levels->second.second, waited);
+    return CoaWorldLfgLevelRules::NearPlayers(level, levels->second.first, levels->second.second, waited,
+                                              sPlayerbotAIConfig.coaLfgBotLevelWindow);
 }
 
 void RandomPlayerbotMgr::CheckPlayers()
@@ -2199,7 +2201,58 @@ void RandomPlayerbotMgr::ScheduleChangeStrategy(uint32 bot, uint32 time)
 // of its usual time, and the rotation logs in another one, near the players (CoaWorldDensity).
 void RandomPlayerbotMgr::CoaRetireBot(uint32 bot)
 {
+    // A bot member of a real player's guild leaves last (Guilds.PlayerGuildOnline): retired, it would come back in
+    // place of another one a minute later.
+    if (CoaWorldGuildPresenceKeep(GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot))))
+        return;
     SetEventValue(bot, "add", 0, 0);
+}
+
+bool RandomPlayerbotMgr::CoaIsBotActive(uint32 bot)
+{
+    return currentBots.contains(bot) || GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot)) || GetEventValue(bot, "add");
+}
+
+void RandomPlayerbotMgr::CoaForgetBot(uint32 bot)
+{
+    PlayerbotsDatabasePreparedStatement* stmt =
+        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_RANDOM_BOTS_BY_OWNER);
+    stmt->SetData(0, 0);
+    stmt->SetData(1, bot);
+    PlayerbotsDatabase.Execute(stmt);
+    currentBots.erase(bot);
+    std::lock_guard<std::mutex> lock(eventCacheLock);
+    eventCache.erase(bot);
+}
+
+// Guilds.PlayerGuildOnline (CoaWorldGuildPresence): a bot member of a real player's guild comes in place of a bot
+// from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at once
+// (ProcessBot, as the login pass does), its "logout" pause cleared. One for one: the bot count never changes.
+bool RandomPlayerbotMgr::CoaSwapBot(uint32 in, uint32 out)
+{
+    ObjectGuid const outGuid = ObjectGuid::Create<HighGuid::Player>(out);
+    Player* const player = GetPlayerBot(outGuid);
+    if (in == out || currentBots.contains(in) || GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(in)) ||
+        CoaWorldIsBotHeld(in) || !player || !currentBots.contains(out) || !GetEventValue(out, "add") || player->GetGroup())
+        return false;
+
+    LogoutPlayerBot(outGuid);
+    currentBots.erase(out);
+    SetEventValue(out, "add", 0, 0);
+    uint32 const away = CoaLive::OfflineSeconds();
+    SetEventValue(out, "logout", 1,
+                  away ? away : urand(sPlayerbotAIConfig.minRandomBotInWorldTime, sPlayerbotAIConfig.maxRandomBotInWorldTime));
+
+    uint32 addTime = sPlayerbotAIConfig.enablePeriodicOnlineOffline
+                         ? urand(sPlayerbotAIConfig.minRandomBotInWorldTime, sPlayerbotAIConfig.maxRandomBotInWorldTime)
+                         : sPlayerbotAIConfig.permanentlyInWorldTime;
+    if (uint32 const session = CoaLive::SessionSeconds())
+        addTime = session;
+    SetEventValue(in, "add", 1, addTime);
+    SetEventValue(in, "logout", 0, 0);
+    currentBots.insert(in);
+    ProcessBot(in);  // logs it in now, as the login pass would: no gap in the bot count while it waits its turn
+    return true;
 }
 // --- end CoA World ---
 
@@ -2237,6 +2290,9 @@ bool RandomPlayerbotMgr::ProcessBot(uint32 bot)
     // A bot of the mission bench stays in the world until its mission ends.
     if (!isValid && player && sCoaMissionMgr.IsOnMission(player))
         isValid = 1;
+    // CoA World: a bot sent offline by Population's rerolls that is in a fight or a battleground by now ends it first.
+    if (!isValid && player && CoaWorldPopulationStillBusy(player))
+        return false;
     if (!isValid)
     {
         if (!player || !player->GetGroup())
@@ -3700,8 +3756,9 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
 
     // Self-found: a new bot stays at the level it was made at, an older one at the level it earned.
     // CoA Live launch of a new realm (AiPlayerbot.CoaFreshStart.Enable): every bot, whatever the roll (no 60 on day one).
+    // CoA World: a reroll too, whatever the roll (self-found 1-59: a roll of 60 is not self-found).
     if (PlayerbotFactory::SelfFoundAt(level) || PlayerbotFactory::IsSelfFoundBot(bot) ||
-        sPlayerbotAIConfig.coaFreshStartEnable)
+        sPlayerbotAIConfig.coaFreshStartEnable || CoaWorldPopulationIsReroll(bot))
         level = bot->GetLevel();
 
     SetValue(bot, "level", level);

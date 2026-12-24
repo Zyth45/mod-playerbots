@@ -93,6 +93,10 @@ inline std::string HourLine(HourCounts const& counts)
     }
     return out;
 }
+
+// A vendor purchase: "honor" when it cost honor points (a real vendor's extended cost, or the simulated battlegrounds'
+// honor shop), else "vendor" (gold; the BgSim gold pace reads its "vendor" rows back after a restart).
+inline char const* VendorSource(uint32_t honorPaid) { return honorPaid ? "honor" : "vendor"; }
 }  // namespace CoaWorldItemOriginRules
 
 #endif

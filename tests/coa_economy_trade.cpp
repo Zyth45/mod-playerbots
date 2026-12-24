@@ -105,6 +105,23 @@ int main()
     assert(!SellsAtVendor(false, true, true, 94));
     assert(SellsAtVendor(false, true, true, 95));
     assert(!SellsAtVendor(false, false, false, 100));
+    assert(SellsAtVendor(true, true, true, 10, 3));    // a rare recipe left for the vendor by the house: sold, as a vendor good
+    assert(!SellsAtVendor(true, true, true, 10, 3, true));  // a protected piece: never
+    // A piece the house left: auction loot is sold; a stock material only when idle and beyond the stock.
+    assert(SellsLeftPiece(true, true, false, false) && !SellsLeftPiece(false, true, true, false));
+    assert(SellsLeftPiece(true, false, true, false) && !SellsLeftPiece(true, false, true, true));
+    assert(!SellsLeftPiece(true, false, false, false));  // needed by a quest, or worn since
+    {
+        LeftPieces pieces(3);
+        pieces.Mark(1); pieces.Mark(2); pieces.Mark(3); pieces.Mark(3);
+        assert(pieces.Has(1) && pieces.Has(2) && pieces.Has(3) && !pieces.Has(4));
+        pieces.Forget(2);
+        assert(!pieces.Has(2) && pieces.Has(1));
+        pieces.Mark(4);
+        assert(pieces.Has(1) && pieces.Has(4));
+        pieces.Mark(5);  // full: it starts again
+        assert(pieces.Has(5) && !pieces.Has(1) && !pieces.Has(4));
+    }
     // 3.4: full bags never send a rare or epic piece of auction loot to the vendor while bots use the house.
     assert(SellsAtVendor(false, true, true, 95, 2));   // a green: still
     assert(!SellsAtVendor(false, true, true, 99, 3));  // a rare: listed instead
@@ -167,6 +184,89 @@ int main()
     assert(BotListingPrice(1000, 1.0f, 1) == 1050);
     assert(BotListingPrice(1000, 1.0f, 20) == 21000);
     assert(BotListingPrice(0, 0.5f, 1) == 1);
+    // The house walked from anywhere: every auction once, from the place drawn, and a stop is a stop.
+    {
+        std::map<std::uint32_t, int> const house = {{10, 0}, {20, 1}, {35, 2}, {50, 3}};
+        auto const walk = [&](std::uint32_t from, std::size_t most)
+        {
+            std::vector<int> seen;
+            WalkFrom(house, from, [&](int v) { seen.push_back(v); return seen.size() < most; });
+            return seen;
+        };
+        assert((walk(0, 9) == std::vector<int>{0, 1, 2, 3}));
+        assert((walk(21, 9) == std::vector<int>{2, 3, 0, 1}));
+        assert((walk(50, 9) == std::vector<int>{3, 0, 1, 2}));
+        assert((walk(99, 9) == std::vector<int>{0, 1, 2, 3}));
+        assert((walk(35, 2) == std::vector<int>{2, 3}));
+        assert((walk(35, 3) == std::vector<int>{2, 3, 0}));
+        WalkFrom(std::map<std::uint32_t, int>{}, 5, [](int) { assert(false); return true; });
+    }
+    // At the auctioneer, never under what a vendor pays, bid included; a normal price is not touched.
+    {
+        AskedPrice const fallen = AskAboveVendor(1, 780, 1000000);
+        assert(fallen.buyout == 780 && fallen.bid == 780);
+        AskedPrice const close = AskAboveVendor(1000, 900, 1000000);
+        assert(close.buyout == 1000 && close.bid == 900);
+        AskedPrice const normal = AskAboveVendor(1000, 200, 1000000);
+        assert(normal.buyout == 1000 && normal.bid == 750);
+        AskedPrice const least = AskAboveVendor(1, 0, 1000000);
+        assert(least.buyout == 1 && least.bid == 1);
+        AskedPrice const capped = AskAboveVendor(5000, 9000, 4000);
+        assert(capped.buyout == 4000 && capped.bid == 4000);
+    }
+
+    // From afar: the longest waiting first, a spare when one is gone, never more than the pass serves.
+    {
+        auto const served = [](std::vector<RemoteTurn> turns, std::uint32_t most, std::vector<std::uint64_t> const& gone)
+        {
+            RemotePass pass;
+            assert(pass.Done());
+            pass.Start(std::move(turns), most);
+            std::vector<std::uint64_t> order;
+            for (int guard = 0; !pass.Done(); ++guard)
+            {
+                assert(guard < 100);
+                std::size_t const before = order.size();
+                bool const one = pass.ServeOne([&](std::uint64_t guid)
+                {
+                    if (std::find(gone.begin(), gone.end(), guid) != gone.end())
+                        return false;
+                    order.push_back(guid);
+                    return true;
+                });
+                assert(order.size() == before + (one ? 1 : 0));  // one bot per world update, or nobody left
+            }
+            return order;
+        };
+        std::vector<RemoteTurn> const turns = {{50, 1}, {10, 2}, {40, 3}, {20, 4}, {30, 5}, {20, 6}};
+        assert((served(turns, 9, {}) == std::vector<std::uint64_t>{2, 4, 6, 5, 3, 1}));
+        assert((served(turns, 2, {}) == std::vector<std::uint64_t>{2, 4}));
+        assert((served(turns, 2, {2}) == std::vector<std::uint64_t>{4, 6}));
+        assert((served(turns, 2, {2, 4, 6, 5}).empty()));  // the spares gone too: the pass ends
+        assert(served({}, 5, {}).empty() && served(turns, 0, {}).empty());
+
+        // More turns than a pass serves: every bot is reached, none waits for ever.
+        std::map<std::uint64_t, std::uint32_t> due, times;
+        for (std::uint64_t guid = 1; guid <= 300; ++guid)
+            due[guid] = 0;
+        for (std::uint32_t now = 1; now <= 100; ++now)
+        {
+            std::vector<RemoteTurn> waiting;
+            for (auto const& [guid, when] : due)
+                if (now >= when)
+                    waiting.push_back({when, guid});
+            for (std::uint64_t guid : served(waiting, 10, {}))
+            {
+                due[guid] = now + 5;
+                ++times[guid];
+            }
+        }
+        assert(times.size() == 300);
+        for (auto const& [guid, count] : times)
+            assert(count >= 3 && count <= 4);
+    }
+    // What a random bot sells is not archived; anyone else's is, whatever the setting.
+    assert(!ArchivesItems(false, true) && ArchivesItems(true, true) && ArchivesItems(false, false) && ArchivesItems(true, false));
 
     // Budget: 30 % of its gold, down to 9 % for the most thrifty.
     assert(BotBudget(100000, 30, 0.0f) == 30000);

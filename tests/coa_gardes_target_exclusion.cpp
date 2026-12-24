@@ -60,11 +60,11 @@ int main()
     using namespace CoaTargetExclusion;
 
     // ---- which maps carry rows (TestBlackwingLair / CombatPurge / HoR / Chess / ToC) ----
-    assert(HasRowsFor(469) && HasRowsFor(604) && HasRowsFor(668) && HasRowsFor(532) && HasRowsFor(650));
-    assert(!HasRowsFor(409) && !HasRowsFor(608) && !HasRowsFor(0) && !HasRowsFor(470));
+    assert(HasRowsFor(469, true) && HasRowsFor(604, true) && HasRowsFor(668, true) && HasRowsFor(532, true) && HasRowsFor(650, true));
+    assert(!HasRowsFor(409, true) && !HasRowsFor(608, true) && !HasRowsFor(0, true) && !HasRowsFor(470, true));
     // No classic CoA dungeon carries a row: a dungeon bot pays one table scan per pick.
     for (std::uint32_t map : {229u, 230u, 289u, 349u, 409u})
-        assert(!HasRowsFor(map));
+        assert(!HasRowsFor(map, true));
 
     // ---- with no live state (DC's nullptr bot): only the always-on rows bar ----
     assert(!Decide(469, Bwl::NPC_RAZORGORE, false, Never));
@@ -98,6 +98,20 @@ int main()
            !HorEscapeRunning(true, false, false));
     assert(PaletressShielded(true, true, true, true) && !PaletressShielded(true, true, false, true) &&
            !PaletressShielded(true, false, true, true) && !PaletressShielded(true, true, true, false));
+
+    // ---- the CoA rows ----
+    Gates const none{0};
+    assert(!HasRowsFor(645, false) && !HasRowsFor(531, false) && !HasRowsFor(329, false) && HasRowsFor(469, false));
+    assert(HasRowsFor(645, true) && Decide(645, 40817, false, none) && Decide(645, 40817, true, none));
+    assert(!Decide(531, 40817, false, none));
+    auto const always = [](Gate) { return true; };
+    assert(HasRowsFor(509, true) && !HasRowsFor(509, false) && IsCoaRow(509, 15386) && !Decide(509, 15386, false, none));
+    assert(Decide(509, 15386, false, always) && !Decide(509, 15386, true, always));  // the tank holds him
+    auto const all = [](std::uint32_t) { return true; };
+    auto const onlyVem = [](std::uint32_t entry) { return entry == 15544; };
+    assert(OrderHolds(645, 40008, all) && !OrderHolds(645, 39700, all) && !OrderHolds(531, 15543, all));
+    assert(OrderHolds(329, 16102, all) && !OrderHolds(329, 16101, all));
+    assert(OrderHolds(531, 15511, onlyVem) && !OrderHolds(531, 15544, onlyVem));
 
     // ---- NON-REGRESSION against Dungeon Clear 2.9.4: same rows, same order, same verdict for every input ----
     static_assert(sizeof(kRows) / sizeof(kRows[0]) == 22);

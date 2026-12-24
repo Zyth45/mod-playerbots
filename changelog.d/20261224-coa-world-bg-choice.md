@@ -1,0 +1,2 @@
+### Simulated battlegrounds: pick which ones, how many, which levels
+With `AiPlayerbot.CoaWorld.BgSim.Enable = 1`, bots now also play the Eye of the Storm and Akhen City Ruins among themselves, besides Warsong Gulch and Arathi Basin. Each has a weight (`WarsongWeight`, `ArathiWeight`, `EyeOfTheStormWeight`, `AkhenWeight`, `AlteracWeight`; 0 never picks it, Alterac Valley's default). New: `MatchesPerDay` (0: no limit), `MinLevel` and `MaxLevel`, and up to 20 at the same time.

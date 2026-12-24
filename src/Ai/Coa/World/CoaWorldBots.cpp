@@ -5,12 +5,14 @@
  */
 
 #include "CoaWorldBots.h"
+#include "CoaWorldBgTalk.h"
 
 #include "CoaLive.h"
 #include "RandomPlayerbotFactory.h"
 #include "WorldSession.h"
 
 #include "Config.h"
+#include "LFGMgr.h"
 #include "Map.h"
 #include "MapMgr.h"
 #include "MotionMaster.h"
@@ -20,6 +22,7 @@
 #include "PlayerbotTextMgr.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "RandomBotLevelMgr.h"
 #include "RandomPlayerbotMgr.h"
 
 #include <algorithm>
@@ -82,8 +85,14 @@ namespace CoaWorld
                 return false;
             if (!bot->GetMap() || bot->GetMap()->Instanceable() || IsBorrowed(bot->GetGUID()))
                 return false;
+            // 3.6.1: a bot waiting in the Dungeon Finder, or held by another brick (a Dungeon Clear loan, a city duel, a
+            // bench: RandomBotLevelMgr::SetHeld), is not free for an event or a simulated run.
+            // Queued, role check or proposal only: a state left behind after a dungeon never keeps a bot out for good.
+            lfg::LfgState const lfgState = sLFGMgr->GetState(bot->GetGUID());
+            if (lfgState != lfg::LFG_STATE_NONE && lfgState < lfg::LFG_STATE_DUNGEON)
+                return false;
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-            return botAI && !botAI->GetMaster();
+            return botAI && !botAI->GetMaster() && !RandomBotLevelMgr::IsHeld(bot->GetGUID());
         }
 
         // Near: walks there through its usual travel. Far: brought to the rally point, never under the
@@ -346,6 +355,14 @@ namespace CoaWorld
         return bot && CoaLive::SayLine(bot, situation, slots);
     }
 
+    bool BankHas(char const* situation) { return CoaLive::HasLines(situation); }
+
+    Slots BgSlots(uint32 mapId)
+    {
+        using CoaWorldBgTalk::Lang;
+        return CoaWorldBgTalk::SlotsOf(mapId, BotsFrench() ? Lang::Fr : BotsGerman() ? Lang::De : Lang::En);
+    }
+
     void BorrowedSay(uint32 owner, size_t from, char const* situation, Slots const& slots, uint32 most)
     {
         auto itr = g_borrowed.find(owner);
@@ -379,6 +396,8 @@ namespace CoaWorld
         uint32 const locale = forced >= 0 && forced < TOTAL_LOCALES ? uint32(forced) : uint32(LOCALE_enUS);  // -1: English
         return locale == LOCALE_frFR;
     }
+
+    bool BotsGerman() { return sPlayerbotAIConfig.botTextLocale == LOCALE_deDE; }
 
     // System lines to a real player: in that player's own language (not the bots').
     std::string EventName(Player* reader, std::string const& key)

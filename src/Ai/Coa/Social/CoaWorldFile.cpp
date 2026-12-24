@@ -15,6 +15,8 @@
 #include "Creature.h"
 #include "Group.h"
 #include "InstanceScript.h"
+#include "LFGMgr.h"
+#include "ObjectMgr.h"
 #include "Config.h"
 #include "DBCStores.h"
 #include "GameTime.h"
@@ -29,6 +31,7 @@
 #include "RandomPlayerbotMgr.h"
 #include "UpdateTime.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -36,6 +39,7 @@
 #include <ctime>
 #include <map>
 #include <mutex>
+#include <set>
 #include <shared_mutex>
 #include <sstream>
 #include <thread>
@@ -63,6 +67,26 @@ Kind KindOf(Player* p)
     return IsRealPlayer(p) ? Kind::Player : sRandomPlayerbotMgr.IsRandomBot(p) ? Kind::Bot : Kind::Alt;
 }
 
+// The core's encounters of a map (instance_encounters), as the Dungeon Finder ends a dungeon with them.
+std::vector<EncounterLine> Encounters(uint32 map, Difficulty difficulty)
+{
+    std::vector<EncounterLine> lines;
+    if (DungeonEncounterList const* encounters = sObjectMgr->GetDungeonEncounterList(map, difficulty))
+        for (DungeonEncounter const* encounter : *encounters)
+            lines.push_back({ { uint32(encounter->creditType), encounter->creditEntry }, encounter->lastEncounterDungeon });
+    return lines;
+}
+
+// How many encounters the core knows of a map.
+int32 EncounterCount(uint32 map, Difficulty difficulty)
+{
+    std::set<uint32> ids;  // several creatures may credit the same one
+    if (DungeonEncounterList const* encounters = sObjectMgr->GetDungeonEncounterList(map, difficulty))
+        for (DungeonEncounter const* encounter : *encounters)
+            ids.insert(encounter->dbcEntry->id);
+    return int32(ids.size());
+}
+
 // The groups in a dungeon or a raid now, every 10 s (world thread); the runs gone 5 min end.
 void RunsPass(int64 now)
 {
@@ -87,7 +111,16 @@ void RunsPass(int64 now)
                 r.difficulty = uint32(map->GetDifficulty());
                 if (InstanceMap* instance = map->ToInstanceMap())
                     if (InstanceScript* script = instance->GetInstanceScript())
+                    {
                         r.bossesTotal = int32(script->GetEncounterCount());
+                        r.before = script->GetCompletedEncounterMask() != 0;  // saved with the instance
+                    }
+                r.lasts = LastEncounters(Encounters(r.map, map->GetDifficulty()), Encounters(r.map, DUNGEON_DIFFICULTY_NORMAL),
+                                         group->isLFGGroup() ? sLFGMgr->GetDungeon(group->GetGUID()) : 0);
+                // Most old dungeons' scripts count no boss: the core's encounters then, where a last one is known.
+                if (r.bossesTotal <= 0 && !r.lasts.empty())
+                    r.bossesTotal = std::max(EncounterCount(r.map, map->GetDifficulty()),
+                                             EncounterCount(r.map, DUNGEON_DIFFICULTY_NORMAL));
                 if (Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID()))
                     r.leader = leader->GetName();
             }
@@ -332,7 +365,7 @@ void NoteBossKill(Player* killer, Creature* boss)
     Map* map = killer->GetMap();
     if (!map || !map->IsDungeon())
         return;
-    // Cleared: the instance's script holds every encounter done (its last boss down).
+    // Every encounter of the instance's script done. Most old dungeons' scripts count none: NoteEncounter clears those.
     bool cleared = false;
     if (InstanceMap* instance = map->ToInstanceMap())
         if (InstanceScript* script = instance->GetInstanceScript())
@@ -345,6 +378,14 @@ void NoteBossKill(Player* killer, Creature* boss)
         }
     std::lock_guard<std::mutex> guard(runsLock);
     runs.Kill(map->GetInstanceId(), boss->GetEntry(), cleared, int64(time(nullptr)));
+}
+
+void NoteEncounter(Map* map, uint32 type, uint32 entry)
+{
+    if (!DataOn() || !map || !map->IsDungeon())
+        return;
+    std::lock_guard<std::mutex> guard(runsLock);
+    runs.Encounter(map->GetInstanceId(), { type, entry });
 }
 
 void NoteDeath(Player* dead)

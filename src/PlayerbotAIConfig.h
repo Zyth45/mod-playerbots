@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <unordered_set>
 
 enum class BotCheatMask : uint32
 {
@@ -166,6 +167,7 @@ public:
     std::vector<uint32> randomBotMaps;
     std::vector<uint32> randomBotQuestItems;
     std::vector<uint32> randomBotAccounts;
+    std::unordered_set<uint32> randomBotAccountSet;  // the same ids, for IsInRandomAccountList
     std::vector<uint32> randomBotSpellIds;
     std::vector<uint32> randomBotQuestIds;
     uint32 randomBotTeleportDistance;
@@ -826,6 +828,9 @@ public:
     float coaRpgTargetSearchDistance = 75.0f;
     // AiPlayerbot.CoaWorld.SmartScalePercentile: SmartScale reads this percentile of the last ticks (100: the slowest).
     uint8 coaSmartScalePercentile = 100;
+    // AiPlayerbot.CoaWorld.LfgBotLevelWindow: levels around the queued players a bot joins at (0: 2, then 5 after
+    // 2 minutes; -1: any level the dungeon takes). CoaWorldLfgLevelRules::Window.
+    int32 coaLfgBotLevelWindow = 0;
     // ---- end of CoA World ----
 
     // ---- CoA Economy (LoadCoaEconomyConfig, CoaEconomyConfig.cpp) ----
@@ -864,7 +869,22 @@ public:
     bool coaCombatSunkenTempleEnable = false;
     // Telegraphs (Targorr): leave a listed ground marker that announces a hit. New everywhere, Dungeon Clear runs too.
     bool coaCombatTelegraphEnable = false;
+    // Fight cues: walk off with a bomb, gather on a shared hit, leave a boss that hits all around it.
+    bool coaCombatFightCuesEnable = false;
+    // One switch for each boss rule, off until the bench has seen it work (conf/playerbots.conf.dist).
+    bool coaCombatKillFirstEnable = false;
+    bool coaCombatBossPoolsEnable = false;
+    bool coaCombatKillOrderEnable = false;
+    bool coaCombatGreenchEnable = false;
+    bool coaCombatBlackrockCavernsEnable = false;
+    bool coaCombatBuruEggsEnable = false;
+    bool coaCombatBasalthaneEnable = false;
+    bool coaCombatWakingTearsEnable = false;
+    bool coaCombatWorldBossShrinesEnable = false;
+    bool coaCombatWorldBossesEnable = false;
+    bool coaCombatAtalzulEnable = true;
     // Pursuit stop: no chase of a fleeing mob beyond 20 yd from the tank. New everywhere, Dungeon Clear runs too.
+    bool coaCombatQuietWayEnable = false;
     bool coaCombatPursuitStopEnable = false;
     // Off-tank: a second tank takes the loose adds and never taunts what another tank holds.
     bool coaCombatOffTankEnable = false;

@@ -10,6 +10,7 @@
 #ifndef PLAYERBOTS_COAWORLDLFGLEVELRULES_H
 #define PLAYERBOTS_COAWORLDLFGLEVELRULES_H
 
+#include <algorithm>
 #include <cstdint>
 #include <ctime>
 #include <optional>
@@ -22,13 +23,26 @@ constexpr uint32_t NEAR_SPREAD = 2;
 constexpr uint32_t WIDE_SPREAD = 5;
 constexpr time_t WIDE_AFTER_SECONDS = 120;
 
-inline uint32_t Spread(time_t waited) { return waited >= WIDE_AFTER_SECONDS ? WIDE_SPREAD : NEAR_SPREAD; }
+// AiPlayerbot.CoaWorld.LfgBotLevelWindow (3.6.1): 0 the two steps above; a number, that many levels around the players
+// from the start; WINDOW_ANY any level the dungeon takes (the core puts each player at their own level inside).
+constexpr int32_t WINDOW_ANY = -1;
+constexpr int32_t WINDOW_MAX = 80;
+inline int32_t Window(int32_t configured) { return configured < 0 ? WINDOW_ANY : std::min(configured, WINDOW_MAX); }
+
+inline uint32_t Spread(time_t waited, int32_t window = 0)
+{
+    if (window > 0)
+        return uint32_t(window);
+    return waited >= WIDE_AFTER_SECONDS ? WIDE_SPREAD : NEAR_SPREAD;
+}
 
 // minLevel, maxLevel: the lowest and highest level of the real players in that queue; waited: the longest wait among
-// them. The dungeon's own level range is checked apart.
-inline bool NearPlayers(uint32_t botLevel, uint32_t minLevel, uint32_t maxLevel, time_t waited)
+// them; window: LfgBotLevelWindow (Window). The dungeon's own level range is checked apart (BotLevelFits).
+inline bool NearPlayers(uint32_t botLevel, uint32_t minLevel, uint32_t maxLevel, time_t waited, int32_t window = 0)
 {
-    uint32_t const spread = Spread(waited);
+    if (window == WINDOW_ANY)
+        return true;
+    uint32_t const spread = Spread(waited, window);
     return botLevel + spread >= minLevel && botLevel <= maxLevel + spread;
 }
 

@@ -137,7 +137,8 @@ public:
                 times.push_back(now + urand(2, 8));
             times = CoaWorldChatterRules::Spread(times);
             for (size_t i = 0; i < times.size(); ++i)
-                lines.push_back({ bots[i]->GetGUID(), team == winner ? "bg_end_win" : "bg_end_loss", {}, times[i] });
+                lines.push_back({ bots[i]->GetGUID(), team == winner ? "bg_end_win" : "bg_end_loss",
+                                  BgSlots(bg->GetMapId()), times[i] });
         }
         std::lock_guard<std::mutex> guard(_lock);
         _lines.insert(_lines.end(), lines.begin(), lines.end());
