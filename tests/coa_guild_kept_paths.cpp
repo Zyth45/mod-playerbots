@@ -112,7 +112,8 @@ int main()
         ++errors;
     }
 
-    // No bot enters such a guild of its own accord: the assignment at login, and the invitations of its bots.
+    // No bot enters such a guild of its own accord: the assignment at login, by the guild or by a name still free, and the
+    // invitations of its bots.
     struct Entry
     {
         char const* file;
@@ -123,6 +124,8 @@ int main()
     for (Entry const& entry :
          {Entry{"Mgr/Guild/PlayerbotGuildMgr.cpp", "std::string PlayerbotGuildMgr::AssignToGuild(",
                 "!CoaPlayerGuilds::Has(keyValue.first)", "partiallyfilledguilds.push_back("},
+          Entry{"Bot/Factory/PlayerbotFactory.cpp", "void PlayerbotFactory::InitGuild()",
+                "CoaPlayerGuilds::Has(guild->GetId())", "guild->AddMember("},
           Entry{"Ai/Base/Actions/GuildManagementActions.cpp", "bool GuildManageNearbyAction::Execute(",
                 "CoaPlayerGuilds::Has(bot->GetGuildId())", "DoSpecificAction(\"guild invite\""}})
     {

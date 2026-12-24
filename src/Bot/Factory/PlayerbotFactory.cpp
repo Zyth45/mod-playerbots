@@ -6009,6 +6009,12 @@ void PlayerbotFactory::InitGuild()
     }
     else
     {
+        // CoA: the name of a guild just made is still given as a free one, and a player may have joined it since.
+        if (CoaPlayerGuilds::Has(guild->GetId()))
+        {
+            PlayerbotGuildMgr::instance().OnGuildUpdate(guild);  // the name is taken
+            return;
+        }
         if (guild->AddMember(bot->GetGUID(),urand(GR_OFFICER, GR_INITIATE)))
             PlayerbotGuildMgr::instance().OnGuildUpdate(guild);
         else
