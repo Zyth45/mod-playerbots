@@ -1,0 +1,2 @@
+### Molten Core: the bots step out of the breath of Magmadar's heads
+Each of Magmadar's two heads breathes fire 30 yards in front of it, at its own target. The damage dealers and healers standing in that breath now step aside while it lasts. Known limits: whoever a head breathes at stays in front, a feared bot cannot step out, a healer can lose a heal while stepping out, a bot whose way out would pull another pack stays in the cone, a melee bot could go back and forth if both heads breathe at once, and I have not tried this on a full raid yet.

@@ -59,6 +59,7 @@ public:
         creators["mc gehennas flame orb cast"] = &RaidMcTriggerContext::gehennas_flame_orb_cast;
         creators["mc gehennas flame orb"] = &RaidMcTriggerContext::gehennas_flame_orb;
         creators["mc shazzrah backup taunt"] = &RaidMcTriggerContext::shazzrah_backup_taunt;
+        creators["mc magmadar head breath"] = &RaidMcTriggerContext::magmadar_head_breath;
     }
 
 private:
@@ -110,6 +111,7 @@ private:
                                            MoltenCoreHelpers::FLAME_ORB_AVOID_DISTANCE);
     }
     static Trigger* shazzrah_backup_taunt(PlayerbotAI* botAI) { return new RaidBackupTauntTrigger(botAI, "mc shazzrah backup taunt", "shazzrah"); }
+    static Trigger* magmadar_head_breath(PlayerbotAI* botAI) { return new McMagmadarHeadBreathTrigger(botAI); }
 };
 
 #endif

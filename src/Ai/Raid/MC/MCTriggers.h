@@ -217,4 +217,12 @@ public:
     bool IsActive() override;
 };
 
+// CoA Combat: in front of one of Magmadar's heads while it breathes, neither tank nor target.
+class McMagmadarHeadBreathTrigger : public Trigger
+{
+public:
+    McMagmadarHeadBreathTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc magmadar head breath") {}
+    bool IsActive() override;
+};
+
 #endif
