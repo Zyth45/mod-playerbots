@@ -81,6 +81,9 @@ using namespace CoaWorldBgSimRules;
 constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.BgSim.";
 constexpr uint32 CHECK_MS = 30 * IN_MILLISECONDS;
 constexpr uint32 RETURN_WAIT_SECONDS = 15 * MINUTE;
+// A spawn (`creature` c) neither in Northrend nor in Outland. Map 530 also holds, far apart (y under -5000, Outland's is over
+// -200), the lands of Silvermoon and of the Exodar, open to players; the isle of Quel'Danas (x over 11500) stays out.
+std::string const OLD_WORLD_SPAWN = "c.`map` <> 571 AND (c.`map` <> 530 OR (c.`position_y` < -4000 AND c.`position_x` < 11500))";
 constexpr int64 SHOP_RETRY_SECONDS = 6 * HOUR;  // a bot that found nothing is looked at again after this at the latest
 // ItemUsage asked of the best pieces only (heavy, cached per bot): the 3 best, then the 3 next if all 3 were refused,
 // 9 at most per piece bought (with 3, cheap pieces first in gain per point could all be refused and the bot gave up).
@@ -524,13 +527,12 @@ private:
                 Field* f = result->Fetch();
                 conditioned.emplace(f[0].Get<uint32>(), uint32(f[1].Get<uint64>()));
             } while (result->NextRow());
-        // Map 530 as a whole: Silvermoon and the Exodar are on it, but on CoA the two races start in the old world.
         std::set<std::tuple<uint32, uint32, uint32, int32>> known;  // item, cost, faction, event
         if (QueryResult result = WorldDatabase.Query(
                 "SELECT DISTINCT t.`entry`, t.`faction`, t.`gossip_menu_id`, CAST(IFNULL(g.`eventEntry`, 0) AS SIGNED) "
                 "FROM `creature` c JOIN `creature_template` t ON t.`entry` = c.`{}` "
                 "LEFT JOIN `game_event_creature` g ON g.`guid` = c.`guid` "
-                "WHERE t.`npcflag` & 128 AND c.`map` NOT IN (530, 571)",
+                "WHERE t.`npcflag` & 128 AND " + OLD_WORLD_SPAWN,
                 entryColumn))
         {
             do
@@ -573,7 +575,7 @@ private:
                 "SELECT DISTINCT v.`item`, t.`faction`, v.`entry`, v.`maxcount` FROM `npc_vendor` v "
                 "JOIN `creature_template` t ON t.`entry` = v.`entry` "
                 "WHERE v.`item` > 0 AND v.`ExtendedCost` = 0 AND EXISTS (SELECT 1 FROM `creature` c WHERE c.`{}` = v.`entry` "
-                "AND c.`map` NOT IN (530, 571) "
+                "AND " + OLD_WORLD_SPAWN + " "
                 "AND NOT EXISTS (SELECT 1 FROM `game_event_creature` g WHERE g.`guid` = c.`guid`)) "
                 "AND NOT EXISTS (SELECT 1 FROM `conditions` k WHERE k.`SourceTypeOrReferenceId` = 23 "
                 "AND k.`SourceGroup` = v.`entry` AND k.`SourceEntry` = v.`item`)",
