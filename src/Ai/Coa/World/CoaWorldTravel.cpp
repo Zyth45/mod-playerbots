@@ -303,7 +303,10 @@ namespace
             {
                 Player* bot = ObjectAccessor::FindPlayer(w.guid);
                 if (!bot || !bot->IsInWorld())
-                    continue;  // gone: drop it
+                {
+                    ForgetBot(route.Owner(from), w.guid);  // gone: no longer kept from the other events and the loans
+                    continue;
+                }
                 bool onPlatform = bot->GetMapId() == dock.mapId && bot->GetExactDist(&dock.platform) < AT_PLATFORM;
                 PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
                 bool seen = humanAboard || !botAI || botAI->HasPlayerNearby(UNSEEN_RANGE);

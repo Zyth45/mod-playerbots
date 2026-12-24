@@ -12,31 +12,32 @@ int main()
 
     Doing idle;
     idle.inWorld = idle.alive = true;
-    idle.combat = idle.moving = idle.grouped = idle.pvp = idle.instance = idle.lfg = idle.mastered = idle.lent = false;
+    idle.combat = idle.moving = idle.grouped = idle.trade = idle.pvp = idle.instance = idle.lfg = idle.mastered = idle.lent = false;
     assert(Free(idle));
 
     // Any one of these, begun after it was picked, keeps it out of the run: at the door or not, seen or not.
-    std::vector<Doing> busy(10, idle);
+    std::vector<Doing> busy(11, idle);
     busy[0].inWorld = false;
     busy[1].alive = false;
     busy[2].combat = true;
     busy[3].moving = true;
-    busy[4].grouped = true;
-    busy[5].pvp = true;
-    busy[6].instance = true;
-    busy[7].lfg = true;
-    busy[8].mastered = true;
-    busy[9].lent = true;
+    busy[4].trade = true;
+    busy[5].grouped = true;
+    busy[6].pvp = true;
+    busy[7].instance = true;
+    busy[8].lfg = true;
+    busy[9].mastered = true;
+    busy[10].lent = true;
     for (Doing const& d : busy)
     {
         assert(!Free(d));
         assert(!MayGoIn({ d, true, false }) && !MayGoIn({ d, false, false }) && !MayGoIn({ d, true, true }));
     }
 
-    // Taken by someone else, a player's invitation first: given up at once. A fight, a death or a flight on the way, or
+    // Taken by someone else, a player's invitation first: given up at once. A fight, a trade, a duel, a death or a flight on the way, or
     // one gone offline: not taken.
     for (std::size_t i = 0; i < busy.size(); ++i)
-        assert(Taken(busy[i]) == (i >= 4));
+        assert(Taken(busy[i]) == (i >= 5));
     assert(!Taken(idle) && !Taken({}));
 
     // Free: at the door always, elsewhere only unseen.

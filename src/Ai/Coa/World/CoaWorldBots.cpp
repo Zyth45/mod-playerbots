@@ -82,6 +82,7 @@ namespace CoaWorld
             doing.combat = bot->IsInCombat();
             doing.moving = bot->IsInFlight() || bot->IsBeingTeleported();
             doing.grouped = bot->GetGroup() || bot->GetGroupInvite() || CoaLfgOfferedToOther(bot, nullptr);
+            doing.trade = bot->GetTrader() || bot->duel;
             doing.pvp = bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
             doing.instance = !bot->GetMap() || bot->GetMap()->Instanceable();
             // 3.6.1: a bot waiting in the Dungeon Finder, or held by another brick (a Dungeon Clear loan, a city duel, a
@@ -293,13 +294,10 @@ namespace CoaWorld
         if (b == itr->second.end())
             return false;
         Player* bot = ObjectAccessor::FindPlayer(guid);
-        if (!bot || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() || bot->IsInFlight() ||
-            bot->IsBeingTeleported())
-            return false;
-        if (bot->GetGroup() || bot->InBattleground() || bot->InArena() || !bot->GetMap() || bot->GetMap()->Instanceable())
+        if (!MayLeaveWorld(bot))
             return false;
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-        if (!botAI || botAI->GetMaster() || botAI->HasPlayerNearby(UNSEEN_RANGE))
+        if (botAI->HasPlayerNearby(UNSEEN_RANGE))
             return false;
 
         float const facing = std::atan2(goal.GetPositionY() - at.GetPositionY(), goal.GetPositionX() - at.GetPositionX());
