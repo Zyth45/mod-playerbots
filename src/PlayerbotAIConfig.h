@@ -884,6 +884,8 @@ public:
     bool coaCombatWorldBossShrinesEnable = false;
     bool coaCombatWorldBossesEnable = false;
     bool coaCombatAtalzulEnable = true;
+    // A bot looks at a player's cast for a moment before it interrupts it (CoaPvpReactionRule.h).
+    bool coaCombatPvpReactionEnable = true;
     // Melee specials held on a creature that answers each of them (Mr. Smite, heroic and mythic).
     bool coaCombatCounterHoldEnable = false;
     // Pursuit stop: no chase of a fleeing mob beyond 20 yd from the tank. New everywhere, Dungeon Clear runs too.

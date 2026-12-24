@@ -40,6 +40,7 @@ void PlayerbotAIConfig::LoadCoaCombatConfig()
     coaCombatWorldBossesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.WorldBosses.Enable", false);
     coaCombatAtalzulEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Atalzul.Enable", true);
     coaCombatCounterHoldEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.CounterHold.Enable", false);
+    coaCombatPvpReactionEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.PvpReaction.Enable", true);
     coaCombatQuietWayEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.QuietWay.Enable", false);
     coaCombatPursuitStopEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.PursuitStop.Enable", false);
     coaCombatOffTankEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.OffTank.Enable", false);

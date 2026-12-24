@@ -7449,6 +7449,13 @@ AiPlayerbot.CoaCombat.OffTank.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.CounterHold.Enable = 0
+# AiPlayerbot.CoaCombat.PvpReaction.Enable
+#     Description: Against a player, a bot interrupts a cast a quarter to two thirds of a second after it started, as a
+#                  person would, and never the instant it starts. Creatures are interrupted as before.
+#     Default:     1 - (Enabled)
+#                  0 - (Disabled)
+
+AiPlayerbot.CoaCombat.PvpReaction.Enable = 1
 # AiPlayerbot.CoaCombat.GearScore.Enable
 #     Description: Item set bonuses and raid tokens count in the bots' choice of gear. A set piece is worth the set
 #                  bonus it unlocks with the pieces already worn (and swapping it out costs that bonus); a raid token
