@@ -502,19 +502,34 @@ private:
                 : "id1";
         // The menus: some vendors sell through their gossip only, in lists of another entry (OptionType 3 opens the
         // list ActionMenuID, 1 the menu ActionMenuID), as Quartermaster Hadwin and Warbringer Krogash do.
-        std::unordered_map<uint32, std::vector<std::pair<uint32, uint32>>> menus;
-        if (QueryResult result = WorldDatabase.Query("SELECT `MenuID`, `OptionType`, `ActionMenuID` FROM "
-                                                     "`gossip_menu_option` WHERE `ActionMenuID` > 0 AND `OptionType` IN (1, 3)"))
+        // A menu, an option or a sale under a condition of the core (`conditions` 14, 15, 23) is left out: a player may be
+        // refused it.
+        std::unordered_map<uint32, std::vector<GossipOpens>> menus;
+        if (QueryResult result = WorldDatabase.Query(
+                "SELECT m.`MenuID`, m.`OptionType`, m.`ActionMenuID` FROM `gossip_menu_option` m "
+                "WHERE m.`ActionMenuID` > 0 AND m.`OptionType` IN (1, 3) AND NOT EXISTS (SELECT 1 FROM `conditions` k "
+                "WHERE k.`SourceGroup` = m.`MenuID` AND (k.`SourceTypeOrReferenceId` = 14 OR "
+                "(k.`SourceTypeOrReferenceId` = 15 AND k.`SourceEntry` = m.`OptionID`)))"))
             do
             {
                 Field* f = result->Fetch();
                 menus[f[0].Get<uint32>()].push_back({ f[1].Get<uint32>(), f[2].Get<uint32>() });
             } while (result->NextRow());
+        std::set<std::pair<uint32, uint32>> conditioned;  // list, item
+        if (QueryResult result = WorldDatabase.Query(
+                "SELECT DISTINCT `SourceGroup`, CAST(`SourceEntry` AS UNSIGNED) FROM `conditions` "
+                "WHERE `SourceTypeOrReferenceId` = 23 AND `SourceEntry` > 0"))
+            do
+            {
+                Field* f = result->Fetch();
+                conditioned.emplace(f[0].Get<uint32>(), uint32(f[1].Get<uint64>()));
+            } while (result->NextRow());
         std::set<std::tuple<uint32, uint32, uint32, int32>> known;  // item, cost, faction, event
         if (QueryResult result = WorldDatabase.Query(
                 "SELECT DISTINCT t.`entry`, t.`faction`, t.`gossip_menu_id`, CAST(IFNULL(g.`eventEntry`, 0) AS SIGNED) "
                 "FROM `creature` c JOIN `creature_template` t ON t.`entry` = c.`{}` "
-                "LEFT JOIN `game_event_creature` g ON g.`guid` = c.`guid` WHERE t.`npcflag` & 128",
+                "LEFT JOIN `game_event_creature` g ON g.`guid` = c.`guid` "
+                "WHERE t.`npcflag` & 128 AND c.`map` NOT IN (530, 571)",  // not from the maps of Outland and Northrend
                 entryColumn))
         {
             do
@@ -522,15 +537,7 @@ private:
                 Field* f = result->Fetch();
                 uint32 const vendor = f[0].Get<uint32>(), faction = f[1].Get<uint32>();
                 int32 const event = int32(f[3].Get<int64>());
-                std::vector<uint32> lists{ vendor };
-                std::vector<uint32> open{ f[2].Get<uint32>() };
-                for (size_t i = 0; i < open.size(); ++i)
-                    if (auto menu = menus.find(open[i]); open[i] && menu != menus.end())
-                        for (auto const& [type, action] : menu->second)
-                            if (std::vector<uint32>& to = type == 3 ? lists : open;
-                                std::find(to.begin(), to.end(), action) == to.end())
-                                to.push_back(action);
-                for (uint32 const list : lists)
+                for (uint32 const list : VendorLists(vendor, f[2].Get<uint32>(), menus))
                 {
                     VendorItemData const* sold = sObjectMgr->GetNpcVendorItemList(list);
                     if (!sold)
@@ -539,7 +546,9 @@ private:
                     {
                         ItemExtendedCostEntry const* cost =
                             row->ExtendedCost ? sItemExtendedCostStore.LookupEntry(row->ExtendedCost) : nullptr;
-                        if (!cost)
+                        // A limited stock is left to the players.
+                        if (!cost || row->maxcount || conditioned.count({ list, row->item }) ||
+                            conditioned.count({ vendor, row->item }))
                             continue;
                         bool items = false;
                         for (uint32 i = 0; i < MAX_ITEM_EXTENDED_COST_REQUIREMENTS; ++i)
@@ -563,7 +572,10 @@ private:
                 "SELECT DISTINCT v.`item`, t.`faction`, v.`entry`, v.`maxcount` FROM `npc_vendor` v "
                 "JOIN `creature_template` t ON t.`entry` = v.`entry` "
                 "WHERE v.`item` > 0 AND v.`ExtendedCost` = 0 AND EXISTS (SELECT 1 FROM `creature` c WHERE c.`{}` = v.`entry` "
-                "AND NOT EXISTS (SELECT 1 FROM `game_event_creature` g WHERE g.`guid` = c.`guid`))",
+                "AND c.`map` NOT IN (530, 571) "
+                "AND NOT EXISTS (SELECT 1 FROM `game_event_creature` g WHERE g.`guid` = c.`guid`)) "
+                "AND NOT EXISTS (SELECT 1 FROM `conditions` k WHERE k.`SourceTypeOrReferenceId` = 23 "
+                "AND k.`SourceGroup` = v.`entry` AND k.`SourceEntry` = v.`item`)",
                 entryColumn))
         {
             do
@@ -860,17 +872,19 @@ private:
             return;
         if (!look)
         {
-            LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) nothing ({}): {}, {} honor", bot->GetName(),
-                     bot->GetLevel(), when, why, bot->GetHonorPoints());
+            LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) nothing ({}): {}, {} honor, {} arena points", bot->GetName(),
+                     bot->GetLevel(), when, why, bot->GetHonorPoints(), bot->GetArenaPoints());
             return;
         }
         std::string refused;
         for (int r = 0; r < HONOR_OFFER_REFUSALS; ++r)
             if (look->refused[r])
                 refused += Acore::StringFormat(" {} {}", HonorOfferRefusalName(HonorOfferRefusal(r)), look->refused[r]);
-        LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) nothing ({}): {}, {} honor, {} offers, {} affordable, "
+        LOG_INFO("playerbots.coa", "CoA World: honor shop: {} (level {}) nothing ({}): {}, {} honor, {} arena points{}, "
+                 "{} offers, {} affordable, "
                  "refused:{}, {} allowed, {} with a gain, {} refused by item usage, best gain {:.1f} [{}]{}",
-                 bot->GetName(), bot->GetLevel(), when, why, bot->GetHonorPoints(), look->offers, look->affordable,
+                 bot->GetName(), bot->GetLevel(), when, why, bot->GetHonorPoints(), bot->GetArenaPoints(),
+                 ArenaDue(bot->GetGUID().GetCounter(), now) ? "" : " (not its time)", look->offers, look->affordable,
                  refused.empty() ? " none" : refused, look->allowed, look->upgrades, look->usageRefused, look->bestGain,
                  look->bestItem, look->noRoom ? ", bags full" : "");
     }

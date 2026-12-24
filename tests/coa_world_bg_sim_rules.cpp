@@ -85,6 +85,17 @@ int main()
         assert(!ArenaShopDue(start + week - 1, start, start, 0, 1, false) && ArenaShopDue(start + week, start, start, 0, 1, false));
         assert(!ArenaShopDue(start + week / 2 - 1, start, start, 0, 1, true) && ArenaShopDue(start + week / 2, start, start, 0, 1, true));
     }
+    // The lists a vendor opens: its own, then those of its gossip, through the sub-menus, each once, loops included.
+    {
+        std::unordered_map<uint32_t, std::vector<GossipOpens>> const options{
+            { 10, { { 3, 900 }, { 1, 11 }, { 2, 777 }, { 3, 0 } } },
+            { 11, { { 3, 901 }, { 3, 900 }, { 1, 10 }, { 1, 12 } } },
+            { 20, { { 3, 902 } } } };
+        assert((VendorLists(5, 0, options) == std::vector<uint32_t>{ 5 }));
+        assert((VendorLists(5, 10, options) == std::vector<uint32_t>{ 5, 900, 901 }));
+        assert((VendorLists(6, 20, options) == std::vector<uint32_t>{ 6, 902 }));
+        assert((VendorLists(6, 12, options) == std::vector<uint32_t>{ 6 }));
+    }
     // A vendor of an event sells while it runs only.
     {
         auto active = [](uint32_t event) { return event == 197; };

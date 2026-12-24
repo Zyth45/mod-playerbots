@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include <unordered_map>
 
 namespace CoaWorldBgSimRules
 {
@@ -104,6 +105,34 @@ inline bool ArenaShopDue(int64_t now, int64_t last, int64_t start, uint32_t rank
         return false;
     int64_t const share = WEEK_SECONDS / pieces;
     return last ? now >= last + share : now >= start + int64_t(rank) % share;
+}
+
+// The sale lists a vendor opens to a player: its own, and those its gossip opens, through its sub-menus too. options, by
+// menu: OptionType 3 opens the list ActionMenuID, OptionType 1 the menu ActionMenuID.
+struct GossipOpens
+{
+    uint32_t type;
+    uint32_t action;
+};
+inline std::vector<uint32_t> VendorLists(uint32_t vendor, uint32_t menu,
+                                         std::unordered_map<uint32_t, std::vector<GossipOpens>> const& options)
+{
+    std::vector<uint32_t> lists{ vendor }, menus{ menu };
+    for (size_t i = 0; i < menus.size(); ++i)
+    {
+        auto const found = options.find(menus[i]);
+        if (!menus[i] || found == options.end())
+            continue;
+        for (GossipOpens const& option : found->second)
+        {
+            if (!option.action || (option.type != 1 && option.type != 3))
+                continue;
+            std::vector<uint32_t>& to = option.type == 3 ? lists : menus;
+            if (std::find(to.begin(), to.end(), option.action) == to.end())
+                to.push_back(option.action);
+        }
+    }
+    return lists;
 }
 
 // A spawn is in the world: all year (0), while its event runs, or (negative) while it does not.
