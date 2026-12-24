@@ -42,6 +42,11 @@ void ReturnWorldBot(ObjectGuid guid);
 // Lent now, and to whom (owner may be null).
 bool IsWorldBotLent(ObjectGuid guid, std::string* owner = nullptr);
 
+// The bot belongs to an arena team that plays or fills up. IsWorldBotAvailable does not refuse it: a real player comes
+// before the arenas of bots, but lend it last, when the group cannot be full without it (its team waits meanwhile).
+// Any thread, no database query.
+bool IsKeptForArena(Player* bot);
+
 // A self-found realm (AiPlayerbot.CoaSelfFound): bots wear only what they find and are never rebuilt at another
 // level. For one bot, PlayerbotFactory::IsSelfFoundBot and SelfFoundAt(level) say more.
 bool IsSelfFoundRealm();

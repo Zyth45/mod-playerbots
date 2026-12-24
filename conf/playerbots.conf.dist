@@ -5500,7 +5500,9 @@ AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 # Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
 # they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket, counted apart from the
 # battlegrounds: all five from 65 level 60 bots, fewer on a smaller server (said in the log), one
-# of each from 20, none with fewer. Any other count is your own choice and is never held back; 0 = none.
+# of each from 20, none with fewer. Any other count is your own choice, not held back by that share; 0 = none.
+# The matches need teams all the same: with the team counts below at their default, there are none under 20 level 60
+# bots; raise those counts too for matches on a smaller server.
 # Default: 2 (2v2), 3 (3v3)
 AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
 AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
@@ -5511,7 +5513,8 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
 # With these defaults, a server with fewer than 180 level 60 bots online has a part of them, enough for its matches,
 # none under 20, and never more than half of the level 60 bots of a faction in teams.
-# Any other count is made whole.
+# Any other count is made whole, each format apart. Teams already made are never disbanded for this: those above the
+# count stay, and an incomplete one is then no longer filled.
 # Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
 AiPlayerbot.RandomBotArenaTeam2v2Count = 12
 AiPlayerbot.RandomBotArenaTeam3v3Count = 16
@@ -7284,8 +7287,11 @@ AiPlayerbot.CoaCombat.SunkenTemple.Enable = 1
 AiPlayerbot.CoaCombat.Telegraph.Enable = 0
 # AiPlayerbot.CoaCombat.FightCues.Enable
 #     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
-#                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth), the group gathers on a shared hit (Setis,
+#                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth, Emeriss), the group gathers on a shared hit (Setis,
 #                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
+#                  The world bosses need AiPlayerbot.CoaCombat.WorldBosses.Enable as well.
+#                  Not covered: Kazzak's mark on a bot without mana explodes at once, and a tank or melee
+#                  infected by Emeriss stays in the fight, beside the others.
 #                  Read when a bot logs in: restart after a change.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
@@ -7294,7 +7300,8 @@ AiPlayerbot.CoaCombat.FightCues.Enable = 0
 # AiPlayerbot.CoaCombat.KillFirst.Enable
 #     Description: Adds named by the module die before the boss: Ayamiss' larva, Thermaplugg's bombs, the Spawns
 #                  of Fankriss, Rivendare's skeletons, Willey's riflemen, Kaldros' witches, Mar'li's hatching eggs,
-#                  Moam's fiends, Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities.
+#                  Moam's fiends, Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities, and
+#                  AiPlayerbot.CoaCombat.WorldBosses.Enable for Kaldros and Lethon.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
@@ -7308,7 +7315,8 @@ AiPlayerbot.CoaCombat.KillFirst.Enable = 0
 AiPlayerbot.CoaCombat.BossPools.Enable = 0
 # AiPlayerbot.CoaCombat.KillOrder.Enable
 #     Description: Whom the bots do not shoot yet, or at all: Beauty's pups while she lives, the bug trio one after the
-#                  other (Yauj, Vem, Kri), Sothos while Jarien lives, the Shadows of Obsidius.
+#                  other (Yauj, Vem, Kri), Sothos while Jarien lives, the Shadows of Obsidius, Yeggeth while
+#                  his shield throws the blows back.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
@@ -7342,6 +7350,47 @@ AiPlayerbot.CoaCombat.BuruEggs.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.Basalthane.Enable = 0
+# AiPlayerbot.CoaCombat.WakingTears.Enable
+#     Description: The Will of Soggoth and Azil: the bots leave the tears their Waking Tear opens, and stay out.
+#                  Read at the start of the server.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.WakingTears.Enable = 0
+# AiPlayerbot.CoaCombat.WorldBossShrines.Enable
+#     Description: The bots within 80 yd of a CoA world boss' shrine touch it after the player they follow, to enter
+#                  the boss' map and to leave it. A shrine that refuses a bot three times (the difficulty, a closed
+#                  raid) is left alone. Without it, call them with "summon".
+#                  Read when a bot logs in: restart after a change.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.WorldBossShrines.Enable = 0
+# AiPlayerbot.CoaCombat.WorldBosses.Enable
+#     Description: Lets FightCues and KillFirst work against the world bosses too, in the open world or in their
+#                  lairs: the marks of Kazzak, Soggoth, Emeriss, Setis and Snowgrave, Kaldros' witches, Lethon's
+#                  shades. Those two must be on as well.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.WorldBosses.Enable = 0
+# AiPlayerbot.CoaCombat.Atalzul.Enable
+#     Description: Atal'zul: the bots hold the Altars of the Soul Vessel once their player channels one, and break
+#                  a Soul Vessel during Spectral Veil.
+#                  Read when a bot enters the map.
+#     Default:     1 - (Enabled)
+#                  0 - (Disabled)
+
+AiPlayerbot.CoaCombat.Atalzul.Enable = 1
+# AiPlayerbot.CoaCombat.QuietWay.Enable
+#     Description: In a five-man dungeon, a healer waits up to 5 seconds rather than walk past an idle pack to an
+#                  ally above half health, unless a player tanks. Out of a fight, a bot does the same on its way
+#                  to a loot, then passes it for 30 seconds. See AiPlayerbot.CoaReachPathGuard.Enable for the
+#                  way to an enemy.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.QuietWay.Enable = 0
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).

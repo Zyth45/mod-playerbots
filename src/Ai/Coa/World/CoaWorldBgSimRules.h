@@ -115,6 +115,31 @@ inline bool ArenaShopReopens(int64_t now, int64_t open)
     return open && now > open + WEEK_SECONDS;
 }
 
+// The table coa_world_arena_shop. Two rows are no bot's: guid 0, when the shop opened, and ARENA_SHOP_OPEN, when it was last
+// seen open.
+constexpr uint32_t ARENA_SHOP_OPEN = 4294967295;
+struct ArenaShopTable
+{
+    int64_t start = 0;  // 0: not read
+    int64_t open = 0;
+    std::unordered_map<uint32_t, int64_t> boughtAt;  // bot -> its last piece for arena points
+
+    void Row(uint32_t guid, int64_t at)
+    {
+        if (!guid)
+            start = at;
+        else if (guid == ARENA_SHOP_OPEN)
+            open = at;
+        else
+            boughtAt[guid] = at;
+    }
+    int64_t Last(uint32_t guid) const
+    {
+        auto const last = boughtAt.find(guid);
+        return last == boughtAt.end() ? 0 : last->second;
+    }
+};
+
 // The sale lists a vendor opens to a player: its own, and those its gossip opens, through its sub-menus too. options, by
 // menu: OptionType 3 opens the list ActionMenuID, OptionType 1 the menu ActionMenuID.
 struct GossipOpens

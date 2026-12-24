@@ -7,6 +7,8 @@
 #ifndef PLAYERBOTS_LOOTOBJECTSTACK_H
 #define PLAYERBOTS_LOOTOBJECTSTACK_H
 
+#include <map>
+
 #include "ObjectGuid.h"
 
 class AiObjectContext;
@@ -85,6 +87,8 @@ public:
 
     bool Add(ObjectGuid guid);
     void Remove(ObjectGuid guid);
+    // Drops it, and refuses it for this long.
+    void Pass(ObjectGuid guid, uint32 forMs);
     void Clear();
     bool CanLoot(float maxDistance);
     LootObject GetLoot(float maxDistance = 0);
@@ -94,6 +98,7 @@ private:
 
     Player* bot;
     LootTargetList availableLoot;
+    std::map<ObjectGuid, uint32> passedAtMs;  // when each loot passed may be taken again
 };
 
 #endif

@@ -7,6 +7,9 @@
 #ifndef PLAYERBOTS_PLAYERBOTOPERATIONS_H
 #define PLAYERBOTS_PLAYERBOTOPERATIONS_H
 
+#include "CoaArenaRules.h"
+#include "CoaBotLoan.h"
+#include "CoaWorldBots.h"
 #include "Group.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
@@ -316,6 +319,11 @@ public:
             LOG_ERROR("playerbots", "ArenaGroupFormationOperation: Leader not found");
             return false;
         }
+
+        // A bot at an event (a city raid, an invasion) or lent to another module is not taken from it.
+        if (!CoaArenaRules::MayGather(m_leaderGuid, m_memberGuids, [](ObjectGuid const& guid)
+                                      { return CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid); }))
+            return false;
 
         // Step 1: Remove all members from their existing groups
         for (ObjectGuid const& memberGuid : m_memberGuids)

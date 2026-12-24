@@ -721,6 +721,8 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
         nonCombatEngine->addStrategy("coa combat stuck combat nc", false);
         if (sPlayerbotAIConfig.coaCombatGreenchEnable)
             nonCombatEngine->addStrategy("coa combat greench", false);
+        if (sPlayerbotAIConfig.coaCombatWorldBossShrinesEnable)
+            nonCombatEngine->addStrategy("coa combat shrines", false);
     }
 
     if (sPlayerbotAIConfig.autoSaveMana && PlayerbotAI::IsHeal(player, true))

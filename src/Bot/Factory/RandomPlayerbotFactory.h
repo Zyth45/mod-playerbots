@@ -9,14 +9,16 @@
 
 #include "ArenaTeam.h"
 #include "Battleground.h"
+#include "CoaArenaRules.h"
 #include "Common.h"
 #include "DBCEnums.h"
 #include "SharedDefines.h"
 #include <array>
 #include <map>
-#include <optional>
+#include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Player;
@@ -68,9 +70,10 @@ public:
     // drawn: by the pass that fills the teams; without it, nothing while that pass runs (AiPlayerbot.RandomBotJoinBG).
     static void AssignBotToArenaTeam(Player* bot, bool drawn = false);
     // The teams this server has bots for (CoaArenaRules::Teams), never more than the configuration asks.
-    // bots: those online of the arena level, Alliance then Horde, to share the teams out by side (CoaArenaRules::Place);
-    // without it, the counts are those of the server owner, made whole.
-    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, std::optional<std::array<uint32, 2>> const& bots);
+    // ours: the format is at our default count, its teams are shared out by side (CoaArenaRules::Place); a count of the
+    // server owner's own is made whole. bots: those online of the arena level, Alliance then Horde.
+    static void SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, bool ours2v2, bool ours3v3,
+                                    std::array<uint32, 2> const& bots);
     static uint32 ArenaTeamTarget(ArenaType type);
     static uint32 ArenaTeamMinLevel();
     static void DeleteBotArenaTeams();
@@ -80,6 +83,8 @@ public:
     // fourth reads the field that follows them, the honor points, so a bot with honor passed for a team member.
     // Its own team of the rated solo queue is none.
     static bool InArenaTeam(Player* bot);
+    // Whether its arena team plays or fills up. One in an incomplete team over the count is free for the rest. Any thread.
+    static bool KeptForArena(Player* bot);
     static bool IsPersonalArenaTeam(ArenaTeam* team, std::string const& captain);
     static uint32 GetBotArenaTeamCount(ArenaType type);
     // The full teams of bots the server keeps going, those with the most members online first.
@@ -100,11 +105,14 @@ private:
 
     static inline std::vector<std::string> _availableArenaTeamNames;
     static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
+    static std::vector<CoaArenaRules::Format> ArenaFormats(std::array<std::vector<ArenaTeam*>, 3>& teams);
     static uint32 NewArenaTeams(ArenaType type, TeamId side);
     static inline std::map<ArenaType, uint32> _configTargets;
     static inline std::map<ArenaType, uint32> _teamTargets;
-    static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // empty: no share by side
+    static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // the formats at our default count
     static inline std::array<uint32, 2> _sideSeats{};                       // half of the bots of each side
+    static inline std::mutex _idleTeamsLock;
+    static inline std::unordered_set<uint32> _idleTeams;  // incomplete, no longer filled
 };
 
 #endif
