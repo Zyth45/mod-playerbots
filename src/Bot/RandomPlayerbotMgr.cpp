@@ -4658,10 +4658,11 @@ WeightRegear weightRegear;
 // Marked and within what CoaUpdateGear gears: the mark can run out or the bot turn self-found while it waits.
 bool WeightRegearPending(Player* bot)
 {
-    return bot && bot->GetLevel() >= 10 && sPlayerbotAIConfig.coaGearByContent &&
-           sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
-           sRandomPlayerbotMgr.GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR &&
-           !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot);
+    return bot && sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId()) &&
+           CoaWeightRegearPossible(sRandomPlayerbotMgr.GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR,
+                                   sPlayerbotAIConfig.coaGearByContent,
+                                   PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot),
+                                   bot->GetLevel());
 }
 
 void WeightRegearWaits(uint32 bot)
@@ -4843,7 +4844,10 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     uint32 const took = GetMSTimeDiffToNow(startedAt);
     if (newWeights)
+    {
+        SetEventValue(botId, "coaWeights370", 1, 365 * DAY);
         WeightRegearDone(botId, took);
+    }
     LOG_INFO("playerbots.coa", "coa gear: {} {} gear, item level limit {}{}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
              itemLevel, master ? " (grouped)" : "", newWeights ? " (new stat weights)" : "", took);
 }
@@ -4957,30 +4961,32 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
     }
 
     // Once per bot: the stat weights of a few specializations changed in 3.7.0 (CoaSpecStatWeightFixes.h); a random bot
-    // of one of them still wore what the old weights chose. Its gear target is cleared, so CoaUpdateGear gears it again
-    // at its own level and item level, one bot at a time. A self-found bot keeps what it found; a player's alt is no
-    // random bot.
-    // The mark waits for a chosen specialization: GetCoaSpecStrategyFor falls back to the class default, so a bot whose
-    // spec is not set yet is looked at again next login. The gear target becomes a value no target ever has: a bot on
-    // its own in PvE aims at 0, which is also what an unset target reads, so clearing it to 0 regeared nothing.
-    // With AiPlayerbot.CoaGearByContent = 0 nothing would gear it again: it is not marked, and has its turn once that
-    // is on.
-    if (sPlayerbotAIConfig.coaGearByContent && IsRandomBot(bot) && !GetValue(bot, "coaWeights370") &&
-        GET_PLAYERBOT_AI(bot) &&
-        (!IsCoaClass(bot) || GetAscensionActiveSpecialization(bot)))
+    // of one of them still wore what the old weights chose. Its gear target is set to a value no target ever has, so
+    // CoaUpdateGear gears it again at its own level and item level, one bot at a time, and marks it done then. (A bot
+    // on its own in PvE aims at 0, which is also what an unset target reads: clearing it to 0 regeared nothing.) A
+    // self-found bot, one under level 10 and all with AiPlayerbot.CoaGearByContent = 0 are asked for as well, and
+    // geared again only once that is over. A player's alt is no random bot.
+    // It waits for a chosen specialization: GetCoaSpecStrategyFor falls back to the class default.
+    if (IsRandomBot(bot) && GET_PLAYERBOT_AI(bot))
     {
         uint32 const botId = bot->GetGUID().GetCounter();
-        SetEventValue(botId, "coaWeights370", 1, 365 * DAY);
         CoaSpecStrategy const* coa = GetCoaSpecStrategyFor(bot);
-        if (coa && CoaSpecWeightsChanged370(coa->classId, coa->specId) &&
-            !PlayerbotFactory::SelfFoundAt(bot->GetLevel()) && !PlayerbotFactory::IsSelfFoundBot(bot))
+        switch (CoaWeightRegearAtLogin(GetValue(bot, "coaWeights370") != 0,
+                                       GetValue(bot, "coaGearScore") == COA_GEAR_SCORE_REGEAR,
+                                       !IsCoaClass(bot) || GetAscensionActiveSpecialization(bot),
+                                       coa && CoaSpecWeightsChanged370(coa->classId, coa->specId)))
         {
-            SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 365 * DAY);
-            LOG_INFO("playerbots.coa", "coa repair: {} (level {}) wore gear of the old {} weights: geared again once",
-                     bot->GetName(), bot->GetLevel(), coa->specName ? coa->specName : "");
+            case CoaWeightRegearStep::Done:
+                SetEventValue(botId, "coaWeights370", 1, 365 * DAY);
+                break;
+            case CoaWeightRegearStep::Ask:
+                SetEventValue(botId, "coaGearScore", COA_GEAR_SCORE_REGEAR, 365 * DAY);
+                break;
+            case CoaWeightRegearStep::Nothing:
+                break;
         }
     }
-    // Marked now or in an earlier session; under level 10 CoaUpdateGear leaves it for later.
+    // Asked for now or in an earlier session, and geared as soon as its turn comes.
     if (IsRandomBot(bot) && WeightRegearPending(bot))
         WeightRegearWaits(bot->GetGUID().GetCounter());
 

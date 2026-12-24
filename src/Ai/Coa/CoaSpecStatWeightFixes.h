@@ -4,9 +4,9 @@
  * or (at your option) any later version.
  */
 
-// The specializations whose stat weights (CoaSpecStatWeights.h) changed in 3.7.0. A random bot of one of them, out of
-// the self-found share, is geared again once at its next login (RandomPlayerbotMgr, mark "coaWeights370"): it wore
-// what the old weights chose. Kept here alone, unit tested (tests/coa_spec_stat_weights.cpp).
+// The specializations whose stat weights (CoaSpecStatWeights.h) changed in 3.7.0. A random bot of one of them is geared
+// again once (RandomPlayerbotMgr, mark "coaWeights370"): it wore what the old weights chose. A self-found bot is not,
+// for as long as it is self-found. Kept here alone, unit tested (tests/coa_spec_stat_weights.cpp).
 
 #ifndef PLAYERBOTS_COASPECSTATWEIGHTFIXES_H
 #define PLAYERBOTS_COASPECSTATWEIGHTFIXES_H
@@ -23,6 +23,28 @@ inline constexpr bool CoaWeightRegearOver(bool said, uint32_t done, uint32_t wai
                                           uint32_t online, uint32_t wanted)
 {
     return !said && done && !waiting && secondsSinceLast >= 60 && uint64_t(online) * 100 >= uint64_t(wanted) * 95;
+}
+
+// What a login does about it.
+enum class CoaWeightRegearStep : uint8_t
+{
+    Nothing,  // done, asked for already, or the specialization is not chosen yet: looked at again next login
+    Done,     // the weights of its specialization did not change
+    Ask       // the gear target is set to COA_GEAR_SCORE_REGEAR; "done" is marked once the bot is geared
+};
+
+inline constexpr CoaWeightRegearStep CoaWeightRegearAtLogin(bool done, bool asked, bool specKnown, bool changed)
+{
+    if (done || asked || !specKnown)
+        return CoaWeightRegearStep::Nothing;
+    return changed ? CoaWeightRegearStep::Ask : CoaWeightRegearStep::Done;
+}
+
+// Whether a bot asked for is geared again now. One that is not keeps its turn for the day it can be (self-found or
+// AiPlayerbot.CoaGearByContent switched, level 10 reached), and nobody waits for it meanwhile.
+inline constexpr bool CoaWeightRegearPossible(bool asked, bool gearByContent, bool selfFound, uint32_t level)
+{
+    return asked && gearByContent && !selfFound && level >= 10;
 }
 
 struct CoaSpecWeightFix
