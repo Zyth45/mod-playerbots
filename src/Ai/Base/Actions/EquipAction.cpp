@@ -18,6 +18,7 @@
 #include "ItemUsageValue.h"
 #include "ItemVisitors.h"
 #include "Playerbots.h"
+#include "RandomPlayerbotMgr.h"
 #include "StatsWeightCalculator.h"
 #include "DBCStores.h"
 #include "ObjectMgr.h"
@@ -61,6 +62,16 @@ std::string FormatEquipped(Item* item)
     out << "|c" << color << "|Hitem:" << proto->ItemId << ":0:0:0:0:0:" << random << ":"
         << item->GetItemSuffixFactor() << "|h[" << name << " " << suffix << "]|h|r";
     return out.str();
+}
+
+// Set as ItemUsageValue sets it, PvP weights for a PvP bot included: the usage called a ring an upgrade with resilience
+// counted for, the slot was then chosen with it counted against, and the better ring was the one taken off.
+void ScoreAsItemUsage(StatsWeightCalculator& calculator, Player* bot)
+{
+    calculator.SetItemSetBonus(false);
+    calculator.SetOverflowPenalty(false);
+    if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass()))
+        calculator.SetPvpSpec(true);
 }
 }  // namespace
 
@@ -228,8 +239,7 @@ void EquipAction::EquipItem(Item* item)
 
             // Set up the stats calculator once and reuse results for performance
             StatsWeightCalculator calculator(bot);
-            calculator.SetItemSetBonus(false);
-            calculator.SetOverflowPenalty(false);
+            ScoreAsItemUsage(calculator, bot);
 
             // Calculate item scores once and store them
             float newItemScore = calculator.CalculateItem(itemId, item->GetItemRandomPropertyId());
@@ -356,8 +366,7 @@ void EquipAction::EquipItem(Item* item)
                 {
                     // Both slots are full - pick the worst item to replace, but only if new item is better
                     StatsWeightCalculator calc(bot);
-                    calc.SetItemSetBonus(false);
-                    calc.SetOverflowPenalty(false);
+                    ScoreAsItemUsage(calc, bot);
 
                     // Calculate new item score with random properties
                     int32 newItemRandomProp = item->GetItemRandomPropertyId();
@@ -369,23 +378,11 @@ void EquipAction::EquipItem(Item* item)
                     float firstItemScore = calc.CalculateItem(equippedItems[0]->GetTemplate()->ItemId, firstRandomProp);
                     float secondItemScore = calc.CalculateItem(equippedItems[1]->GetTemplate()->ItemId, secondRandomProp);
 
-                    // Determine which slot (if any) should be replaced
-                    bool betterThanFirst = newItemScore > firstItemScore;
-                    bool betterThanSecond = newItemScore > secondItemScore;
-
-                    // Early return if new item is not better than either equipped item
-                    if (!betterThanFirst && !betterThanSecond)
+                    // The worse of the pieces it beats, or none
+                    int const beaten = CoaEquipPickRules::BeatenOfTwo(newItemScore, firstItemScore, secondItemScore);
+                    if (beaten < 0)
                         return;
-
-                    if (betterThanFirst && betterThanSecond)
-                    {
-                        // New item is better than both - replace the worse of the two equipped items
-                        if (firstItemScore > secondItemScore)
-                            dstSlot++; // Replace second slot (worse)
-                        // else: keep dstSlot as-is (replace first slot)
-                    }
-                    else if (betterThanSecond)
-                        dstSlot++; // Only better than second slot - replace it
+                    dstSlot += uint8(beaten);
                 }
                 else
                 {
