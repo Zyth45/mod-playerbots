@@ -363,7 +363,8 @@ namespace CoaWorld
         for (ObjectGuid const& guid : BorrowedBots(owner))
         {
             Player* bot = ObjectAccessor::FindPlayer(guid);
-            if (!CoaWorldFreeRules::Taken(DoingOf(bot)))
+            // A player of its guild came online before it left: it stays too.
+            if (!CoaWorldFreeRules::Taken(DoingOf(bot)) && !IsLeftToItsPlayers(bot))
                 continue;
             // It no longer heads for the event; one that follows a player is that player's to lead.
             if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); botAI && !botAI->GetMaster())

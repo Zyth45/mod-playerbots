@@ -47,8 +47,9 @@ enum class Purpose
 };
 
 // kept: a bot of a player's guild (PlayerbotFactory::IsGuildKeptBot). While a player of that guild is online it is there
-// for the player; with all of them away it goes on with its runs, which equip it. Asked when it is picked only: one
-// already gone comes back at the end of its run, and one that is stuck is freed whatever this says.
+// for the player; with all of them away it goes on with its runs, which equip it. Asked when it is picked, and again until
+// a simulated dungeon or a ship leaves. One already gone, or at an event, finishes it; a stuck one is freed whatever this
+// says.
 inline bool LeftToItsPlayers(bool kept, bool playerOnline, Purpose purpose)
 {
     return kept && playerOnline && purpose == Purpose::Event;

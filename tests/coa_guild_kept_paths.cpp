@@ -176,7 +176,7 @@ int main()
     }
 
     // The events and the simulated runs ask whether a player of the guild is online; the gathering a player starts and
-    // the evening raid do not. Never where a bot already gone is asked about, nor where one that is stuck is freed.
+    // the evening raid do not. Not in MayLeaveWorld, asked of a bot at an event too, nor where one that is stuck is freed.
     std::string const world = "Ai/Coa/World/", bots = Read(world + "CoaWorldBots.cpp");
     std::string const recovery = Read(world + "CoaWorldRecovery.cpp");
     std::string const gather = Read(world + "CoaWorldGuildActivities.cpp"), raid = Read(world + "CoaWorldRaidSim.cpp");
@@ -194,6 +194,16 @@ int main()
         !has(raid, "IsFreeBot(bot, CoaWorldFreeRules::Purpose::EveningRaid)"))
     {
         std::puts("events and simulated runs: take the bots of a player online, or refuse them to the player");
+        ++errors;
+    }
+    // Asked again until a simulated dungeon or a ship leaves. The bot may be out of the world by then.
+    std::string const forget = indented("    std::vector<ObjectGuid> ForgetTaken(", "\n    }\n");
+    if (!has(forget, "!IsLeftToItsPlayers(bot)") ||
+        !has(indented("    bool IsLeftToItsPlayers(", "\n    }\n"), "return bot && LeftToItsPlayers(") ||
+        !has(Read(world + "CoaWorldDungeonSim.cpp"), "ForgetTaken(run.Owner())") ||
+        !has(Read(world + "CoaWorldTravel.cpp"), "ForgetTaken(route.Owner(side))"))
+    {
+        std::puts("simulated dungeons, ships: leave with the bots of a player come online meanwhile");
         ++errors;
     }
     // The duels before the capitals pick their bots themselves.
