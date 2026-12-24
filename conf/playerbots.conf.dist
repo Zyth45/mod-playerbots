@@ -1995,6 +1995,13 @@ AiPlayerbot.CoaAvoidLava.Enable = 1
 # Default: 1 (enabled)
 AiPlayerbot.CoaBusyBotsKeepPlace.Enable = 1
 
+# The upkeep of the random bots (repair, clean-up, the timer that moves them) goes on at each pass where the last one
+# stopped, so every bot has its turn. 0: each pass begins at the head of the list, and past some 400 bots online those
+# at its end are almost never reached. The number of bots a pass stays RandomBotsPerInterval: at 3000 bots a round of
+# them all takes some 20 minutes.
+# Default: 1 (enabled)
+AiPlayerbot.CoaUpkeepInTurn.Enable = 1
+
 # In a dungeon or raid fight, a bot no longer runs after an enemy farther than healing range
 # from the main tank (from its healer, for a tank): casters and melee stopped dying alone at an
 # add spawn point. A tank may still fetch an enemy nobody holds yet (the pull).

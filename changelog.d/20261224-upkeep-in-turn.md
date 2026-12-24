@@ -1,0 +1,2 @@
+### Every bot is looked after on large servers
+The upkeep of the bots (repair, clean-up, the move that frees a bot that got stuck) began at the head of the list at every pass: past some 400 bots online, those at its end almost never had their turn, and one alone in a dungeon or stuck in place could stay there for hours. A pass now goes on where the last one stopped, with as many bots a pass as before. A line in the log says once an hour how long the bots wait. Option `AiPlayerbot.CoaUpkeepInTurn.Enable` (1 by default).

@@ -10,6 +10,7 @@
 #include "CoaArenaRules.h"
 #include "CoaBgAutoJoinRules.h"
 #include "CoaBusyBotRules.h"
+#include "CoaUpkeepTurnRules.h"
 #include "CoaSeasonalBg.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
@@ -402,6 +403,34 @@ void RandomPlayerbotMgr::LogPlayerLocation()
     }
 }
 
+namespace
+{
+// World thread only (UpdateAIInternal).
+uint32 upkeepLast = 0;  // the last bot the upkeep looked at
+CoaUpkeepTurnRules::Waits upkeepWaits;
+
+// Whether ProcessBot would look after it: the same bots as those it leaves alone.
+bool UpkeepIsFree(Player* bot)
+{
+    return bot->IsInWorld() && !bot->GetGroup() && !bot->HasUnitState(UNIT_STATE_IN_FLIGHT) &&
+           !CoaWorldIsBotHeld(bot->GetGUID().GetCounter()) && !CoaBotLoan::IsWorldBotLent(bot->GetGUID());
+}
+
+// Once an hour, how long the bots wait for their upkeep. In turn, with the default settings: RandomBotReviveTime (5 min
+// at most) up to some 400 bots, then as long as a round of them all takes, 20 min or so at 3000.
+void UpkeepReport()
+{
+    time_t const now = time(nullptr);
+    static time_t saidAt = now;
+    if (now < saidAt + HOUR)
+        return;
+    saidAt = now;
+    LOG_INFO("playerbots.coa", "bots upkeep (in turn: {}): the longest wait is {} min, {} of {} bots wait for over 10 min",
+             sPlayerbotAIConfig.coaUpkeepInTurn ? "on" : "off", upkeepWaits.Longest(now) / MINUTE,
+             upkeepWaits.Over(now, 10 * MINUTE), upkeepWaits.Size());
+}
+}  // namespace
+
 void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
 {
     if (totalPmo)
@@ -559,15 +588,25 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
 
     if (!availableBots.empty())
     {
+        time_t const now = time(nullptr);
+        for (uint32 bot : availableBots)
+            if (Player* player = GetPlayerBot(bot))
+                upkeepWaits.Seen(bot, UpkeepIsFree(player), now);
+        upkeepWaits.EndPass();
+
         // Update bots
-        for (auto bot : availableBots)
+        std::vector<uint32> const turn =
+            sPlayerbotAIConfig.coaUpkeepInTurn ? CoaUpkeepTurnRules::InTurn(availableBots, upkeepLast) : availableBots;
+        for (auto bot : turn)
         {
             if (!GetPlayerBot(bot))
                 continue;
 
+            upkeepLast = bot;
             if (ProcessBot(bot))
             {
                 updateBots--;
+                upkeepWaits.Done(bot, now);
             }
 
             if (!updateBots)
@@ -598,6 +637,7 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
 
             DelayLoginBotsTimer = 0;
         }
+        UpkeepReport();
     }
 
     if (pmo)
