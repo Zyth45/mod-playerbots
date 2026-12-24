@@ -161,8 +161,11 @@ bool LfgJoinAction::JoinLFG()
 
         auto const& botLevel = bot->GetLevel();
 
+        // The highest level as the core holds it: it raises the one of a client whose Classic dungeons end at 59.
+        LFGDungeonData const* held = sLFGMgr->GetLFGDungeon(dungeon->ID);
+        uint32 const maxLevel = held ? held->maxlevel : dungeon->MaxLevel;
         if (!CoaWorldLfgLevelRules::BotLevelFits(
-                botLevel, dungeon->MinLevel, dungeon->MaxLevel, dungeon->TypeID == LFG_TYPE_DUNGEON,
+                botLevel, dungeon->MinLevel, maxLevel, dungeon->TypeID == LFG_TYPE_DUNGEON,
                 RandomPlayerbotMgr::instance().NearLfgPlayerLevels(bot->GetTeamId(), dungeon->ID, botLevel)))
             continue;
 

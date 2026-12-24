@@ -1486,9 +1486,14 @@ bool LfgValues(Player* bot, uint8 locale, std::map<std::string, std::string>& ex
     std::vector<LFGDungeonEntry const*> fit;
     for (uint32 id : sRandomPlayerbotMgr.LfgDungeons[bot->GetTeamId()])
         if (LFGDungeonEntry const* d = sLFGDungeonStore.LookupEntry(id))
+        {
+            // The highest level as the core holds it, as in LfgJoinAction::JoinLFG.
+            lfg::LFGDungeonData const* held = sLFGMgr->GetLFGDungeon(id);
+            uint32 const maxLevel = held ? held->maxlevel : d->MaxLevel;
             if (d->TypeID == lfg::LFG_TYPE_DUNGEON && d->Difficulty == 0 && bot->GetLevel() >= d->MinLevel &&
-                bot->GetLevel() <= d->MaxLevel)
+                bot->GetLevel() <= maxLevel)
                 fit.push_back(d);
+        }
     if (fit.empty())
         return false;
     LFGDungeonEntry const* dungeon = fit[urand(0, fit.size() - 1)];
