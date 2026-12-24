@@ -9,11 +9,12 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <string>
 
 // AiPlayerbot.CoaRecruit.KeepRealGuildBots: a recruit is made ready before it is even offered ("lfg bot"), so asking
-// for a tank turned the level 24 damage dealer of a player's guild into a level 40 tank, for good, invited or not. A
-// bot of a player's guild now joins as it is or not at all.
+// for a tank turned the level 24 damage dealer of a player's guild into a level 40 tank, for good, invited or not.
+// Recruiting now takes a bot of a player's guild only when its level and specialization already suit.
 namespace CoaGuildRecruitRules
 {
 constexpr uint32_t LEVEL_RANGE = 2;
@@ -22,11 +23,29 @@ constexpr uint32_t LEVEL_RANGE = 2;
 constexpr uint8_t FRENCH = 2;
 constexpr uint8_t GERMAN = 3;
 
-// ownGuild: the guild of the player asking; realGuild: a guild led by a player.
-inline bool Protected(bool enabled, uint32_t botGuild, bool ownGuild, bool realGuild)
+// ownGuild: the guild of the player asking; realGuild: another guild, led by a player; guildActivity: the guild
+// activities of CoA World, which bring the bots of the player's own guild to its level, never those of another one.
+inline bool Protected(uint32_t botGuild, bool ownGuild, bool realGuild, bool guildActivity)
 {
-    return enabled && botGuild && (ownGuild || realGuild);
+    return botGuild && (ownGuild ? !guildActivity : realGuild);
 }
+
+// Whether each guild is led by a player, looked up once per guild. Only what holds for the whole guild goes in here.
+class RealGuilds
+{
+public:
+    template <typename Lookup>
+    bool Ask(uint32_t guildId, Lookup&& lookup)
+    {
+        auto known = _known.find(guildId);
+        if (known == _known.end())
+            known = _known.emplace(guildId, lookup(guildId)).first;
+        return known->second;
+    }
+
+private:
+    std::map<uint32_t, bool> _known;
+};
 
 // How far from the player's level a protected bot may be: a wider range set by the server is kept, as a bot inside it
 // is not rebuilt either.
@@ -48,8 +67,8 @@ inline std::string Refusal(std::string const& bot, uint32_t botLevel, bool atCap
                "d\xC3\xA9" "cline, car la recherche de donjon n'accepte personne " +
                (atCap ? "en dessous de ton niveau." : "en dessous du niveau 15.");
     if (locale == GERMAN)
-        return bot + " ist Stufe " + level + ", und Bots einer Spielergilde behalten ihre Stufe: Einladung abgelehnt, " +
-               "denn der Dungeonbrowser nimmt niemanden unter " + (atCap ? "deiner Stufe." : "Stufe 15.");
+        return bot + " ist Stufe " + level + ", und Bots einer Spielergilde behalten ihre Stufe: Einladung " +
+               "abgelehnt, denn der Dungeonbrowser nimmt niemanden unter " + (atCap ? "deiner Stufe." : "Stufe 15.");
     return bot + " is level " + level + " and the bots of a player's guild keep their level: it declines, as the " +
            "Dungeon Finder takes no one " + (atCap ? "below your level." : "under level 15.");
 }

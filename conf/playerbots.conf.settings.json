@@ -224,8 +224,8 @@
   {
    "key": "AiPlayerbot.CoaRecruit.KeepRealGuildBots",
    "group": "party",
-   "title": "Bots of a player's guild keep their level and role",
-   "description": "A bot of your guild, or of any guild led by a player, is recruited only when it is within 2 levels of you and already plays the role; it is never rebuilt, another bot is picked instead.",
+   "title": "Recruiting keeps the level and role of guild bots",
+   "description": "A bot of your guild, or of any guild led by a player, is recruited only when it is within 2 levels of you and already plays the role; otherwise another bot is picked. Its gear still follows yours once grouped.",
    "type": "bool",
    "default": true,
    "coa": true,

@@ -937,22 +937,25 @@ static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTole
     return blocksFinder || std::abs(int32(bot->GetLevel()) - int32(master->GetLevel())) > int32(levelTolerance);
 }
 
-// AiPlayerbot.CoaRecruit.KeepRealGuildBots: a random bot of the player's guild or of a guild led by a player. Read live:
-// PlayerbotGuildMgr's cache learns of a new guild or a new leader up to an hour late.
-static bool CoaRecruitGuildProtected(Player* master, Player* bot)
+// AiPlayerbot.CoaRecruit.KeepRealGuildBots: whether recruiting must leave this bot's level, role and gear alone. The
+// guild's leader is read live: PlayerbotGuildMgr's cache learns of a new guild or a new leader up to an hour late.
+static bool CoaRecruitGuildProtected(Player* master, Player* bot, bool guildActivity,
+                                     CoaGuildRecruitRules::RealGuilds& realGuilds)
 {
     uint32 const guildId = bot->GetGuildId();
-    if (!sPlayerbotAIConfig.coaRecruitKeepRealGuildBots || !guildId || !sRandomPlayerbotMgr.IsRandomBot(bot))
+    if (!sPlayerbotAIConfig.coaRecruitKeepRealGuildBots || !guildId)
         return false;
     bool const ownGuild = guildId == master->GetGuildId();
-    bool realGuild = false;
-    if (!ownGuild)
-        if (Guild const* guild = sGuildMgr->GetGuildById(guildId))
-        {
-            uint32 const leader = sCharacterCache->GetCharacterAccountIdByGuid(guild->GetLeaderGUID());
-            realGuild = leader && !sPlayerbotAIConfig.IsInRandomAccountList(leader);
-        }
-    return CoaGuildRecruitRules::Protected(true, guildId, ownGuild, realGuild);
+    bool const realGuild = !ownGuild && realGuilds.Ask(guildId, [](uint32 id)
+    {
+        Guild const* guild = sGuildMgr->GetGuildById(id);
+        uint32 const leader = guild ? sCharacterCache->GetCharacterAccountIdByGuid(guild->GetLeaderGUID()) : 0;
+        return leader && !sPlayerbotAIConfig.IsInRandomAccountList(leader);
+    });
+    // Asked for each bot, never for its guild as a whole. By its account: the reserve bots (addclass, the Dungeon
+    // Finder fill) are not "random bots" to RandomPlayerbotMgr::IsRandomBot.
+    return CoaGuildRecruitRules::Protected(guildId, ownGuild, realGuild, guildActivity) && bot->GetSession() &&
+           sPlayerbotAIConfig.IsInRandomAccountList(bot->GetSession()->GetAccountId());
 }
 
 Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<ObjectGuid> const& skip, bool& chosenFits,
@@ -968,7 +971,7 @@ Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<Obj
     bool const hard = role == CoaRole::Tank && CoaHardContent(master);
     uint32 chosenLevelGap = 0;
     float chosenDistance = 0.0f;
-    std::map<uint32, bool> guildProtected;  // guild -> CoaRecruitGuildProtected, asked once per search
+    CoaGuildRecruitRules::RealGuilds realGuilds;  // each guild looked up once per search
     for (auto const& [guid, bot] : sRandomPlayerbotMgr.GetAllBotsRef())  // read only: picks one, acts after the loop
     {
         if (!bot || bot == master || !bot->IsInWorld() || bot->IsBeingTeleported() ||
@@ -1016,21 +1019,13 @@ Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<Obj
         if (!fits && !ClassCanPlay(bot->getClass(), role, hard))
             continue;
 
-        // A bot of a player's guild joins as it is, or another one is picked. The guild activities (noInstance) keep
-        // bringing theirs to the player's level.
-        if (!noInstance && bot->GetGuildId())
-        {
-            bool const rebuild =
-                CoaRecruitNeedsRebuild(master, bot, CoaGuildRecruitRules::LevelRange(levelTolerance));
-            if (!CoaGuildRecruitRules::MayTake(true, fits, rebuild))
-            {
-                auto known = guildProtected.find(bot->GetGuildId());
-                if (known == guildProtected.end())
-                    known = guildProtected.emplace(bot->GetGuildId(), CoaRecruitGuildProtected(master, bot)).first;
-                if (known->second)
-                    continue;
-            }
-        }
+        // A bot of a player's guild is not changed to join: another one is picked instead.
+        if (bot->GetGuildId() &&
+            !CoaGuildRecruitRules::MayTake(true, fits, CoaRecruitNeedsRebuild(
+                master, bot, CoaGuildRecruitRules::LevelRange(levelTolerance))) &&
+            CoaRecruitGuildProtected(master, bot, noInstance, realGuilds))
+            continue;
+
         bool const sameMap = bot->GetMap() == master->GetMap();
         float const distance = sameMap ? master->GetDistance(bot) : 0.0f;
         // A bot close to the master's level needs no rebuild below, and keeps its own gear.
@@ -1092,9 +1087,11 @@ void CoaRestoreAncestralCombat(Player* bot)
 bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosenFits, uint32 levelTolerance,
                        std::string& message, bool guildActivity)
 {
-    // A bot of a player's guild is never changed (FindCoaRecruit leaves out one that would be): checked before anything
-    // below touches it.
-    if (!guildActivity && CoaRecruitGuildProtected(master, chosen))
+    // Recruiting never changes a bot of a player's guild (FindCoaRecruit leaves out one that would be): checked before
+    // anything below touches it.
+    CoaGuildRecruitRules::RealGuilds realGuilds;
+    bool const guildProtected = CoaRecruitGuildProtected(master, chosen, guildActivity, realGuilds);
+    if (guildProtected)
     {
         levelTolerance = CoaGuildRecruitRules::LevelRange(levelTolerance);
         if (!CoaGuildRecruitRules::MayTake(true, chosenFits, CoaRecruitNeedsRebuild(master, chosen, levelTolerance)))
@@ -1203,7 +1200,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
         if (PlayerbotFactory::MayGearItself(chosen))
             PlayerbotFactory(chosen, chosen->GetLevel()).InitEquipment(false);
     }
-    else if (CoaSpecNeedsShootingWeapon(chosen) && PlayerbotFactory::MayGearItself(chosen))
+    else if (!guildProtected && CoaSpecNeedsShootingWeapon(chosen) && PlayerbotFactory::MayGearItself(chosen))
     {
         // A bot geared before the rule still holds a wand or an idol and cannot fire its shots.
         Item const* ranged = chosen->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED);
@@ -1393,7 +1390,8 @@ bool CoaPrepareInvitedBot(Player* master, Player* bot, std::string& message)
         CoaFinderLevelRules::BlocksFinder(master->GetLevel(), bot->GetLevel(), maxLevel), sRandomPlayerbotMgr.IsRandomBot(bot),
         CoaRecruitKeepsLevel(master, bot));
     uint32 const wasLevel = bot->GetLevel();
-    if (what == Invited::Rebuild && CoaRecruitGuildProtected(master, bot))
+    CoaGuildRecruitRules::RealGuilds realGuilds;
+    if (what == Invited::Rebuild && CoaRecruitGuildProtected(master, bot, false, realGuilds))
     {
         message = CoaGuildRecruitRules::Refusal(bot->GetName(), wasLevel, master->GetLevel() >= maxLevel,
                                                 uint8(master->GetSession()->GetSessionDbLocaleIndex()));
