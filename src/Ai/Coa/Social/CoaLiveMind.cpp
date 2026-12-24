@@ -5,6 +5,7 @@
  */
 
 #include "CoaLiveMind.h"
+#include "CoaWorldFile.h"
 #include "CoaLive.h"
 
 #include "CoaLiveMindRules.h"
@@ -187,10 +188,11 @@ class CoaLiveMindGlobalScript : public GlobalScript
 public:
     CoaLiveMindGlobalScript() : GlobalScript("CoaLiveMindGlobalScript", {GLOBALHOOK_ON_AFTER_UPDATE_ENCOUNTER_STATE}) {}
 
-    void OnAfterUpdateEncounterState(Map* map, EncounterCreditType /*type*/, uint32 /*creditEntry*/, Unit* /*source*/,
+    void OnAfterUpdateEncounterState(Map* map, EncounterCreditType type, uint32 creditEntry, Unit* /*source*/,
                                      Difficulty /*difficulty*/, std::list<DungeonEncounter const*> const* /*encounters*/,
                                      uint32 dungeonCompleted, bool /*updated*/) override
     {
+        CoaWorldFile::NoteEncounter(map, uint32(type), creditEntry);  // world.json "groups", with or without CoA Mind
         if (!dungeonCompleted || !map || !map->IsDungeon() || !EventsOn())
             return;
         std::string const name = map->GetMapName();

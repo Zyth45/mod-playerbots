@@ -15,6 +15,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 // world.json "groups" (D:\CoA-Dashboard\docs\LIAISON-3.0.md §13): the groups in a dungeon or a raid, players, alts
@@ -27,6 +28,38 @@ constexpr size_t RUNS_LAST = 8;
 
 // A group's mean level, rounded to the nearest (0 with nobody counted).
 inline uint32_t MeanLevel(uint32_t sum, uint32_t count) { return count ? (sum + count / 2) / count : 0; }
+
+// An encounter the core credits: its type (a creature killed, a spell cast) and its entry.
+using Credit = std::pair<uint32_t, uint32_t>;
+
+// One line of the core's encounters of a map (instance_encounters): lastOf is the Dungeon Finder dungeon, or the wing of
+// one, it is the last of (0: of none).
+struct EncounterLine
+{
+    Credit credit;
+    uint32_t lastOf = 0;
+};
+
+// The last encounters a group must have done for its run to be cleared. finder: the Dungeon Finder dungeon of the group
+// (0: none), its own last encounter is enough. Else nobody knows which wing it came for: those of every wing. now: the
+// encounters at this difficulty; normal: at the normal one, asked for too, as some lines of the others are not loaded.
+// Empty: not known.
+inline std::set<Credit> LastEncounters(std::vector<EncounterLine> const& now, std::vector<EncounterLine> const& normal,
+                                       uint32_t finder)
+{
+    std::set<Credit> all;
+    for (EncounterLine const& line : now)
+    {
+        if (finder && line.lastOf == finder)
+            return { line.credit };
+        if (line.lastOf)
+            all.insert(line.credit);
+    }
+    for (EncounterLine const& line : normal)
+        if (line.lastOf)
+            all.insert(line.credit);
+    return all;
+}
 
 struct Run
 {
@@ -46,9 +79,24 @@ struct Run
     std::set<uint32_t> bosses;  // the boss entries killed
     int32_t bossesTotal = -1;   // -1: not known
     uint32_t wipes = 0;
+    std::set<Credit> lasts;     // LastEncounters
+    std::set<Credit> done;      // the encounters credited in this run
     bool cleared = false;
     bool lastWasWipe = false;
 
+    void Judge()
+    {
+        cleared = cleared || (!lasts.empty() && std::includes(done.begin(), done.end(), lasts.begin(), lasts.end()));
+    }
+    // Can it be said whether the run was cleared? Not when one wing's last boss is down and another's is not, nor in an
+    // instance of which no last encounter is known, unless its script counts its bosses.
+    bool Judged() const
+    {
+        if (cleared || lasts.empty())
+            return cleared || bossesTotal > 0;
+        return lasts.size() == 1 ||
+               std::none_of(lasts.begin(), lasts.end(), [this](Credit const& last) { return done.count(last) != 0; });
+    }
     char const* Result() const { return cleared ? "clear" : lastWasWipe ? "wipe" : "left"; }
 };
 
@@ -69,10 +117,23 @@ public:
         r.leader = now.leader;
         if (now.bossesTotal >= 0)
             r.bossesTotal = now.bossesTotal;
+        if (!now.lasts.empty())
+            r.lasts = now.lasts;
+        r.Judge();
         r.lastSeen = at;
     }
 
-    // A boss down; cleared: the instance holds no boss alive any more (its last).
+    // An encounter the core credited: the last one of the group's dungeon clears the run.
+    void Encounter(uint32_t instance, Credit const& credit)
+    {
+        auto it = running_.find(instance);
+        if (it == running_.end())
+            return;  // as Kill
+        it->second.done.insert(credit);
+        it->second.Judge();
+    }
+
+    // A boss down; cleared: the instance's script says that every encounter is done.
     void Kill(uint32_t instance, uint32_t boss, bool cleared, int64_t at)
     {
         auto it = running_.find(instance);
@@ -114,11 +175,13 @@ public:
             {
                 ++today_.runs;
                 today_.cleared += r.cleared;
+                today_.judged += r.Judged();
             }
             Stats& s = byMap_[r.map];
             s.name = r.name;
             ++s.runs;
             s.cleared += r.cleared;
+            s.judged += r.Judged();
             s.wipes += r.wipes;
             if (r.cleared)
             {
@@ -149,7 +212,8 @@ public:
         }
         out += "],\"today\":{\"since\":" + std::to_string(today_.since) + ",\"runs\":" + std::to_string(today_.runs) +
                ",\"cleared\":" + std::to_string(today_.cleared) + ",\"wipes\":" + std::to_string(today_.wipes) +
-               ",\"bossKills\":" + std::to_string(today_.bossKills) + "},\"byDungeon\":[";
+               ",\"bossKills\":" + std::to_string(today_.bossKills) +
+               ",\"judged\":" + std::to_string(today_.judged) + "},\"byDungeon\":[";
         first = true;
         for (auto const& [map, s] : byMap_)
         {
@@ -160,7 +224,8 @@ public:
             out += std::string(first ? "" : ",") + "{\"dungeon\":null,\"map\":" + std::to_string(map) +
                    ",\"dungeonName\":" + Quote(s.name) + ",\"runs\":" + std::to_string(s.runs) + ",\"cleared\":" +
                    std::to_string(s.cleared) + ",\"wipes\":" + std::to_string(s.wipes) + ",\"medianS\":" +
-                   Num(median) + ",\"bestS\":" + Num(best) + "}";
+                   Num(median) + ",\"bestS\":" + Num(best) + ",\"judged\":" +
+                   std::to_string(s.judged) + "}";
             first = false;
         }
         out += "],\"last\":[";
@@ -174,7 +239,7 @@ public:
                    std::to_string(r.endedAt) + ",\"result\":\"" + r.Result() + "\",\"bossesKilled\":" +
                    std::to_string(r.bosses.size()) + ",\"bossesTotal\":" + Num(r.bossesTotal) + ",\"wipes\":" +
                    std::to_string(r.wipes) + "," + MixJson(r.mix).substr(1, MixJson(r.mix).size() - 2) +
-                   ",\"dc\":null}";
+                   ",\"judged\":" + (r.Judged() ? "true" : "false") + ",\"dc\":null}";
         }
         return out + "]}";
     }
@@ -187,6 +252,7 @@ private:
         int64_t since = 0;
         uint32_t runs = 0;
         uint32_t cleared = 0;
+        uint32_t judged = 0;  // the runs of which it can be said (Run::Judged)
         uint32_t wipes = 0;
         uint32_t bossKills = 0;
     };
@@ -195,6 +261,7 @@ private:
         std::string name;
         uint32_t runs = 0;
         uint32_t cleared = 0;
+        uint32_t judged = 0;  // the runs of which it can be said (Run::Judged)
         uint32_t wipes = 0;
         std::vector<int64_t> clearS;
     };

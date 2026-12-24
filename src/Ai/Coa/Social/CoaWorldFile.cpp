@@ -15,6 +15,8 @@
 #include "Creature.h"
 #include "Group.h"
 #include "InstanceScript.h"
+#include "LFGMgr.h"
+#include "ObjectMgr.h"
 #include "Config.h"
 #include "DBCStores.h"
 #include "GameTime.h"
@@ -63,6 +65,16 @@ Kind KindOf(Player* p)
     return IsRealPlayer(p) ? Kind::Player : sRandomPlayerbotMgr.IsRandomBot(p) ? Kind::Bot : Kind::Alt;
 }
 
+// The core's encounters of a map (instance_encounters), as the Dungeon Finder ends a dungeon with them.
+std::vector<EncounterLine> Encounters(uint32 map, Difficulty difficulty)
+{
+    std::vector<EncounterLine> lines;
+    if (DungeonEncounterList const* encounters = sObjectMgr->GetDungeonEncounterList(map, difficulty))
+        for (DungeonEncounter const* encounter : *encounters)
+            lines.push_back({ { uint32(encounter->creditType), encounter->creditEntry }, encounter->lastEncounterDungeon });
+    return lines;
+}
+
 // The groups in a dungeon or a raid now, every 10 s (world thread); the runs gone 5 min end.
 void RunsPass(int64 now)
 {
@@ -88,6 +100,8 @@ void RunsPass(int64 now)
                 if (InstanceMap* instance = map->ToInstanceMap())
                     if (InstanceScript* script = instance->GetInstanceScript())
                         r.bossesTotal = int32(script->GetEncounterCount());
+                r.lasts = LastEncounters(Encounters(r.map, map->GetDifficulty()), Encounters(r.map, DUNGEON_DIFFICULTY_NORMAL),
+                                         group->isLFGGroup() ? sLFGMgr->GetDungeon(group->GetGUID()) : 0);
                 if (Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID()))
                     r.leader = leader->GetName();
             }
@@ -332,7 +346,7 @@ void NoteBossKill(Player* killer, Creature* boss)
     Map* map = killer->GetMap();
     if (!map || !map->IsDungeon())
         return;
-    // Cleared: the instance's script holds every encounter done (its last boss down).
+    // Every encounter of the instance's script done. Most old dungeons' scripts count none: NoteEncounter clears those.
     bool cleared = false;
     if (InstanceMap* instance = map->ToInstanceMap())
         if (InstanceScript* script = instance->GetInstanceScript())
@@ -345,6 +359,14 @@ void NoteBossKill(Player* killer, Creature* boss)
         }
     std::lock_guard<std::mutex> guard(runsLock);
     runs.Kill(map->GetInstanceId(), boss->GetEntry(), cleared, int64(time(nullptr)));
+}
+
+void NoteEncounter(Map* map, uint32 type, uint32 entry)
+{
+    if (!DataOn() || !map || !map->IsDungeon())
+        return;
+    std::lock_guard<std::mutex> guard(runsLock);
+    runs.Encounter(map->GetInstanceId(), { type, entry });
 }
 
 void NoteDeath(Player* dead)

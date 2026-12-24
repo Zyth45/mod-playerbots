@@ -39,14 +39,14 @@ int main()
     book.Close(1500 + RUN_GONE_S, 0);
     assert(book.Running() == 0);
     j = book.Json();
-    assert(j.find("\"today\":{\"since\":0,\"runs\":1,\"cleared\":1,\"wipes\":1,\"bossKills\":2}") != std::string::npos);
+    assert(j.find("\"today\":{\"since\":0,\"runs\":1,\"cleared\":1,\"wipes\":1,\"bossKills\":2,\"judged\":1}") != std::string::npos);
     assert(j.find("\"last\":[{\"instance\":7,") != std::string::npos);
     assert(j.find("\"difficulty\":0,\"level\":20,\"startedAt\":1000,\"endedAt\":1500,") != std::string::npos);
     assert(MeanLevel(0, 0) == 0 && MeanLevel(59, 2) == 30 && MeanLevel(58, 2) == 29 && MeanLevel(300, 5) == 60);
     assert(j.find("\"startedAt\":1000,\"endedAt\":1500,\"result\":\"clear\",\"bossesKilled\":2,\"bossesTotal\":6,"
                   "\"wipes\":1,") != std::string::npos);
     assert(j.find("\"byDungeon\":[{\"dungeon\":null,\"map\":36,\"dungeonName\":\"The Deadmines\",\"runs\":1,"
-                  "\"cleared\":1,\"wipes\":1,\"medianS\":500,\"bestS\":500}]") != std::string::npos);
+                  "\"cleared\":1,\"wipes\":1,\"medianS\":500,\"bestS\":500,\"judged\":1}]") != std::string::npos);
 
     // A wipe and then the group gone: "wipe"; nothing: "left".
     Run other = seen;
@@ -79,5 +79,61 @@ int main()
     for (size_t at = k.find("\"result\"", lastAt); at != std::string::npos; at = k.find("\"result\"", at + 1))
         ++count;
     assert(count == RUNS_LAST);
+
+    // The last encounters: the Dungeon Finder's own dungeon, or every wing's. Entries of instance_encounters.
+    {
+        Credit const vyletongue{ 0, 12236 }, razorlash{ 0, 12258 }, theradras{ 0, 12201 }, other{ 0, 13282 };
+        std::vector<EncounterLine> const maraudon{ { other, 0 }, { razorlash, 26 }, { vyletongue, 272 }, { theradras, 273 } };
+        assert((LastEncounters(maraudon, maraudon, 272) == std::set<Credit>{ vyletongue }));
+        assert((LastEncounters(maraudon, maraudon, 0) == std::set<Credit>{ razorlash, vyletongue, theradras }));
+        assert(LastEncounters(maraudon, maraudon, 6).size() == 3);  // the dungeon of another map
+        assert(LastEncounters({}, {}, 272).empty() && LastEncounters({ { other, 0 } }, {}, 0).empty());
+        // A line of a wing missing at this difficulty: the normal one asks for it.
+        assert(LastEncounters({ { razorlash, 9026 } }, maraudon, 0).size() == 3);
+        assert((LastEncounters({ { razorlash, 9026 } }, maraudon, 9026) == std::set<Credit>{ razorlash }));
+
+        auto run = [&](uint32_t finder, std::vector<Credit> const& done, int32_t total = 0)
+        {
+            Run r;
+            r.lasts = LastEncounters(maraudon, maraudon, finder);
+            r.bossesTotal = total;
+            r.done.insert(done.begin(), done.end());
+            r.Judge();
+            return r;
+        };
+        assert(run(272, { vyletongue }).cleared && run(272, { vyletongue }).Judged());
+        assert(!run(272, { razorlash, other }).cleared && run(272, { razorlash }).Judged());  // not its wing: not cleared
+        assert(!run(0, { other }).cleared && run(0, { other }).Judged());                    // no wing done: not cleared
+        assert(!run(0, { razorlash }).cleared && !run(0, { razorlash }).Judged());           // one wing of three: not known
+        assert(!run(0, { razorlash }, 23).Judged());
+        assert(run(0, { razorlash, vyletongue, theradras }).cleared);
+        Run none;
+        none.bossesTotal = 0;
+        none.Judge();
+        assert(!none.cleared && !none.Judged());
+        none.bossesTotal = 5;
+        assert(none.Judged() && !none.cleared);
+
+        // In the book: credited, then gone.
+        RunBook wings;
+        Run now;
+        now.instance = 20;
+        now.map = 349;
+        now.name = "Maraudon";
+        now.bossesTotal = 0;
+        now.lasts = LastEncounters(maraudon, maraudon, 272);
+        wings.Seen(now, 1000);
+        wings.Encounter(20, vyletongue);
+        wings.Encounter(99, vyletongue);  // an instance not seen yet: nothing
+        now.instance = 21;
+        now.lasts = LastEncounters(maraudon, maraudon, 0);
+        wings.Seen(now, 1000);
+        wings.Encounter(21, razorlash);
+        wings.Close(1000 + RUN_GONE_S, 0);
+        std::string const w = wings.Json();
+        assert(w.find("\"runs\":2,\"cleared\":1,\"wipes\":0,\"bossKills\":0,\"judged\":1}") != std::string::npos);
+        assert(w.find("\"judged\":true,\"dc\":null}") != std::string::npos);
+        assert(w.find("\"judged\":false,\"dc\":null}") != std::string::npos);
+    }
     return 0;
 }
