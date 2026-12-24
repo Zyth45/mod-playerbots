@@ -32,7 +32,8 @@ namespace CoaFightCuesRule
     };
 
     inline constexpr Spread SPREADS[] = {
-        {92604, 12.0f, false},    // Living Bomb, Emperor Thaurissan: 5,000 fire within 10 yd, 4 s after it lands
+        // Living Bomb, Emperor Thaurissan, left by his Dark Iron Hammer (92603): 5,000 fire within 10 yd, 4 s after it lands
+        {92604, 12.0f, false},
         {2102217, 12.0f, true},   // Mother's Milk, Mother Smolderweb: a web around the bearer every 5 s, 10 yd
         {2119204, 17.0f, false},  // DOOM!, Lord Kazzak: explodes after 4 s, 15 yd
         // Mark of Kazzak: 250 mana a second for 60 s, and the same blast on the bearer who runs dry: 5 s ahead of it.

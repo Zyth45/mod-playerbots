@@ -9,6 +9,7 @@
 #include "CoaBossMoves.h"
 #include "CoaFightCuesRule.h"
 #include "CoaTelegraph.h"
+#include "CoaWorldBosses.h"
 #include "GenericSpellActions.h"
 #include "Group.h"
 #include "Map.h"
@@ -143,7 +144,7 @@ namespace
         if (!sPlayerbotAIConfig.coaCombatFightCuesEnable || !bot || !bot->IsAlive() || !bot->IsInCombat() ||
             !bot->GetGroup() ||
             // Emeriss and the other dragons are met by a raid in the open world.
-            !(bot->GetMap()->IsDungeon() || bot->GetGroup()->isRaidGroup()))
+            !(bot->GetMap()->IsDungeon() || bot->GetGroup()->isRaidGroup()) || CoaWorldBosses::OffHere(bot))
             return {};
         Cue cue = KeepAwayCue(bot, botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get());
         // The other two leave the tank with its boss: walking off would drag it through the group.

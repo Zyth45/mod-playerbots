@@ -2510,7 +2510,9 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
             strategyName = "coa-other-side";  // Road to De Other Side
             break;
         case 890:
-            strategyName = "coa-atalzul";  // Atal'zul, the Soulreaver (CoA world boss map)
+            // Atal'zul, the Soulreaver (CoA world boss map)
+            if (sPlayerbotAIConfig.coaCombatAtalzulEnable)
+                strategyName = "coa-atalzul";
             break;
         case 645:
             // Blackrock Caverns: nothing to add, nor to tell the master, with its options off.

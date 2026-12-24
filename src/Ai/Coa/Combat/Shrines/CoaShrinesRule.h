@@ -31,6 +31,15 @@ namespace CoaShrinesRule
         {890, 0, 978090, 978092},  // Atal'zul
     };
 
+    // Whether this map is the lair of one of them.
+    inline bool IsLair(std::uint32_t map)
+    {
+        for (Boss const& boss : BOSSES)
+            if (map == boss.bossMap)
+                return true;
+        return false;
+    }
+
     // The shrine that leads a bot from its map to its player's, 0 for none.
     inline std::uint32_t ShrineTo(std::uint32_t botMap, std::uint32_t masterMap)
     {

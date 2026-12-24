@@ -7266,6 +7266,7 @@ AiPlayerbot.CoaCombat.Telegraph.Enable = 0
 #     Description: In a dungeon or raid group, the bots move as a boss' mark asks: the one who carries a bomb walks
 #                  off (Thaurissan, Thermaplugg, Mother Smolderweb, Kazzak, Soggoth, Emeriss), the group gathers on a shared hit (Setis,
 #                  Snowgrave), and everyone leaves a boss that hits all around it (Rattlegore, exploding Anubisath).
+#                  The world bosses need AiPlayerbot.CoaCombat.WorldBosses.Enable as well.
 #                  Not covered: Kazzak's mark on a bot without mana explodes at once, and a tank or melee
 #                  infected by Emeriss stays in the fight, beside the others.
 #                  Read when a bot logs in: restart after a change.
@@ -7276,7 +7277,8 @@ AiPlayerbot.CoaCombat.FightCues.Enable = 0
 # AiPlayerbot.CoaCombat.KillFirst.Enable
 #     Description: Adds named by the module die before the boss: Ayamiss' larva, Thermaplugg's bombs, the Spawns
 #                  of Fankriss, Rivendare's skeletons, Willey's riflemen, Kaldros' witches, Mar'li's hatching eggs,
-#                  Moam's fiends, Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities.
+#                  Moam's fiends, Lethon's shades. Needs AiPlayerbot.CoaDungeonPriorities, and
+#                  AiPlayerbot.CoaCombat.WorldBosses.Enable for Kaldros and Lethon.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
@@ -7341,6 +7343,22 @@ AiPlayerbot.CoaCombat.WakingTears.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.WorldBossShrines.Enable = 0
+# AiPlayerbot.CoaCombat.WorldBosses.Enable
+#     Description: Lets FightCues and KillFirst work against the world bosses too, in the open world or in their
+#                  lairs: the marks of Kazzak, Soggoth, Emeriss, Setis and Snowgrave, Kaldros' witches, Lethon's
+#                  shades. Those two must be on as well.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.WorldBosses.Enable = 0
+# AiPlayerbot.CoaCombat.Atalzul.Enable
+#     Description: Atal'zul: the bots hold the Altars of the Soul Vessel once their player channels one, and break
+#                  a Soul Vessel during Spectral Veil.
+#                  Read when a bot enters the map.
+#     Default:     1 - (Enabled)
+#                  0 - (Disabled)
+
+AiPlayerbot.CoaCombat.Atalzul.Enable = 1
 # AiPlayerbot.CoaCombat.QuietWay.Enable
 #     Description: In a five-man dungeon, a healer waits up to 5 seconds rather than walk past an idle pack to an
 #                  ally above half health, unless a player tanks. Out of a fight, a bot does the same on its way

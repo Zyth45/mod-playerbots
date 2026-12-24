@@ -23,6 +23,7 @@
 #include "CoaRevealRules.h"
 #include "CoaSpecialization.h"
 #include "CoaWildcard.h"
+#include "CoaWorldBosses.h"
 #include "AscensionWildcard.h"
 #include "CombatStrategy.h"
 #include "DBCStores.h"
@@ -4588,14 +4589,14 @@ bool SortsAdds(Player* bot)
 {
     if (bot->GetMap()->IsDungeon())
         return true;
-    return sPlayerbotAIConfig.coaCombatKillFirstEnable && bot->GetGroup() && bot->GetGroup()->isRaidGroup() &&
+    return sPlayerbotAIConfig.coaCombatKillFirstEnable && !CoaWorldBosses::OffHere(bot) && bot->GetGroup() && bot->GetGroup()->isRaidGroup() &&
            CoaKillFirst::HasRowsFor(bot->GetMapId());
 }
 
 // Whether the kill first table names this creature for this bot now.
 bool KillsFirst(Player* bot, Creature* creature)
 {
-    if (!sPlayerbotAIConfig.coaCombatKillFirstEnable)
+    if (!sPlayerbotAIConfig.coaCombatKillFirstEnable || CoaWorldBosses::OffHere(bot))
         return false;
     CoaKillFirst::Row const* row = CoaKillFirst::Find(bot->GetMapId(), creature->GetEntry());
     if (!row || (row->rangedOnly && !PlayerbotAI::IsRanged(bot)))

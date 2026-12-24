@@ -37,6 +37,8 @@ void PlayerbotAIConfig::LoadCoaCombatConfig()
     coaCombatBasalthaneEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Basalthane.Enable", false);
     coaCombatWakingTearsEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.WakingTears.Enable", false);
     coaCombatWorldBossShrinesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.WorldBossShrines.Enable", false);
+    coaCombatWorldBossesEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.WorldBosses.Enable", false);
+    coaCombatAtalzulEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Atalzul.Enable", true);
     coaCombatQuietWayEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.QuietWay.Enable", false);
     coaCombatPursuitStopEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.PursuitStop.Enable", false);
     coaCombatOffTankEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.OffTank.Enable", false);

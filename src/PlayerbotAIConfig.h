@@ -878,6 +878,8 @@ public:
     bool coaCombatBasalthaneEnable = false;
     bool coaCombatWakingTearsEnable = false;
     bool coaCombatWorldBossShrinesEnable = false;
+    bool coaCombatWorldBossesEnable = false;
+    bool coaCombatAtalzulEnable = true;
     // Pursuit stop: no chase of a fleeing mob beyond 20 yd from the tank. New everywhere, Dungeon Clear runs too.
     bool coaCombatQuietWayEnable = false;
     bool coaCombatPursuitStopEnable = false;
