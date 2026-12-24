@@ -9,6 +9,8 @@
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
+#include "CoaManastormReflectRule.h"
+#include "CoaManastormZones.h"
 #include "CoaLiveMind.h"
 
 #include "CoaLive.h"
@@ -3108,6 +3110,39 @@ int32 PlayerbotAI::GetMeleeIndex(Player* player)
     return 0;
 }
 
+// Whether the spell hurts its target, itself or by a spell it triggers.
+static bool HurtsItsTarget(SpellInfo const* info, uint8 depth = 0)
+{
+    for (SpellEffectInfo const& effect : info->Effects)
+    {
+        switch (effect.Effect)
+        {
+            case SPELL_EFFECT_SCHOOL_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL:
+            case SPELL_EFFECT_WEAPON_PERCENT_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE:
+            case SPELL_EFFECT_NORMALIZED_WEAPON_DMG:
+            case SPELL_EFFECT_HEALTH_LEECH:
+            case SPELL_EFFECT_POWER_BURN:
+                return true;
+            default:
+                break;
+        }
+        if (effect.IsAura() && (effect.ApplyAuraName == SPELL_AURA_PERIODIC_DAMAGE ||
+                                effect.ApplyAuraName == SPELL_AURA_PERIODIC_DAMAGE_PERCENT ||
+                                effect.ApplyAuraName == SPELL_AURA_PERIODIC_LEECH))
+            return true;
+        bool const triggers = effect.Effect == SPELL_EFFECT_TRIGGER_SPELL ||
+                              effect.Effect == SPELL_EFFECT_TRIGGER_MISSILE ||
+                              effect.ApplyAuraName == SPELL_AURA_PERIODIC_TRIGGER_SPELL;
+        if (depth < 2 && triggers && effect.TriggerSpell && effect.TriggerSpell != info->Id)
+            if (SpellInfo const* triggered = sSpellMgr->GetSpellInfo(effect.TriggerSpell))
+                if (HurtsItsTarget(triggered, depth + 1))
+                    return true;
+    }
+    return false;
+}
+
 // Spell::Spell's m_canReflect rule, then the chance Unit::SpellHitResult rolls. Under half, the bot casts anyway: a
 // passive 10 % reflect must not stop it fighting. Before 2.5 nothing looked: in the Steamvault two bots started 100
 // casts on Kalithresh during his 6 s full reflect (ladiabale, 16/10).
@@ -3115,6 +3150,20 @@ bool PlayerbotAI::WouldBeReflected(Unit* caster, SpellInfo const* spellInfo, Uni
 {
     if (!caster || !spellInfo || !target || target == caster || !caster->IsValidAttackTarget(target))
         return false;
+
+    // Manastorm, Reflecting: a dummy aura, the module throws the damage back itself. A dispel or a spell steal may take
+    // it off.
+    if (Player* player = caster->ToPlayer(); player && CoaManastormZones::InUse(player) &&
+        target->HasAura(CoaManastormReflectRule::AURA))
+    {
+        bool const stops = spellInfo->HasEffect(SPELL_EFFECT_INTERRUPT_CAST) ||
+                           spellInfo->HasEffect(SPELL_EFFECT_ATTACK_ME) || spellInfo->HasAura(SPELL_AURA_MOD_TAUNT);
+        bool const dispels = spellInfo->HasEffect(SPELL_EFFECT_DISPEL) ||
+                             spellInfo->HasEffect(SPELL_EFFECT_STEAL_BENEFICIAL_BUFF);
+        bool const needed = CoaManastormReflectRule::Needed(stops, dispels, dispels && HurtsItsTarget(spellInfo));
+        if (CoaManastormReflectRule::HoldsFire(IsTank(player), needed, player->GetHealthPct()))
+            return true;
+    }
 
     if (!target->HasAuraType(SPELL_AURA_REFLECT_SPELLS) && !target->HasAuraType(SPELL_AURA_REFLECT_SPELLS_SCHOOL))
         return false;

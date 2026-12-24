@@ -7453,6 +7453,14 @@ AiPlayerbot.CoaCombat.Atalzul.Enable = 1
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.QuietWay.Enable = 0
+# AiPlayerbot.CoaCombat.Manastorm.Enable
+#     Description: Manastorm: the bots of a group leave the ground marked by the floor's affixes before it hits.
+#                  Below 60% health, all but the tank hold their attack spells on a creature that reflects, but not
+#                  their interrupts and dispels.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.Manastorm.Enable = 0
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).
