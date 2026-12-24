@@ -92,6 +92,15 @@ int main()
         // Bought just before a new start: never two in seven days.
         assert(!ArenaShopDue(again + 500, again - 100, again, 500, 1, false));
     }
+    // The rows of coa_world_arena_shop: the start, the last time seen open, and the bots.
+    {
+        ArenaShopTable table;
+        assert(!table.start && !table.open && !table.Last(7));
+        for (auto const& [guid, at] : std::vector<std::pair<uint32_t, int64_t>>{ { 0, 100 }, { 7, 900 }, { 4294967295u, 950 } })
+            table.Row(guid, at);
+        assert(table.start == 100 && table.open == 950 && table.boughtAt.size() == 1);
+        assert(table.Last(7) == 900 && !table.Last(8) && !table.Last(0) && !table.Last(ARENA_SHOP_OPEN));
+    }
     // The lists a vendor opens: its own, then those of its gossip, through the sub-menus, each once, loops included.
     {
         std::unordered_map<uint32_t, std::vector<GossipOpens>> const options{
