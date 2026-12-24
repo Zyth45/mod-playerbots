@@ -5322,7 +5322,8 @@ AiPlayerbot.RandomBotArenaPairing = 1
 # 0 = no match between bots while the 2v2 and 3v3 team counts are at -1; their teams still play against players.
 # 5v5 is not part of this share: it follows its own two counts (RandomBotArenaTeam5v5Count and
 # RandomBotAutoJoinBGRatedArena5v5Count). To have no match between bots at all, whatever the team counts, set the three
-# RandomBotAutoJoinBGRatedArena*Count to 0.
+# RandomBotAutoJoinBGRatedArena*Count to 0. Either way, unless a player waits in the queue with RandomBotArenaPairing = 0:
+# two teams of bots that come for the player may then meet.
 # Default: 4
 AiPlayerbot.RandomBotArenaPct = 4
 
