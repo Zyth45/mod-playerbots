@@ -229,6 +229,12 @@ int main()
         // None wanted any more: nothing to say, and the ten minutes start again.
         assert(quiet.Update(false, 0, 9900, seconds) == Says::Nothing && quiet.Update(true, 0, 10499, seconds) == Says::Nothing);
         assert(quiet.Update(true, 0, 10500, seconds) == Says::Stopped);
+        // A pause of the battles for an hour (none wanted at each look) is not a time without a match.
+        assert(quiet.Update(true, 1, 10600, seconds) == Says::Back);
+        for (std::int64_t at = 10640; at <= 14240; at += 40)
+            assert(quiet.Update(false, 0, at, seconds) == Says::Nothing);
+        assert(quiet.Update(true, 0, 14280, seconds) == Says::Nothing && quiet.Update(true, 0, 14839, seconds) == Says::Nothing);
+        assert(quiet.Update(true, 0, 14840, seconds) == Says::Stopped && seconds == 600);
     }
     return 0;
 }

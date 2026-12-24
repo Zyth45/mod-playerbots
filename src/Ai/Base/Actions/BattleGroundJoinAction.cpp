@@ -866,7 +866,7 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
         return false;
 
     // Its arena team first: it plays only with all its members, and a battleground has other bots to fill it.
-    if (!FactionMissing(queueTypeId) && ArenaTeamIsNeeded(bot))
+    if (!FactionMissing(queueTypeId) && (ArenaTeamIsNeeded(bot) || LeadsArenaGroup(bot)))
         return false;
 
     // Check if bots should join Battleground

@@ -1655,7 +1655,12 @@ void RandomPlayerbotMgr::CheckBgQueue()
                      "until they are back", playerBots.size(), GetMaxAllowedBotCount());
     }
     // CoA World (BgSim.ReplaceAutoJoin, default 1): no battle of bots only; the bots fill real players' queues.
-    if (sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() && botsAreIn)
+    bool const ownBattles = sPlayerbotAIConfig.randomBotAutoJoinBG && !CoaWorldBgSimReplacesAutoJoin() && botsAreIn;
+    static CoaArenaRules::Quiet quiet;
+    uint32 seconds = 0;
+    if (!ownBattles)
+        quiet.Update(false, 0, time(nullptr), seconds);  // a pause is not counted as a time without a match
+    if (ownBattles)
     {
         uint32 randomBotAutoJoinArenaBracket = sPlayerbotAIConfig.randomBotAutoJoinArenaBracket;
         uint32 randomBotAutoJoinBGRatedArena2v2Count = sPlayerbotAIConfig.randomBotAutoJoinBGRatedArena2v2Count;
@@ -1742,8 +1747,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
         // The matches stopped, or back: written, as nothing else shows it.
         BattlegroundInfo const& twos = BattlegroundData[BATTLEGROUND_QUEUE_2v2][randomBotAutoJoinArenaBracket];
         BattlegroundInfo const& threes = BattlegroundData[BATTLEGROUND_QUEUE_3v3][randomBotAutoJoinArenaBracket];
-        static CoaArenaRules::Quiet quiet;
-        uint32 seconds = 0;
         CoaArenaRules::Quiet::Says const says = quiet.Update(
             arenas.two + arenas.three != 0, twos.ratedArenaInstanceCount + threes.ratedArenaInstanceCount, time(nullptr),
             seconds);
