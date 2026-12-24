@@ -1191,7 +1191,17 @@ void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v
     _sideTargets.clear();
     if (!bots)
         return;
-    CoaArenaRules::Sides const sides = CoaArenaRules::Place(teams2v2, teams3v3, *bots);
+    CoaArenaRules::Sides have;
+    for (auto const& [type, ids] : _botArenaTeamRegistry)
+        for (uint32 teamId : ids)
+            if (TeamId const side = SideOf(sArenaTeamMgr->GetArenaTeamById(teamId)); side < PVP_TEAMS_COUNT)
+            {
+                if (type == ARENA_TYPE_2v2)
+                    ++have.two[side];
+                else if (type == ARENA_TYPE_3v3)
+                    ++have.three[side];
+            }
+    CoaArenaRules::Sides const sides = CoaArenaRules::Place(teams2v2, teams3v3, *bots, have);
     _sideTargets = {{ARENA_TYPE_2v2, sides.two}, {ARENA_TYPE_3v3, sides.three}};
     _sideSeats = {(*bots)[0] / 2, (*bots)[1] / 2};
     _teamTargets = {{ARENA_TYPE_2v2, sides.two[0] + sides.two[1]}, {ARENA_TYPE_3v3, sides.three[0] + sides.three[1]}};

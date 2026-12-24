@@ -134,44 +134,76 @@ inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::ui
 }
 
 // The teams of each side (Alliance, Horde): a team is of one faction, and half of a side's level 60 bots at most are in
-// one. bots: online, of each side. Two teams of a format come first, one alone has nobody to play against.
+// one. bots: online, of each side; have: the teams there are. The teams there are come first and count wherever they
+// are, so none is made on the other side when the sides change; the new ones go to each side by its share of the bots.
+// Two teams of a format come before the rest, one alone has nobody to play against.
 struct Sides
 {
     std::array<std::uint32_t, 2> two{};
     std::array<std::uint32_t, 2> three{};
 };
 
-inline Sides Place(std::uint32_t two, std::uint32_t three, std::array<std::uint32_t, 2> const& bots)
+inline Sides Place(std::uint32_t two, std::uint32_t three, std::array<std::uint32_t, 2> const& bots,
+                   Sides const& have = {})
 {
-    Sides sides;
-    std::array<std::uint32_t, 2> room{bots[0] / 2, bots[1] / 2};
-    auto const put = [&room](std::array<std::uint32_t, 2>& teams, std::uint32_t& left, std::uint32_t size)
+    struct Format
     {
-        std::size_t const side = room[1] > room[0] ? 1 : 0;
-        if (!left || room[side] < size)
+        std::uint32_t size;
+        std::uint32_t left;                 // still to place
+        std::array<std::uint32_t, 2> have;  // of the teams there are, those not placed
+        std::uint32_t make;                 // those to make
+        std::array<std::uint32_t, 2> teams{};
+    };
+    auto const format = [](std::uint32_t size, std::uint32_t count, std::array<std::uint32_t, 2> const& there)
+    { return Format{size, count, there, count - std::min(count, there[0] + there[1])}; };
+    Format twos = format(2, two, have.two);
+    Format threes = format(3, three, have.three);
+    std::array<std::uint32_t, 2> seats{};
+
+    // The side with the fewest seats for its bots takes the next team.
+    auto const put = [&](Format& of, bool existing)
+    {
+        std::array<bool, 2> can{};
+        for (std::size_t side : {0u, 1u})
+            can[side] = (seats[side] + of.size) * 2 <= bots[side] && (!existing || of.have[side]);
+        if (!of.left || (!can[0] && !can[1]))
             return false;
-        room[side] -= size;
-        ++teams[side];
-        --left;
+        std::size_t const side = !can[0] || (can[1] && std::uint64_t(seats[1] + of.size) * bots[0] <
+                                                           std::uint64_t(seats[0] + of.size) * bots[1]);
+        seats[side] += of.size;
+        ++of.teams[side];
+        --of.left;
+        if (existing)
+            --of.have[side];
+        else
+            of.make -= std::min<std::uint32_t>(of.make, 1);
         return true;
     };
-    auto const pair = [&](std::array<std::uint32_t, 2>& teams, std::uint32_t& left, std::uint32_t size)
+    auto const pair = [&](Format& of)
     {
-        auto const before = room;
-        if (put(teams, left, size) && put(teams, left, size))
-            return;
-        room = before;
-        teams = {};
-        left = 0;
+        auto const before = seats;
+        for (int team = 0; team < 2; ++team)
+            if (!put(of, true) && !put(of, false))
+            {
+                seats = before;
+                of.teams = {};
+                of.left = 0;
+                return;
+            }
     };
-    pair(sides.three, three, 3);
-    pair(sides.two, two, 2);
+    pair(threes);
+    pair(twos);
     for (bool more = true; more;)
     {
-        more = put(sides.three, three, 3);
-        more = put(sides.two, two, 2) || more;
+        more = put(threes, true);
+        more = put(twos, true) || more;
     }
-    return sides;
+    for (bool more = true; more;)
+    {
+        more = threes.make && put(threes, false);
+        more = (twos.make && put(twos, false)) || more;
+    }
+    return {twos.teams, threes.teams};
 }
 
 // Whether the random bots are in, so that battles of their own may start. 95 % of the count asked was the only rule,

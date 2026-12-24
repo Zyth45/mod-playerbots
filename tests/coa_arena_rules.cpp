@@ -94,6 +94,22 @@ int main()
     Sides const big = Place(12, 16, {90, 90});
     assert(big.two[0] + big.two[1] == 12 && big.three[0] + big.three[1] == 16);
 
+    // By each side's share of the bots, not all to the larger one: 38 and 34 of the 72 seats.
+    auto const seats = [](Sides const& sides, std::size_t side) { return sides.two[side] * 2 + sides.three[side] * 3; };
+    auto const total = [](Side const& teams) { return teams[0] + teams[1]; };
+    Sides const first = Place(12, 16, {800, 700});
+    assert(total(first.two) == 12 && total(first.three) == 16);
+    assert(seats(first, 0) >= 36 && seats(first, 0) <= 41 && seats(first, 0) + seats(first, 1) == 72);
+    // The sides change: the same teams, no new one.
+    Sides const then = Place(12, 16, {700, 800}, first);
+    assert(then.two == first.two && then.three == first.three);
+    // A team of the first server on one side only: the missing ones go to the other, up to the count.
+    Sides const oneSide = Place(12, 16, {700, 800}, {{12, 0}, {8, 0}});
+    assert(oneSide.two == (Side{12, 0}) && oneSide.three == (Side{8, 8}));
+    // More teams than asked: a part of them play, none is made.
+    Sides const many = Place(4, 6, {33, 32}, {{10, 10}, {10, 10}});
+    assert(total(many.two) == 4 && total(many.three) == 6);
+
     // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
     assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
 
