@@ -2162,6 +2162,23 @@ void RandomPlayerbotMgr::CoaRetireBot(uint32 bot)
     SetEventValue(bot, "add", 0, 0);
 }
 
+bool RandomPlayerbotMgr::CoaIsBotActive(uint32 bot)
+{
+    return currentBots.contains(bot) || GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot)) || GetEventValue(bot, "add");
+}
+
+void RandomPlayerbotMgr::CoaForgetBot(uint32 bot)
+{
+    PlayerbotsDatabasePreparedStatement* stmt =
+        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_RANDOM_BOTS_BY_OWNER);
+    stmt->SetData(0, 0);
+    stmt->SetData(1, bot);
+    PlayerbotsDatabase.Execute(stmt);
+    currentBots.erase(bot);
+    std::lock_guard<std::mutex> lock(eventCacheLock);
+    eventCache.erase(bot);
+}
+
 // Guilds.PlayerGuildOnline (CoaWorldGuildPresence): a bot member of a real player's guild comes in place of a bot
 // from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at once
 // (ProcessBot, as the login pass does), its "logout" pause cleared. One for one: the bot count never changes.
@@ -2227,6 +2244,9 @@ bool RandomPlayerbotMgr::ProcessBot(uint32 bot)
     // A bot of the mission bench stays in the world until its mission ends.
     if (!isValid && player && sCoaMissionMgr.IsOnMission(player))
         isValid = 1;
+    // CoA World: a bot sent offline by Population's rerolls that is in a fight or a battleground by now ends it first.
+    if (!isValid && player && CoaWorldPopulationStillBusy(player))
+        return false;
     if (!isValid)
     {
         if (!player || !player->GetGroup())
@@ -3688,8 +3708,9 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
 
     // Self-found: a new bot stays at the level it was made at, an older one at the level it earned.
     // CoA Live launch of a new realm (AiPlayerbot.CoaFreshStart.Enable): every bot, whatever the roll (no 60 on day one).
+    // CoA World: a reroll too, whatever the roll (self-found 1-59: a roll of 60 is not self-found).
     if (PlayerbotFactory::SelfFoundAt(level) || PlayerbotFactory::IsSelfFoundBot(bot) ||
-        sPlayerbotAIConfig.coaFreshStartEnable)
+        sPlayerbotAIConfig.coaFreshStartEnable || CoaWorldPopulationIsReroll(bot))
         level = bot->GetLevel();
 
     SetValue(bot, "level", level);
