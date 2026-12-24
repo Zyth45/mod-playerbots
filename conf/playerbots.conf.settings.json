@@ -222,6 +222,16 @@
    "coa": true
   },
   {
+   "key": "AiPlayerbot.CoaRecruit.KeepRealGuildBots",
+   "group": "party",
+   "title": "Bots of a player's guild keep their level and role",
+   "description": "A bot of your guild, or of any guild led by a player, is recruited only when it is within 2 levels of you and already plays the role; it is never rebuilt, another bot is picked instead.",
+   "type": "bool",
+   "default": true,
+   "coa": true,
+   "new_in": "3.7"
+  },
+  {
    "key": "AiPlayerbot.CoaRaidPlayerMax",
    "group": "party",
    "title": "Player-built raids at a time",
