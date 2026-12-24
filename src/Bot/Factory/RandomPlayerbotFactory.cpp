@@ -650,11 +650,15 @@ void RandomPlayerbotFactory::CreateRandomBots()
         CharacterDatabase.Execute("DELETE FROM mail WHERE receiver NOT IN (SELECT guid FROM characters)");
         CharacterDatabase.Execute("DELETE FROM mail_items WHERE receiver NOT IN (SELECT guid FROM characters)");
 
-        // Clean up guild data
-        CharacterDatabase.Execute("DELETE FROM guild WHERE leaderguid NOT IN (SELECT guid FROM characters)");
-        CharacterDatabase.Execute("DELETE FROM guild_bank_eventlog WHERE guildid NOT IN (SELECT guildid FROM guild)");
-        CharacterDatabase.Execute("DELETE FROM guild_member WHERE guildid NOT IN (SELECT guildid FROM guild) OR guid NOT IN (SELECT guid FROM characters)");
-        CharacterDatabase.Execute("DELETE FROM guild_rank WHERE guildid NOT IN (SELECT guildid FROM guild)");
+        // Clean up guild data. The bots leave their guilds first, then only a guild left without a member goes: one a
+        // player joined stays, and when a bot led it the core gives it a new leader at the next start (Guild::Validate).
+        CharacterDatabase.Execute("DELETE FROM guild_member WHERE guid NOT IN (SELECT guid FROM characters)");
+        CharacterDatabase.Execute("DELETE FROM guild WHERE guildid NOT IN (SELECT guildid FROM guild_member)");
+        CharacterDatabase.Execute("DELETE FROM guild_member WHERE guildid NOT IN (SELECT guildid FROM guild)");
+        for (char const* table : {"guild_rank", "guild_eventlog", "guild_bank_eventlog", "guild_bank_tab",
+                                  "guild_bank_item", "guild_bank_right"})
+            CharacterDatabase.Execute("DELETE FROM " + std::string(table) +
+                                      " WHERE guildid NOT IN (SELECT guildid FROM guild)");
 
         // Clean up petition data
         CharacterDatabase.Execute("DELETE FROM petition WHERE ownerguid NOT IN (SELECT guid FROM characters)");

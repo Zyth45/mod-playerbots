@@ -165,6 +165,18 @@ int main()
         ++errors;
     }
 
+    // Nor does DeleteRandomBotAccounts delete it: the bots leave it, then only the guilds without a member go.
+    std::string const purge =
+        Body("Bot/Factory/RandomPlayerbotFactory.cpp", "void RandomPlayerbotFactory::CreateRandomBots()");
+    std::size_t const left = purge.find("DELETE FROM guild_member WHERE guid NOT IN (SELECT guid FROM characters)");
+    std::size_t const empty = purge.find("DELETE FROM guild WHERE guildid NOT IN (SELECT guildid FROM guild_member)");
+    if (left == std::string::npos || empty == std::string::npos || left > empty ||
+        purge.find("DELETE FROM guild WHERE leaderguid") != std::string::npos)
+    {
+        std::puts("DeleteRandomBotAccounts: deletes the guild of a player");
+        ++errors;
+    }
+
     // Nor does a bot of the guild change its name at startup, which reads the guilds first.
     std::string const names = Body("Ai/Class/Coa/CoaBotNames.cpp", "void ApplyCoaBotSurnames()");
     std::size_t const surnames = config.find("ApplyCoaBotSurnames();");

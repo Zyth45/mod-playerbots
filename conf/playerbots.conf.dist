@@ -124,9 +124,13 @@ AiPlayerbot.RandomBotAccountPrefix = "rndbot"
 # Set it back to 0 right after that one start, otherwise every start wipes all random bots again.
 # The purge also cleans the Conquest of Azeroth character tables (Mystic Enchants, challenges, Manastorm,
 # Mythic+, personal bank...) so new bots never inherit data from deleted bots that had the same guid.
-# A guild led by a bot is deleted with it, even with a player in it: give the lead to a player first.
+# A guild with a player's character in it stays, with its ranks and its bank, without its bots: at the next start one
+# of the characters left leads it, if a bot did.
+# Its logs may still name bots that are gone.
 # What goes with the bots: every character on an account whose name starts with RandomBotAccountPrefix, one you played
 # yourself included; and, at the next start, an arena team whose captain was a bot, even with players in it.
+# With CharacterDatabase.WorkerThreads above 1 (worldserver.conf) the deletions may run out of order: some rows of the
+# deleted guilds may then remain. The next start clears most of them, the next purge the lines of their logs.
 AiPlayerbot.DeleteRandomBotAccounts = 0
 
 # Disable randombots when no real players are logged in
