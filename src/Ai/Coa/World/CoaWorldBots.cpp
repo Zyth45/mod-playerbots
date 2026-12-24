@@ -78,7 +78,7 @@ namespace CoaWorld
                 bot->IsBeingTeleported())
                 return false;
             // A team mate gone for a simulated battle or an event keeps its arena team from playing.
-            if (RandomPlayerbotFactory::InArenaTeam(bot))
+            if (RandomPlayerbotFactory::KeptForArena(bot))
                 return false;
             if (bot->GetGroup() || bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue())
                 return false;

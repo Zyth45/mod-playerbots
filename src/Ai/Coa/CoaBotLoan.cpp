@@ -19,6 +19,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "RandomBotLevelMgr.h"
+#include "RandomPlayerbotFactory.h"
 #include "RandomPlayerbotMgr.h"
 
 #include <ctime>
@@ -141,6 +142,8 @@ bool IsWorldBotLent(ObjectGuid guid, std::string* owner)
         *owner = loan->owner;
     return loan != nullptr;
 }
+
+bool IsKeptForArena(Player* bot) { return bot && RandomPlayerbotFactory::KeptForArena(bot); }
 
 bool IsSelfFoundRealm() { return sPlayerbotAIConfig.coaSelfFound; }
 }  // namespace CoaBotLoan

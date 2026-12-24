@@ -7,6 +7,7 @@
 #include "BattleGroundJoinAction.h"
 #include "ArenaTeam.h"
 #include "CoaArenaRules.h"
+#include "CoaBotLoan.h"
 #include "CoaSeasonalBg.h"
 #include "CoaSpecialization.h"
 #include "ArenaTeamMgr.h"
@@ -81,15 +82,18 @@ bool ArenaTeamIsNeeded(Player* bot)
     return false;
 }
 
-// Whether enough of its members for a match are online, out of the battlegrounds and their queues.
+// Whether enough of its members for a match are online, out of the battlegrounds and their queues, and not lent to
+// another module. Its captain leads the group: never without it. One at a CoA World event is seen in the world thread
+// only (ArenaGroupFormationOperation).
 bool MembersAreFree(ArenaTeam* team, ArenaType type)
 {
-    if (team->GetMembersSize() < uint32(type))
+    if (team->GetMembersSize() < uint32(type) || CoaBotLoan::IsWorldBotLent(team->GetCaptain()))
         return false;
     uint32 free = 0;
     for (ArenaTeamMember const& member : team->GetMembers())
         if (Player* player = ObjectAccessor::FindConnectedPlayer(member.Guid);
-            player && !player->InBattleground() && !player->InBattlegroundQueue())
+            player && !player->InBattleground() && !player->InBattlegroundQueue() &&
+            !CoaBotLoan::IsWorldBotLent(member.Guid))
             ++free;
     return free >= uint32(type);
 }
@@ -232,6 +236,8 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type)
             if (member->InBattlegroundQueue())
                 continue;
 
+            if (CoaBotLoan::IsWorldBotLent(member->GetGUID()))
+                continue;
         }
 
         if (member)

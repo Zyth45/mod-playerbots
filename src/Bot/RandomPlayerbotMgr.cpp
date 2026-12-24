@@ -98,7 +98,6 @@
 #include <iomanip>
 #include <random>
 #include <map>
-#include <optional>
 #include <set>
 #include <utility>
 #include <mutex>
@@ -3253,10 +3252,10 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
                                                  matches.two, CoaArenaRules::TEAMS_SEATS, bots, pct);
     uint32 const teams3v3 = CoaArenaRules::Teams(sPlayerbotAIConfig.randomBotArenaTeam3v3Count, CoaArenaRules::TEAMS_3V3,
                                                  matches.three, CoaArenaRules::TEAMS_SEATS, bots, pct);
-    // Counts of the owner's own are made whole, whatever the sides.
-    bool const ours = pct && sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_2V2 &&
-                      sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_3V3;
-    RandomPlayerbotFactory::SetArenaTeamTargets(teams2v2, teams3v3, ours ? std::optional(bySide) : std::nullopt);
+    // Each format apart: a count of the owner's own is made whole, whatever the sides.
+    RandomPlayerbotFactory::SetArenaTeamTargets(
+        teams2v2, teams3v3, pct && sPlayerbotAIConfig.randomBotArenaTeam2v2Count == CoaArenaRules::TEAMS_2V2,
+        pct && sPlayerbotAIConfig.randomBotArenaTeam3v3Count == CoaArenaRules::TEAMS_3V3, bySide);
 
     static time_t saidAt = 0;
     if (time(nullptr) >= saidAt + HOUR)
@@ -3366,7 +3365,9 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
     for (Player* bot : free)
     {
         uint32& left = seats[bot->GetTeamId() == TEAM_HORDE ? 1 : 0];
-        if (!left || drawn >= 10)
+        // Not one at an event or lent to another module.
+        if (!left || drawn >= 10 || CoaWorld::IsBorrowedBot(bot->GetGUID()) ||
+            CoaBotLoan::IsWorldBotLent(bot->GetGUID()))
             continue;
         --left;
         ++drawn;
