@@ -60,13 +60,14 @@ int main()
     std::string const update = Body(pairing, "void Update()");
     Before(update, "if (!Enabled())", "Pass(format", "Update: pairs the teams with the option off");
     Before(update, "if (!Enabled())", "Advance(way", "Update: queues the teams with the option off");
+    Before(update, "        away.clear();\n        return;\n    }", "Pass(format", "Update: goes on with the option off");
     Before(update, "playing.clear();", "Pass(format", "Update: the teams stay kept with the option off");
 
     // On, no captain queues its team: both places that put a rated arena on the list ask first.
     std::string const join = Read("src/Ai/Base/Actions/BattleGroundJoinAction.cpp");
-    if (Body(join, "bool CaptainMayQueue(").find("return !CoaArenaPairing::Enabled() &&") == std::string::npos)
+    if (Body(join, "bool TeamMayQueue(").find("return !CoaArenaPairing::Enabled() &&") == std::string::npos)
     {
-        std::puts("CaptainMayQueue: does not read the option");
+        std::puts("TeamMayQueue: does not read the option");
         ++errors;
     }
     unsigned lists = 0;
@@ -79,7 +80,26 @@ int main()
         ++errors;
     }
     for (char const* action : {"bool BGJoinAction::shouldJoinBg(", "bool FreeBGJoinAction::shouldJoinBg("})
-        Before(Body(join, action), "if (!CaptainMayQueue(bot, ratedArenaPlayerCount))", "ratedList.push_back(", action);
+        Before(Body(join, action), "if (!TeamMayQueue(bot, ", "ratedList.push_back(", action);
+
+    // A battleground waits for the arena team only when that team may play: on, one the server keeps; off, one that may
+    // queue.
+    std::string const needed = Body(join, "bool ArenaTeamIsNeeded(");
+    Before(needed, "if (CoaArenaPairing::Enabled())\n        return CoaArenaPairing::Plays(bot);", "PlacesOpen(",
+           "ArenaTeamIsNeeded: does not read the option");
+    Before(needed, "TeamMayQueue(bot, ", "PlacesOpen(", "ArenaTeamIsNeeded: keeps a team that may not queue");
+
+    // Off, every captain is awake to queue its team.
+    if (Read("src/Bot/RandomPlayerbotMgr.cpp").find("coaArenaCaptain = i < toPlay || !CoaArenaPairing::Enabled();") ==
+        std::string::npos)
+    {
+        std::puts("KeepArenaTeamsOnline: a captain sleeps with the option off");
+        ++errors;
+    }
+
+    // On, the whole check again when the group is made; off, the one of before.
+    Before(Read("src/Script/WorldThr/PlayerbotOperations.h"), "? !CoaArenaPairing::Ready(", ": CoaWorld::IsBorrowedBot(guid) ||",
+           "ArenaGroupFormationOperation: does not read the option");
 
     // Off, the places the captains fill are counted.
     Before(Body(Read("src/Bot/RandomPlayerbotMgr.cpp"), "void RandomPlayerbotMgr::CheckBgQueue()"),

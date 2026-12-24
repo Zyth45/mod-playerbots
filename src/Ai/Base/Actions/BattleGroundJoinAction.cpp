@@ -63,6 +63,13 @@ uint32 BotBattles(BattlegroundQueueTypeId queueTypeId, uint32 activeBgQueue, uin
 constexpr uint32 ARENA_ASKED_MS = 60 * IN_MILLISECONDS;
 constexpr uint32 RATED_TEAM_WAIT_MS = 15 * MINUTE * IN_MILLISECONDS;
 
+// Whether the captains queue their rated teams themselves, and the bot's may go: not when the server does it
+// (CoaArenaPairing). A team over the share of the bots only plays against a player who waits.
+bool TeamMayQueue(Player* bot, bool playerWaits)
+{
+    return !CoaArenaPairing::Enabled() && (playerWaits || RandomPlayerbotFactory::KeptForArena(bot));
+}
+
 // Whether the bot's arena team comes first to its matches: one that plays (CoaArenaPairing), or, when the captains queue
 // their teams, one whose matches have places open (CoaArenaRules::PlacesOpen).
 bool ArenaTeamIsNeeded(Player* bot)
@@ -79,18 +86,12 @@ bool ArenaTeamIsNeeded(Player* bot)
             continue;
         BattlegroundInfo const& info =
             sRandomPlayerbotMgr.BattlegroundData[queue][CoaArenaPairing::Bracket()];
-        if (CoaArenaRules::PlacesOpen(info.ratedArenaBotCount + info.ratedArenaPlayerCount, type,
+        if (TeamMayQueue(bot, info.ratedArenaPlayerWaits) &&
+            CoaArenaRules::PlacesOpen(info.ratedArenaBotCount + info.ratedArenaPlayerCount, type,
                                       info.activeRatedArenaQueue, info.ratedArenaInstanceCount))
             return true;
     }
     return false;
-}
-
-// Whether a captain queues its rated team itself: not when the server does it (CoaArenaPairing). A team over the share of
-// the bots only plays against a player.
-bool CaptainMayQueue(Player* bot, uint32 players)
-{
-    return !CoaArenaPairing::Enabled() && (players || RandomPlayerbotFactory::KeptForArena(bot));
 }
 
 // Whether enough of its members for a match are online, out of the battlegrounds and their queues, and not lent to
@@ -339,7 +340,7 @@ bool BGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battlegroun
                        (BracketSize * (activeRatedArenaQueue + ratedArenaInstanceCount));
 
         // Its places are counted already, its group was being made.
-        if (!CaptainMayQueue(bot, ratedArenaPlayerCount))
+        if (!TeamMayQueue(bot, sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaPlayerWaits))
             isRated = false;
         else if (isRated || (arenaAskedAtMs && GetMSTimeDiffToNow(arenaAskedAtMs) < ARENA_ASKED_MS))
         {
@@ -819,7 +820,7 @@ bool FreeBGJoinAction::shouldJoinBg(BattlegroundQueueTypeId queueTypeId, Battleg
                        (BracketSize * (activeRatedArenaQueue + ratedArenaInstanceCount));
 
         // Its places are counted already, its group was being made.
-        if (!CaptainMayQueue(bot, ratedArenaPlayerCount))
+        if (!TeamMayQueue(bot, sRandomPlayerbotMgr.BattlegroundData[queueTypeId][bracketId].ratedArenaPlayerWaits))
             isRated = false;
         else if (isRated || (arenaAskedAtMs && GetMSTimeDiffToNow(arenaAskedAtMs) < ARENA_ASKED_MS))
         {

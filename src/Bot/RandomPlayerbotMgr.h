@@ -32,6 +32,7 @@ struct BattlegroundInfo
     uint32 minLevel = 0;
     uint32 maxLevel = 0;
     uint32 activeRatedArenaQueue = 0;     // matches worth of teams that may wait (AiPlayerbot.RandomBotArenaPairing = 0)
+    bool ratedArenaPlayerWaits = false;   // in the queue, not in a match nor invited to one
     uint32 activeSkirmishArenaQueue = 0;  // 0 = Inactive, 1 = Active
     uint32 activeBgQueue = 0;             // 0 = Inactive, 1 = Active
 

@@ -427,9 +427,8 @@ void Update()
     passAt = getMSTime();
     if (!Enabled())
     {
-        // Turned off by a reload: nothing of it stays.
+        // Turned off by a reload: no team of it stays on its way or kept.
         sent.clear();
-        formed.clear();
         std::lock_guard<std::mutex> guard(playingLock);
         playing.clear();
         away.clear();

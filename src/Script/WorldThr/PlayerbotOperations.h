@@ -439,8 +439,7 @@ public:
 
         LOG_INFO("playerbots", "Team #{} <{}> Group is ready for match with {} members",
                 m_arenaTeamId, m_arenaTeamName, newGroup->GetMembersCount());
-        if (CoaArenaPairing::Enabled())
-            CoaArenaPairing::Formed(m_arenaTeamId, newGroup->GetGUID());
+        CoaArenaPairing::Formed(m_arenaTeamId, newGroup->GetGUID());
         return true;
     }
 

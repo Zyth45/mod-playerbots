@@ -1476,7 +1476,10 @@ void RandomPlayerbotMgr::CheckBgQueue()
                 if (BattlegroundMgr::BGArenaType(queueTypeId))
                 {
                     if (isRated)
+                    {
                         BattlegroundData[queueTypeId][bracketId].activeRatedArenaQueue = 1;
+                        BattlegroundData[queueTypeId][bracketId].ratedArenaPlayerWaits = true;
+                    }
                     else
                         BattlegroundData[queueTypeId][bracketId].activeSkirmishArenaQueue = 1;
                 }
@@ -3384,7 +3387,9 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
             ArenaTeam* team = teams[i];
             if (Player* captain = ObjectAccessor::FindConnectedPlayer(team->GetCaptain()))
                 if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(captain))
-                    botAI->coaArenaCaptain = i < toPlay;  // awake between its matches, ready for the next (AllowActive)
+                    // Awake between its matches, ready for the next (AllowActive). Asleep, a captain that queues its team
+                    // itself never would, not even for a player.
+                    botAI->coaArenaCaptain = i < toPlay || !CoaArenaPairing::Enabled();
 
             // The captain, then as many others as a match takes.
             std::vector<ObjectGuid> members{team->GetCaptain()};

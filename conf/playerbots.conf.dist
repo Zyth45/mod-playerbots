@@ -5282,7 +5282,8 @@ AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 # the team counts at -1 below, about 200 level 60 bots on a server of 750 bots are enough for all five, fewer have a part
 # of them, and 2v2 comes first. With these defaults, the matches also hold at most RandomBotAutoJoinBGMaxSharePct of the
 # level 60 bots online, counted apart from the battlegrounds, and there are none under 20 of them. 0 = none.
-# Every 5 seconds the server picks two free teams of bots within the rating limit of the core (Arena.MaxRatingDifference)
+# With RandomBotArenaPairing at 1 (below), every 5 seconds the server picks two free teams of bots within the rating
+# limit of the core (Arena.MaxRatingDifference)
 # that did not just play each other, and queues both. It goes up to one match more than these counts, so that they hold
 # while one ends and the next starts. A team of players that waits in the queue comes first; one with a player in it is
 # never queued by the server.
@@ -5296,8 +5297,8 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
 # -1: the count follows RandomBotArenaPct and RandomBotArenaMaxPctOfLevel60 below, on a large server as on a small one.
 # Any other count is your own choice: made whole, each format apart, and the other format keeps its part of the bots.
-# The bots of the teams that play between them are kept for the arenas: no battleground between bots, no flight, and PvP
-# gear all the time. From 20 level 60 bots, two or three teams of each format are there at least, with no more than half of
+# The bots of the teams that play between them are kept for the arenas (RandomBotArenaPairing = 1): no battleground between
+# bots, no flight, and PvP gear all the time. From 20 level 60 bots, two or three teams of each format are there at least, with no more than half of
 # those of a faction: the teams over the share live as the other bots do, and play only when a player waits in the queue.
 # Two matches of a format at once take 8 teams of it to be there most of the time, 12 to be there nearly always.
 # Teams already made are never disbanded for this; an incomplete one over the count is no longer filled.
