@@ -8,6 +8,7 @@
 #define COA_ARENA_PAIRING_H
 
 #include "Define.h"
+#include "ObjectGuid.h"
 
 class ArenaTeam;
 class Player;
@@ -22,6 +23,14 @@ void SetMatches(uint32 twos, uint32 threes, uint32 fives);
 
 // World thread, on each tick.
 void Update();
+
+// Whether the bot may leave what it does for a match: nothing a player counts on, no fight, instance or Dungeon Finder.
+// World thread.
+bool Ready(Player* bot);
+
+// The group made for the matches of a team (ArenaGroupFormationOperation), the only one disbanded after them. World
+// thread.
+void Formed(uint32 teamId, ObjectGuid group);
 
 // Whether the bot is in a team that plays these matches: it is kept for them (no battleground of bots, no flight, and
 // it stays in PvP gear), but while it is at an event or lent. Any thread.

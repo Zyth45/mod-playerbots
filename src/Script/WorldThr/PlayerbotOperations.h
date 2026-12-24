@@ -321,11 +321,10 @@ public:
             return false;
         }
 
-        // A bot at an event (a city raid, an invasion), lent to another module or grouped with a player meanwhile is not
-        // taken from it.
+        // A bot at an event (a city raid, an invasion), lent to another module, grouped with a player, in a fight, in a
+        // dungeon or in the Dungeon Finder meanwhile is not taken from it.
         if (!CoaArenaRules::MayGather(m_leaderGuid, m_memberGuids, [](ObjectGuid const& guid)
-                                      { return CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid) ||
-                                                 CoaArenaPairing::InGroupOfPlayer(ObjectAccessor::FindPlayer(guid)); }))
+                                      { return !CoaArenaPairing::Ready(ObjectAccessor::FindPlayer(guid)); }))
             return false;
 
         // Step 1: Remove all members from their existing groups
@@ -437,6 +436,7 @@ public:
 
         LOG_INFO("playerbots", "Team #{} <{}> Group is ready for match with {} members",
                 m_arenaTeamId, m_arenaTeamName, newGroup->GetMembersCount());
+        CoaArenaPairing::Formed(m_arenaTeamId, newGroup->GetGUID());
         return true;
     }
 

@@ -91,6 +91,7 @@ std::array<uint32, 3> matches{};
 std::vector<Sent> sent;
 std::unordered_map<uint32, int64> sentAt;   // team -> the last time it was sent
 std::unordered_map<uint32, int64> retryAt;  // team -> not before, its group was not made
+std::unordered_map<uint32, ObjectGuid> formed;  // team -> the group made for its matches
 Report report;
 int64 reportedAt = 0;
 
@@ -168,7 +169,7 @@ CoaArenaPairs::Team TeamOf(ArenaTeam* team, uint32 rating, bool forPlayers)
 }
 
 // A team that only plays against a player, and none waits: its bots leave the queue, and once out of a match they go back
-// to their lives, each on its own.
+// to their lives, each on its own. A group they made themselves stays.
 void Release(ArenaTeam* team, FormatOf const& of)
 {
     if (std::any_of(sent.begin(), sent.end(), [&](Sent const& way)
@@ -200,8 +201,11 @@ void Release(ArenaTeam* team, FormatOf const& of)
         }
         ready = ready && IsReady(player);
     }
-    if (ready)
-        group->Disband();
+    auto const made = formed.find(team->GetId());
+    if (!ready || made == formed.end() || made->second != group->GetGUID())
+        return;
+    formed.erase(made);
+    group->Disband();
 }
 
 // Queues a formed team, as its captain did at the battlemaster (BGJoinAction::JoinQueue).
@@ -452,7 +456,16 @@ void Update()
                  report.maxUs);
     report = {};
     reportedAt = now;
+
+    // The teams that are gone, and what is over.
+    std::erase_if(retryAt, [now](auto const& each) { return each.second <= now; });
+    std::erase_if(sentAt, [](auto const& each) { return !sArenaTeamMgr->GetArenaTeamById(each.first); });
+    std::erase_if(formed, [](auto const& each) { return !sArenaTeamMgr->GetArenaTeamById(each.first); });
 }
+
+bool Ready(Player* bot) { return IsReady(bot); }
+
+void Formed(uint32 teamId, ObjectGuid group) { formed[teamId] = group; }
 
 bool Plays(Player* bot)
 {
