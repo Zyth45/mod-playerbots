@@ -370,14 +370,14 @@ std::unordered_set<uint32> StockReagents(Player* bot)
     return reagents;
 }
 
-bool KeepsInStock(Player* bot, Item* item, std::unordered_set<uint32> const& reagents)
+bool KeepsInStock(Player* bot, Item* item, std::unordered_set<uint32> const& reagents, uint32 inThisSale)
 {
     if (!bot || !item || !reagents.count(item->GetEntry()))
         return false;
     // With the guild stock the bank counts too: the bags and the bank together hold the stacks kept.
     uint32 const held = settings.guildStock ? bot->GetItemCount(item->GetEntry(), true) : bot->GetItemCount(item->GetEntry());
     uint32 const stacks = settings.guildStock ? std::max(settings.maxStacks, settings.stacks) : settings.maxStacks;
-    return CoaEconomyRules::KeepsInStock(held, item->GetTemplate()->GetMaxStackSize(), stacks);
+    return CoaEconomyRules::KeepsInStock(CoaEconomyRules::HeldAfterSale(held, inThisSale), item->GetTemplate()->GetMaxStackSize(), stacks);
 }
 
 bool IsStockItem(Player* bot, uint32 entry)

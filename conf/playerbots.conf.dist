@@ -6623,8 +6623,10 @@ AiPlayerbot.CoaEconomy.AHBot.EmptyOldAuctions = 0
 # reach yet. Read again by ".reload config" and ".ahbot reload".
 #    Enable  1 = on (default), 0 = off.
 #    Stacks  Auctions of each material the house makes sure of, 1 to 5 (default 2).
+#    Consumables  1 = the healing and mana potions and the bandages of levels 1 to 60 too (default), 0 = materials only.
 AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Enable = 1
 AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Stacks = 2
+AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Consumables = 1
 
 # Auction house bot, buyer of crafting materials (3.1.4): the house buyer (AuctionHouseBot.Buyer.Enabled) looks first at
 # the materials of the floor above that players and bots list, and pays up to PricePercent of the house's own value
@@ -6778,6 +6780,8 @@ AiPlayerbot.CoaEconomy.RpgSell.BagPercent = 70
 #    VisitsPerTick         Visits run per world update, to spread the cost (default 2).
 #    DurationHours         Auction duration: 12, 24 or 48 (default 24).
 #    MaxScan               Gear auctions looked at per visit for an upgrade (default 300).
+#    ScanAnywhere          1 = they are looked at from a random place in the house (default), so a new listing has the
+#                          same chance as an old one; 0 = the oldest first, as before.
 #    MaxPerItem            A bot lists an item only while its house holds fewer auctions of it (default 10; 0 = no
 #                          cap): one craft or one loot no longer fills the house (700 of one cloth seen).
 #    MaxPerUpgradeKit      The same for an upgrade kit ("Essence of Fire Upgrade Kit": 50 at a time seen; default 3).
@@ -6792,6 +6796,7 @@ AiPlayerbot.CoaEconomy.BotAuctions.MaxBudgetPercent = 30
 AiPlayerbot.CoaEconomy.BotAuctions.VisitsPerTick = 2
 AiPlayerbot.CoaEconomy.BotAuctions.DurationHours = 24
 AiPlayerbot.CoaEconomy.BotAuctions.MaxScan = 300
+AiPlayerbot.CoaEconomy.BotAuctions.ScanAnywhere = 1
 
 # Diagnostic (3.2): each piece or bag a bot buys at an auction house visit (its gold, its budget, the gain), and once an
 # hour the counts of the self-found and the classic bots apart (visits, visits without budget or with nothing worth
@@ -6818,7 +6823,8 @@ AiPlayerbot.CoaEconomy.BotAuctions.Shop.IntervalMinutes = 60
 #                                RemoteSell.MaxItems (default 2) of what a visit would list, at the same price, only when
 #                                the house pays more than the vendor after its cut.
 #    RemoteTrade.MaxBotsPerPass  Bots served per pass, one pass every 30 s (default 20); the turns are spread over the
-#                                interval. BuyLog counts the turns, buys, listings and the time of the passes.
+#                                interval, and one bot is served per world update. BuyLog counts the turns, buys and
+#                                listings, the time per bot served and how many were waiting.
 AiPlayerbot.CoaEconomy.RemoteBuy.Enable = 1
 AiPlayerbot.CoaEconomy.RemoteBuy.IntervalMinutes = 60
 AiPlayerbot.CoaEconomy.RemoteSell.Enable = 1
@@ -7216,6 +7222,12 @@ AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.RefreshSeconds = 60
 AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail = 1
 AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable = 1
 AiPlayerbot.CoaEconomy.BotMail.StartupPurge.BatchSize = 2000
+
+# Item recovery (3.7.0). The core's Item Recovery service writes every item sold to a vendor or destroyed to the
+# table recovery_item_snapshot, so that its owner can get it back. The random bots' loot filled it for nothing: 130 000
+# rows a day on a realm of 1500 bots. Players, alt-bots and addclass bots keep the service whatever the value.
+#    0 = the random bots' items are not written (default), 1 = they are, as before.
+AiPlayerbot.CoaEconomy.BotItemRecovery = 0
 
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session

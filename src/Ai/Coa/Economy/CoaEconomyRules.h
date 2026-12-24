@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <map>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -499,6 +500,23 @@ inline std::vector<std::uint32_t> const& MaterialFloorItems()
     return items;
 }
 
+// 3.7.0 (AHBot.MaterialFloor.Consumables): the healing and mana potions and the bandages of levels 1 to 60, on the same
+// floor. Bots keep theirs (a vendor good to them) and the house seller drew them among hundreds of consumables: a
+// player of level 20 to 39 found no healing potion at all. Apart from MaterialFloorItems: the house buyer and the
+// gatherers' stock use that list.
+inline std::vector<std::uint32_t> const& FloorConsumables()
+{
+    static std::vector<std::uint32_t> const items = {
+        // Healing potions
+        118, 858, 929, 1710, 3928, 13446,
+        // Mana potions
+        2455, 3385, 3827, 6149, 13443, 13444,
+        // Bandages
+        1251, 2581, 3530, 3531, 6450, 6451, 8544, 8545, 14529, 14530,
+    };
+    return items;
+}
+
 // Stacks the house lists of a floor material: what is missing to reach the floor, nothing when players and bots
 // already offer that many stacks, never more than the room left in the house seller's quota.
 inline std::uint32_t FloorStacksToList(std::uint32_t listedStacks, std::uint32_t floorStacks, std::uint32_t quotaRoom)
@@ -509,10 +527,27 @@ inline std::uint32_t FloorStacksToList(std::uint32_t listedStacks, std::uint32_t
 }
 
 // The house's price per item of a floor material: its market price, never under the lowest price per item another
-// seller asks (the floor does not undercut players).
+// seller asks (the floor does not undercut players), up to FLOOR_FOLLOW_TIMES the market price: a potion asked at 500
+// gold by its only seller had the house ask 500 gold too (3.7.0).
+constexpr std::uint64_t FLOOR_FOLLOW_TIMES = 2;
 inline std::uint64_t FloorUnitPrice(std::uint64_t marketPerItem, std::uint64_t lowestOtherPerItem)
 {
-    return std::max(marketPerItem, lowestOtherPerItem);
+    return std::max(marketPerItem, std::min(lowestOtherPerItem, marketPerItem * FLOOR_FOLLOW_TIMES));
+}
+
+struct AskedPrice
+{
+    std::uint64_t bid = 0;
+    std::uint64_t buyout = 0;
+};
+// 3.7.0: what the house asks per item, bid and buyout never under what a vendor pays: a fixed price of the .conf close to
+// it (Greater Mana Potion, 283 for 300 at a vendor), less the random variation, was bought to be sold to a vendor.
+inline AskedPrice HouseAskAboveVendor(std::uint64_t bid, std::uint64_t buyout, std::uint64_t vendorPrice)
+{
+    AskedPrice asked;
+    asked.buyout = std::max(buyout, vendorPrice);
+    asked.bid = std::min(std::max(bid, vendorPrice), asked.buyout);
+    return asked;
 }
 
 // 3.1.4: what the house buyer pays per item for a common crafting material another seller lists (a farmer's
@@ -802,6 +837,40 @@ inline bool KeepsInStock(std::uint32_t held, std::uint32_t stackSize, std::uint3
     return held <= std::max<std::uint32_t>(1, stackSize) * maxStacks;
 }
 
+// 3.7.0: what is still held once the stacks of this sale are gone. Each stack was held against the whole: of three for a
+// stock of two, all three went as surplus.
+inline std::uint32_t HeldAfterSale(std::uint32_t held, std::uint32_t inThisSale)
+{
+    return held > inThisSale ? held - inThisSale : 0;
+}
+
+// 3.7.0: does a vendor stop sell a piece the house left for it (`marked`)? Auction loot, yes; a material of the stock only
+// while it has no other use (a quest) and beyond the stock, bags full or not.
+inline bool SellsLeftPiece(bool marked, bool auctionUsage, bool idleStockMaterial, bool keptInStock)
+{
+    return marked && (auctionUsage || (idleStockMaterial && !keptInStock));
+}
+
+// 3.7.0: the pieces a turn at the house left for a vendor, by item guid; full, it starts again (each is found again at its
+// bot's next turn).
+class LeftPieces
+{
+public:
+    explicit LeftPieces(std::size_t most) : most(most) {}
+    void Mark(std::uint64_t item)
+    {
+        if (items.size() >= most && !items.count(item))
+            items.clear();
+        items.insert(item);
+    }
+    void Forget(std::uint64_t item) { items.erase(item); }
+    bool Has(std::uint64_t item) const { return items.count(item) != 0; }
+
+private:
+    std::size_t most;
+    std::unordered_set<std::uint64_t> items;
+};
+
 // 3.1.4 guild stock in the bank: how many more items of one kind go from the bags to the bot's own bank. The stock is
 // `stacks` full stacks in all; an artisan keeps `keepInBags` of its reagents in the bags to craft with, the rest of
 // the stock lies in the bank. What is held beyond the stock is surplus, sold at the auction house (KeepsInStock).
@@ -967,6 +1036,31 @@ inline std::uint64_t BotListingPrice(std::uint64_t referencePerItem, float patie
     return std::max<std::uint64_t>(1, std::uint64_t(double(referencePerItem) * factor) * count);
 }
 
+// 3.7.0 (BotAuctions.ScanAnywhere): walks a map from the first key at or after `from`, round to where it started; visit
+// returns false to stop. The house is ordered by auction id: from its beginning, the MaxScan pieces a bot looked at
+// were always the oldest ones, about to expire, and a new listing waited for its last hour to be seen.
+template <typename Map, typename Visit>
+void WalkFrom(Map const& map, typename Map::key_type from, Visit&& visit)
+{
+    auto const start = map.lower_bound(from);
+    for (auto it = start; it != map.end(); ++it)
+        if (!visit(it->second))
+            return;
+    for (auto it = map.begin(); it != start; ++it)
+        if (!visit(it->second))
+            return;
+}
+
+// 3.7.0: what a bot asks at the auctioneer, never under what a vendor pays for the stack. The learned price of a few
+// white pieces had fallen to 1 copper (Amani Scimitar, 7 silver 80 at a vendor): a player bought them to sell them on.
+inline AskedPrice AskAboveVendor(std::uint64_t buyout, std::uint64_t vendorPrice, std::uint64_t maxPrice)
+{
+    AskedPrice asked;
+    asked.buyout = std::min(maxPrice, std::max(buyout, vendorPrice));
+    asked.bid = std::max<std::uint64_t>(1, std::max(asked.buyout * 3 / 4, std::min(vendorPrice, asked.buyout)));
+    return asked;
+}
+
 // What a bot spends at most in a visit: maxPercent of its gold, down to 30 % of that for the most thrifty.
 inline std::uint64_t BotBudget(std::uint64_t money, std::uint32_t maxPercent, float thrift)
 {
@@ -998,6 +1092,56 @@ inline bool RemoteSellBeatsVendor(std::uint64_t buyout, std::uint32_t cutPercent
 inline std::uint32_t FirstRemoteTurn(std::uint32_t now, float spread01, std::uint32_t intervalSeconds)
 {
     return now + std::uint32_t(std::clamp(spread01, 0.0f, 0.999f) * float(intervalSeconds));
+}
+
+// 3.7.0: the bots of a pass from afar, the longest waiting first: taken in the order of the players' table, those at its
+// end were never reached once more turns came than a pass serves (3,000 bots: up to 4,500 turns an hour for 2,400). As
+// many again are kept as spares: a bot gone when its turn is called gives it to the next one, not to nobody.
+struct RemoteTurn
+{
+    std::uint32_t due = 0;   // when its turn came
+    std::uint64_t guid = 0;
+};
+class RemotePass
+{
+public:
+    void Start(std::vector<RemoteTurn> due, std::uint32_t most)
+    {
+        auto const before = [](RemoteTurn const& a, RemoteTurn const& b)
+        { return a.due != b.due ? a.due < b.due : a.guid < b.guid; };
+        std::size_t const kept = std::min<std::size_t>(due.size(), std::size_t(most) * 2);
+        std::partial_sort(due.begin(), due.begin() + kept, due.end(), before);
+        due.resize(kept);
+        turns = std::move(due);
+        next = 0;
+        left = most;
+    }
+
+    bool Done() const { return !left || next >= turns.size(); }
+
+    // Serves one bot: serve(guid) is false when that bot cannot trade now, and the next one is called. False: nobody left.
+    template <typename Serve>
+    bool ServeOne(Serve&& serve)
+    {
+        while (!Done())
+            if (serve(turns[next++].guid))
+            {
+                --left;
+                return true;
+            }
+        return false;
+    }
+
+private:
+    std::vector<RemoteTurn> turns;
+    std::size_t next = 0;
+    std::uint32_t left = 0;
+};
+
+// 3.7.0 (BotItemRecovery): is what this character sells or destroys archived? Everyone's but a random bot's.
+inline bool ArchivesItems(bool archiveBots, bool randomBot)
+{
+    return archiveBots || !randomBot;
 }
 
 // 3.2: a wander lasts 5 minutes from its start, whatever its target: an auctioneer picked late in it was never

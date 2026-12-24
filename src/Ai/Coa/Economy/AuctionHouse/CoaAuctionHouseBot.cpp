@@ -1579,6 +1579,10 @@ void AuctionHouseBot::AddNewAuctions(std::vector<Player*> AHBPlayers, FactionSpe
             uint64 buyoutPrice = 0;
             uint64 bidPrice = 0;
             CalculateItemValue(prototype, bidPrice, buyoutPrice);
+            CoaEconomyRules::AskedPrice const asked =
+                CoaEconomyRules::HouseAskAboveVendor(bidPrice, buyoutPrice, prototype->SellPrice);
+            bidPrice = asked.bid;
+            buyoutPrice = asked.buyout;
 
             // Define a duration
             uint32 etime = urand(ListingExpireTimeInSecondsMin, ListingExpireTimeInSecondsMax);
@@ -1623,6 +1627,7 @@ void AuctionHouseBot::LoadMaterialFloorSettings()
     MaterialFloorEnabled = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Enable", true, false);
     MaterialFloorStacks = std::clamp<uint32>(
         CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Stacks", 2), 1, 5);
+    MaterialFloorConsumables = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Consumables", true);
     MaterialBuyerEnabled = CoaEconomy::Conf::Get<bool>("AiPlayerbot.CoaEconomy.AHBot.MaterialBuyer.Enable", true, false);
     MaterialBuyerPricePercent = std::clamp<uint32>(
         CoaEconomy::Conf::Get<uint32>("AiPlayerbot.CoaEconomy.AHBot.MaterialBuyer.PricePercent", 90), 10, 100);
@@ -1747,7 +1752,9 @@ uint32 AuctionHouseBot::ListMaterialFloor(std::vector<Player*> const& AHBPlayers
         !CoaEconomyRules::FloorServesHouse(config->GetAHID()))
         return 0;
 
-    std::vector<uint32> const& items = CoaEconomyRules::MaterialFloorItems();
+    std::vector<uint32> items = CoaEconomyRules::MaterialFloorItems();
+    if (MaterialFloorConsumables)
+        items.insert(items.end(), CoaEconomyRules::FloorConsumables().begin(), CoaEconomyRules::FloorConsumables().end());
     std::unordered_set<uint32> const floorItems(items.begin(), items.end());
     std::unordered_map<uint32, uint32> stacks;       // item -> its auctions, every seller
     std::unordered_map<uint32, uint64> lowestOther;  // item -> lowest buyout per item asked by another seller
@@ -1789,8 +1796,10 @@ uint32 AuctionHouseBot::ListMaterialFloor(std::vector<Player*> const& AHBPlayers
             uint64 bidPrice = 0;
             uint64 buyoutPrice = 0;
             CalculateItemValue(proto, bidPrice, buyoutPrice);
-            buyoutPrice = CoaEconomyRules::FloorUnitPrice(buyoutPrice, lowest);
-            bidPrice = std::min(bidPrice, buyoutPrice);
+            CoaEconomyRules::AskedPrice const asked = CoaEconomyRules::HouseAskAboveVendor(
+                bidPrice, CoaEconomyRules::FloorUnitPrice(buyoutPrice, lowest), proto->SellPrice);
+            bidPrice = asked.bid;
+            buyoutPrice = asked.buyout;
 
             Player* seller = AHBPlayers[urand(0, AHBPlayers.size() - 1)];
             Item* item = Item::CreateItem(itemId, 1, seller);
