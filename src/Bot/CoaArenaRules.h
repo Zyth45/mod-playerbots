@@ -105,7 +105,7 @@ struct Format
     struct Team
     {
         std::uint32_t members;
-        std::uint32_t side;       // Alliance 0, Horde 1
+        std::uint32_t side;       // Alliance 0, Horde 1; other: its captain is unknown, the team counts nowhere
         bool withPlayer = false;  // a player's team: who joins it is theirs to say, and it takes no place in the count
     };
 
@@ -136,7 +136,7 @@ inline Plan PlanOf(std::vector<Format> const& formats, std::size_t which, std::u
     {
         std::vector<std::uint32_t> members;
         for (std::size_t i = 0; i < of.teams.size(); ++i)
-            if (!of.teams[i].withPlayer && (!of.bySide || of.teams[i].side == side))
+            if (!of.teams[i].withPlayer && of.teams[i].side < 2 && (!of.bySide || of.teams[i].side == side))
             {
                 members.push_back(of.teams[i].members);
                 if (index)
@@ -344,6 +344,37 @@ inline void SetTargets(Format& twos, Format& threes, std::uint32_t two, std::uin
     threes.bySide = ours3v3;
     threes.perSide = sides.three;
     threes.both = three;
+}
+
+// The incomplete teams of a format that no longer fill up: their members are free for the rest.
+inline std::vector<std::size_t> Idle(std::vector<Format> const& formats, std::size_t which,
+                                     std::array<std::uint32_t, 2> const& half)
+{
+    Format const& format = formats[which];
+    std::vector<bool> fills(format.teams.size(), false);
+    for (std::uint32_t side : {0u, 1u})
+        for (std::size_t team : PlanOf(formats, which, side, half).fill)
+            fills[team] = true;
+
+    std::vector<std::size_t> idle;
+    for (std::size_t i = 0; i < format.teams.size(); ++i)
+        if (!format.teams[i].withPlayer && format.teams[i].members < format.size && !fills[i])
+            idle.push_back(i);
+    return idle;
+}
+
+// Whether a bot is kept for its arena team. teams: its team in each slot, 0 for none.
+template <class IsIdle>
+bool Kept(std::array<std::uint32_t, TEAM_SLOTS> const& teams, IsIdle&& isIdle)
+{
+    return std::any_of(teams.begin(), teams.end(), [&](std::uint32_t team) { return team && !isIdle(team); });
+}
+
+// Whether the group of a team may be made now: nobody in it is lent to an event or to another module.
+template <class Guid, class IsLent>
+bool MayGather(Guid const& captain, std::vector<Guid> const& members, IsLent&& isLent)
+{
+    return !isLent(captain) && std::none_of(members.begin(), members.end(), isLent);
 }
 
 // Whether the random bots are in, so that battles of their own may start. 95 % of the count asked was the only rule,

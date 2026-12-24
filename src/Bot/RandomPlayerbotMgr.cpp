@@ -3329,7 +3329,9 @@ void RandomPlayerbotMgr::KeepArenaTeamsOnline()
     for (Player* bot : free)
     {
         uint32& left = seats[bot->GetTeamId() == TEAM_HORDE ? 1 : 0];
-        if (!left || drawn >= 10)
+        // Not one at an event or lent to another module.
+        if (!left || drawn >= 10 || CoaWorld::IsBorrowedBot(bot->GetGUID()) ||
+            CoaBotLoan::IsWorldBotLent(bot->GetGUID()))
             continue;
         --left;
         ++drawn;

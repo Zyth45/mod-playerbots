@@ -169,6 +169,31 @@ int main()
     SetTargets(small[0], small[1], 2, 9, true, false, {14, 12});
     assert(small[0].bySide && !small[1].bySide && small[1].both == 9 && small[0].perSide == (Side{1, 1}));
 
+    // The incomplete teams over the count are idle, their members free; one comes back as soon as the count takes it.
+    small[0].teams = {{2, 0}, {1, 0}, {1, 1}, {1, 1, true}};
+    small[1].teams = {};
+    small[0].bySide = small[1].bySide = true;
+    small[0].perSide = {1, 1};
+    assert(Idle(small, 0, {50, 50}) == Index{1} && Idle(small, 1, {50, 50}).empty());
+    small[0].perSide = {0, 0};
+    assert((Idle(small, 0, {50, 50}) == Index{1, 2}));
+    small[0].perSide = {2, 1};
+    assert(Idle(small, 0, {50, 50}).empty());
+    auto const isIdle = [](std::uint32_t team) { return team == 7; };
+    assert(Kept({5, 0, 0}, isIdle) && !Kept({7, 0, 0}, isIdle) && !Kept({0, 0, 0}, isIdle) && Kept({7, 5, 0}, isIdle));
+    // A captain nobody knows: his team is of no side, is not counted nor filled, and is idle.
+    small[0].teams = {{1, 2}, {2, 1}};
+    SetTargets(small[0], small[1], 2, 0, true, true, {14, 12});
+    assert(small[0].perSide == (Side{1, 1}) && PlanOf(small, 0, 0, {7, 6}).make == 1);
+    assert(PlanOf(small, 0, 0, {7, 6}).fill.empty() && Idle(small, 0, {7, 6}) == Index{0});
+    small[0].bySide = false;
+    small[0].both = 2;
+    assert(PlanOf(small, 0, 0, {7, 6}).make == 1 && Idle(small, 0, {7, 6}) == Index{0});
+    // A bot lent to an event keeps the group from being made, captain or member.
+    auto const isLent = [](int guid) { return guid == 3; };
+    assert(MayGather(1, std::vector<int>{2}, isLent) && !MayGather(3, std::vector<int>{2}, isLent));
+    assert(!MayGather(1, std::vector<int>{2, 3}, isLent));
+
     // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
     assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
 

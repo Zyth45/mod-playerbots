@@ -1106,15 +1106,19 @@ bool RandomPlayerbotFactory::IsPersonalArenaTeam(ArenaTeam* team, std::string co
     return team->GetMembersSize() == 1 && CoaArenaRules::IsSoloName(team->GetName(), captain);
 }
 
+// The team of a bot in that slot, 0 for none or for its own of the rated solo queue.
+static uint32 ArenaTeamIn(Player* bot, uint8 slot)
+{
+    uint32 teamId = bot->GetArenaTeamId(slot);
+    if (!teamId)
+        teamId = sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), slot);
+    ArenaTeam* team = teamId ? sArenaTeamMgr->GetArenaTeamById(teamId) : nullptr;
+    return team && !RandomPlayerbotFactory::IsPersonalArenaTeam(team, bot->GetName()) ? teamId : 0;
+}
+
 bool RandomPlayerbotFactory::InArenaTeam(Player* bot)
 {
-    return CoaArenaRules::InTeam([bot](uint8 slot) {
-        uint32 teamId = bot->GetArenaTeamId(slot);
-        if (!teamId)
-            teamId = sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), slot);
-        ArenaTeam* team = teamId ? sArenaTeamMgr->GetArenaTeamById(teamId) : nullptr;
-        return team && !IsPersonalArenaTeam(team, bot->GetName());
-    });
+    return CoaArenaRules::InTeam([bot](uint8 slot) { return ArenaTeamIn(bot, slot) != 0; });
 }
 
 // A player's friend in a team a bot leads: who joins it is theirs to say.
@@ -1193,14 +1197,11 @@ uint32 RandomPlayerbotFactory::NewArenaTeams(ArenaType type, TeamId side)
 
 bool RandomPlayerbotFactory::KeptForArena(Player* bot)
 {
-    if (!InArenaTeam(bot))
-        return false;
-    std::lock_guard<std::mutex> guard(_idleTeamsLock);
+    std::array<uint32, CoaArenaRules::TEAM_SLOTS> teams{};
     for (uint8 slot = 0; slot < CoaArenaRules::TEAM_SLOTS; ++slot)
-        if (uint32 const teamId = sCharacterCache->GetCharacterArenaTeamIdByGuid(bot->GetGUID(), slot);
-            teamId && _idleTeams.contains(teamId))
-            return false;
-    return true;
+        teams[slot] = ArenaTeamIn(bot, slot);
+    std::lock_guard<std::mutex> guard(_idleTeamsLock);
+    return CoaArenaRules::Kept(teams, [](uint32 teamId) { return _idleTeams.contains(teamId); });
 }
 
 void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, bool ours2v2, bool ours3v3,
@@ -1226,14 +1227,8 @@ void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v
     // The incomplete teams that no longer fill up: their members are free for the rest (KeptForArena).
     std::unordered_set<uint32> idle;
     for (std::size_t i = 0; i < formats.size(); ++i)
-    {
-        for (std::size_t team = 0; team < teams[i].size(); ++team)
-            if (!formats[i].teams[team].withPlayer && formats[i].teams[team].members < formats[i].size)
-                idle.insert(teams[i][team]->GetId());
-        for (uint32 side : {0u, 1u})
-            for (std::size_t team : CoaArenaRules::PlanOf(formats, i, side, _sideSeats).fill)
-                idle.erase(teams[i][team]->GetId());
-    }
+        for (std::size_t team : CoaArenaRules::Idle(formats, i, _sideSeats))
+            idle.insert(teams[i][team]->GetId());
     std::lock_guard<std::mutex> guard(_idleTeamsLock);
     _idleTeams = std::move(idle);
 }
