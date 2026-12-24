@@ -2675,9 +2675,11 @@ AiPlayerbot.CoaRecruitSameFaction = 1
 #                     the upkeep. It keeps its name, surname included, when AiPlayerbot.CoaBotSurname
 #                     changes.
 #                     While a player of the guild is online, the simulated dungeons, raids and
-#                     battlegrounds, the duels before the capitals and the events of CoA World do not
-#                     take it, except the evening raid; with all of them offline it goes on with those.
-#                     One already gone, or at an event, when a player logs in finishes it first.
+#                     battlegrounds, the ships and zeppelins, the duels before the capitals and the
+#                     events of CoA World do not take it, except the evening raid; with all of them
+#                     offline it goes on with those. One already gone, aboard, in a duel or at an event
+#                     when a player logs in finishes it first; one brought to the door of a simulated
+#                     dungeon that has not left yet stays free at that door.
 #                     Nor is it logged out meanwhile to make room for other bots
 #                     (AiPlayerbot.CoaWorld.Density, the arena teams); the number of bots set stays.
 #                     It still moves around the world like any other bot.
