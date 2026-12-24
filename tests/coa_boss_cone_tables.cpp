@@ -44,6 +44,7 @@ int main()
 {
     using Scholomance::FRONTAL_CONES;
     Check(Row(FRONTAL_CONES, "ras frostwhisper"), "Frostbolt Volley", 40.0f, 3.0f);
+    Check(Row(FRONTAL_CONES, "marduk blackpool"), "Shadow Bolt Volley", 40.0f, 3.0f);
     // The rows that were there before.
     FrontalCone const* const polkelt = Row(FRONTAL_CONES, "lorekeeper polkelt");
     assert(polkelt && polkelt->reach == 45.0f && std::string(polkelt->spell) == "Corrosive Acid");
