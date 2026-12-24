@@ -322,6 +322,22 @@ inline bool MayRecycle(Recyclable const& r, std::uint32_t topGear)
            r.at60 >= RecycleHoursAt60 * 3600 && r.gear < topGear;
 }
 
+// What a reroll and a real player are in together when one joins the other. The raid the game makes of each side of a
+// battleground is no company the player chose: up to 40 strangers. An arena team is, whoever made it.
+enum class Company { Group, Battleground, Arena, Battlefield };
+
+// The raid of a battleground's side (battleRaid, wintergrasp: the core's two kinds) and what its battle is known to be:
+// a battle not found (known = false) is taken for an arena, the side that keeps the bot.
+inline Company CompanyOf(bool battleRaid, bool wintergrasp, bool known, bool arena)
+{
+    if (battleRaid)
+        return known && !arena ? Company::Battleground : Company::Arena;
+    return wintergrasp ? Company::Battlefield : Company::Group;
+}
+
+// It links the reroll for good, or not at all.
+inline bool CompanyLinks(Company company) { return company != Company::Battleground; }
+
 // An auction keeps the bot it is of until it ends: one with a player on the other side (the seller of what the bot bids
 // on, or the bidder on what it sells), or an epic, or better, bound when equipped that it sells. quality and bonding as
 // in item_template.

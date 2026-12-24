@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "CoaWorldBots.h"
 #include "Config.h"
 #include "LFGMgr.h"
 #include "Log.h"
@@ -206,7 +207,8 @@ bool IsFree(Player* bot, TeamId team, uint32 minLevel)
         return false;
     if (RandomBotLevelMgr::IsHeld(bot->GetGUID()) || CityDuels::IsDuellist(bot->GetGUID()))
         return false;
-    return sLFGMgr->GetState(bot->GetGUID()) == lfg::LFG_STATE_NONE;
+    // Asked here only: a bot already duelling when a player of its guild logs in ends its turn (RotationMinutes).
+    return sLFGMgr->GetState(bot->GetGUID()) == lfg::LFG_STATE_NONE && !CoaWorld::IsLeftToItsPlayers(bot);
 }
 
 // Still fit for the duels once taken: what IsFree asks, less what the duels themselves cause.

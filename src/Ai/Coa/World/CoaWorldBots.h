@@ -63,6 +63,7 @@ namespace CoaWorld
         bool teleport = true;       // farther: brought to the rally point
         bool holdFar = false;       // farther, with teleport off: borrowed where they stand, for BringBot later
         bool (*filter)(Player*) = nullptr;  // extra condition on the bots (BorrowBots only)
+        CoaWorldFreeRules::Purpose purpose = CoaWorldFreeRules::Purpose::Event;
     };
 
     // The random bots, read in place (RandomPlayerbotMgr::GetAllBots copies the whole map: 2000 nodes a call).
@@ -92,15 +93,20 @@ namespace CoaWorld
     bool HasPvpRuleset(Player* player);
 
     // Free for an event: online random bot, alive, out of combat, group, battleground and instance,
-    // without a real-player master and not borrowed already.
-    bool IsFreeBot(Player* bot);
+    // without a real-player master and not borrowed already. For an event, nor a bot of the guild of a player online.
+    bool IsFreeBot(Player* bot, CoaWorldFreeRules::Purpose purpose = CoaWorldFreeRules::Purpose::Event);
 
-    // The same for a bot already borrowed, asked again right before it is teleported or logged out for the event: minutes
-    // after it was picked, a player or a Dungeon Clear group may have it.
+    // A bot of the guild of a player online (AiPlayerbot.CoaRecruit.KeepRealGuildBots): no event takes it. World thread
+    // only, for what picks its bots without IsFreeBot (the duels before the capitals).
+    bool IsLeftToItsPlayers(Player* bot);
+
+    // The same as IsFreeBot for a bot already borrowed, asked again right before it is teleported or logged out for the
+    // event: minutes after it was picked, a player or a Dungeon Clear group may have it.
     bool MayLeaveWorld(Player* bot);
     CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor);
 
-    // Gives up the bots of owner that a player, a group, a queue or another module has taken since. Returns them.
+    // Gives up the bots of owner that a player, a group, a queue or another module has taken since, or that a player of
+    // their guild came online for. Returns them.
     std::vector<ObjectGuid> ForgetTaken(uint32 owner);
 
     // Sends that bot (free, checked by the caller) as BorrowBots would. False if it could not go.

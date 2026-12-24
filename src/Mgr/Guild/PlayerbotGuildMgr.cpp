@@ -120,11 +120,15 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
         return (partiallyfilledguilds[idx]->name);
     }
 
+    // CoA: every guild passes for a player's until they are read, and none would count below.
+    if (!CoaPlayerGuilds::Known())
+        return "";
+
     size_t count = std::count_if(
         _guildCache.begin(), _guildCache.end(),
         [](std::pair<const uint32, GuildCache> const& pair)
         {
-            return !pair.second.hasRealPlayer;
+            return !pair.second.hasRealPlayer && !CoaPlayerGuilds::Has(pair.first);
         }
         );
 
@@ -134,14 +138,15 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
         // Balanced generation (idea of Coralis, GPL-2.0): a new bot guild only for the side that has fewer.
         uint32 sideGuilds[2] = { 0, 0 };
         for (auto const& [id, cached] : _guildCache)
-            if (!cached.hasRealPlayer && cached.faction < 2)
+            if (!cached.hasRealPlayer && cached.faction < 2 && !CoaPlayerGuilds::Has(id))
                 ++sideGuilds[cached.faction];
         if (!CoaWorldGuildSideMayCreate(playerFaction, sideGuilds[0], sideGuilds[1]))
             return "";
         // --- end CoA World ---
         for (auto& key : _shuffled_guild_keys)
         {
-            if (_guildNames[key])
+            // CoA: the name of a guild of one bot is free here until the next one comes, or the hourly check.
+            if (_guildNames[key] && !sGuildMgr->GetGuildByName(key))
             {
                 LOG_INFO("playerbots","Assigning player [{}] to guild [{}]", player->GetName(), key);
                 return key;
@@ -278,6 +283,10 @@ void PlayerbotGuildMgr::DeleteRandomBotGuilds()
             Field* fields = result->Fetch();
             uint32 guildId = fields[0].Get<uint32>();
             ObjectGuid leader = ObjectGuid::Create<HighGuid::Player>(fields[1].Get<uint32>());
+
+            // A bot may lead a guild a player joined: that one is the player's too, whatever the options say.
+            if (CoaPlayerGuilds::Has(guildId))
+                continue;
 
             // The leader's account is checked instead of the 'add' event or anything else that depends on the
             // bot being online.

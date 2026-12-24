@@ -21,9 +21,9 @@ int main()
     assert(!Listed(g, "My") && !Listed(g, "My Guild 2") && !Listed(g, "MyGuild") && !Listed(g, "Kelthuzads Own"));
 
     // Repeats (any case) once; a single name; Windows line ends.
-    std::vector<std::string> const b = ParseNames("Franora,franora,FRANORA, Gnomette\r\n");
-    assert(b.size() == 2 && b[0] == "Franora" && b[1] == "Gnomette");
-    assert(Listed(b, "gnomette") && !Listed(b, "Gnome"));
+    std::vector<std::string> const b = ParseNames("Franora,franora,FRANORA, Testgnome\r\n");
+    assert(b.size() == 2 && b[0] == "Franora" && b[1] == "Testgnome");
+    assert(Listed(b, "testgnome") && !Listed(b, "Testgnom"));
     assert(ParseNames("Solo").size() == 1 && Listed(ParseNames("Solo"), "solo"));
 
     // Bytes past ASCII are compared as they are (the core's StringEqualI does the same).

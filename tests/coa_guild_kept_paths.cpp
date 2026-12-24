@@ -138,6 +138,91 @@ int main()
         }
     }
 
+    // Nor does it keep the place of a guild for the bots without one: those a player joined are not counted.
+    std::string const assign = Body("Mgr/Guild/PlayerbotGuildMgr.cpp", "std::string PlayerbotGuildMgr::AssignToGuild(");
+    if (assign.find("!CoaPlayerGuilds::Has(pair.first)") == std::string::npos ||
+        assign.find("!CoaPlayerGuilds::Has(id)") == std::string::npos)
+    {
+        std::puts("AssignToGuild: counts the guilds a player joined");
+        ++errors;
+    }
+
+    // And no new guild has the name of one there is, nor is made before the guilds of the players are known.
+    std::size_t const known = assign.find("if (!CoaPlayerGuilds::Known())"), counted = assign.find("size_t count =");
+    if (assign.find("_guildNames[key] && !sGuildMgr->GetGuildByName(key)") == std::string::npos ||
+        known == std::string::npos || known > counted)
+    {
+        std::puts("AssignToGuild: gives the name of a guild there is, or too early");
+        ++errors;
+    }
+
+    // DeleteRandomBotGuilds spares the guild a player joined, led by a bot or not.
+    std::string const disband = Body("Mgr/Guild/PlayerbotGuildMgr.cpp", "void PlayerbotGuildMgr::DeleteRandomBotGuilds()");
+    std::size_t const spared = disband.find("CoaPlayerGuilds::Has(guildId)");
+    if (spared == std::string::npos || spared > disband.find("guildsToDisband.push_back("))
+    {
+        std::puts("DeleteRandomBotGuilds: disbands the guild of a player");
+        ++errors;
+    }
+
+    // Nor does a bot of the guild change its name at startup, which reads the guilds first.
+    std::string const names = Body("Ai/Class/Coa/CoaBotNames.cpp", "void ApplyCoaBotSurnames()");
+    std::size_t const surnames = config.find("ApplyCoaBotSurnames();");
+    if (names.find("CoaPlayerGuilds::Has(") == std::string::npos || names.find("!kept &&") == std::string::npos ||
+        surnames == std::string::npos || surnames < guilds)
+    {
+        std::puts("ApplyCoaBotSurnames: renames a bot of a player's guild");
+        ++errors;
+    }
+
+    // The events and the simulated runs ask whether a player of the guild is online; the gathering a player starts and
+    // the evening raid do not. Not in MayLeaveWorld, asked of a bot at an event too, nor where one that is stuck is freed.
+    std::string const world = "Ai/Coa/World/", bots = Read(world + "CoaWorldBots.cpp");
+    std::string const recovery = Read(world + "CoaWorldRecovery.cpp");
+    std::string const gather = Read(world + "CoaWorldGuildActivities.cpp"), raid = Read(world + "CoaWorldRaidSim.cpp");
+    auto const has = [](std::string const& text, char const* what) { return text.find(what) != std::string::npos; };
+    auto const indented = [&bots](std::string const& from, std::string const& to)
+    {
+        std::size_t const begin = bots.find(from), end = bots.find(to, begin);
+        return end == std::string::npos ? std::string() : bots.substr(begin, end - begin);
+    };
+    std::string const asked = indented("        bool LeftToItsPlayers(", "\n        }\n");
+    if (!has(asked, "IsGuildKeptBot(") || !has(asked, "CoaPlayerGuilds::PlayerOnline(") ||
+        !has(indented("        bool IsFreeImpl(", "\n        }\n"), "LeftToItsPlayers(bot, purpose)") ||
+        !has(gather, "IsFreeBot(bot, CoaWorldFreeRules::Purpose::PlayerGather)") ||
+        !has(gather, "request.purpose = CoaWorldFreeRules::Purpose::PlayerGather;") ||
+        !has(raid, "IsFreeBot(bot, CoaWorldFreeRules::Purpose::EveningRaid)"))
+    {
+        std::puts("events and simulated runs: take the bots of a player online, or refuse them to the player");
+        ++errors;
+    }
+    // Asked again until a simulated dungeon or a ship leaves. The bot may be out of the world by then.
+    std::string const forget = indented("    std::vector<ObjectGuid> ForgetTaken(", "\n    }\n");
+    if (!has(forget, "!IsLeftToItsPlayers(bot)") ||
+        !has(indented("    bool IsLeftToItsPlayers(", "\n    }\n"), "return bot && LeftToItsPlayers(") ||
+        !has(Read(world + "CoaWorldDungeonSim.cpp"), "ForgetTaken(run.Owner())") ||
+        !has(Read(world + "CoaWorldTravel.cpp"), "ForgetTaken(route.Owner(side))"))
+    {
+        std::puts("simulated dungeons, ships: leave with the bots of a player come online meanwhile");
+        ++errors;
+    }
+    // The duels before the capitals pick their bots themselves.
+    if (!has(Body("Bot/CityDuels.cpp", "bool IsFree("), "!CoaWorld::IsLeftToItsPlayers(bot)") ||
+        !has(indented("    bool IsLeftToItsPlayers(", "\n    }\n"), "LeftToItsPlayers(bot, CoaWorldFreeRules::Purpose::Event)"))
+    {
+        std::puts("city duels: take the bots of a player online");
+        ++errors;
+    }
+    std::string const doing = indented("        CoaWorldFreeRules::Doing DoingOf(", "\n        }\n");
+    std::string const leaves = indented("    bool MayLeaveWorld(", "\n    }\n");
+    if (doing.empty() || leaves.empty() || recovery.empty() || has(doing, "LeftToItsPlayers(") ||
+        has(leaves, "LeftToItsPlayers(") || has(leaves, "IsFreeImpl(") || has(recovery, "IsFreeBot(") ||
+        has(recovery, "LeftToItsPlayers("))
+    {
+        std::puts("a bot already gone, or stuck, is held by the players of its guild");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)

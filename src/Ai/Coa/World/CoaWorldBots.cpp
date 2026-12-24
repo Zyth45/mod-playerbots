@@ -8,7 +8,9 @@
 #include "CoaWorldBgTalk.h"
 
 #include "CoaLive.h"
+#include "CoaPlayerGuilds.h"
 #include "CoaSpecialization.h"
+#include "PlayerbotFactory.h"
 #include "RandomPlayerbotFactory.h"
 #include "WorldSession.h"
 
@@ -98,9 +100,31 @@ namespace CoaWorld
             return doing;
         }
 
-        bool IsFreeImpl(Player* bot)
+        // World thread only: the bots told in the log as left to their players, once while one of them stays online.
+        std::unordered_set<ObjectGuid> g_leftToPlayers;
+
+        // AiPlayerbot.CoaRecruit.KeepRealGuildBots: a bot of the guild of a player online.
+        bool LeftToItsPlayers(Player* bot, CoaWorldFreeRules::Purpose purpose)
+        {
+            if (purpose != CoaWorldFreeRules::Purpose::Event || !bot->GetGuildId())
+                return false;
+            if (!CoaWorldFreeRules::LeftToItsPlayers(PlayerbotFactory::IsGuildKeptBot(bot),
+                                                     CoaPlayerGuilds::PlayerOnline(bot->GetGuildId()), purpose))
+            {
+                g_leftToPlayers.erase(bot->GetGUID());
+                return false;
+            }
+            if (g_leftToPlayers.insert(bot->GetGUID()).second)
+                LOG_INFO("playerbots.coa", "CoA World: {} stays out of the events, a player of its guild is online",
+                         bot->GetName());
+            return true;
+        }
+
+        bool IsFreeImpl(Player* bot, CoaWorldFreeRules::Purpose purpose)
         {
             if (!bot || IsBorrowed(bot->GetGUID()) || !CoaWorldFreeRules::Free(DoingOf(bot)))
+                return false;
+            if (LeftToItsPlayers(bot, purpose))
                 return false;
             // A team mate gone for a simulated battle or an event keeps its arena team from playing. Asked when it is
             // picked only: a bot in a team is not busy, it may still go home or leave with its run.
@@ -189,7 +213,7 @@ namespace CoaWorld
         std::vector<Candidate> candidates;
         for (auto const& [guid, bot] : RandomBots())
         {
-            if (!IsFreeImpl(bot))
+            if (!IsFreeImpl(bot, request.purpose))
                 continue;
             if (bot->GetLevel() < request.minLevel || bot->GetLevel() > request.maxLevel)
                 continue;
@@ -266,9 +290,14 @@ namespace CoaWorld
         g_borrowed.erase(itr);
     }
 
-    bool IsFreeBot(Player* bot)
+    bool IsFreeBot(Player* bot, CoaWorldFreeRules::Purpose purpose)
     {
-        return IsFreeImpl(bot);
+        return IsFreeImpl(bot, purpose);
+    }
+
+    bool IsLeftToItsPlayers(Player* bot)
+    {
+        return bot && LeftToItsPlayers(bot, CoaWorldFreeRules::Purpose::Event);
     }
 
     bool MayLeaveWorld(Player* bot)
@@ -285,7 +314,7 @@ namespace CoaWorld
 
     bool SendBot(uint32 owner, Player* bot, BorrowRequest const& request)
     {
-        if (!IsFreeImpl(bot))
+        if (!IsFreeImpl(bot, request.purpose))
             return false;
         float dist = bot->GetMapId() == request.mapId ? bot->GetExactDist(&request.goal) : 1e9f;
         return SendOne(owner, bot, request, dist, RealPlayerNear(request.mapId, request.rally, ARRIVAL_UNSEEN_RANGE));
@@ -334,7 +363,8 @@ namespace CoaWorld
         for (ObjectGuid const& guid : BorrowedBots(owner))
         {
             Player* bot = ObjectAccessor::FindPlayer(guid);
-            if (!CoaWorldFreeRules::Taken(DoingOf(bot)))
+            // A player of its guild came online before it left: it stays too.
+            if (!CoaWorldFreeRules::Taken(DoingOf(bot)) && !IsLeftToItsPlayers(bot))
                 continue;
             // It no longer heads for the event; one that follows a player is that player's to lead.
             if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); botAI && !botAI->GetMaster())

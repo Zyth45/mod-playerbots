@@ -55,5 +55,13 @@ int main()
     assert(GoIn({ free, taken, taken, taken, free }).empty());
     assert(GoIn({ taken, taken, taken, taken, taken }).empty());
     assert(GoIn({}).empty());
+
+    // A bot of a player's guild: left alone by the events while a player of it is online, back to its runs when not.
+    assert(LeftToItsPlayers(true, true, Purpose::Event));
+    assert(!LeftToItsPlayers(true, false, Purpose::Event));
+    // The player who gathers the guild gets it, and it goes to the evening raid the guild hears of.
+    assert(!LeftToItsPlayers(true, true, Purpose::PlayerGather) && !LeftToItsPlayers(true, true, Purpose::EveningRaid));
+    // KeepRealGuildBots = 0, or a guild without a player.
+    assert(!LeftToItsPlayers(false, true, Purpose::Event));
     return 0;
 }

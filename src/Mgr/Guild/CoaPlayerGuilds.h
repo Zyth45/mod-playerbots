@@ -18,6 +18,10 @@ namespace CoaPlayerGuilds
 void Init();
 // Any thread. Before Init nobody knows: true, a bot is then left alone.
 bool Has(uint32 guildId);
+// Any thread. Whether Init has read them.
+bool Known();
+// Any thread. Whether a real player of that guild is online, up to 5 s late; one whose character the AI plays counts.
+bool PlayerOnline(uint32 guildId);
 }  // namespace CoaPlayerGuilds
 
 void AddSC_coa_player_guilds();

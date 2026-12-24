@@ -9,6 +9,7 @@
 
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
+#include "CoaPlayerGuilds.h"
 #include "CharacterCache.h"
 #include "DatabaseEnv.h"
 #include "Guild.h"
@@ -58,8 +59,13 @@ void ApplyCoaBotSurnames()
         do
         {
             Field* fields = result->Fetch();
-            rows.push_back({ fields[0].Get<uint32>(), fields[2].Get<std::string>(),
-                             accounts.count(fields[1].Get<uint32>()) != 0 });
+            uint32 const guid = fields[0].Get<uint32>();
+            // KeepRealGuildBots: the players of its guild know the bot by its name. It holds it, as a player does.
+            bool const kept = sPlayerbotAIConfig.coaRecruitKeepRealGuildBots &&
+                              CoaPlayerGuilds::Has(sCharacterCache->GetCharacterGuildIdByGuid(
+                                  ObjectGuid::Create<HighGuid::Player>(guid)));
+            rows.push_back({ guid, fields[2].Get<std::string>(),
+                             !kept && accounts.count(fields[1].Get<uint32>()) != 0 });
         } while (result->NextRow());
 
     // Mode 2 gives names nobody chose: the realm checks them as it checks a player's (reserved, profanity...).

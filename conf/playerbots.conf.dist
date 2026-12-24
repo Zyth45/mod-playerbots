@@ -124,6 +124,9 @@ AiPlayerbot.RandomBotAccountPrefix = "rndbot"
 # Set it back to 0 right after that one start, otherwise every start wipes all random bots again.
 # The purge also cleans the Conquest of Azeroth character tables (Mystic Enchants, challenges, Manastorm,
 # Mythic+, personal bank...) so new bots never inherit data from deleted bots that had the same guid.
+# A guild led by a bot is deleted with it, even with a player in it: give the lead to a player first.
+# What goes with the bots: every character on an account whose name starts with RandomBotAccountPrefix, one you played
+# yourself included; and, at the next start, an arena team whose captain was a bot, even with players in it.
 AiPlayerbot.DeleteRandomBotAccounts = 0
 
 # Disable randombots when no real players are logged in
@@ -200,6 +203,7 @@ AiPlayerbot.RandomBotGuildSizeMax = 15
 # Delete all randombot (and any addclass bot) guilds on startup. While enabled,
 # no new randombot guilds are created or joined. Set back to 0 and restart the
 # server to resume normal random bot guild assignment.
+# A guild with at least one player's character is never deleted, even led by a bot.
 AiPlayerbot.DeleteRandomBotGuilds = 0
 
 # Randombots will invite players to groups/raids/guilds
@@ -2670,7 +2674,17 @@ AiPlayerbot.CoaRecruitSameFaction = 1
 #                     The orders autogear, autogear bis and init=... still give it new gear.
 #                     An addclass bot no longer takes the level of the player who calls it (init=auto
 #                     does); maintenance leaves its bags and enchantments; levelup and random only do
-#                     the upkeep. It still moves around the world like any other bot.
+#                     the upkeep. It keeps its name, surname included, when AiPlayerbot.CoaBotSurname
+#                     changes.
+#                     While a player of the guild is online, the simulated dungeons, raids and
+#                     battlegrounds, the ships and zeppelins, the duels before the capitals and the
+#                     events of CoA World do not take it, except the evening raid; with all of them
+#                     offline it goes on with those. One already gone, aboard, in a duel or at an event
+#                     when a player logs in finishes it first; one brought to the door of a simulated
+#                     dungeon that has not left yet stays free at that door.
+#                     Nor is it logged out meanwhile to make room for other bots
+#                     (AiPlayerbot.CoaWorld.Density, the arena teams); the number of bots set stays.
+#                     It still moves around the world like any other bot.
 #        Default:     1 - on
 #                     0 - off: such a bot is rebuilt like any other
 
@@ -4224,7 +4238,10 @@ AiPlayerbot.CoaDataFiles = 1
 #    AiPlayerbot.CoaBotSurname
 #        Description: Random bots carry the surname "Bot" ("Kegarink Bot"), so players tell them from
 #                     real players at a glance: nameplates, tooltips, chat, /who.
-#                     Applied at the next start: turned off, the bots take their own names back.
+#                     Applied at the next start: turned off, the bots take their own names back,
+#                     except those of a player's guild (AiPlayerbot.CoaRecruit.KeepRealGuildBots),
+#                     which keep the name they have, surname included, whatever this setting becomes.
+#                     The other way round too: such a bot without a surname is not given one.
 #                     Needs a client that shows two-word names (CoA client revision 8 or later).
 #                     To whisper a bot by typing its name: /w "Kegarink Bot" hello
 #        Default:     1 - on, the surname "Bot"
