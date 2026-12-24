@@ -18,10 +18,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <mutex>
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace
@@ -128,6 +130,48 @@ void Review(Player* bot)
     }
     PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_kept_gear` WHERE `item` IN ({})", gone);
 }
+// At start, under the lock: the marks whose piece is gone or changed hands (destroyed, sold, disenchanted, mailed, traded,
+// its owner deleted). By item id, 500 at a time. Returns how many went.
+uint32 DropOrphans()
+{
+    std::vector<ObjectGuid::LowType> items;
+    for (auto const& [owner, kept] : all)
+        for (Kept const& entry : kept)
+            items.push_back(entry.item);
+    std::unordered_map<ObjectGuid::LowType, std::pair<ObjectGuid::LowType, uint32>> held;  // item -> owner, entry
+    for (size_t i = 0; i < items.size(); i += 500)
+    {
+        std::string ids;
+        for (size_t j = i; j < std::min(items.size(), i + 500); ++j)
+            ids += (ids.empty() ? "" : ",") + std::to_string(items[j]);
+        if (QueryResult result = CharacterDatabase.Query(
+                "SELECT `guid`, `owner_guid`, `itemEntry` FROM `item_instance` WHERE `guid` IN ({})", ids))
+            do
+            {
+                Field* fields = result->Fetch();
+                held[fields[0].Get<uint32>()] = { fields[1].Get<uint32>(), fields[2].Get<uint32>() };
+            } while (result->NextRow());
+    }
+    std::string gone;
+    uint32 count = 0;
+    for (auto itr = all.begin(); itr != all.end();)
+    {
+        ObjectGuid::LowType const owner = itr->first;
+        std::erase_if(itr->second, [&](Kept const& kept)
+        {
+            auto const found = held.find(kept.item);
+            if (found != held.end() && found->second.first == owner && found->second.second == kept.entry)
+                return false;
+            gone += (gone.empty() ? "" : ",") + std::to_string(kept.item);
+            ++count;
+            return true;
+        });
+        itr = itr->second.empty() ? all.erase(itr) : std::next(itr);
+    }
+    if (count)
+        PlayerbotsDatabase.Execute("DELETE FROM `playerbots_coa_kept_gear` WHERE `item` IN ({})", gone);
+    return count;
+}
 }  // namespace
 
 void CoaKeptGear::Load()
@@ -146,7 +190,10 @@ void CoaKeptGear::Load()
     };
     if (QueryResult result =
             PlayerbotsDatabase.Query("SELECT `item`, `owner`, `entry` FROM `playerbots_coa_kept_gear` ORDER BY `item`"))
+    {
         read(result);
+        pieces -= DropOrphans();
+    }
     // An empty table: the honor pieces bought before it existed, as the dashboard's origins tell them (detail 0,
     // "honor", or "vendor" up to 3.6).
     else if (CharacterDatabase.Query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND "
