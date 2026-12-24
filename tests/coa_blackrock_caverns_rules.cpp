@@ -184,6 +184,15 @@ static void CorlaRules()
     inside[0].stacks = BEAM_TANK_LEAVE;
     assert(Corla(0, inside, both, false).action == BeamAction::LEAVE);
 
+    // Heroic: the one that called for relief goes as soon as the next one is there, or it would miss the turn after.
+    std::vector<Member> relay = group;
+    relay[3].beam = 0;
+    relay[3].stacks = BEAM_CALL_RELIEF + 8;
+    assert(Corla(3, relay, both, true).action == BeamAction::HOLD);
+    relay[2].beam = 0;
+    assert(Corla(3, relay, both, true).action == BeamAction::LEAVE);
+    assert(Corla(2, relay, both, true).action == BeamAction::HOLD);
+
     // Sent to the second beam, it crosses the first: it goes on, and nobody else is called for either of them.
     std::vector<Member> crossing = group;
     crossing[3].beam = 0;
@@ -218,7 +227,7 @@ static void CorlaRules()
     assert(Corla(0, alone, first, false).action == BeamAction::ENTER);
 
     // Three minutes. Normal: two bots besides the tank hold both beams, nobody turns.
-    for (float walk : { 1.0f, 2.0f, 3.0f })
+    for (float walk : { 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f })
     {
         for (int bots : { 2, 3, 4 })
         {

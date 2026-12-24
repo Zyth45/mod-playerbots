@@ -96,8 +96,7 @@ constexpr float BEAM_HALF_WIDTH = 1.5f;      // the core's own
 constexpr float BEAM_BEFORE_ZEALOT = 4.0f;   // where the bot stands on the line
 constexpr float BEAM_STEP_ASIDE = 5.0f;      // the beams are some 11 yards apart at the zealots
 constexpr uint32_t ZEALOT_ENTER = 40;        // stacks of an uncovered zealot that call a bot
-constexpr uint32_t BEAM_CALL_RELIEF = 40;    // Heroic and Mythic: stacks of the one in the beam that call the next
-constexpr uint32_t BEAM_RELIEVED = 56;       // it leaves from here on, once the next one is there
+constexpr uint32_t BEAM_CALL_RELIEF = 40;    // Heroic and Mythic: stacks of the one in the beam that call the next, and let it go
 constexpr uint32_t BEAM_LEAVE = 80;          // it leaves, relieved or not
 constexpr uint32_t BEAM_PASSING = 24;        // stacks of a bot on its way that make it leave, blocked in a beam
 constexpr uint32_t BEAM_TANK_LEAVE = 40;     // a tank only stands in a beam by accident
@@ -175,8 +174,8 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
         bool relieved = false;
         for (size_t i = 0; i < members.size(); ++i)
             relieved |= i != self && members[i].beam == me.beam && !passes(members[i]) &&
-                        members[i].stacks < BEAM_RELIEVED;
-        if (me.stacks >= BEAM_LEAVE || (me.stacks >= BEAM_RELIEVED && relieved) || (me.stacks && !zealots[me.beam]) ||
+                        members[i].stacks < me.stacks;
+        if (me.stacks >= BEAM_LEAVE || (me.stacks >= BEAM_CALL_RELIEF && relieved) || (me.stacks && !zealots[me.beam]) ||
             (me.role == ROLE_TANK && me.stacks >= BEAM_TANK_LEAVE))
             return { BeamAction::LEAVE, me.beam };
         return { me.role == ROLE_TANK ? BeamAction::NONE : BeamAction::HOLD, me.beam };
