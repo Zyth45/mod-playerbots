@@ -167,6 +167,29 @@ int main()
             assert(book2.Json().find("\"result\":\"clear\"") != std::string::npos);
         }
 
+        // The script says all done, but bosses were down before the run: its own last one clears it, not the script.
+        for (bool before : { false, true })
+        {
+            RunBook spire;
+            Run now;
+            now.instance = 40;
+            now.map = 229;
+            now.bossesTotal = 23;
+            now.lasts = { theradras };
+            now.before = before;
+            spire.Seen(now, 1000);
+            spire.Kill(40, 1, true, 1005);
+            if (before)
+            {
+                RunBook ended = spire;
+                ended.Close(1000 + RUN_GONE_S, 0);
+                assert(ended.Json().find("\"result\":\"left\",\"bossesKilled\":1,\"bossesTotal\":0,") != std::string::npos);
+                spire.Encounter(40, theradras);
+            }
+            spire.Close(1000 + RUN_GONE_S, 0);
+            assert(spire.Json().find("\"result\":\"clear\",\"bossesKilled\":1,\"bossesTotal\":23,") != std::string::npos);
+        }
+
         // In the book: credited, then gone.
         RunBook wings;
         Run now;

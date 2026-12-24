@@ -140,7 +140,8 @@ public:
         it->second.Judge();
     }
 
-    // A boss down; cleared: the instance's script says that every encounter is done.
+    // A boss down; cleared: the instance's script says that every encounter is done. Not taken with bosses down before the
+    // run: the script counts those too.
     void Kill(uint32_t instance, uint32_t boss, bool cleared, int64_t at)
     {
         auto it = running_.find(instance);
@@ -149,7 +150,7 @@ public:
         if (it->second.bosses.insert(boss).second)
             ++today_.bossKills;  // a boss counted once a run
         it->second.lastWasWipe = false;
-        it->second.cleared = it->second.cleared || cleared;
+        it->second.cleared = it->second.cleared || (cleared && !it->second.before);
         (void)at;
     }
 
