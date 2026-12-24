@@ -88,7 +88,7 @@ void CoaBreathGuard::Tick(uint32 diffMs)
 
         bot->GetMotionMaster()->Clear();
         bot->NearTeleportTo(dest.GetPositionX(), dest.GetPositionY(), dest.GetPositionZ(), bot->GetOrientation());
-        LOG_DEBUG("playerbots", "[coa combat:{}] breath guard: {}s or more under water, brought up",
+        LOG_DEBUG("playerbots.coa", "[coa combat:{}] breath guard: {}s or more under water, brought up",
                   bot->GetName(), CoaBreathRule::UNDER_WATER_LIMIT_MS / 1000);
     }
 }
