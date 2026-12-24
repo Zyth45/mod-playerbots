@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -55,6 +56,9 @@ struct Room
     std::vector<Member> members;
     std::vector<float> fadesAt;
     std::vector<std::pair<int, float>> going;  // beam (-1: aside), arrival
+    float stepOut = 0.5f;   // seconds from the order to leave to being out
+    float diesAt = -1.0f;   // the second bot
+    float passesEvery = 0.0f;  // the last member is a player who crosses a beam, one after the other, for a second
     std::vector<uint32_t> zealots;
     std::vector<float> zealotFadesAt;
     int risen = 0;
@@ -68,6 +72,16 @@ struct Room
         for (int step = 0; step < int(seconds * 4); ++step)
         {
             float const now = step * 0.25f;
+            if (now == diesAt)
+            {
+                members.erase(members.begin() + 2);
+                fadesAt.erase(fadesAt.begin() + 2);
+                going.erase(going.begin() + 2);
+            }
+            if (passesEvery > 0.0f)
+                members.back().beam = now >= passesEvery && std::fmod(now, passesEvery) < 1.0f
+                                          ? int(now / passesEvery) % int(zealots.size())
+                                          : -1;
             for (size_t i = 0; i < members.size(); ++i)
                 if (members[i].stacks && now > fadesAt[i])
                     members[i].stacks = 0;
@@ -103,8 +117,16 @@ struct Room
                 {
                     if (members[i].beam > int(beam))
                         --members[i].beam;
+                    else if (members[i].beam == int(beam))
+                        members[i].beam = -1;
                     if (going[i].first > int(beam))
                         --going[i].first;
+                    else if (going[i].first == int(beam))
+                        going[i] = { -1, -1.0f };
+                    if (members[i].going > int(beam))
+                        --members[i].going;
+                    else if (members[i].going == int(beam))
+                        members[i].going = -1;
                 }
                 --beam;
             }
@@ -115,13 +137,16 @@ struct Room
                     orders.push_back(Corla(i, members, zealots, heroic));
                 for (size_t i = 0; i < members.size(); ++i)
                 {
-                    if (orders[i].action == BeamAction::LEAVE && going[i].second < 0.0f)
-                        going[i] = { -1, now + 0.5f };
+                    if (!members[i].bot)
+                        continue;
+                    if (orders[i].action == BeamAction::LEAVE && (going[i].second < 0.0f || going[i].first >= 0))
+                        going[i] = { -1, now + stepOut };
                     else if (orders[i].action == BeamAction::ENTER &&
                              (going[i].second < 0.0f || going[i].first != orders[i].beam))
                         going[i] = { orders[i].beam, now + walk };
-                    else if (orders[i].action == BeamAction::NONE)
+                    else if (orders[i].action == BeamAction::HOLD)
                         going[i] = { -1, -1.0f };
+                    members[i].going = orders[i].action == BeamAction::ENTER ? orders[i].beam : -1;
                 }
             }
             for (size_t i = 0; i < members.size(); ++i)
@@ -226,23 +251,47 @@ static void CorlaRules()
     std::vector<Member> const alone = { held[sent] };
     assert(Corla(0, alone, first, false).action == BeamAction::ENTER);
 
+    // Heroic, one bot clean and two beams that call: the zealot closest to rising first.
+    std::vector<Member> const last = { { 1, ROLE_TANK, true, 0, -1 }, { 2, ROLE_RANGED, true, 0, -1 },
+                                       { 3, ROLE_RANGED, true, 9, -1 }, { 4, ROLE_RANGED, true, 9, -1 } };
+    assert(Corla(1, last, { 45, 90 }, true).beam == 1);
+    assert(Corla(1, last, { 90, 45 }, true).beam == 0);
+
     // Three minutes. Normal: two bots besides the tank hold both beams, nobody turns.
     for (float walk : { 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f })
-    {
-        for (int bots : { 2, 3, 4 })
+        for (float stepOut : { 0.5f, 1.0f, 1.5f })
         {
-            Room room = MakeRoom(false, bots);
-            room.Run(walk, 180.0f);
-            assert(room.risen == 0 && room.turned == 0 && room.most < 90);
+            for (int bots : { 2, 3, 4 })
+            {
+                Room room = MakeRoom(false, bots);
+                room.stepOut = stepOut;
+                room.Run(walk, 180.0f);
+                assert(room.risen == 0 && room.turned == 0 && room.most < 90);
+                // Nor with a player who runs through the beams now and then: nobody leaves for him.
+                Room crossed = MakeRoom(false, bots);
+                crossed.members.push_back({ 99, ROLE_RANGED, false, 0, -1 });
+                crossed.fadesAt.push_back(0.0f);
+                crossed.going.push_back({ -1, -1.0f });
+                crossed.stepOut = stepOut;
+                crossed.passesEvery = 20.0f;
+                crossed.Run(walk, 180.0f);
+                assert(crossed.risen == 0 && crossed.turned == 0 && crossed.most < 90);
+            }
+            // Heroic and Mythic: one zealot rises with four bots, two with three; nobody turns.
+            for (int bots : { 3, 4 })
+            {
+                Room room = MakeRoom(true, bots);
+                room.stepOut = stepOut;
+                room.Run(walk, 180.0f);
+                assert(room.risen == 5 - bots && room.turned == 0 && room.most < 95);
+            }
+            // One of the four dies: the beams it leaves are taken up again as far as the others can, and nobody turns.
+            Room fallen = MakeRoom(true, 4);
+            fallen.stepOut = stepOut;
+            fallen.diesAt = 30.0f;
+            fallen.Run(walk, 180.0f);
+            assert(fallen.risen <= 3 && fallen.turned == 0 && fallen.most < 95);
         }
-        // Heroic and Mythic: one zealot rises with four bots, two with three, the second one later; nobody turns.
-        Room four = MakeRoom(true, 4);
-        four.Run(walk, 180.0f);
-        assert(four.risen == 1 && four.turned == 0 && four.most < 95);
-        Room three = MakeRoom(true, 3);
-        three.Run(walk, 180.0f);
-        assert(three.risen == 2 && three.turned == 0 && three.most < 95);
-    }
 }
 
 int main()

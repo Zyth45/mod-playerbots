@@ -100,6 +100,7 @@ constexpr uint32_t BEAM_CALL_RELIEF = 40;    // Heroic and Mythic: stacks of the
 constexpr uint32_t BEAM_LEAVE = 80;          // it leaves, relieved or not
 constexpr uint32_t BEAM_PASSING = 24;        // stacks of a bot on its way that make it leave, blocked in a beam
 constexpr uint32_t BEAM_TANK_LEAVE = 40;     // a tank only stands in a beam by accident
+constexpr uint32_t BEAM_PLAYER_HOLDS = 16;   // stacks of a player who stands in a beam, and does not just cross it
 
 enum Role : uint8_t
 {
@@ -169,25 +170,27 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
     auto const passes = [](Member const& member) { return member.going >= 0 && member.going != member.beam; };
     if (passes(me) && size_t(me.going) < zealots.size() && me.stacks < BEAM_PASSING)
         return { BeamAction::ENTER, me.going };
+    auto const works = [](Member const& member) { return member.bot && member.role != ROLE_TANK; };
     if (me.beam >= 0 && size_t(me.beam) < zealots.size())
     {
+        // By one of the bots, in turn: a player who walks through the beam does not stay in it.
         bool relieved = false;
         for (size_t i = 0; i < members.size(); ++i)
-            relieved |= i != self && members[i].beam == me.beam && !passes(members[i]) &&
-                        members[i].stacks < me.stacks;
+            relieved |= heroic && i != self && works(members[i]) && members[i].beam == me.beam &&
+                        !passes(members[i]) && members[i].stacks < me.stacks;
         if (me.stacks >= BEAM_LEAVE || (me.stacks >= BEAM_CALL_RELIEF && relieved) || (me.stacks && !zealots[me.beam]) ||
             (me.role == ROLE_TANK && me.stacks >= BEAM_TANK_LEAVE))
             return { BeamAction::LEAVE, me.beam };
         return { me.role == ROLE_TANK ? BeamAction::NONE : BeamAction::HOLD, me.beam };
     }
-    if (!me.bot || me.role == ROLE_TANK || me.stacks)
+    if (!works(me) || me.stacks)
         return {};
 
     size_t workers = 0;
     std::vector<size_t> free;
     for (size_t i = 0; i < members.size(); ++i)
     {
-        if (!members[i].bot || members[i].role == ROLE_TANK)
+        if (!works(members[i]))
             continue;
         ++workers;
         if (members[i].beam < 0 && !members[i].stacks && !passes(members[i]))
@@ -203,25 +206,39 @@ inline BeamOrder Corla(size_t self, std::vector<Member> const& members, std::vec
     });
 
     size_t const beams = heroic ? std::min(zealots.size(), (workers + 1) / 2) : zealots.size();
-    size_t next = 0;
-    for (size_t beam = 0; beam < beams && next < free.size(); ++beam)
+    struct Call
     {
-        size_t inside = 0;
-        uint32_t stacks = 0;
+        size_t beam;
+        uint32_t stacks;  // of the one that is closest to 100: the zealot, or the bot in its place
+    };
+    std::vector<Call> calls;
+    for (size_t beam = 0; beam < beams; ++beam)
+    {
+        size_t bots = 0;
+        uint32_t botStacks = 0;
+        uint32_t playerStacks = 0;
         bool awaited = false;
         for (Member const& member : members)
             if (passes(member))
                 awaited |= member.going == int(beam);
-            else if (member.beam == int(beam))
+            else if (member.beam == int(beam) && works(member))
             {
-                ++inside;
-                stacks = member.stacks;
+                ++bots;
+                botStacks = member.stacks;
             }
-        bool const relief = heroic && inside == 1 && stacks >= BEAM_CALL_RELIEF;
-        bool const called = !awaited && (inside ? relief : zealots[beam] >= ZEALOT_ENTER);
-        if (called && free[next++] == self)
-            return { BeamAction::ENTER, int(beam) };
+            else if (member.beam == int(beam))
+                playerStacks = std::max(playerStacks, member.stacks);
+        bool const covered = bots || playerStacks >= BEAM_PLAYER_HOLDS;
+        uint32_t const stacks = bots ? botStacks : covered ? playerStacks : zealots[beam];
+        bool const relief = heroic && bots < 2 && stacks >= BEAM_CALL_RELIEF;
+        if (!awaited && (covered ? relief : stacks >= ZEALOT_ENTER))
+            calls.push_back({ beam, stacks });
     }
+    // The most urgent first: often one bot alone is clean, and the other beam can wait for the next one.
+    std::stable_sort(calls.begin(), calls.end(), [](Call const& a, Call const& b) { return a.stacks > b.stacks; });
+    for (size_t i = 0; i < calls.size() && i < free.size(); ++i)
+        if (free[i] == self)
+            return { BeamAction::ENTER, int(calls[i].beam) };
     return {};
 }
 }  // namespace CoaBlackrockCavernsRules
