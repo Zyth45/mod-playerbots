@@ -22,6 +22,7 @@
 #include "RandomPlayerbotMgr.h"
 #include "CoaOrphanRules.h"
 #include "CoaLfgRules.h"
+#include "CoaKeptGear.h"
 #include "CoaPathProbe.h"
 #include "GameTime.h"
 #include "Group.h"
@@ -4962,10 +4963,17 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
         factory.maxItemLevel = itemLevel + itemLevel * 15 * step / 100;
         factory.InitEquipment(true, false);
     }
-    // The pieces taken off: in the bags now, destroyed as the regear always did.
+    // The pieces it bought that beat what the factory found go back on; what they replace goes like the rest.
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD)
+            if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                wornBefore.push_back(item->GetGUID());
+    CoaKeptGear::PutBack(bot, master ? itemLevel : 0);
+    // The pieces taken off: in the bags now, destroyed as the regear always did, except those the bot bought: they wait
+    // there for the other profile.
     for (ObjectGuid const& guid : wornBefore)
         if (Item* item = bot->GetItemByGuid(guid))
-            if (!item->IsEquipped())
+            if (!item->IsEquipped() && !CoaKeptGear::IsKept(item))
                 bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
     factory.InitAmmo();
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)

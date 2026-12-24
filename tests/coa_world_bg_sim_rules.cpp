@@ -1,10 +1,30 @@
 #include "CoaWorldBgSimRules.h"
+#include "CoaEquipPickRules.h"
 
 #include <cassert>
 #include <vector>
 #include <string>
 
 using namespace CoaWorldBgSimRules;
+
+namespace
+{
+// A piece as the stat weights see it: its item level with its quality, its stats but resilience scored with the weights
+// of the spec (Tinker Demolition), its resilience.
+struct Scored
+{
+    float level, stats, resilience;
+};
+struct Offered
+{
+    uint32_t honor;
+    Scored piece, worn;
+};
+constexpr float ScoreOf(Scored const& piece, float resilienceWeight)
+{
+    return piece.level * (piece.stats + piece.resilience * resilienceWeight);
+}
+}  // namespace
 
 int main()
 {
@@ -204,6 +224,57 @@ int main()
     assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 7; }) == 7 && usageAsked == 8);
     usageAsked = 0;
     assert(PickHonorPiece(many, 50000, 9, [&](int i) { ++usageAsked; return i == 10; }) == -1 && usageAsked == 9);
+
+    // A level 60 PvP bot with 37468 honor bought nothing (bench of 24/12). Ranked with the weight of resilience of a PvE
+    // bot, twelve pairs of old boots came before its first upgrade, and its judgment, with the PvP weight, was asked
+    // about nine. Ranked with the PvP weight, an upgrade is first.
+    constexpr Scored boots{ 83, 45.09f, 28 }, gloves{ 82, 85.0f, 0 }, cloak{ 70, 27.72f, 4 };
+    std::vector<Offered> const vendor = {
+        { 1500, { 75, 53.04f, 26 }, gloves },  // 0: Grunt's Felshroud Gloves, an upgrade
+        { 1500, { 75, 50.57f, 26 }, gloves },  // 1: Grunt's Dreadweave Gloves, an upgrade
+        { 1000, { 75, 60.63f, 12 }, cloak },   // 2: Challenger's Cloak of Subjugation, an upgrade
+        { 300, { 57, 35.91f, 5 }, boots },     { 300, { 57, 35.91f, 5 }, boots }, { 400, { 70, 49.42f, 5 }, boots },
+        { 400, { 70, 49.42f, 5 }, boots },     { 300, { 57, 29.49f, 5 }, boots }, { 400, { 70, 45.6f, 5 }, boots },
+        { 300, { 57, 24.77f, 5 }, boots },     { 300, { 57, 23.29f, 5 }, boots }, { 400, { 70, 37.25f, 5 }, boots },
+        { 400, { 70, 33.13f, 5 }, boots },     { 300, { 43, 18.17f, 5 }, boots }, { 300, { 43, 17.02f, 5 }, boots },
+    };
+    auto const gains = [&](float weight)
+    {
+        std::vector<HonorPiece> pieces;
+        for (Offered const& offer : vendor)
+            pieces.push_back({ offer.honor, ScoreOf(offer.piece, weight) - ScoreOf(offer.worn, weight) });
+        return pieces;
+    };
+    float const pve = CoaEquipPickRules::PVE_RESILIENCE_WEIGHT, pvp = CoaEquipPickRules::PVP_RESILIENCE_WEIGHT;
+    auto const usage = [&](int i)  // EquipUpgradeThreshold: 1.1
+    { return ScoreOf(vendor[i].piece, pvp) > ScoreOf(vendor[i].worn, pvp) * 1.1f; };
+    assert(usage(0) && usage(1) && usage(2) && !usage(3) && !usage(5));
+    assert(PickHonorPiece(gains(pve), 37468, 9, usage) == -1);
+    std::vector<int> const best = RankHonorPieces(gains(pvp), 37468);
+    assert(!best.empty() && usage(best.front()) && PickHonorPiece(gains(pvp), 37468, 9, usage) == best.front());
+
+    // No tap: with the same weights and honor without end, each piece bought beats the one worn, none is bought twice even
+    // though what comes off is sold at once, and a bot that wears the best of the shop buys nothing any more.
+    Scored worn[3] = { boots, gloves, cloak };
+    auto const slotOf = [&](int i) { return i == 2 ? 2 : i < 2 ? 1 : 0; };
+    std::vector<int> bought;
+    for (int visit = 0; visit < 100; ++visit)
+    {
+        std::vector<HonorPiece> pieces;
+        for (int i = 0; i < int(vendor.size()); ++i)
+            pieces.push_back({ vendor[i].honor, ScoreOf(vendor[i].piece, pvp) - ScoreOf(worn[slotOf(i)], pvp) });
+        auto const better = [&](int i)
+        { return ScoreOf(vendor[i].piece, pvp) > ScoreOf(worn[slotOf(i)], pvp) * 1.1f; };
+        int const pick = PickHonorPiece(pieces, 75000, 9, better);
+        if (pick < 0)
+            continue;
+        assert(pieces[pick].gain > 0.0f);
+        for (int const before : bought)
+            assert(before != pick);
+        bought.push_back(pick);
+        worn[slotOf(pick)] = vendor[pick].piece;
+    }
+    assert(bought.size() == 2);  // the gloves and the cloak, on the first two of the hundred visits
 
     // The reputation shop: blues and epics asking honored or better, for gold only, at an unlimited stock.
     assert(GoldOfferListed(0, 4, 1500000, 0, 270, 6));

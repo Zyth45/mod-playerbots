@@ -20,6 +20,7 @@
 #include "StatsWeightCalculator.h"
 #include "CoaFormulas.h"
 #include "CoaGearScore.h"
+#include "CoaKeptGear.h"
 #include "CoaProfessionToolRules.h"
 
 #include <algorithm>
@@ -120,6 +121,9 @@ ItemUsage ItemUsageValue::Calculate()
         return ITEM_USAGE_GUILD_TASK;
 
     ItemUsage equip = QueryItemUsageForEquip(proto, randomPropertyId);
+    // A piece the bot bought waits for its other profile (PvP or PvE): neither sold, disenchanted nor destroyed.
+    if ((equip == ITEM_USAGE_NONE || equip == ITEM_USAGE_BAD_EQUIP) && CoaKeptGear::IsKept(bot, proto->ItemId))
+        return ITEM_USAGE_KEEP;
     if (equip != ITEM_USAGE_NONE)
         return equip;
 

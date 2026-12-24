@@ -6,6 +6,7 @@
 
 #include "StatsWeightCalculator.h"
 #include "AiFactory.h"
+#include "CoaEquipPickRules.h"
 #include "CoaSpecLookup.h"
 #include "CoaSpecStatWeights.h"
 #include "CoaStatWeights.h"
@@ -764,9 +765,9 @@ void StatsWeightCalculator::GenerateAdditionalWeights(Player* player)
     }
 
     if (pvpSpec_ && !exclude_resilience_)
-        stats_weights_[STATS_TYPE_RESILIENCE] += 7.0f;
+        stats_weights_[STATS_TYPE_RESILIENCE] += CoaEquipPickRules::PVP_RESILIENCE_WEIGHT;
     else if (!pvpSpec_)
-        stats_weights_[STATS_TYPE_RESILIENCE] -= 3.0f;
+        stats_weights_[STATS_TYPE_RESILIENCE] += CoaEquipPickRules::PVE_RESILIENCE_WEIGHT;
 }
 
 void StatsWeightCalculator::CalculateItemSetMod(Player* player, ItemTemplate const* proto)

@@ -13,6 +13,7 @@
 #include "CoaFishingGear.h"
 #include "Bag.h"
 #include "CoaGearExpansionRules.h"
+#include "CoaKeptGear.h"
 #include "CoaProfessionToolRules.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaStarterWeapon.h"
@@ -939,6 +940,7 @@ void PlayerbotFactory::Randomize(bool incremental)
         if (!selfFound && (!sPlayerbotAIConfig.equipAndSpecPersistence ||
             level < uint32(sPlayerbotAIConfig.equipAndSpecPersistenceLevel) || level < oldLevel))
         {
+            CoaKeptGear::Forget(bot->GetGUID());  // rebuilt from nothing: what it bought goes too
             // Above the self-found range of a self-found realm the gear is rebuilt, the bags stay.
             if (KeepsBags())
                 ClearEquippedItems();
@@ -2376,6 +2378,9 @@ public:
         // green one goes to a vendor only when the bags are full).
         if (CoaEconomyRules::RefreshKeepsBoe(item->GetTemplate()->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(),
                                              item->GetTemplate()->Quality))
+            return true;
+        // CoA 3.7: a piece the bot bought, waiting for its other profile.
+        if (CoaKeptGear::IsKept(item))
             return true;
         if (stock && CoaEconomyRules::RefreshKeepsStock(true, stock->count(id) != 0, kept[id], item->GetCount(),
                                                         item->GetTemplate()->GetMaxStackSize(), stacks))

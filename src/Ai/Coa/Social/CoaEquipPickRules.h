@@ -28,6 +28,21 @@ inline std::unordered_map<std::uint32_t, std::size_t> Chosen(std::vector<std::pa
             chosen.emplace(copies[i].first, i);
     return chosen;
 }
+
+// The weight of a point of resilience, for a bot geared for PvP and for the others.
+constexpr float PVP_RESILIENCE_WEIGHT = 7.0f;
+constexpr float PVE_RESILIENCE_WEIGHT = -3.0f;
+
+// Two rings (trinkets, one-handed weapons) worn: which one a new piece takes the place of, 0 or 1, the worse of those it
+// beats; -1 when it beats neither.
+constexpr int BeatenOfTwo(float fresh, float first, float second)
+{
+    bool const beatsFirst = fresh > first;
+    bool const beatsSecond = fresh > second;
+    if (beatsFirst && beatsSecond)
+        return first > second ? 1 : 0;
+    return beatsFirst ? 0 : beatsSecond ? 1 : -1;
+}
 }  // namespace CoaEquipPickRules
 
 #endif
