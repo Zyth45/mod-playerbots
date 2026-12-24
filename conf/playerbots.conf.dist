@@ -2671,7 +2671,8 @@ AiPlayerbot.CoaRecruitSameFaction = 1
 #                     The orders autogear, autogear bis and init=... still give it new gear.
 #                     An addclass bot no longer takes the level of the player who calls it (init=auto
 #                     does); maintenance leaves its bags and enchantments; levelup and random only do
-#                     the upkeep. It keeps its name when the surnames change (AiPlayerbot.CoaBotSurname).
+#                     the upkeep. It keeps its name, surname included, when AiPlayerbot.CoaBotSurname
+#                     changes.
 #                     While a player of the guild is online, the simulated dungeons, raids and
 #                     battlegrounds and the events of CoA World do not take it, except the evening raid;
 #                     with all of them offline it goes on with those. One already gone when a player
@@ -4230,7 +4231,10 @@ AiPlayerbot.CoaDataFiles = 1
 #    AiPlayerbot.CoaBotSurname
 #        Description: Random bots carry the surname "Bot" ("Kegarink Bot"), so players tell them from
 #                     real players at a glance: nameplates, tooltips, chat, /who.
-#                     Applied at the next start: turned off, the bots take their own names back.
+#                     Applied at the next start: turned off, the bots take their own names back,
+#                     except those of a player's guild (AiPlayerbot.CoaRecruit.KeepRealGuildBots),
+#                     which keep the name they have, surname included, whatever this setting becomes.
+#                     The other way round too: such a bot without a surname is not given one.
 #                     Needs a client that shows two-word names (CoA client revision 8 or later).
 #                     To whisper a bot by typing its name: /w "Kegarink Bot" hello
 #        Default:     1 - on, the surname "Bot"
