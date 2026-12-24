@@ -2755,6 +2755,10 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
                                  (target->GetVictim() == bot && !target->isFrozen() && !target->HasRootAura());
             role = tanking ? Rule::Role::Tank : Rule::Role::Melee;
             aim.meleeReach = bot->GetMeleeRange(target);
+            if (sPlayerbotAIConfig.coaCombatMoltenCoreEnable &&
+                Rule::TakesBossOut(cloud->GetSpellId(), target->GetEntry(),
+                                   PlayerbotAI::IsTank(bot) && target->GetVictim() == bot))
+                aim.bossRoom = aim.meleeReach;
         }
         else
         {
@@ -2805,12 +2809,17 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
         // A wall can cut the step short: check again where it ended.
         if (!Rule::Clear(area, others, x, y))
             continue;
+        // Cut short, the boss would stop in the cloud after all: another way round, else the plain step out.
+        if (spot.tier < 0 && std::hypot(x - area.x, y - area.y) < Rule::BossOutRing(area.r, aim.bossRoom) - 1.0f)
+            continue;
         if (!live.empty() && (CoaHazard::PointIsHot(live, x, y, z) || CoaHazard::PointIsInVacateBand(live, x, y, z)))
             continue;
         // A spot by an idle pack (IsBodyPullRisk) is taken only when no other is clear: out of the cloud by a pack
-        // still beats the old flee, which never asked.
-        if (IsBodyPullRisk(x, y, z))
+        // still beats the old flee, which never asked. The tank's longer walk with the boss is never worth a pack.
+        if (IsBodyPullRisk(x, y, z, spot.tier < 0))
         {
+            if (spot.tier < 0)
+                continue;
             if (!haveRisky)
             {
                 haveRisky = true;

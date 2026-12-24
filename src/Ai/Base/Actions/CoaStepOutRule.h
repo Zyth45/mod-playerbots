@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 // Where "avoid aoe" steps to when the bot stands in a ground cloud (a DynamicObject area aura). The stock flee walked a
@@ -38,7 +39,7 @@ namespace CoaStepOutRule
     struct Spot
     {
         float x, y;
-        int tier;    // 0: fits the bot's role toward its target, 1: out of the cloud only
+        int tier;    // -1: takes the boss out too (bossRoom), 0: fits the bot's role toward its target, 1: out only
         float walk;  // straight distance from the bot
     };
 
@@ -56,12 +57,26 @@ namespace CoaStepOutRule
         float x = 0.0f, y = 0.0f;
         float meleeReach = 0.0f;
         float minRange = 0.0f, maxRange = 0.0f;
+        // For the tank who holds the boss: how far behind the tank the boss may stop (its melee reach), to take it out
+        // of the cloud as well. 0: only the tank's own way out counts.
+        float bossRoom = 0.0f;
     };
+
+    // Gehennas' Rain of Fire (10 yd): the tank stepped just out of it, the boss stopped inside, and the melee had
+    // nowhere to stand but in front of him. CoA casts 2105407 to 2105410, by difficulty, at the tank for 20 s
+    // (coa_boss_schedule); 19717 is the stock script's. Only this rain and this boss: dragging a boss
+    // further is not safe everywhere (idle packs, a boss that must stay put).
+    constexpr bool TakesBossOut(std::uint32_t spell, std::uint32_t bossEntry, bool holdsBoss)
+    {
+        return holdsBoss && bossEntry == 12259 && (spell == 19717 || (spell >= 2105407 && spell <= 2105410));
+    }
 
     // Past the cloud's reach by this much, so a wall that cuts the step a little short still leaves the bot out.
     inline constexpr float EXIT_MARGIN = 1.5f;
     // A second ring this much farther out, for clouds that overlap the first ring.
     inline constexpr float SECOND_RING = 5.0f;
+    // The ring from which the boss, `bossRoom` or less behind the tank, is out of the cloud too.
+    constexpr float BossOutRing(float cloudReach, float bossRoom) { return cloudReach + bossRoom; }
     // A bot this close to the centre has no direction of its own: the caller's fallback angle is used.
     inline constexpr float ON_CENTRE = 0.5f;
     // Turned from the way straight out of the centre through the bot.
@@ -123,6 +138,23 @@ namespace CoaStepOutRule
         float const ring = cloud.r + EXIT_MARGIN;
 
         std::vector<Spot> spots;
+        // The tank who takes the boss along: past the cloud by the boss's room, first of all. Never back across the
+        // cloud, and only spots that fit the role: the others stay as they were for when none of these is free.
+        if (role == Role::Tank && target.present && target.bossRoom > 0.0f)
+        {
+            float const distance = BossOutRing(cloud.r, target.bossRoom);
+            for (float turn : ANGLES)
+            {
+                float const x = cloud.x + std::cos(base + turn) * distance;
+                float const y = cloud.y + std::sin(base + turn) * distance;
+                bool blocked = (!onCentre && std::fabs(turn) > 1.6f) || !Clear(cloud, others, x, y) ||
+                               !FitsRole(role, target, botX, botY, x, y);
+                for (Circle const& c : others)
+                    blocked = blocked || (!Inside(c, botX, botY) && SegmentCrosses(c, botX, botY, x, y));
+                if (!blocked)
+                    spots.push_back({x, y, -1, onCentre ? distance : std::hypot(x - botX, y - botY)});
+            }
+        }
         for (float distance : {ring, ring + SECOND_RING})
         {
             for (float turn : ANGLES)
