@@ -190,6 +190,29 @@ int main()
     std::vector<int> const best = RankHonorPieces(gains(pvp), 37468);
     assert(!best.empty() && usage(best.front()) && PickHonorPiece(gains(pvp), 37468, 9, usage) == best.front());
 
+    // No tap: with the same weights and honor without end, each piece bought beats the one worn, none is bought twice even
+    // though what comes off is sold at once, and a bot that wears the best of the shop buys nothing any more.
+    Scored worn[3] = { boots, gloves, cloak };
+    auto const slotOf = [&](int i) { return i == 2 ? 2 : i < 2 ? 1 : 0; };
+    std::vector<int> bought;
+    for (int visit = 0; visit < 100; ++visit)
+    {
+        std::vector<HonorPiece> pieces;
+        for (int i = 0; i < int(vendor.size()); ++i)
+            pieces.push_back({ vendor[i].honor, ScoreOf(vendor[i].piece, pvp) - ScoreOf(worn[slotOf(i)], pvp) });
+        auto const better = [&](int i)
+        { return ScoreOf(vendor[i].piece, pvp) > ScoreOf(worn[slotOf(i)], pvp) * 1.1f; };
+        int const pick = PickHonorPiece(pieces, 75000, 9, better);
+        if (pick < 0)
+            continue;
+        assert(pieces[pick].gain > 0.0f);
+        for (int const before : bought)
+            assert(before != pick);
+        bought.push_back(pick);
+        worn[slotOf(pick)] = vendor[pick].piece;
+    }
+    assert(bought.size() == 2);  // the gloves and the cloak, on the first two of the hundred visits
+
     // The reputation shop: blues and epics asking honored or better, for gold only, at an unlimited stock.
     assert(GoldOfferListed(0, 4, 1500000, 0, 270, 6));
     assert(GoldOfferListed(0, 3, 400000, 0, 529, 5));          // a blue at honored
