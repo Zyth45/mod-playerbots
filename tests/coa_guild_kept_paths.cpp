@@ -1,5 +1,7 @@
 // AiPlayerbot.CoaRecruit.KeepRealGuildBots: each path that strips or rebuilds a random bot asks PlayerbotFactory::
 // IsGuildKeptBot before it touches anything. Read in the sources: a path that loses its guard fails here.
+// Limits: only the .cpp files are read, not the headers. New paths are found by the calls listed at the end, on one line,
+// from a variable named as they are; an item moved out of the bags another way or a level set another way is not seen.
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -99,6 +101,17 @@ int main()
         }
     }
 
+    // The guilds are read after the bot accounts, never before.
+    std::string const config = Read("PlayerbotAIConfig.cpp");
+    std::size_t const accounts = config.find("RandomPlayerbotFactory::CreateRandomBots();");
+    std::size_t const guilds = config.find("CoaPlayerGuilds::Init();");
+    if (accounts == std::string::npos || guilds == std::string::npos || guilds < accounts ||
+        Body("Mgr/Guild/CoaPlayerGuilds.cpp", "bool CoaPlayerGuilds::Has(").find("!loaded ||") == std::string::npos)
+    {
+        std::puts("player guilds: read before the bot accounts");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)
@@ -125,7 +138,9 @@ int main()
     // A new path. Those through the factory (Randomize, InitEquipment, ClearAllItems...) are guarded in it, whoever calls
     // them. One that destroys an item or gives a level by itself must be in one of these files, all read for this option;
     // in a file not listed: guard it if it takes something from a bot of its own accord, then add the file.
+    // Reagents used, bank orders and quest items take nothing a bot wears.
     std::set<std::string> const direct = {
+        "BankAction.cpp", "CoaArtisans.cpp", "OCActions.cpp", "STActions.cpp",
         "CoaBotAuctions.cpp", "CoaClassicBags.cpp", "CoaDungeonBags.cpp", "CoaMaterials.cpp", "CoaWorldBgSim.cpp",
         "CoaAltBags.cpp", "DestroyItemAction.cpp", "LootAction.cpp", "PlayerbotFactory.cpp", "RandomPlayerbotMgr.cpp",
         "SSCActions.cpp", "TrainerAction.cpp", "TravelMgr.cpp", "WarlockActions.cpp", "XpGainAction.cpp"};
@@ -139,7 +154,8 @@ int main()
         while (std::getline(in, line))
         {
             line = line.substr(0, line.find("//"));
-            for (char const* call : {"->DestroyItem(", "->GiveLevel(", "layer->SetLevel(", "bot->SetLevel(", "StripEquipment("})
+            for (char const* call : {"->DestroyItem(", "->DestroyItemCount(", "->RemoveItem(", "layer->SetUInt32Value(UNIT_FIELD_LEVEL",
+                                     "bot->SetUInt32Value(UNIT_FIELD_LEVEL", "->GiveLevel(", "layer->SetLevel(", "bot->SetLevel(", "StripEquipment("})
                 if (line.find(call) != std::string::npos)
                 {
                     std::printf("%s calls %s: a new path to read\n", name.c_str(), call);

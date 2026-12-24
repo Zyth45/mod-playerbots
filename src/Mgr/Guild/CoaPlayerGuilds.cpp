@@ -94,31 +94,31 @@ public:
         uint32 const at = changedAt;
         if (!at || GetMSTimeDiffToNow(at) < RELOAD_AFTER_MS)
             return;
+        {
+            std::shared_lock<std::shared_mutex> guard(guildsLock);
+            if (!loaded)
+                return;
+        }
         changedAt = 0;
-        std::unordered_set<uint32> found = Load();
-        std::unique_lock<std::shared_mutex> guard(guildsLock);
-        guilds = std::move(found);
-        loaded = true;
+        CoaPlayerGuilds::Init();
     }
 };
 }  // namespace
+
+void CoaPlayerGuilds::Init()
+{
+    std::unordered_set<uint32> found = Load();
+    std::unique_lock<std::shared_mutex> guard(guildsLock);
+    guilds = std::move(found);
+    loaded = true;
+}
 
 bool CoaPlayerGuilds::Has(uint32 guildId)
 {
     if (!guildId)
         return false;
-    {
-        std::shared_lock<std::shared_mutex> guard(guildsLock);
-        if (loaded)
-            return guilds.count(guildId) != 0;
-    }
-    std::unique_lock<std::shared_mutex> guard(guildsLock);
-    if (!loaded)
-    {
-        guilds.merge(Load());
-        loaded = true;
-    }
-    return guilds.count(guildId) != 0;
+    std::shared_lock<std::shared_mutex> guard(guildsLock);
+    return !loaded || guilds.count(guildId) != 0;
 }
 
 void AddSC_coa_player_guilds()

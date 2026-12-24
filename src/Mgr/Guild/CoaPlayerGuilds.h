@@ -13,7 +13,10 @@
 // only knows the guilds led by a player, and learns of a new one up to an hour late.
 namespace CoaPlayerGuilds
 {
-// Any thread.
+// Read from the database once the bot accounts are known, which PlayerbotAIConfig does right after them: before that,
+// every character would pass for a player's, until the next reading.
+void Init();
+// Any thread. Before Init nobody knows: true, a bot is then left alone.
 bool Has(uint32 guildId);
 }  // namespace CoaPlayerGuilds
 

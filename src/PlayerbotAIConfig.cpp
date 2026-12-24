@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaPlayerGuilds.h"
 #include "CoaPopulationRules.h"
 #include "PlayerbotAIConfig.h"
 #include "BisListMgr.h"
@@ -1079,6 +1080,7 @@ bool PlayerbotAIConfig::Initialize()
         {
             return true;
         }
+        CoaPlayerGuilds::Init();  // knows a player's character from a bot's by the accounts just read
         ApplyCoaBotSurnames();
 
         // Assign account types after accounts are created
