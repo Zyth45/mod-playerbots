@@ -1057,11 +1057,11 @@ void RandomPlayerbotFactory::LoadArenaTeamData()
     {
         if (target > 0 || _botArenaTeamRegistry[type].empty())
             continue;
+        uint32 disbanded = 0;
         for (uint32 teamId : _botArenaTeamRegistry[type])
-            if (ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId))
-                team->Disband(nullptr);
-        LOG_INFO("playerbots", "Disbanded {} random bot {}v{} arena teams (count set to 0)",
-                 _botArenaTeamRegistry[type].size(), uint32(type), uint32(type));
+            disbanded += DisbandBotArenaTeam(sArenaTeamMgr->GetArenaTeamById(teamId));
+        LOG_INFO("playerbots", "Disbanded {} random bot {}v{} arena teams (count set to 0), {} kept with a player in them",
+                 disbanded, uint32(type), uint32(type), _botArenaTeamRegistry[type].size() - disbanded);
         _botArenaTeamRegistry[type].clear();
     }
 
@@ -1122,12 +1122,22 @@ bool RandomPlayerbotFactory::InArenaTeam(Player* bot)
 }
 
 // A player's friend in a team a bot leads: who joins it is theirs to say.
-static bool HasPlayerMember(ArenaTeam* team)
+bool RandomPlayerbotFactory::HasPlayerMember(ArenaTeam* team)
 {
     for (ArenaTeamMember const& member : team->GetMembers())
         if (!sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(member.Guid)))
             return true;
     return false;
+}
+
+// The only way a team of bots is disbanded: never one with a player in it, whatever the counts and
+// DeleteRandomBotArenaTeams say. A player lost the team, and its rating, at a restart.
+bool RandomPlayerbotFactory::DisbandBotArenaTeam(ArenaTeam* team)
+{
+    if (!team || HasPlayerMember(team))
+        return false;
+    team->Disband(nullptr);
+    return true;
 }
 
 // The side of a team: its captain's.
@@ -1409,15 +1419,13 @@ void RandomPlayerbotFactory::DeleteBotArenaTeams()
             teamsToDisband.push_back(id);
     }
 
+    uint32 disbanded = 0;
     for (uint32 teamId : teamsToDisband)
-    {
-        ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId);
-        if (team)
-            team->Disband(nullptr);
-    }
+        disbanded += DisbandBotArenaTeam(sArenaTeamMgr->GetArenaTeamById(teamId));
 
     _botArenaTeamRegistry.clear();
-    LOG_INFO("playerbots", "Deleted {} random bot arena teams", teamsToDisband.size());
+    LOG_INFO("playerbots", "Deleted {} random bot arena teams, {} kept with a player in them", disbanded,
+             teamsToDisband.size() - disbanded);
 }
 
 std::string RandomPlayerbotFactory::CreateRandomArenaTeamName()
