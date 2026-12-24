@@ -32,7 +32,7 @@ static void KarshRules()
     assert(KarshTank(0, 0, 12.0f) == KarshOrder::CROSS);
     assert(KarshTank(0, 0, 4.0f) == KarshOrder::WAIT);
     // Hot: out of it, then fight where he stands.
-    assert(KarshTank(1, 17000, 4.0f) == KarshOrder::OUT);
+    assert(KarshTank(1, 17000, 4.0f) == KarshOrder::STEP_OUT);
     assert(KarshTank(1, 15000, 12.0f) == KarshOrder::NONE);
     // The stacks run out: once more through it, unless they already hurt too much.
     assert(KarshTank(2, 6000, 12.0f) == KarshOrder::CROSS);

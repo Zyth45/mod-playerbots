@@ -66,7 +66,7 @@ enum class KarshOrder : uint8_t
     NONE,
     CROSS,  // through the fountain to the other side, Karsh behind
     WAIT,   // he stands in it: let him heat up
-    OUT,    // he is hot: away from the fountain
+    STEP_OUT,  // he is hot: away from the fountain
 };
 
 // For his tank. stacks: of Superheated, 0 while the quicksilver is cold.
@@ -75,7 +75,7 @@ inline KarshOrder KarshTank(uint32_t stacks, int32_t leftMs, float karshToFounta
     bool const heat = !stacks || (leftMs <= KARSH_RENEW_MS && stacks < KARSH_MAX_STACKS);
     if (heat)
         return karshToFountain < FOUNTAIN_HEAT ? KarshOrder::WAIT : KarshOrder::CROSS;
-    return karshToFountain < KARSH_CLEAR ? KarshOrder::OUT : KarshOrder::NONE;
+    return karshToFountain < KARSH_CLEAR ? KarshOrder::STEP_OUT : KarshOrder::NONE;
 }
 
 // For everyone else: the stacks are about to run out with Karsh away from the fountain, nobody is renewing them.

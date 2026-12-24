@@ -153,7 +153,7 @@ Order KarshOrder(Player* bot, Creature* karsh)
         case Rules::KarshOrder::WAIT:
             order.hold = true;
             break;
-        case Rules::KarshOrder::OUT:
+        case Rules::KarshOrder::STEP_OUT:
         {
             order.sign = "takes Karsh away from the lava fountain";
             float const out = std::atan2(bot->GetPositionY() - FOUNTAIN_Y, bot->GetPositionX() - FOUNTAIN_X);
