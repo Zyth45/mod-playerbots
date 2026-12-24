@@ -16,6 +16,7 @@
 #include "CoaWorldAiBudget.h"
 #include <chrono>
 #include "CoaWorldBgPace.h"
+#include "RandomPlayerbotFactory.h"
 #include "Playerbots.h"
 #include "Group.h"
 #include "LootMgr.h"
@@ -126,6 +127,7 @@ public:
     // Every real deletion passes here (a console or old-character one too); a character only unlinked can come back.
     void OnPlayerDeleteFromDB(CharacterDatabaseTransaction /*trans*/, uint32 guid) override
     {
+        RandomPlayerbotFactory::PassArenaTeams(ObjectGuid::Create<HighGuid::Player>(guid));
         CoaStatWeights::Forget(ObjectGuid::Create<HighGuid::Player>(guid));
     }
 
