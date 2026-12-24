@@ -1,7 +1,9 @@
 // AiPlayerbot.CoaRecruit.KeepRealGuildBots: each path that strips or rebuilds a random bot asks PlayerbotFactory::
 // IsGuildKeptBot before it touches anything. Read in the sources: a path that loses its guard fails here.
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -109,6 +111,41 @@ int main()
     {
         std::puts("init=...: no order scope");
         ++errors;
+    }
+
+    // The places of a pass of the level brackets are for the bots it may move.
+    for (char const* pass : {"int RandomBotLevelMgr::GetOrFlagPlayerBracket(", "void RandomBotLevelMgr::RunLevelBracketsDistribution(",
+                             "void RandomBotLevelMgr::ProcessPendingLevelResets("})
+        if (Body(levels, pass).find("IsGuildKeptBot(") == std::string::npos)
+        {
+            std::printf("%s: counts the bots it may not move\n", pass);
+            ++errors;
+        }
+
+    // A new path. Those through the factory (Randomize, InitEquipment, ClearAllItems...) are guarded in it, whoever calls
+    // them. One that destroys an item or gives a level by itself must be in one of these files, all read for this option;
+    // in a file not listed: guard it if it takes something from a bot of its own accord, then add the file.
+    std::set<std::string> const direct = {
+        "CoaBotAuctions.cpp", "CoaClassicBags.cpp", "CoaDungeonBags.cpp", "CoaMaterials.cpp", "CoaWorldBgSim.cpp",
+        "CoaAltBags.cpp", "DestroyItemAction.cpp", "LootAction.cpp", "PlayerbotFactory.cpp", "RandomPlayerbotMgr.cpp",
+        "SSCActions.cpp", "TrainerAction.cpp", "TravelMgr.cpp", "WarlockActions.cpp", "XpGainAction.cpp"};
+    for (auto const& entry : std::filesystem::recursive_directory_iterator(root + "/src"))
+    {
+        std::string const name = entry.path().filename().string();
+        if (entry.path().extension() != ".cpp" || direct.count(name))
+            continue;
+        std::ifstream in(entry.path(), std::ios::binary);
+        std::string line;
+        while (std::getline(in, line))
+        {
+            line = line.substr(0, line.find("//"));
+            for (char const* call : {"->DestroyItem(", "->GiveLevel(", "layer->SetLevel(", "bot->SetLevel(", "StripEquipment("})
+                if (line.find(call) != std::string::npos)
+                {
+                    std::printf("%s calls %s: a new path to read\n", name.c_str(), call);
+                    ++errors;
+                }
+        }
     }
 
     if (!errors)

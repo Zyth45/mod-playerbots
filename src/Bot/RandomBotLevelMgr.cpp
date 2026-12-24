@@ -522,6 +522,9 @@ int RandomBotLevelMgr::GetOrFlagPlayerBracket(Player* player)
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
     if (isRandomBot && sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
         return -1;
+    // KeepRealGuildBots: AdjustBotToRange leaves it alone, so it must not take one of the places of the pass.
+    if (isRandomBot && PlayerbotFactory::IsGuildKeptBot(player))
+        return -1;
 
     if (isRandomBot && sPlayerbotAIConfig.levelBracketsIgnoreArenaTeamBots && BotInArenaTeam(player))
         return -1;
@@ -812,6 +815,8 @@ void RandomBotLevelMgr::RunLevelBracketsDistribution()
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
         if (sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
             continue;
+        if (PlayerbotFactory::IsGuildKeptBot(player))
+            continue;
         if (sPlayerbotAIConfig.levelBracketsIgnoreFriendListed && BotInFriendList(player, _socialFriendsList))
             continue;
         if (sPlayerbotAIConfig.levelBracketsIgnoreArenaTeamBots && BotInArenaTeam(player))
@@ -893,7 +898,8 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         int targetRange = it->targetRange;
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-        if (sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
+        if (PlayerbotFactory::IsGuildKeptBot(bot) ||
+            (sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild()))
         {
             it = _pendingLevelResets.erase(it);
             continue;
