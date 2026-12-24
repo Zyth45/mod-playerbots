@@ -8,6 +8,7 @@
 #define PLAYERBOTS_AQ40ACTIONS_H
 
 #include "AttackAction.h"
+#include "DungeonBossHelpers.h"
 #include "MovementActions.h"
 
 class Aq40CthunLeaveStomachAction : public MovementAction
@@ -132,6 +133,14 @@ class Aq40CthunJoinDevourAction : public MovementAction
 {
 public:
     Aq40CthunJoinDevourAction(PlayerbotAI* botAI) : MovementAction(botAI, "aq40 cthun join devour") {}
+    bool Execute(Event event) override;
+};
+
+// CoA Combat: in front of Ouro while he breathes, neither tank nor target (OURO_BREATHS).
+class Aq40OuroLeaveBreathAction : public DungeonBossMovementAction
+{
+public:
+    Aq40OuroLeaveBreathAction(PlayerbotAI* botAI) : DungeonBossMovementAction(botAI, "aq40 ouro leave breath") {}
     bool Execute(Event event) override;
 };
 

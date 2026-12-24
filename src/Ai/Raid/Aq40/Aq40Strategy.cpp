@@ -65,6 +65,9 @@ void RaidAq40Strategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         "aq40 twin emperors apart", { NextAction("aq40 twin emperors apart", ACTION_RAID + 2) }));
     triggers.push_back(new TriggerNode(
         "aq40 cthun join devour", { NextAction("aq40 cthun join devour", ACTION_EMERGENCY + 3) }));
+    // CoA Combat: Ouro's breaths, 60 yd in front of him; the sand wipes the threat of whoever it hits.
+    triggers.push_back(new TriggerNode(
+        "aq40 ouro breath", { NextAction("aq40 ouro leave breath", ACTION_RAID + 2) }));
 }
 
 void RaidAq40Strategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
