@@ -1451,7 +1451,7 @@ void RandomPlayerbotFactory::DeleteBotArenaTeams()
         disbanded += DisbandBotArenaTeam(sArenaTeamMgr->GetArenaTeamById(teamId));
 
     _botArenaTeamRegistry.clear();
-    LOG_INFO("playerbots", "Deleted {} random bot arena teams, {} kept with a player in them", disbanded,
+    LOG_INFO("server.loading", "Deleted {} random bot arena teams, {} kept with a player in them", disbanded,
              teamsToDisband.size() - disbanded);
 }
 
