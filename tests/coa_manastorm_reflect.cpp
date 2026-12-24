@@ -1,4 +1,4 @@
-// A hurt bot waits for a reflecting creature to stop; the tank, the kicks and the taunts go on.
+// A hurt bot waits for a reflecting creature to stop; the tank, the kicks, the taunts and the dispels go on.
 #include "Ai/Coa/Combat/Manastorm/CoaManastormReflectRule.h"
 
 #include <cassert>

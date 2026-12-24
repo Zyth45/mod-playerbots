@@ -3118,11 +3118,14 @@ bool PlayerbotAI::WouldBeReflected(Unit* caster, SpellInfo const* spellInfo, Uni
     if (!caster || !spellInfo || !target || target == caster || !caster->IsValidAttackTarget(target))
         return false;
 
-    // Manastorm, Reflecting: a dummy aura, the module throws the damage back itself.
+    // Manastorm, Reflecting: a dummy aura, the module throws the damage back itself. A dispel or a spell steal may take
+    // it off.
     if (Player* player = caster->ToPlayer(); player && CoaManastormZones::InUse(player) &&
         target->HasAura(CoaManastormReflectRule::AURA))
     {
         bool const needed = spellInfo->HasEffect(SPELL_EFFECT_INTERRUPT_CAST) ||
+                            spellInfo->HasEffect(SPELL_EFFECT_DISPEL) ||
+                            spellInfo->HasEffect(SPELL_EFFECT_STEAL_BENEFICIAL_BUFF) ||
                             spellInfo->HasEffect(SPELL_EFFECT_ATTACK_ME) || spellInfo->HasAura(SPELL_AURA_MOD_TAUNT);
         if (CoaManastormReflectRule::HoldsFire(IsTank(player), needed, player->GetHealthPct()))
             return true;
