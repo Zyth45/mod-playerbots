@@ -46,8 +46,10 @@ bool ZgCoaFixesOn()
 
 bool GoesForJindoTotem(Player* bot, Unit const* target)
 {
-    return target && ZgCoaFixesOn() &&
-           LeavesTankFor(target->GetMapId(), target->GetEntry(), target->IsAlive(), PlayerbotAI::IsHeal(bot));
+    // The map first: this is asked in every dungeon fight, and the roles cost more.
+    return target && target->GetMapId() == ZG_MAP_ID && ZgCoaFixesOn() &&
+           LeavesTankFor(target->GetMapId(), target->GetEntry(), target->IsAlive(), PlayerbotAI::IsHeal(bot),
+                         PlayerbotAI::IsTank(bot));
 }
 
 bool LacksPoisonousBlood(Player* bot)

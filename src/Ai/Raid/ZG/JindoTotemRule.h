@@ -19,10 +19,10 @@ namespace ZulGurubHelpers
     inline constexpr std::uint32_t NPC_POWERFUL_HEALING_WARD = 14987;
 
     // Whether a bot may leave the tank for this target. Only while the totem lives and is its target: both rules hold
-    // it again right after. Healers stay with the tank.
-    constexpr bool LeavesTankFor(std::uint32_t map, std::uint32_t entry, bool alive, bool healer)
+    // it again right after. Healers stay with the main tank, and so do the other tanks: packs stand around the pit.
+    constexpr bool LeavesTankFor(std::uint32_t map, std::uint32_t entry, bool alive, bool healer, bool tank)
     {
-        return map == ZG_MAP_ID && alive && !healer &&
+        return map == ZG_MAP_ID && alive && !healer && !tank &&
                (entry == NPC_BRAIN_WASH_TOTEM || entry == NPC_POWERFUL_HEALING_WARD);
     }
 }
