@@ -112,6 +112,29 @@ int main()
         ++errors;
     }
 
+    // No bot enters such a guild of its own accord: the assignment at login, and the invitations of its bots.
+    struct Entry
+    {
+        char const* file;
+        char const* definition;
+        char const* guard;
+        char const* enters;
+    };
+    for (Entry const& entry :
+         {Entry{"Mgr/Guild/PlayerbotGuildMgr.cpp", "std::string PlayerbotGuildMgr::AssignToGuild(",
+                "!CoaPlayerGuilds::Has(keyValue.first)", "partiallyfilledguilds.push_back("},
+          Entry{"Ai/Base/Actions/GuildManagementActions.cpp", "bool GuildManageNearbyAction::Execute(",
+                "CoaPlayerGuilds::Has(bot->GetGuildId())", "DoSpecificAction(\"guild invite\""}})
+    {
+        std::string const body = Body(entry.file, entry.definition);
+        std::size_t const guard = body.find(entry.guard), enters = body.find(entry.enters);
+        if (guard == std::string::npos || enters == std::string::npos || guard > enters)
+        {
+            std::printf("%s: a bot enters the guild of a player\n", entry.definition);
+            ++errors;
+        }
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)

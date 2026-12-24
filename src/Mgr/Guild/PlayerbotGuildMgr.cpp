@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaPlayerGuilds.h"
 #include "CoaWorldCharters.h"
 #include "PlayerbotGuildMgr.h"
 
@@ -106,7 +107,10 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
     for (auto& keyValue : _guildCache)
     {
         GuildCache& cached = keyValue.second;
-        if (!cached.hasRealPlayer && cached.status == 1 && cached.faction == playerFaction)
+        // CoA: hasRealPlayer only tells a player who leads the guild. One a player joined takes the bots its players
+        // bring, no other.
+        if (!cached.hasRealPlayer && cached.status == 1 && cached.faction == playerFaction &&
+            !CoaPlayerGuilds::Has(keyValue.first))
             partiallyfilledguilds.push_back(&cached);
     }
 
