@@ -736,6 +736,10 @@ private:
         }
         FactionTemplateEntry const* own = sFactionTemplateStore.LookupEntry(bot->GetFaction());
         StatsWeightCalculator calc(bot);
+        // PvP weights for a PvP bot, as ItemUsage below: with resilience counted against, the pieces without any came
+        // first, ItemUsage refused all those it was asked, and the bot kept its honor.
+        if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass()))
+            calc.SetPvpSpec(true);
         std::vector<HonorPiece> pieces;
         std::vector<Offer const*> pieceOffers;
         std::vector<uint8> pieceSlots;
