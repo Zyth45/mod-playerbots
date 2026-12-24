@@ -83,7 +83,7 @@ bool CoaAltAction::Execute(Event event)
         out << "HELLO\t" << CoaAltAddon::PROTOCOL << "\t" << (sPlayerbotAIConfig.catchUpQuestChains ? 1 : 0) << "\t"
             << (sPlayerbotAIConfig.altChatToAddon ? 1 : 0) << "\t1\t" << (sPlayerbotAIConfig.coaAltBags ? 1 : 0)
             << "\t" << (sPlayerbotAIConfig.coaGiveToAlt ? 1 : 0) << "\t" << (CoaBotMute::IsMuted(bot) ? 1 : 0)
-            << "\t" << (sPlayerbotAIConfig.coaTrust ? 1 : 0);
+            << "\t" << (sPlayerbotAIConfig.coaTrust ? 1 : 0) << "\t" << (sPlayerbotAIConfig.coaStatWeights ? 1 : 0);
         CoaAltAddon::SendToMaster(botAI, out.str());
         CoaEnchanter::SendStatus(botAI);
         return true;

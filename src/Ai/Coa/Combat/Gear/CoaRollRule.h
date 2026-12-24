@@ -7,6 +7,8 @@
 #ifndef PLAYERBOTS_COA_ROLL_RULE_H
 #define PLAYERBOTS_COA_ROLL_RULE_H
 
+#include <string_view>
+
 // The bots' manners at a loot roll (the user's rule), with no game types for the unit test.
 //
 // A bot that wants an item (an upgrade, or a raid token that gives one) only rolls Need when the realm allows it
@@ -38,6 +40,33 @@ namespace CoaRollRule
                          unsigned waitMs)
     {
         return wanted == Vote::Need && needRollLevel == 2 && realPlayerStillToVote && waitedMs < WaitCapMs(waitMs);
+    }
+
+    // Whether a weapon or a piece of armor is a Need. upgrade: its item usage says equip or replace; that usage goes by
+    // the score alone where the slot is taken. badEquip: the usage of an item refused on its kind, for an empty slot:
+    // so are rings, necks, trinkets and relics, whose subclass is no armor type. fits: of a kind the bot's class wears
+    // (true for those). gains: it scores more than what is worn.
+    inline bool GearNeed(bool upgrade, bool badEquip, bool fits, bool gains)
+    {
+        return fits && (upgrade || (badEquip && gains));
+    }
+
+    // Whether a passive that asks for these armor types (a bit for each, cloth 1 to plate 4) is for this type at the
+    // heaviest: a spec that has it wears that type by choice, whatever its class may wear.
+    // proficiency: the spell that lets a class wear a type (Cloth, Leather, Mail), known by all who wear a heavier one.
+    inline bool AsksForLighter(unsigned typesMask, unsigned type, bool proficiency)
+    {
+        if (proficiency)
+            return false;
+        unsigned const armor = typesMask & 0x1E;
+        return type >= 1 && type <= 4 && (armor & (1u << type)) && !(armor >> (type + 1));
+    }
+
+    // Whether a spec has a hand free for an item held in the off hand (no weapon, no shield). shape: the weapon shape
+    // of CoaSpecStats, empty when unknown.
+    inline bool HoldsInOffHand(std::string_view shape, bool caster)
+    {
+        return caster && shape != "twoHand" && shape != "dualWield" && shape != "shield" && shape != "ranged";
     }
 
     // Loot Need refined (AiPlayerbot.CoaCombat.LootNeedEpicOnly, LootNeedMinUpgradePct): whether a Need stays a Need.

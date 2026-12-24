@@ -129,10 +129,11 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveCityPostChancePct = std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.City.PostChancePct", 25), 100);
     coaLiveCityPostMinMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.City.PostMinMinutes", 20);
     coaLiveCityPostMaxMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.City.PostMaxMinutes", 60);
+    coaLongAbsentFirst = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLongAbsentFirst.Enable", true, false);
+    coaStatWeights = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaStatWeights.Enable", true, false);
     coaMute = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMute.Enable", true);
     coaLfgRolePriority = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLfgRolePriority", true, false);
     coaLfgRoleMinGear = std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLfgRoleMinGear", 3, false), 10);
-    coaBgGuildFirstSeconds = std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaBgGuildFirstSeconds", 0, false), 120);
     coaLiveStrandedMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.StrandedMinutes", 10, false);
     coaLiveLootNeedRecipe = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.LootNeedRecipe", true, false);
     coaLiveInviteFinderLevel = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.InviteFinderLevel", true, false);

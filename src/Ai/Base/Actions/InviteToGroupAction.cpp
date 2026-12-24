@@ -274,7 +274,10 @@ bool JoinGroupAction::Execute(Event event)
     if (bot->InBattlegroundQueue())
         return false;
 
+    // Nobody to join: an order without its sender, or a sender who left before it ran.
     Player* master = event.getOwner();
+    if (!master)
+        return false;
 
     Group* group = master->GetGroup();
 

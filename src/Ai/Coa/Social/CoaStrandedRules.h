@@ -17,6 +17,13 @@ namespace CoaStrandedRules
 // Moved: more than 3 yards from where it stood (a turn on the spot, a sit, a step back do not count).
 inline bool Moved(float dx, float dy, float dz) { return dx * dx + dy * dy + dz * dz > 9.0f; }
 
+// Still for a minute, yet flagged as moving with no movement under way: the flag is a leftover. A bot sends no movement
+// packet to drop it, and while it holds, its travel waits for a walk that is not there and it casts nothing.
+inline bool StaleMovingFlag(std::uint32_t stillMs, bool flaggedMoving, bool movementUnderWay)
+{
+    return stillMs >= 60000u && flaggedMoving && !movementUnderWay;
+}
+
 enum class Release
 {
     None,

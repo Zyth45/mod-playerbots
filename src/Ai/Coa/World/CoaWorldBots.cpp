@@ -7,6 +7,7 @@
 #include "CoaWorldBots.h"
 
 #include "CoaLive.h"
+#include "RandomPlayerbotFactory.h"
 #include "WorldSession.h"
 
 #include "Config.h"
@@ -75,6 +76,9 @@ namespace CoaWorld
         {
             if (!bot || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() || bot->IsInFlight() ||
                 bot->IsBeingTeleported())
+                return false;
+            // A team mate gone for a simulated battle or an event keeps its arena team from playing.
+            if (RandomPlayerbotFactory::InArenaTeam(bot))
                 return false;
             if (bot->GetGroup() || bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue())
                 return false;

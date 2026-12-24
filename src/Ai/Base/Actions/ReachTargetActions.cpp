@@ -5,6 +5,7 @@
  */
 
 #include "ReachTargetActions.h"
+#include "CoaLava.h"
 #include "Event.h"
 #include "Formations.h"
 #include "Group.h"
@@ -100,7 +101,8 @@ bool ReachTargetAction::Execute(Event /*event*/)
                           MovementPriority::MOVEMENT_COMBAT, true);
         }
 
-        if (!holdBack && GetTankSideMeleeLocation(botAI, bot, target, distance, spot))
+        if (!holdBack && GetTankSideMeleeLocation(botAI, bot, target, distance, spot) &&
+            !CoaLava::StaysOutOf(bot, spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ()))
         {
             if (bot->IsWithinCombatRange(target, distance))
                 return false;
@@ -190,6 +192,11 @@ bool CastReachTargetSpellAction::isUseful()
     {
         return false;
     }
+
+    // No charge back into the lava it just left.
+    if (Unit* target = AI_VALUE(Unit*, "current target");
+        target && CoaLava::StaysOutOf(bot, target->GetPositionX(), target->GetPositionY(), target->GetPositionZ()))
+        return false;
 
     return ServerFacade::instance().IsDistanceGreaterThan(AI_VALUE2(float, "distance", "current target"),
                                                 (distance + sPlayerbotAIConfig.contactDistance));

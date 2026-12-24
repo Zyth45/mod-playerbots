@@ -70,6 +70,9 @@ void WorldPacketHandlerStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
 
     // loot roll
     triggers.push_back(new TriggerNode("very often", { NextAction("loot roll", relevance) }));
+
+    // Here because this strategy is in both engines; above the healers' tether (95).
+    triggers.push_back(new TriggerNode("coa in lava", { NextAction("coa leave lava", ACTION_EMERGENCY + 6) }));
 }
 
 WorldPacketHandlerStrategy::WorldPacketHandlerStrategy(PlayerbotAI* botAI) : PassThroughStrategy(botAI)

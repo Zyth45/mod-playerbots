@@ -98,7 +98,9 @@ void AttackersValue::AddAttackersOf(Group* group, std::unordered_set<Unit*>& tar
     for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
     {
         Player* member = ObjectAccessor::FindPlayer(itr->guid);
-        if (!member || !member->IsAlive() || member == bot || member->GetMapId() != bot->GetMapId() ||
+        // The same map object, not the same map id: another copy of the dungeon runs on another thread, and the threat
+        // list read below is not ours to read there.
+        if (!member || !member->IsAlive() || member == bot || member->FindMap() != bot->FindMap() ||
             ServerFacade::instance().GetDistance2d(bot, member) > sPlayerbotAIConfig.sightDistance)
             continue;
 

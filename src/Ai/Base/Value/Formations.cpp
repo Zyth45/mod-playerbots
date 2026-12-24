@@ -6,6 +6,7 @@
 
 #include "Formations.h"
 #include "Arrow.h"
+#include "CoaLava.h"
 #include "Group.h"
 #include "Event.h"
 #include "Map.h"
@@ -21,6 +22,18 @@ bool IsSameLocation(WorldLocation const& a, WorldLocation const& b)
 }
 
 bool Formation::IsNullLocation(WorldLocation const& loc) { return IsSameLocation(loc, Formation::NullLocation); }
+
+WorldLocation Formation::GetSafeLocation()
+{
+    WorldLocation const place = GetLocation();
+    Player* leader = botAI->GetMaster();
+    if (!sPlayerbotAIConfig.coaAvoidLava || IsNullLocation(place) || !leader || leader == bot ||
+        !leader->IsInMap(bot) || place.GetMapId() != bot->GetMapId() ||
+        !CoaLava::BurnsAt(bot, place.GetPositionX(), place.GetPositionY(), place.GetPositionZ()) ||
+        CoaLava::Burns(leader))
+        return place;
+    return leader->GetWorldLocation();
+}
 
 bool ValidateTargetContext(Unit* a, Unit* b, Map*& outMap)
 {

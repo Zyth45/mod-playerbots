@@ -30,19 +30,23 @@
  * Specs that carry a bow there are excluded.
  */
 
-// Corrected by hand on 23/12 (a player's report, Discord; a review of the 26 specs that weighed attack power -1): six
-// hybrids whose spells take attack power had it counted against them. Attack power now weighs about a third of their
-// spell power, nothing else moves. Server coefficients (Ascension*Data.h) where they exist, else the client tooltip:
-//   Bloodmage Fleshweaver  Sanguine Mend SP .58 + AP .2, Blood Veil AP*.75 (tooltip only)
-//   Bloodmage Sanguine     Blood Veil AP*.75, Malediction SP .1 + AP .065 (tooltip only)
-//   Venomancer Stalking    Widow's Kiss SP .5 + AP .3 (server)
-//   Cultist Corruption     Blade of the Empire SP .15 + AP .25 (server), Gaze of C'Thun SP .5 + AP .2 (tooltip)
-//   Runemaster Glyphic     Warpdagger SP .44 + AP .2, Primordial Blast SP .66 + AP .22 (tooltip only)
-//   Felsworn Infernal      Sargeron Smite SP .6 + AP .19 (server)
+// Corrected by hand on 23/12 (a player's report, Discord; a review of the 26 specs that weighed attack power -1): five
+// hybrids whose spells take attack power had it counted against them. Server coefficients (Ascension*Data.h,
+// spell_bonus_data):
+//   Bloodmage Fleshweaver  Sanguine Mend SP .58 + AP .2, Blood Veil AP*.75
+//   Venomancer Stalking    Widow's Kiss SP .5 + AP .3
+//   Cultist Corruption     Blade of the Empire SP .15 + AP .25, Gaze of C'Thun SP .5 + AP .2
+//   Runemaster Glyphic     Warpdagger SP .44 + AP .2, Primordial Blast SP .66 + AP .22
+//   Felsworn Infernal      Sargeron Smite SP .6 + AP .19
+// 24/12: all but Fleshweaver lowered, their other spells take spell power only: the attack power part summed over the
+// rotation against the spell power part, each spell once (the real share of each cast is not measured).
+// Bloodmage Sanguine stays without: none of its main damage spells takes any, only Blood Veil, Claw Sweep and Bloodbolt
+// (0.2, tooltip), the last two at the bottom of its rotation.
 
 #ifndef PLAYERBOTS_COASPECSTATWEIGHTS_H
 #define PLAYERBOTS_COASPECSTATWEIGHTS_H
 
+#include <cstddef>
 #include <cstdint>
 
 #include "StatsType.h"
@@ -66,7 +70,27 @@ struct CoaSpecStats
                                     // ranged, caster, any
     bool needsThrown;               // a rotation spell requires a thrown weapon
     CoaStatWeight const* weights;
-    uint8_t count;
+    uint8_t count;                  // from the array itself: written by hand, twelve rows had it wrong (23/12)
+
+    template <std::size_t N>
+    constexpr CoaSpecStats(uint8_t cls, uint16_t spec, char const* name, char const* form, char const* weaponShape,
+                           bool thrown, CoaStatWeight const (&list)[N])
+        : classId(cls), specId(spec), specName(name), shape(form), weapon(weaponShape), needsThrown(thrown),
+          weights(list), count(uint8_t(N))
+    {
+        static_assert(N <= STATS_TYPE_MAX, "a stat listed twice");
+    }
+};
+
+// What a passive adds to a stat for the characters that know it: a weight that rests on a passive learned after level
+// 10 is wrong until then (24/12).
+struct CoaPassiveWeight
+{
+    uint8_t classId;
+    uint16_t specId;
+    uint32_t passive;
+    StatsType stat;
+    float weight;
 };
 
 // Barbarian / Brutality (physisch_nah)
@@ -75,19 +99,30 @@ struct CoaSpecStats
 // Strength is 1.75 attack power, Agility 1 plus crit. The bench bots wore 18 Strength against 310 Agility.
 // 13/10: a player's report and the comment above agree: Strength before Agility, and a slow two-hander
 // (weapon shape twoHand below, nearly every Brutality ability deals weapon damage).
-static constexpr CoaStatWeight CoaStats_12_2[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.9f }, { STATS_TYPE_AGILITY, 1.4f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_ARMOR_PENETRATION, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// 24/12: Body Builder comes at level 50 only: the 0.75 it adds is in CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_12_2[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.15f }, { STATS_TYPE_AGILITY, 1.4f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_ARMOR_PENETRATION, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Barbarian / Ancestry (physisch_nah)
 // Corrected by hand on 03/10: Strength is 1 attack power for a Barbarian (StatSystem.cpp), worth at least an
 // attack power point; it had no weight at all.
-static constexpr CoaStatWeight CoaStats_12_3[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 2.04f }, { STATS_TYPE_HASTE, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_STRENGTH, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Keg Smash, Smash and Barbaric Whirl can be dodged and parried,
+// so expertise counts as for Brutality; no Barbarian passive turns Spirit into anything.
+static constexpr CoaStatWeight CoaStats_12_3[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 2.04f }, { STATS_TYPE_HASTE, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_EXPERTISE, 2.04f } };
 // Barbarian / Headhunting (physisch_fern)
-static constexpr CoaStatWeight CoaStats_12_1[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_ARMOR_PENETRATION, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): its spears and axes are ranged attacks, which cannot be dodged
+// or parried (Unit::MeleeSpellHitResult), so expertise does nothing, as for the Houndmaster.
+static constexpr CoaStatWeight CoaStats_12_1[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_ARMOR_PENETRATION, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Witch Doctor / Shadowhunting (physisch_fern)
-static constexpr CoaStatWeight CoaStats_13_4[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_CRIT, 2.08f }, { STATS_TYPE_AGILITY, 1.87f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_SPELL_POWER, 1.43f }, { STATS_TYPE_HIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Agility is 1 ranged attack power plus crit, so it cannot weigh
+// less than attack power.
+// 24/12: Sen'jin's Apprentice (681199, level 40) turns Intellect (100%) and Agility (25%) into ranged attack power,
+// and Agility (25%) into spell power: CoaPassiveWeights. Intellect was 1.65 at every level.
+static constexpr CoaStatWeight CoaStats_13_4[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_CRIT, 2.08f }, { STATS_TYPE_AGILITY, 2.4f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_SPELL_POWER, 1.43f }, { STATS_TYPE_HIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f } };
 // Witch Doctor / Brewing (heilung)
 static constexpr CoaStatWeight CoaStats_13_6[] = { { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_SPELL_POWER, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_HASTE, 0.62f }, { STATS_TYPE_INTELLECT, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Witch Doctor / Voodoo (zauber)
-static constexpr CoaStatWeight CoaStats_13_5[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPIRIT, 1.58f }, { STATS_TYPE_SPELL_POWER, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Hex of Malice and Malefic Wrath add 0.1 ranged attack power
+// (server coefficients), about a tenth of the spell power part: a little, not a penalty.
+static constexpr CoaStatWeight CoaStats_13_5[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPIRIT, 1.58f }, { STATS_TYPE_SPELL_POWER, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.1f } };
 // Felsworn / Slayer (physisch_nah)
 // Corrected by hand on 03/10: Strength is 1 attack power for a Felsworn (StatSystem.cpp, Rogue base), so it
 // weighs at least as much as an attack power point; it had no weight at all.
@@ -97,15 +132,25 @@ static constexpr CoaStatWeight CoaStats_14_8[] = { { STATS_TYPE_MELEE_DPS, 7.5f 
 // (Fel Fireball 0.62, Sargeron Smite 0.60 in AscensionFelswornData.h; 76% of its bench damage), while Spirit and
 // Intellect only give 15% of themselves as spell power (Hidden Power, 802108). Spell power moves above Spirit, and hit
 // comes in: without it the bench bots wore 17 hit rating, every other caster 50 to 100.
-static constexpr CoaStatWeight CoaStats_14_7[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_INTELLECT, 1.25f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f } };
+// 24/12: Attack power lowered from 0.53: only Sargeron Smite takes it, over a rotation that takes spell power
+// everywhere.
+static constexpr CoaStatWeight CoaStats_14_7[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_INTELLECT, 1.25f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.2f } };
 // Felsworn / Tyrant (tank)
-static constexpr CoaStatWeight CoaStats_14_9[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_ARMOR_PENETRATION, 1.15f }, { STATS_TYPE_CRIT, 1.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_HASTE, 0.85f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// 24/12: No shield (weapon shape twoHand), no block: Unit::GetUnitBlockChance.
+static constexpr CoaStatWeight CoaStats_14_9[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_ARMOR_PENETRATION, 1.15f }, { STATS_TYPE_CRIT, 1.0f }, { STATS_TYPE_HASTE, 0.85f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Witch Hunter / Boltslinger (physisch_fern)
 // Corrected by hand on 03/10: Arbalist (520851, 9 of 12 bench bots) gives 100% of Intellect as ranged attack
 // power, the same as Agility minus its crit; Intellect had no weight.
-static constexpr CoaStatWeight CoaStats_15_10[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Heartseeking Bolt, Witchbane and Darkslayer are ranged
+// attacks, which cannot be dodged or parried (Unit::MeleeSpellHitResult), so expertise does nothing, as for the
+// Houndmaster.
+// 24/12: Arbalist comes at level 30: what it gives Intellect is in CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_15_10[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_INTELLECT, 0.2f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Witch Hunter / Black Knight (tank)
-static constexpr CoaStatWeight CoaStats_15_97[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.85f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// Corrected by hand on 23/12 (audit of every table): Agility grows with its passives, Dusk Knight (681200, level 20,
+// 40% into parry) and Dark Power (681340, level 30, 1 Stamina a point): CoaPassiveWeights. No shield (weapon shape
+// twoHand), no block.
+static constexpr CoaStatWeight CoaStats_15_97[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_CRIT, 0.85f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Witch Hunter / Houndmaster (physisch_fern)
 // Corrected by hand on 13/10 from a Houndmaster player's report (specs site): no spell power, the class does not
 // look for it; Agility first, then Haste and Crit, Spell Penetration (most of the damage is Shadow), attack power
@@ -117,7 +162,8 @@ static constexpr CoaStatWeight CoaStats_15_11[] = { { STATS_TYPE_RANGED_DPS, 10.
 // AscensionWitchHunterCompletion.cpp), so Intellect is worth one attack power point and no more, and spell power on gear
 // comes last: on the bench 69% of Inquisition's damage is weapon or attack power, 9% has a spell power term. The bots
 // wore 339 spell power and 66 Intellect. Strength is 1 attack power.
-static constexpr CoaStatWeight CoaStats_15_12[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.8f } };
+// 24/12: Malice comes at level 30: what it gives Intellect is in CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_15_12[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.2f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.8f } };
 // Stormbringer / Lightning (zauber)
 static constexpr CoaStatWeight CoaStats_16_15[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_INTELLECT, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Stormbringer / Maelstrom (zauber)
@@ -127,7 +173,9 @@ static constexpr CoaStatWeight CoaStats_16_13[] = { { STATS_TYPE_HIT, 1.8f }, { 
 // Knight of Xoroth / War (physisch_nah)
 static constexpr CoaStatWeight CoaStats_17_18[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Knight of Xoroth / Defiance (tank)
-static constexpr CoaStatWeight CoaStats_17_17[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_STRENGTH, 0.85f }, { STATS_TYPE_ARMOR, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// 24/12: Armor lowered to the other tanks' weight. By the core's formula (Unit::CalcArmorReducedDamage), a point of
+// armor at level 60 is worth about 1 health against physical damage alone, a point of Stamina about 20: 0.15 for 3.0.
+static constexpr CoaStatWeight CoaStats_17_17[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_STRENGTH, 0.85f }, { STATS_TYPE_ARMOR, 0.15f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
 // Knight of Xoroth / Hellfire (zauber)
 // Corrected by hand on 03/10 (the generator is not in this repository): Hellfire fights with its two-hander and
 // attack power. Burning Power (500004, 17 of 17 bench bots) gives 100% of Intellect as attack power and 50% of Strength
@@ -136,19 +184,27 @@ static constexpr CoaStatWeight CoaStats_17_17[] = { { STATS_TYPE_STAMINA, 3.0f }
 // weapon not counted: the bots wore 0 attack power and 557 spell power. Per point on the bench, Strength is worth about
 // twice an attack power or Intellect point and six times a spell power point. Spell power stays low so that healer
 // plate (Intellect and spell power) never outweighs Strength plate.
-static constexpr CoaStatWeight CoaStats_17_16[] = { { STATS_TYPE_MELEE_DPS, 3.0f }, { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_STRENGTH, 1.8f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_HASTE, 0.92f }, { STATS_TYPE_INTELLECT, 0.9f }, { STATS_TYPE_ATTACK_POWER, 0.6f }, { STATS_TYPE_SPELL_POWER, 0.5f } };
+// 24/12: Burning Power comes at level 20: what it gives Intellect and Strength is in CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_17_16[] = { { STATS_TYPE_MELEE_DPS, 3.0f }, { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_STRENGTH, 1.5f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_HASTE, 0.92f }, { STATS_TYPE_INTELLECT, 0.3f }, { STATS_TYPE_ATTACK_POWER, 0.6f }, { STATS_TYPE_SPELL_POWER, 0.5f } };
 // Guardian / Gladiator (physisch_nah)
-static constexpr CoaStatWeight CoaStats_18_19[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_AGILITY, 1.65f }, { STATS_TYPE_ARMOR_PENETRATION, 1.43f }, { STATS_TYPE_CRIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): a Guardian gets no attack power from Agility, only crit: 0.42
+// (level 20) to 0.70 (level 60) crit rating a point.
+static constexpr CoaStatWeight CoaStats_18_19[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_AGILITY, 0.85f }, { STATS_TYPE_ARMOR_PENETRATION, 1.43f }, { STATS_TYPE_CRIT, 1.22f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Guardian / Inspiration (physisch_nah)
-static constexpr CoaStatWeight CoaStats_18_20[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_SPIRIT, 1.65f }, { STATS_TYPE_CRIT, 1.43f }, { STATS_TYPE_HASTE, 1.22f }, { STATS_TYPE_STAMINA, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): no Guardian passive or server script uses Spirit.
+static constexpr CoaStatWeight CoaStats_18_20[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_STRENGTH, 1.87f }, { STATS_TYPE_CRIT, 1.43f }, { STATS_TYPE_HASTE, 1.22f }, { STATS_TYPE_STAMINA, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Guardian / Vanguard (tank)
-static constexpr CoaStatWeight CoaStats_18_21[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_BLOCK_RATING, 1.15f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_ARMOR, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// 24/12: Armor lowered to the other tanks' weight. By the core's formula (Unit::CalcArmorReducedDamage), a point of
+// armor at level 60 is worth about 1 health against physical damage alone, a point of Stamina about 20: 0.15 for 3.0.
+static constexpr CoaStatWeight CoaStats_18_21[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_BLOCK_RATING, 1.15f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_ARMOR, 0.15f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
 // Templar / Crusader (physisch_nah)
 // Corrected by hand on 03/10: Strength is 1 attack power for a Templar (StatSystem.cpp, Rogue base), so it
 // weighs at least as much as an attack power point; it had no weight at all.
 static constexpr CoaStatWeight CoaStats_19_24[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_AGILITY, 1.87f }, { STATS_TYPE_CRIT, 1.65f }, { STATS_TYPE_HASTE, 1.43f }, { STATS_TYPE_ARMOR_PENETRATION, 1.22f }, { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_STRENGTH, 1.0f } };
 // Templar / Oathkeeper (tank)
-static constexpr CoaStatWeight CoaStats_19_22[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_CRIT, 1.0f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_HASTE, 0.85f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// 24/12: No Templar passive or server script uses Spirit; no shield (weapon shape twoHand), no block. Graceful
+// Fighter (705303, level 20): CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_19_22[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.45f }, { STATS_TYPE_AGILITY, 1.3f }, { STATS_TYPE_CRIT, 1.0f }, { STATS_TYPE_HASTE, 0.85f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Templar / Zealot (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): the row had no Agility, Strength, hit or
 // haste. A Templar gets 1 attack power per Agility and per Strength (StatSystem.cpp, Rogue base); Libram of Fervor
@@ -157,7 +213,9 @@ static constexpr CoaStatWeight CoaStats_19_22[] = { { STATS_TYPE_STAMINA, 3.0f }
 // 51 hit rating. Kami: attack power about equal to Agility, after hit and expertise.
 static constexpr CoaStatWeight CoaStats_19_23[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 2.5f }, { STATS_TYPE_ATTACK_POWER, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 2.0f }, { STATS_TYPE_CRIT, 1.87f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.9f } };
 // Bloodmage / Sanguine (zauber)
-static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_HASTE, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_STAMINA, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f } };
+// Corrected by hand on 23/12 (audit of every table): Blood Veil absorbs 1.5 a point of Spirit, and Cunning of
+// Atherann (706599, level 20) turns 25% of Spirit into spell power, as it does Stamina: CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_HASTE, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_STAMINA, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_SPIRIT, 0.3f } };
 // Bloodmage / Accursed (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): a Bloodmage gets 1 attack power per
 // Strength and per Agility (StatSystem.cpp, Rogue base), and 23% of Accursed's bench damage carries a spell power term
@@ -165,7 +223,10 @@ static constexpr CoaStatWeight CoaStats_20_26[] = { { STATS_TYPE_HIT, 1.8f }, { 
 // wore 1 spell power and 16 Strength.
 static constexpr CoaStatWeight CoaStats_20_27[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_STRENGTH, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.9f } };
 // Bloodmage / Eternal (tank)
-static constexpr CoaStatWeight CoaStats_20_99[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.24f }, { STATS_TYPE_ARMOR, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_AGILITY, 0.88f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// 24/12: Armor lowered to the other tanks' weight. By the core's formula (Unit::CalcArmorReducedDamage), a point of
+// armor at level 60 is worth about 1 health against physical damage alone, a point of Stamina about 20: 0.15 for 3.0.
+// Five times that here: its form (804320) adds 400% of the armor of items. No shield (class proficiency), no block.
+static constexpr CoaStatWeight CoaStats_20_99[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_EXPERTISE, 1.24f }, { STATS_TYPE_ARMOR, 0.75f }, { STATS_TYPE_AGILITY, 0.88f }, { STATS_TYPE_CRIT, 0.7f } };
 // Bloodmage / Fleshweaver (heilung)
 static constexpr CoaStatWeight CoaStats_20_25[] = { { STATS_TYPE_SPELL_POWER, 1.8f }, { STATS_TYPE_SPIRIT, 1.58f }, { STATS_TYPE_STAMINA, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.6f } };
 // Ranger / Archery (physisch_fern)
@@ -177,14 +238,18 @@ static constexpr CoaStatWeight CoaStats_21_30[] = { { STATS_TYPE_MELEE_DPS, 7.5f
 // Ranger / Farstrider (physisch_fern)
 static constexpr CoaStatWeight CoaStats_21_29[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 1.97f }, { STATS_TYPE_CRIT, 1.65f }, { STATS_TYPE_HASTE, 1.32f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Chronomancer / Infinite (zauber)
-static constexpr CoaStatWeight CoaStats_22_32[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_SPIRIT, 0.92f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Gift of the Infinite Dragonflight (706114, level 20) turns 40%
+// of Spirit into spell power and 3% into hit (CoaPassiveWeights); Intellect gives mana and a little crit only, so it
+// goes under Spirit from there.
+static constexpr CoaStatWeight CoaStats_22_32[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 0.8f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_SPIRIT, 0.4f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Chronomancer / Artificer (zauber)
 // Corrected by hand on 03/10 (the generator is not in this repository): Artificer fights with its wand. Shatter
 // Echo, Artificer's Wand, Crystal Cannon and Wand of Time are ranged weapon damage (57% of its bench damage), and Wand
 // Expert (574308) gives 100% of Spirit as ranged attack power, so the wand's damage now counts and Spirit leads. Spell
 // penetration was second: it only lowers a target's resistance, and every bench boss has 0; the bots wore 317 of it
 // (Infinite 22). Attack power is no longer penalised (it is ranged attack power too).
-static constexpr CoaStatWeight CoaStats_22_33[] = { { STATS_TYPE_RANGED_DPS, 5.0f }, { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPIRIT, 1.62f }, { STATS_TYPE_CRIT, 1.25f }, { STATS_TYPE_HASTE, 1.07f }, { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.5f }, { STATS_TYPE_SPELL_PENETRATION, 0.1f } };
+// 24/12: Wand Expert comes at level 20: what it gives Spirit is in CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_22_33[] = { { STATS_TYPE_RANGED_DPS, 5.0f }, { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_CRIT, 1.25f }, { STATS_TYPE_HASTE, 1.07f }, { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.5f }, { STATS_TYPE_SPELL_PENETRATION, 0.1f } };
 // Chronomancer / Time (heilung)
 static constexpr CoaStatWeight CoaStats_22_31[] = { { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.9f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_HASTE, 0.8f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_CRIT, 0.6f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Necromancer / Animation (zauber)
@@ -212,19 +277,28 @@ static constexpr CoaStatWeight CoaStats_24_38[] = { { STATS_TYPE_HIT, 1.8f }, { 
 // Cultist / Godblade (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): Blessing of N'Zoth (681107, 11 of 18 bench
 // bots) gives 100% of Intellect as attack power, so Intellect is worth about 0.6 attack power on average; it had no weight.
-static constexpr CoaStatWeight CoaStats_25_42[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.6f } };
+// Corrected by hand on 23/12 (audit of every table): Hammer of Twilight, Entropic Slam, Netherstrike and Blade of
+// the Empire are Shadow, which armor does not reduce: armor penetration helps the plain swings only.
+// 24/12: Blessing of N'Zoth comes at level 50: what it gives Intellect is in CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_25_42[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 0.7f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.1f } };
 // Cultist / Corruption (zauber)
-static constexpr CoaStatWeight CoaStats_25_41[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_HASTE, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f } };
+// 24/12: Attack power lowered from 0.53: Gaze of C'Thun and Blade of the Empire alone take it; Horrorbolt, Wrath of
+// the Black Empire, Eldritch Devastation, Obliteration Beam and Void Shield take spell power only.
+static constexpr CoaStatWeight CoaStats_25_41[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_CRIT, 1.14f }, { STATS_TYPE_HASTE, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.15f } };
 // Cultist / Dreadnought (tank)
-static constexpr CoaStatWeight CoaStats_25_96[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_STRENGTH, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_ARMOR, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// 24/12: Armor lowered to the other tanks' weight. By the core's formula (Unit::CalcArmorReducedDamage), a point of
+// armor at level 60 is worth about 1 health against physical damage alone, a point of Stamina about 20: 0.15 for 3.0.
+static constexpr CoaStatWeight CoaStats_25_96[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_STRENGTH, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_ARMOR, 0.15f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
 // Cultist / Heretic (heilung)
-// Corrected by hand on 23/12 (a player's report, Discord): the Heretic heals from melee range with a weapon, and the
-// generic healer weights (attack power -1, Intellect 0.7, no weapon damage) geared it as a cloth caster. Heretic -
-// Level 15 Passive (807697) turns Intellect into attack power (55% at 10, about 100% at 60), hit and expertise (20%)
-// and healing (20%); Malevolence (500714, a 5-yard weapon smash) deals AP*0.1 + SP*0.52 and heals AP*0.1; Eldritch
-// Mending heals healing*0.56 + AP*0.12. Intellect first, healing and spell power kept, hit and expertise for the
-// smash, attack power positive, the weapon's damage counted for the swings.
-static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_INTELLECT, 1.4f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_HIT, 0.9f }, { STATS_TYPE_CRIT, 0.9f }, { STATS_TYPE_SPELL_POWER, 0.8f }, { STATS_TYPE_EXPERTISE, 0.7f }, { STATS_TYPE_MANA_REGENERATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.5f }, { STATS_TYPE_MELEE_DPS, 1.5f }, { STATS_TYPE_SPIRIT, 0.4f }, { STATS_TYPE_STAMINA, 0.5f } };
+// Corrected by hand on 23/12 (a player's report, Discord): the bot heals from melee range (AiPlayerbot.
+// CoaMeleeHealerSpecs) with a two-hander, and the generic healer weights counted attack power against it. What it
+// casts, by the server's coefficients (AscensionCultistData.h): Void Shield 2.0 spell power, Gaze of C'Thun 0.665
+// healing + 0.1 attack power, Eldritch Shock 0.416 healing, Eldritch Mending 0.56 healing + 0.12 attack power. Spell
+// power on an item counts as healing too, so a point is worth 2.0 here, far ahead. Strength is 2 attack power. Void
+// Power (574147, level 40) adds the main hand's average damage, attack power included, to healing: weapon damage,
+// attack power and Strength count more from there (CoaPassiveWeights). Intellect is mana and crit. No hit nor expertise: Shadow Training (805607, level 20)
+// gives 100 of each. Haste as for the other healers.
+static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_CRIT, 0.9f }, { STATS_TYPE_HASTE, 0.8f }, { STATS_TYPE_STRENGTH, 0.2f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_MANA_REGENERATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.1f }, { STATS_TYPE_MELEE_DPS, 0.5f }, { STATS_TYPE_SPIRIT, 0.4f }, { STATS_TYPE_STAMINA, 0.5f } };
 // Starcaller / Sentinel (zauber)
 // Corrected by hand on 02/10 (the generator is not in this repository): Starfire Shot, Huntress Shot and
 // Trueshot are weapon damage, so the bow's damage counts; without it every bow scored the same.
@@ -235,19 +309,32 @@ static constexpr CoaStatWeight CoaStats_25_40[] = { { STATS_TYPE_INTELLECT, 1.4f
 // Starfire Shot's arcane part 9% of mana and no spell power. Spell power stays as it was, attack power now counts.
 static constexpr CoaStatWeight CoaStats_26_44[] = { { STATS_TYPE_RANGED_DPS, 5.0f }, { STATS_TYPE_INTELLECT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_HIT, 0.92f }, { STATS_TYPE_AGILITY, 0.7f } };
 // Starcaller / Moon Guard (tank)
-static constexpr CoaStatWeight CoaStats_26_100[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_EXPERTISE, 1.38f }, { STATS_TYPE_BLOCK_RATING, 1.04f }, { STATS_TYPE_AGILITY, 0.93f }, { STATS_TYPE_INTELLECT, 0.81f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// Corrected by hand on 23/12 (audit of every table): Moon Guard (92132) gives 1 Intellect per Strength, so Strength
+// is worth an Intellect point.
+static constexpr CoaStatWeight CoaStats_26_100[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_EXPERTISE, 1.38f }, { STATS_TYPE_BLOCK_RATING, 1.04f }, { STATS_TYPE_AGILITY, 0.93f }, { STATS_TYPE_INTELLECT, 0.81f }, { STATS_TYPE_CRIT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f }, { STATS_TYPE_STRENGTH, 0.81f } };
 // Starcaller / Moon Priest (heilung)
-static constexpr CoaStatWeight CoaStats_26_43[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_HASTE, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_INTELLECT, 0.62f }, { STATS_TYPE_SPIRIT, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Hand of Elune heals 0.48 healing + 15% of maximum mana and
+// Touch of Moonlight 0.2 healing + 8% of it (server coefficients), 2.25 and 1.2 a point of Intellect; attack power
+// is a small part of one heal, no penalty.
+static constexpr CoaStatWeight CoaStats_26_43[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_HASTE, 0.88f }, { STATS_TYPE_CRIT, 0.75f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_SPIRIT, 0.5f } };
 // Starcaller / Warden (physisch_nah)
-static constexpr CoaStatWeight CoaStats_26_45[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_SPELL_POWER, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Astral Blade adds 10% of maximum mana (1.5 a point of
+// Intellect), and Maiev's Discipline (680233, level 20) turns Intellect into crit (12%) and expertise (10%):
+// CoaPassiveWeights. Strength is 1 attack power, as Agility is.
+static constexpr CoaStatWeight CoaStats_26_45[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_AGILITY, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_SPELL_POWER, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_STRENGTH, 1.0f } };
 // Sun Cleric / Piety (zauber)
 static constexpr CoaStatWeight CoaStats_27_46[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_CRIT, 1.36f }, { STATS_TYPE_HASTE, 1.14f }, { STATS_TYPE_INTELLECT, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Sun Cleric / Blessings (heilung)
 static constexpr CoaStatWeight CoaStats_27_98[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_HASTE, 0.9f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_CRIT, 0.8f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_SPIRIT, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Sun Cleric / Seraphim (tank)
-static constexpr CoaStatWeight CoaStats_27_48[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_STRENGTH, 1.6f }, { STATS_TYPE_HIT, 1.42f }, { STATS_TYPE_SPELL_POWER, 1.24f }, { STATS_TYPE_ATTACK_POWER, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.88f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// 24/12: Strength is 2 attack power for a Sun Cleric (StatSystem.cpp), and attack power weighs 1.06. Holy Strength
+// (561159, level 30) gives as much spell power and healing as Strength: CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_27_48[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_STRENGTH, 2.1f }, { STATS_TYPE_HIT, 1.42f }, { STATS_TYPE_SPELL_POWER, 1.24f }, { STATS_TYPE_ATTACK_POWER, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.88f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Sun Cleric / Valkyrie (physisch_nah)
-static constexpr CoaStatWeight CoaStats_27_47[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_HASTE, 1.26f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// 24/12: Solar Prayer and Horusath Blast, its two first strikes, add 1.0 spell power, Dawnfall 0.26, Justice 0.2,
+// Radiance 0.4 (AscensionSunClericData.h): spell power had no weight. Over the rotation it is worth at least an
+// attack power point.
+static constexpr CoaStatWeight CoaStats_27_47[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_HASTE, 1.26f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_SPELL_POWER, 1.0f } };
 // Tinker / Demolition (physisch_fern)
 // Corrected by hand on 02/10 (the generator is not in this repository): Bomb Toss, Sticky Bomb and Rocket
 // Launcher scale on spell power and every spell costs mana, so spell power moves up and intellect comes in.
@@ -257,29 +344,47 @@ static constexpr CoaStatWeight CoaStats_28_49[] = { { STATS_TYPE_RANGED_DPS, 10.
 static constexpr CoaStatWeight CoaStats_28_51[] = { { STATS_TYPE_SPELL_POWER, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 0.9f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_SPIRIT, 0.8f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_CRIT, 0.6f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Tinker / Mechanics (physisch_fern)
 // Corrected by hand on 02/10: intellect comes in, the Mechsuit and its abilities run on mana.
-static constexpr CoaStatWeight CoaStats_28_50[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.08f }, { STATS_TYPE_AGILITY, 1.87f }, { STATS_TYPE_ATTACK_POWER, 1.65f }, { STATS_TYPE_INTELLECT, 1.5f }, { STATS_TYPE_CRIT, 1.43f }, { STATS_TYPE_HASTE, 1.22f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Scrap Shot, Makeshift Dynamite and the Mechsuit Laser Beam are
+// ranged attacks, which cannot be dodged or parried (Unit::MeleeSpellHitResult), so expertise does nothing, as for
+// the Houndmaster.
+static constexpr CoaStatWeight CoaStats_28_50[] = { { STATS_TYPE_RANGED_DPS, 10.0f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_AGILITY, 1.87f }, { STATS_TYPE_ATTACK_POWER, 1.65f }, { STATS_TYPE_INTELLECT, 1.5f }, { STATS_TYPE_CRIT, 1.43f }, { STATS_TYPE_HASTE, 1.22f }, { STATS_TYPE_ARMOR_PENETRATION, 1.0f } };
 // Venomancer / Rot (zauber)
 static constexpr CoaStatWeight CoaStats_29_54[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_HASTE, 1.58f }, { STATS_TYPE_SPELL_POWER, 1.36f }, { STATS_TYPE_INTELLECT, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Venomancer / Fortitude (tank)
-static constexpr CoaStatWeight CoaStats_29_52[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_AGILITY, 1.6f }, { STATS_TYPE_CRIT, 1.34f }, { STATS_TYPE_HASTE, 1.21f }, { STATS_TYPE_ATTACK_POWER, 1.09f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_ARMOR, 0.83f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f } };
+// Corrected by hand on 23/12 (audit of every table): Strength is 1 attack power (StatSystem.cpp), which already
+// weighs that.
+// 24/12: No shield (weapon shape caster), no block. Armor lowered to the other tanks' weight. By the core's formula
+// (Unit::CalcArmorReducedDamage), a point of armor at level 60 is worth about 1 health against physical damage alone,
+// a point of Stamina about 20: 0.15 for 3.0. Twice that here, for the armor its form adds.
+static constexpr CoaStatWeight CoaStats_29_52[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_AGILITY, 1.6f }, { STATS_TYPE_CRIT, 1.34f }, { STATS_TYPE_HASTE, 1.21f }, { STATS_TYPE_ATTACK_POWER, 1.09f }, { STATS_TYPE_ARMOR, 0.3f }, { STATS_TYPE_INTELLECT, 0.7f }, { STATS_TYPE_STRENGTH, 1.09f } };
 // Venomancer / Stalking (zauber)
-static constexpr CoaStatWeight CoaStats_29_53[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.62f }, { STATS_TYPE_INTELLECT, 1.43f }, { STATS_TYPE_HASTE, 1.25f }, { STATS_TYPE_CRIT, 1.07f }, { STATS_TYPE_EXPERTISE, 0.88f }, { STATS_TYPE_ARMOR_PENETRATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.54f } };
+// Corrected by hand on 23/12 (audit of every table): Widowmaker, Widow's Kiss, Venom Fang and Nerubian Sting are
+// Nature and Shadow spells: no dodge, no parry, no armor.
+// 24/12: Attack power lowered from 0.54: only Widow's Kiss takes it, over a rotation that takes spell power
+// everywhere.
+static constexpr CoaStatWeight CoaStats_29_53[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.62f }, { STATS_TYPE_INTELLECT, 1.43f }, { STATS_TYPE_HASTE, 1.25f }, { STATS_TYPE_CRIT, 1.07f }, { STATS_TYPE_ATTACK_POWER, 0.25f } };
 // Venomancer / Vizier (heilung)
 static constexpr CoaStatWeight CoaStats_29_101[] = { { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_HEAL_POWER, 1.0f }, { STATS_TYPE_SPELL_POWER, 0.9f }, { STATS_TYPE_MANA_REGENERATION, 0.9f }, { STATS_TYPE_INTELLECT, 0.8f }, { STATS_TYPE_SPIRIT, 0.7f }, { STATS_TYPE_CRIT, 0.6f }, { STATS_TYPE_STAMINA, 0.5f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
 // Reaper / Harvest (physisch_nah)
-static constexpr CoaStatWeight CoaStats_30_56[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): Agility is 1 attack power plus crit, as for Soul.
+static constexpr CoaStatWeight CoaStats_30_56[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_ARMOR_PENETRATION, 1.52f }, { STATS_TYPE_CRIT, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_AGILITY, 1.2f } };
 // Reaper / Domination (tank)
-static constexpr CoaStatWeight CoaStats_30_57[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.42f }, { STATS_TYPE_STRENGTH, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.88f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// 24/12: No shield (weapon shape twoHand), no block: Unit::GetUnitBlockChance.
+static constexpr CoaStatWeight CoaStats_30_57[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.42f }, { STATS_TYPE_STRENGTH, 1.06f }, { STATS_TYPE_CRIT, 0.88f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Reaper / Soul (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): a Reaper gets 2 attack power per Strength
 // and 1 per Agility (StatSystem.cpp; the CoA changelog confirms Strength), and kami ranks Strength first for Soul. The row
 // had Agility and no Strength: the bench bots wore 18 Strength against 237 Agility. Agility is one attack power plus
 // crit, so it sits above raw attack power, and Strength stays at twice an attack power point.
-static constexpr CoaStatWeight CoaStats_30_55[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_STRENGTH, 2.04f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_HASTE, 1.26f }, { STATS_TYPE_AGILITY, 1.2f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 1.0f } };
+// Corrected by hand on 23/12 (audit of every table): plain swings, Reap and Deathchaser can be dodged and parried;
+// Soulslam, Wraithblade, Murder and Soulrend cannot, so expertise weighs about half of what it does for Harvest.
+static constexpr CoaStatWeight CoaStats_30_55[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_STRENGTH, 2.04f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_HASTE, 1.26f }, { STATS_TYPE_AGILITY, 1.2f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_INTELLECT, 1.0f }, { STATS_TYPE_EXPERTISE, 1.0f } };
 // Primalist / Wildwalker (physisch_nah)
 static constexpr CoaStatWeight CoaStats_31_59[] = { { STATS_TYPE_MELEE_DPS, 7.5f }, { STATS_TYPE_HIT, 2.3f }, { STATS_TYPE_EXPERTISE, 2.04f }, { STATS_TYPE_STRENGTH, 1.78f }, { STATS_TYPE_CRIT, 1.52f }, { STATS_TYPE_ARMOR_PENETRATION, 1.26f }, { STATS_TYPE_HASTE, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
 // Primalist / Geomancy (zauber)
-static constexpr CoaStatWeight CoaStats_31_95[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.62f }, { STATS_TYPE_INTELLECT, 1.43f }, { STATS_TYPE_HASTE, 1.25f }, { STATS_TYPE_CRIT, 1.07f }, { STATS_TYPE_STRENGTH, 0.88f }, { STATS_TYPE_ARMOR_PENETRATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, -1.0f } };
+// 24/12: Attack power was a penalty (-1) next to Strength at 0.88, which only gives attack power (2 a point). Over
+// the rotation (spell_bonus_data) attack power weighs about an eighth of spell power.
+static constexpr CoaStatWeight CoaStats_31_95[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.62f }, { STATS_TYPE_INTELLECT, 1.43f }, { STATS_TYPE_HASTE, 1.25f }, { STATS_TYPE_CRIT, 1.07f }, { STATS_TYPE_STRENGTH, 0.45f }, { STATS_TYPE_ARMOR_PENETRATION, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.2f } };
 // Primalist / Grovekeeper (physisch_fern)
 // Corrected by hand on 03/10 (the generator is not in this repository): Grovekeeper's earth spells scale on
 // Nature spell power - Unit.cpp gives Geode Barrage (803138, 27% of its bench damage) Nature spell power explicitly, and
@@ -289,11 +394,18 @@ static constexpr CoaStatWeight CoaStats_31_95[] = { { STATS_TYPE_HIT, 1.8f }, { 
 // kit shoots a weapon (0% of its bench damage).
 // Corrected by hand on 10/10: Grovekeeper fights in melee (Wildclaw is 48% of real players' casts, a normalized
 // weapon strike), so the weapon's damage counts, at about half a pure melee spec's weight.
-static constexpr CoaStatWeight CoaStats_31_58[] = { { STATS_TYPE_MELEE_DPS, 4.0f }, { STATS_TYPE_STRENGTH, 2.3f }, { STATS_TYPE_SPELL_POWER, 2.0f }, { STATS_TYPE_HASTE, 1.97f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_CRIT, 1.32f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f } };
+// 24/12: Wildclaw is a melee strike that can be dodged and parried, half of the casts, the rest are spells: expertise
+// counts for half of hit.
+static constexpr CoaStatWeight CoaStats_31_58[] = { { STATS_TYPE_MELEE_DPS, 4.0f }, { STATS_TYPE_STRENGTH, 2.3f }, { STATS_TYPE_SPELL_POWER, 2.0f }, { STATS_TYPE_HASTE, 1.97f }, { STATS_TYPE_INTELLECT, 1.65f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_CRIT, 1.32f }, { STATS_TYPE_SPIRIT, 1.0f }, { STATS_TYPE_ATTACK_POWER, 1.0f }, { STATS_TYPE_EXPERTISE, 0.8f } };
 // Primalist / Mountain King (tank)
-static constexpr CoaStatWeight CoaStats_31_60[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.42f }, { STATS_TYPE_STRENGTH, 1.24f }, { STATS_TYPE_ARMOR_PENETRATION, 1.06f }, { STATS_TYPE_BLOCK_RATING, 1.0f }, { STATS_TYPE_CRIT, 0.88f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_BLOCK_VALUE, 0.5f }, { STATS_TYPE_ARMOR, 0.15f } };
+// 24/12: No shield (weapon shape dualWield), no block. King of the Mountain (570183, level 20) turns 15% of Strength
+// into dodge and 15% into parry: CoaPassiveWeights.
+static constexpr CoaStatWeight CoaStats_31_60[] = { { STATS_TYPE_STAMINA, 3.0f }, { STATS_TYPE_DEFENSE, 2.5f }, { STATS_TYPE_DODGE, 2.0f }, { STATS_TYPE_PARRY, 2.0f }, { STATS_TYPE_HIT, 1.6f }, { STATS_TYPE_EXPERTISE, 1.42f }, { STATS_TYPE_STRENGTH, 1.24f }, { STATS_TYPE_ARMOR_PENETRATION, 1.06f }, { STATS_TYPE_CRIT, 0.88f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ARMOR, 0.15f } };
 // Runemaster / Glyphic (zauber)
-static constexpr CoaStatWeight CoaStats_32_62[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_SPIRIT, 1.14f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.53f } };
+// 24/12: Attack power lowered from 0.53: Primordial Blast, Warpdagger and Thaumaturgy alone take it, about a seventh
+// of the spell power part over the rotation. Ley Magician (804580, level 20) turns 30% of Spirit into spell power and
+// 6% into hit: CoaPassiveWeights; Spirit keeps its 1.14 with it, and only gives mana before.
+static constexpr CoaStatWeight CoaStats_32_62[] = { { STATS_TYPE_HIT, 1.8f }, { STATS_TYPE_SPELL_POWER, 1.58f }, { STATS_TYPE_INTELLECT, 1.36f }, { STATS_TYPE_SPIRIT, 0.55f }, { STATS_TYPE_CRIT, 0.92f }, { STATS_TYPE_HASTE, 0.7f }, { STATS_TYPE_ATTACK_POWER, 0.25f } };
 // Runemaster / Engravement (physisch_nah)
 // Corrected by hand on 03/10 (the generator is not in this repository): a Runemaster gets 1 attack power per
 // Strength and per Agility (StatSystem.cpp, Shaman base), and 24% of Engravement's bench damage carries a spell power term
@@ -307,77 +419,113 @@ static constexpr CoaStatWeight CoaStats_32_63[] = { { STATS_TYPE_MELEE_DPS, 7.5f
 
 static constexpr CoaSpecStats CoaSpecStatsTable[] =
 {
-    { 12,   2, "Brutality", "physisch_nah", "twoHand", true, CoaStats_12_2, 9 },
-    { 12,   3, "Ancestry", "physisch_nah", "shield", true, CoaStats_12_3, 9 },
-    { 12,   1, "Headhunting", "physisch_fern", "twoHand", true, CoaStats_12_1, 8 },
-    { 13,   4, "Shadowhunting", "physisch_fern", "dualWield", true, CoaStats_13_4, 8 },
-    { 13,   6, "Brewing", "heilung", "caster", true, CoaStats_13_6, 8 },
-    { 13,   5, "Voodoo", "zauber", "caster", true, CoaStats_13_5, 7 },
-    { 14,   8, "Slayer", "physisch_nah", "dualWield", true, CoaStats_14_8, 9 },
-    { 14,   7, "Infernal", "zauber", "caster", true, CoaStats_14_7, 7 },
-    { 14,   9, "Tyrant", "tank", "twoHand", true, CoaStats_14_9, 13 },
-    { 15,  10, "Boltslinger", "physisch_fern", "any", false, CoaStats_15_10, 9 },
-    { 15,  97, "Black Knight", "tank", "twoHand", false, CoaStats_15_97, 13 },
-    { 15,  11, "Houndmaster", "physisch_fern", "ranged", false, CoaStats_15_11, 9 },
-    { 15,  12, "Inquisition", "physisch_nah", "dualWield", false, CoaStats_15_12, 10 },
-    { 16,  15, "Lightning", "zauber", "caster", false, CoaStats_16_15, 7 },
-    { 16,  14, "Maelstrom", "zauber", "caster", false, CoaStats_16_14, 7 },
-    { 16,  13, "Wind", "zauber", "caster", false, CoaStats_16_13, 7 },
-    { 17,  18, "War", "physisch_nah", "twoHand", true, CoaStats_17_18, 8 },
-    { 17,  17, "Defiance", "tank", "shield", true, CoaStats_17_17, 8 },
-    { 17,  16, "Hellfire", "zauber", "twoHand", true, CoaStats_17_16, 8 },
-    { 18,  19, "Gladiator", "physisch_nah", "shield", true, CoaStats_18_19, 9 },
-    { 18,  20, "Inspiration", "physisch_nah", "shield", true, CoaStats_18_20, 9 },
-    { 18,  21, "Vanguard", "tank", "shield", true, CoaStats_18_21, 9 },
-    { 19,  24, "Crusader", "physisch_nah", "twoHand", true, CoaStats_19_24, 10 },
-    { 19,  22, "Oathkeeper", "tank", "twoHand", true, CoaStats_19_22, 13 },
-    { 19,  23, "Zealot", "physisch_nah", "dualWield", true, CoaStats_19_23, 9 },
-    { 20,  26, "Sanguine", "zauber", "caster", true, CoaStats_20_26, 7 },
-    { 20,  27, "Accursed", "physisch_nah", "twoHand", true, CoaStats_20_27, 10 },
-    { 20,  99, "Eternal", "tank", "any", true, CoaStats_20_99, 10 },
-    { 20,  25, "Fleshweaver", "heilung", "any", true, CoaStats_20_25, 7 },
-    { 21,  28, "Archery", "physisch_fern", "ranged", false, CoaStats_21_28, 7 },
-    { 21,  30, "Brigand", "physisch_nah", "any", true, CoaStats_21_30, 9 },
-    { 21,  29, "Farstrider", "physisch_fern", "ranged", false, CoaStats_21_29, 7 },
-    { 22,  32, "Infinite", "zauber", "caster", false, CoaStats_22_32, 7 },
-    { 22,  33, "Artificer", "zauber", "caster", false, CoaStats_22_33, 9 },
-    { 22,  31, "Time", "heilung", "caster", false, CoaStats_22_31, 8 },
-    { 23,  35, "Animation", "zauber", "any", false, CoaStats_23_35, 6 },
-    { 23,  34, "Death", "zauber", "caster", false, CoaStats_23_34, 7 },
-    { 23,  36, "Rime", "zauber", "caster", false, CoaStats_23_36, 7 },
-    { 24,  39, "Draconic", "zauber", "caster", false, CoaStats_24_39, 7 },
-    { 24,  37, "Flameweaving", "heilung", "caster", false, CoaStats_24_37, 8 },
-    { 24,  38, "Incineration", "zauber", "caster", false, CoaStats_24_38, 7 },
-    { 25,  42, "Godblade", "physisch_nah", "twoHand", true, CoaStats_25_42, 9 },
-    { 25,  41, "Corruption", "zauber", "caster", true, CoaStats_25_41, 7 },
-    { 25,  96, "Dreadnought", "tank", "shield", true, CoaStats_25_96, 8 },
-    { 25,  40, "Heretic", "heilung", "twoHand", true, CoaStats_25_40, 11 },
-    { 26,  44, "Sentinel", "zauber", "ranged", false, CoaStats_26_44, 8 },
-    { 26, 100, "Moon Guard", "tank", "shield", false, CoaStats_26_100, 11 },
-    { 26,  43, "Moon Priest", "heilung", "twoHand", false, CoaStats_26_43, 8 },
-    { 26,  45, "Warden", "physisch_nah", "caster", false, CoaStats_26_45, 8 },
-    { 27,  46, "Piety", "zauber", "caster", false, CoaStats_27_46, 7 },
-    { 27,  98, "Blessings", "heilung", "any", false, CoaStats_27_98, 8 },
-    { 27,  48, "Seraphim", "tank", "shield", false, CoaStats_27_48, 13 },
-    { 27,  47, "Valkyrie", "physisch_nah", "dualWield", false, CoaStats_27_47, 8 },
-    { 28,  49, "Demolition", "physisch_fern", "ranged", false, CoaStats_28_49, 9 },
-    { 28,  51, "Invention", "heilung", "ranged", false, CoaStats_28_51, 8 },
-    { 28,  50, "Mechanics", "physisch_fern", "caster", false, CoaStats_28_50, 9 },
-    { 29,  54, "Rot", "zauber", "caster", true, CoaStats_29_54, 7 },
-    { 29,  52, "Fortitude", "tank", "caster", true, CoaStats_29_52, 12 },
-    { 29,  53, "Stalking", "zauber", "caster", true, CoaStats_29_53, 8 },
-    { 29, 101, "Vizier", "heilung", "caster", true, CoaStats_29_101, 9 },
-    { 30,  56, "Harvest", "physisch_nah", "twoHand", true, CoaStats_30_56, 8 },
-    { 30,  57, "Domination", "tank", "twoHand", true, CoaStats_30_57, 12 },
-    { 30,  55, "Soul", "physisch_nah", "dualWield", true, CoaStats_30_55, 8 },
-    { 31,  59, "Wildwalker", "physisch_nah", "twoHand", true, CoaStats_31_59, 8 },
-    { 31,  95, "Geomancy", "zauber", "caster", true, CoaStats_31_95, 8 },
-    { 31,  58, "Grovekeeper", "physisch_fern", "any", true, CoaStats_31_58, 9 },
-    { 31,  60, "Mountain King", "tank", "dualWield", true, CoaStats_31_60, 13 },
-    { 32,  62, "Glyphic", "zauber", "twoHand", true, CoaStats_32_62, 7 },
-    { 32,  61, "Engravement", "physisch_nah", "dualWield", true, CoaStats_32_61, 9 },
-    { 32,  63, "Riftblade", "physisch_nah", "twoHand", true, CoaStats_32_63, 10 },
+    { 12,   2, "Brutality", "physisch_nah", "twoHand", true, CoaStats_12_2 },
+    { 12,   3, "Ancestry", "physisch_nah", "shield", true, CoaStats_12_3 },
+    { 12,   1, "Headhunting", "physisch_fern", "twoHand", true, CoaStats_12_1 },
+    { 13,   4, "Shadowhunting", "physisch_fern", "dualWield", true, CoaStats_13_4 },
+    { 13,   6, "Brewing", "heilung", "caster", true, CoaStats_13_6 },
+    { 13,   5, "Voodoo", "zauber", "caster", true, CoaStats_13_5 },
+    { 14,   8, "Slayer", "physisch_nah", "dualWield", true, CoaStats_14_8 },
+    { 14,   7, "Infernal", "zauber", "caster", true, CoaStats_14_7 },
+    { 14,   9, "Tyrant", "tank", "twoHand", true, CoaStats_14_9 },
+    { 15,  10, "Boltslinger", "physisch_fern", "any", false, CoaStats_15_10 },
+    { 15,  97, "Black Knight", "tank", "twoHand", false, CoaStats_15_97 },
+    { 15,  11, "Houndmaster", "physisch_fern", "ranged", false, CoaStats_15_11 },
+    { 15,  12, "Inquisition", "physisch_nah", "dualWield", false, CoaStats_15_12 },
+    { 16,  15, "Lightning", "zauber", "caster", false, CoaStats_16_15 },
+    { 16,  14, "Maelstrom", "zauber", "caster", false, CoaStats_16_14 },
+    { 16,  13, "Wind", "zauber", "caster", false, CoaStats_16_13 },
+    { 17,  18, "War", "physisch_nah", "twoHand", true, CoaStats_17_18 },
+    { 17,  17, "Defiance", "tank", "shield", true, CoaStats_17_17 },
+    { 17,  16, "Hellfire", "zauber", "twoHand", true, CoaStats_17_16 },
+    { 18,  19, "Gladiator", "physisch_nah", "shield", true, CoaStats_18_19 },
+    { 18,  20, "Inspiration", "physisch_nah", "shield", true, CoaStats_18_20 },
+    { 18,  21, "Vanguard", "tank", "shield", true, CoaStats_18_21 },
+    { 19,  24, "Crusader", "physisch_nah", "twoHand", true, CoaStats_19_24 },
+    { 19,  22, "Oathkeeper", "tank", "twoHand", true, CoaStats_19_22 },
+    { 19,  23, "Zealot", "physisch_nah", "dualWield", true, CoaStats_19_23 },
+    { 20,  26, "Sanguine", "zauber", "caster", true, CoaStats_20_26 },
+    { 20,  27, "Accursed", "physisch_nah", "twoHand", true, CoaStats_20_27 },
+    { 20,  99, "Eternal", "tank", "any", true, CoaStats_20_99 },
+    { 20,  25, "Fleshweaver", "heilung", "any", true, CoaStats_20_25 },
+    { 21,  28, "Archery", "physisch_fern", "ranged", false, CoaStats_21_28 },
+    { 21,  30, "Brigand", "physisch_nah", "any", true, CoaStats_21_30 },
+    { 21,  29, "Farstrider", "physisch_fern", "ranged", false, CoaStats_21_29 },
+    { 22,  32, "Infinite", "zauber", "caster", false, CoaStats_22_32 },
+    { 22,  33, "Artificer", "zauber", "caster", false, CoaStats_22_33 },
+    { 22,  31, "Time", "heilung", "caster", false, CoaStats_22_31 },
+    { 23,  35, "Animation", "zauber", "any", false, CoaStats_23_35 },
+    { 23,  34, "Death", "zauber", "caster", false, CoaStats_23_34 },
+    { 23,  36, "Rime", "zauber", "caster", false, CoaStats_23_36 },
+    { 24,  39, "Draconic", "zauber", "caster", false, CoaStats_24_39 },
+    { 24,  37, "Flameweaving", "heilung", "caster", false, CoaStats_24_37 },
+    { 24,  38, "Incineration", "zauber", "caster", false, CoaStats_24_38 },
+    { 25,  42, "Godblade", "physisch_nah", "twoHand", true, CoaStats_25_42 },
+    { 25,  41, "Corruption", "zauber", "caster", true, CoaStats_25_41 },
+    { 25,  96, "Dreadnought", "tank", "shield", true, CoaStats_25_96 },
+    { 25,  40, "Heretic", "heilung", "twoHand", true, CoaStats_25_40 },
+    { 26,  44, "Sentinel", "zauber", "ranged", false, CoaStats_26_44 },
+    { 26, 100, "Moon Guard", "tank", "shield", false, CoaStats_26_100 },
+    { 26,  43, "Moon Priest", "heilung", "twoHand", false, CoaStats_26_43 },
+    { 26,  45, "Warden", "physisch_nah", "caster", false, CoaStats_26_45 },
+    { 27,  46, "Piety", "zauber", "caster", false, CoaStats_27_46 },
+    { 27,  98, "Blessings", "heilung", "any", false, CoaStats_27_98 },
+    { 27,  48, "Seraphim", "tank", "shield", false, CoaStats_27_48 },
+    { 27,  47, "Valkyrie", "physisch_nah", "dualWield", false, CoaStats_27_47 },
+    { 28,  49, "Demolition", "physisch_fern", "ranged", false, CoaStats_28_49 },
+    { 28,  51, "Invention", "heilung", "ranged", false, CoaStats_28_51 },
+    { 28,  50, "Mechanics", "physisch_fern", "caster", false, CoaStats_28_50 },
+    { 29,  54, "Rot", "zauber", "caster", true, CoaStats_29_54 },
+    { 29,  52, "Fortitude", "tank", "caster", true, CoaStats_29_52 },
+    { 29,  53, "Stalking", "zauber", "caster", true, CoaStats_29_53 },
+    { 29, 101, "Vizier", "heilung", "caster", true, CoaStats_29_101 },
+    { 30,  56, "Harvest", "physisch_nah", "twoHand", true, CoaStats_30_56 },
+    { 30,  57, "Domination", "tank", "twoHand", true, CoaStats_30_57 },
+    { 30,  55, "Soul", "physisch_nah", "dualWield", true, CoaStats_30_55 },
+    { 31,  59, "Wildwalker", "physisch_nah", "twoHand", true, CoaStats_31_59 },
+    { 31,  95, "Geomancy", "zauber", "caster", true, CoaStats_31_95 },
+    { 31,  58, "Grovekeeper", "physisch_fern", "any", true, CoaStats_31_58 },
+    { 31,  60, "Mountain King", "tank", "dualWield", true, CoaStats_31_60 },
+    { 32,  62, "Glyphic", "zauber", "twoHand", true, CoaStats_32_62 },
+    { 32,  61, "Engravement", "physisch_nah", "dualWield", true, CoaStats_32_61 },
+    { 32,  63, "Riftblade", "physisch_nah", "twoHand", true, CoaStats_32_63 },
 };
+
+// The passives and the level they come at (CharacterAdvancement). They are given with the specialization or picked in the
+// tree: the character is asked, not its level.
+static constexpr CoaPassiveWeight CoaPassiveWeights[] =
+{
+    { 12, 2, 706481, STATS_TYPE_STRENGTH, 0.75f },  // Body Builder (50): 75% of Strength as attack power
+    { 13, 4, 681199, STATS_TYPE_INTELLECT, 1.6f },  // Sen'jin's Apprentice (40): 100% of Intellect as ranged attack power
+    { 13, 4, 681199, STATS_TYPE_AGILITY, 0.9f },  // 25% of Agility as ranged attack power, 25% as spell power
+    { 15, 10, 520851, STATS_TYPE_INTELLECT, 0.8f },  // Arbalist (30): 100% of Intellect as ranged attack power
+    { 15, 97, 681200, STATS_TYPE_AGILITY, 0.8f },  // Dusk Knight (20): 40% of Agility as parry
+    { 15, 97, 681340, STATS_TYPE_AGILITY, 0.9f },  // Dark Power (30): 1 Stamina per Agility; held at the weight of Stamina
+    { 15, 12, 707535, STATS_TYPE_INTELLECT, 0.8f },  // Malice (30): 100% of Intellect as attack power
+    { 17, 16, 500004, STATS_TYPE_INTELLECT, 0.6f },  // Burning Power (20): 100% of Intellect as attack power
+    { 17, 16, 500004, STATS_TYPE_STRENGTH, 0.3f },  // 50% of Strength as spell power
+    { 19, 22, 705303, STATS_TYPE_AGILITY, 0.4f },  // Graceful Fighter (20): 20% of Agility as parry
+    { 20, 26, 706599, STATS_TYPE_SPIRIT, 0.4f },  // Cunning of Atherann (20): 25% of Spirit as spell power
+    { 22, 32, 706114, STATS_TYPE_SPIRIT, 0.52f },  // Gift of the Infinite Dragonflight (20): 40% of Spirit as spell power, 3% as hit
+    { 22, 33, 574308, STATS_TYPE_SPIRIT, 0.92f },  // Wand Expert (20): 100% of Spirit as ranged attack power; with it, the total set on 03/10
+    { 25, 42, 681107, STATS_TYPE_INTELLECT, 0.9f },  // Blessing of N'Zoth (50): 100% of Intellect as attack power
+    { 25, 40, 574147, STATS_TYPE_STRENGTH, 0.6f },  // Void Power (40): the main hand's average damage added to healing
+    { 25, 40, 574147, STATS_TYPE_ATTACK_POWER, 0.3f },
+    { 25, 40, 574147, STATS_TYPE_MELEE_DPS, 1.0f },
+    { 26, 45, 680233, STATS_TYPE_INTELLECT, 0.3f },  // Maiev's Discipline (20): 12% of Intellect as crit, 10% as expertise
+    { 27, 48, 561159, STATS_TYPE_STRENGTH, 0.8f },  // Holy Strength (30): 100% of Strength as spell power; held under the weight of Stamina
+    { 31, 60, 570183, STATS_TYPE_STRENGTH, 0.6f },  // King of the Mountain (20): 15% of Strength as dodge, 15% as parry
+    { 32, 62, 804580, STATS_TYPE_SPIRIT, 0.59f },  // Ley Magician (20): 30% of Spirit as spell power (0.3 x 1.58), 6% as hit (0.06 x 1.8)
+};
+
+// Calls add(stat, weight) for each passive of this spec the character knows (`knows(spellId)`).
+template <class Knows, class Add>
+inline void ForEachCoaPassiveWeight(uint8_t classId, uint16_t specId, Knows&& knows, Add&& add)
+{
+    for (CoaPassiveWeight const& e : CoaPassiveWeights)
+        if (e.classId == classId && e.specId == specId && knows(e.passive))
+            add(e.stat, e.weight);
+}
 
 // The weights for a spec, or nullptr when we have none.
 static inline CoaSpecStats const* GetCoaSpecStats(uint8_t classId, uint16_t specId)

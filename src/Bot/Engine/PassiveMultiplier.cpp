@@ -21,6 +21,7 @@ PassiveMultiplier::PassiveMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "pa
         allowedActions.push_back("lfg");
         // A passive bot still steps out of a boss's area cast rather than standing in it.
         allowedActions.push_back("coa boss dodge");
+        allowedActions.push_back("coa leave lava");
     }
 
     if (allowedParts.empty())

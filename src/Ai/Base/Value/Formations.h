@@ -30,6 +30,9 @@ public:
     virtual std::string const GetTargetName() { return ""; }
     virtual WorldLocation GetLocation() { return NullLocation; }
     virtual float GetMaxDistance() { return sPlayerbotAIConfig.followDistance; }
+    // GetLocation(), or the leader's own place when that one lies in lava and the leader does not stand in it
+    // (AiPlayerbot.CoaAvoidLava.Enable). Every formation, for the moves; the plain place is for offsets and orders.
+    WorldLocation GetSafeLocation();
     static WorldLocation NullLocation;
     static bool IsNullLocation(WorldLocation const& loc);
 

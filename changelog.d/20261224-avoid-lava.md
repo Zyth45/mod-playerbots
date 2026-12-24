@@ -1,0 +1,2 @@
+### Bots leave lava
+A bot that stood in lava stayed there and died, in a fight or out of it. It now looks for a bank within 50 yards, the nearest in a fight, the one on its leader's side out of it, away from idle packs when it can; a bot already crossing, or following a player who crosses, goes on for a while. Out of the lava in a fight, it does not go back in after its target for a minute. No formation places a bot in lava any more while its leader stands on firm ground. Option `AiPlayerbot.CoaAvoidLava.Enable` (1 by default).

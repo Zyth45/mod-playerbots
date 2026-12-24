@@ -74,6 +74,7 @@
 #include "SkipSpellsListAction.h"
 #include "Stances.h"
 #include "StatsAction.h"
+#include "CoaStatWeightsAction.h"
 #include "TameAction.h"
 #include "TaxiAction.h"
 #include "TeleportAction.h"
@@ -107,6 +108,7 @@ public:
         creators["unlock traded item"] = &ChatActionContext::unlock_traded_item;
         creators["range"] = &ChatActionContext::range;
         creators["stats"] = &ChatActionContext::stats;
+        creators["weights"] = &ChatActionContext::weights;
         creators["preferred mount"] = &ChatActionContext::preferred_mount;
         creators["quests"] = &ChatActionContext::quests;
         creators["leave"] = &ChatActionContext::leave;
@@ -276,6 +278,7 @@ private:
     static Action* trainer(PlayerbotAI* botAI) { return new TrainerAction(botAI); }
     static Action* maintenance(PlayerbotAI* botAI) { return new MaintenanceAction(botAI); }
     static Action* remove_glyph(PlayerbotAI* botAI) { return new RemoveGlyphAction(botAI); }
+    static Action* weights(PlayerbotAI* botAI) { return new CoaStatWeightsAction(botAI); }
     static Action* autogear(PlayerbotAI* botAI) { return new AutoGearAction(botAI); }
     static Action* autogear_bis(PlayerbotAI* botAI) { return new BisGearAction(botAI); }
     static Action* equip_upgrade(PlayerbotAI* botAI) { return new EquipUpgradeAction(botAI); }

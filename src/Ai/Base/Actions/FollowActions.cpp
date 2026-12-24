@@ -262,7 +262,7 @@ bool FollowAction::Execute(Event /*event*/)
     }
     else
     {
-        WorldLocation loc = formation->GetLocation();
+        WorldLocation loc = formation->GetSafeLocation();
         if (Formation::IsNullLocation(loc) || loc.GetMapId() == MAPID_INVALID)
             return false;
 
@@ -328,7 +328,7 @@ bool FollowAction::isUseful()
     }
     else
     {
-        WorldLocation loc = formation->GetLocation();
+        WorldLocation loc = formation->GetSafeLocation();
         if (Formation::IsNullLocation(loc) || bot->GetMapId() != loc.GetMapId())
             return false;
 

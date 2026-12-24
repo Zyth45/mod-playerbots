@@ -1979,6 +1979,24 @@ AiPlayerbot.CoaKeepTargetOutOfSight = 1
 # Default: 1 (enabled)
 AiPlayerbot.CoaBodyPullGuard = 1
 
+# In a five-man dungeon, a healer or damage dealer on its way to an enemy already in the fight waits when that
+# way comes within the aggro distance and the sight of an idle pack, until the enemy comes closer, the pack is
+# pulled or 5 seconds have passed. CoaBodyPullGuard looks only at where a move ends. Tanks are not affected, nor is
+# a group whose tank is a player.
+# Default: 1 (enabled)
+AiPlayerbot.CoaReachPathGuard.Enable = 1
+
+# A bot standing in lava, or in slime that burns, leaves it: by the nearest bank in a fight, by the one on its leader's
+# side out of it. A bot on its way across, or behind a player who crosses, goes on. No formation places a bot in lava
+# while its leader is out of it.
+# Default: 1 (enabled)
+AiPlayerbot.CoaAvoidLava.Enable = 1
+
+# The timer that moves random bots to another area leaves alone a bot on a quest, on its way somewhere, or aboard a
+# boat or a zeppelin, for 45 minutes at most in the same activity. 0: it moves them in the middle of it.
+# Default: 1 (enabled)
+AiPlayerbot.CoaBusyBotsKeepPlace.Enable = 1
+
 # In a dungeon or raid fight, a bot no longer runs after an enemy farther than healing range
 # from the main tank (from its healer, for a tank): casters and melee stopped dying alone at an
 # add spawn point. A tank may still fetch an enemy nobody holds yet (the pull).
@@ -4488,6 +4506,28 @@ AiPlayerbot.CoaPets.AutoBooks = 0
 
 AiPlayerbot.CoaAltBags.Enable = 1
 
+#    AiPlayerbot.CoaStatWeights.Enable
+#        Description: You can set how much each stat counts when one of your alts judges a piece of gear.
+#                     Whisper it "weights ?" to see its weights, "weights int 1.4 hit 0.9" to change some,
+#                     "weights int reset" or "weights reset" to go back to those of its specialization.
+#                     Kept for each alt and each of its specializations. Whisper only, and only for
+#                     the characters of your account or of a linked one, not random or addclass bots.
+#        Default:     1 - on
+#                     0 - off (the weights already set are kept, and not used)
+
+AiPlayerbot.CoaStatWeights.Enable = 1
+
+#    AiPlayerbot.CoaLongAbsentFirst.Enable
+#        Description: Which bots come online is drawn by chance when the server starts. Up to one in four
+#                     places of that draw goes to a bot away for ten days or more, in the place of another
+#                     of the same faction and level band, so that its mail does not expire. A bot of a
+#                     guild with a real player in it never gives its place. The number of bots online does
+#                     not change. Read at the server's start.
+#        Default:     1 - on
+#                     0 - off (chance alone)
+
+AiPlayerbot.CoaLongAbsentFirst.Enable = 1
+
 #    AiPlayerbot.CoaLive.DataFile.Enable
 #        Description: world.json for the CoA Dashboard (Population and Health pages): bots online by
 #                     zone, what they do, surnames, server tick. Written every 10 s, and only while the
@@ -4756,17 +4796,6 @@ AiPlayerbot.CoaLfgRolePriority = 1
 #                     usual realm wear 8 pieces or more. 0: no check. At most 10.
 #        Default:     3
 AiPlayerbot.CoaLfgRoleMinGear = 3
-
-#    AiPlayerbot.CoaBgGuildFirstSeconds
-#        Description: "Play with your guild", battlegrounds, on Squid World and in self-found mode: while a real player
-#                     waits in a battleground queue or plays in one, the free random bots of the player's guild online
-#                     in the bracket take that queue first on the player's side; the other bots of that side wait until
-#                     those guild bots have all queued, at most this many seconds after the bots first see the player
-#                     (a battleground may start with one player a side), then fill what is missing. No wait for a
-#                     player without a guild, or when no free bot of the guild is online in the bracket. Experimental.
-#                     0 (default): off. At most 120.
-#        Default:     0
-AiPlayerbot.CoaBgGuildFirstSeconds = 0
 
 #    AiPlayerbot.CoaLive.StrandedMinutes
 #        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved
@@ -5213,8 +5242,9 @@ AiPlayerbot.AutoTeleportForLevel = 1
 AiPlayerbot.RandomBotJoinBG = 1
 
 # Enable auto-joining of battlegrounds - have bots start battlegrounds and arenas on their own
-# CoA Bots 1.9 (PvP): on by default, with one Warsong Gulch, one Arathi Basin, one rated 2v2 and one rated 3v3
-# kept going at level 60 (the counts below). 0 = bots only fill the queues of players.
+# CoA Bots 1.9 (PvP): on by default, with one Warsong Gulch, one Arathi Basin, two rated 2v2 and three rated 3v3
+# kept going at level 60 (the counts below), and since 3.7.0 one Akhen City Ruins and one Eye of the Storm where
+# enough bots are online. 0 = bots only fill the queues of players.
 AiPlayerbot.RandomBotAutoJoinBG = 1
 
 # Required Configuration for RandomBotAutoJoinBG
@@ -5251,19 +5281,29 @@ AiPlayerbot.RandomBotAutoJoinBG = 1
 # Conquest of Azeroth stops at level 60: the upstream defaults (level 80 brackets) never filled a battle.
 # CoA's PvpDifficulty.dbc, not the list above: Warsong Gulch, Arathi Basin and Eye of the Storm all start at
 # level 10 (bracket 4 = 50-59, 5 = 60-69), Alterac Valley bracket 0 = 60, Isle of Conquest starts at 71.
-# Add lower brackets (e.g. WS 1,2,3,4) for levelling bots; Eye of the Storm needs a count above 0.
+# Add lower brackets (e.g. WS 1,2,3,4) for levelling bots. Akhen City Ruins has the brackets of Warsong Gulch.
 AiPlayerbot.RandomBotAutoJoinWSBrackets = 5
 AiPlayerbot.RandomBotAutoJoinABBrackets = 5
 AiPlayerbot.RandomBotAutoJoinAVBrackets = 0
 AiPlayerbot.RandomBotAutoJoinEYBrackets = 5
 AiPlayerbot.RandomBotAutoJoinICBrackets = 1
+AiPlayerbot.RandomBotAutoJoinAkhenBrackets = 5
 
 # Battlegrounds battles count (per bracket):
 AiPlayerbot.RandomBotAutoJoinBGWSCount = 1
 AiPlayerbot.RandomBotAutoJoinBGABCount = 1
 AiPlayerbot.RandomBotAutoJoinBGAVCount = 0
-AiPlayerbot.RandomBotAutoJoinBGEYCount = 0
+AiPlayerbot.RandomBotAutoJoinBGEYCount = 1
 AiPlayerbot.RandomBotAutoJoinBGICCount = 0
+AiPlayerbot.RandomBotAutoJoinBGAkhenCount = 1
+
+# Akhen City Ruins, then the Eye of the Storm, start only while the battlegrounds bots keep going in the bracket hold
+# at most this percentage of its bots online, counted on the smaller faction. The other battlegrounds come first and
+# are not held back. At level 60 and 40 %: Akhen City Ruins from about 430 bots, the Eye of the Storm from about 650.
+# A battleground held back is said in the log. A count above 1 in RandomBotAutoJoinBGAkhenCount or
+# RandomBotAutoJoinBGEYCount is your own choice and is never held back.
+# 0 = no limit. Default: 40
+AiPlayerbot.RandomBotAutoJoinBGMaxSharePct = 40
 
 # Arena bracket (single bracket only):
 # CoA: 10 is the 60-64 bracket of the arenas, that of level 60 bots. Random bots make arena teams at
@@ -5271,25 +5311,31 @@ AiPlayerbot.RandomBotAutoJoinBGICCount = 0
 AiPlayerbot.RandomBotAutoJoinArenaBracket = 10
 
 # Arena battles count:
-# CoA: one rated 2v2 and one rated 3v3 kept going by the bots by default (1.9, PvP).
-AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 1
-AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 1
+# Rated matches the bots keep going between them, players or not (3.7.0; one of each before). With these defaults,
+# they hold at most RandomBotAutoJoinBGMaxSharePct of the bots online of the bracket, counted apart from the
+# battlegrounds: all five from 65 level 60 bots, fewer on a smaller server (said in the log), one
+# of each from 20, none with fewer. Any other count is your own choice and is never held back; 0 = none.
+# Default: 2 (2v2), 3 (3v3)
+AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count = 2
+AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count = 3
 AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 
 # Randombot arena team count
-# Teams are created when bots are initialized on server restart.
-# You may need to first delete all arena teams, then reinitialize bots.
-# Warning: Reinitializing bots completely resets them (command in game: .playerbots rndbot init)
+# Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# Default: 2v2: 10 (20 Bots), 3v3: 10 (30 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
-AiPlayerbot.RandomBotArenaTeam2v2Count = 10
-AiPlayerbot.RandomBotArenaTeam3v3Count = 10
+# With these defaults, a server with fewer than 180 level 60 bots online has a part of them, enough for its matches,
+# none under 20, and never more than half of the level 60 bots of a faction in teams.
+# Any other count is made whole.
+# Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
+AiPlayerbot.RandomBotArenaTeam2v2Count = 12
+AiPlayerbot.RandomBotArenaTeam3v3Count = 16
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 
-# Arena rating is randomized on team creation.
-# Default: Max: 2000, Min: 1000
-AiPlayerbot.RandomBotArenaTeamMaxRating = 2000
-AiPlayerbot.RandomBotArenaTeamMinRating = 1000
+# Arena rating is randomized on team creation, then moves with the matches. Close to each other, the teams find
+# opponents from the first day (the core pairs within 150 points). Teams already made keep their rating.
+# Default: Max: 1600, Min: 1400 (2000 and 1000 before 3.7.0)
+AiPlayerbot.RandomBotArenaTeamMaxRating = 1600
+AiPlayerbot.RandomBotArenaTeamMinRating = 1400
 
 # Delete all randombot (and any addclass bot) arena teams on startup. While enabled,
 # no new randombot arena teams are created or joined. Set back to 0 and restart the
@@ -7117,6 +7163,15 @@ AiPlayerbot.CoaCombat.WakingTears.Enable = 0
 #                  1 - (Enabled)
 
 AiPlayerbot.CoaCombat.WorldBossShrines.Enable = 0
+# AiPlayerbot.CoaCombat.QuietWay.Enable
+#     Description: In a five-man dungeon, a healer waits up to 5 seconds rather than walk past an idle pack to an
+#                  ally above half health, unless a player tanks. Out of a fight, a bot does the same on its way
+#                  to a loot, then passes it for 30 seconds. See AiPlayerbot.CoaReachPathGuard.Enable for the
+#                  way to an enemy.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.QuietWay.Enable = 0
 # AiPlayerbot.CoaCombat.PursuitStop.Enable
 #     Description: In a dungeon or raid group, a bot that is not the tank does not run after a fleeing mob when
 #                  the chase would end more than 20 yd from its tank (the mob runs for help and brings the next pack).

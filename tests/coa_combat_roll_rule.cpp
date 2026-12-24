@@ -10,6 +10,26 @@ using CoaRollRule::Vote;
 
 int main()
 {
+    // Gear: mail for a plate wearer is no Need however it scores, on a taken slot or an empty one; a ring is one on an
+    // empty finger when it scores.
+    using CoaRollRule::GearNeed;
+    assert(GearNeed(true, false, true, true) && !GearNeed(true, false, false, true));
+    assert(!GearNeed(false, true, false, true));
+    assert(GearNeed(false, true, true, true) && !GearNeed(false, true, true, false));
+    assert(!GearNeed(false, false, true, true));
+
+    // A passive for cloth only (mask 2) makes cloth its kind; one for cloth and leather, leather; one for shields, none.
+    using CoaRollRule::AsksForLighter;
+    assert(AsksForLighter(2, 1, false) && !AsksForLighter(2, 2, false) && AsksForLighter(6, 2, false));
+    assert(!AsksForLighter(6, 1, false) && !AsksForLighter(96, 4, false) && !AsksForLighter(30, 1, false));
+    assert(!AsksForLighter(0, 1, false));
+    // The proficiencies Cloth 9078, Leather 9077 and Mail 8737, which a plate bot knows too: no choice of its spec.
+    assert(!AsksForLighter(2, 1, true) && !AsksForLighter(4, 2, true) && !AsksForLighter(8, 3, true));
+    // An off-hand item: a caster with one hand free, never a spec of two hands, two weapons or a shield.
+    using CoaRollRule::HoldsInOffHand;
+    assert(HoldsInOffHand("caster", true) && HoldsInOffHand("", true) && !HoldsInOffHand("caster", false));
+    assert(!HoldsInOffHand("dualWield", true) && !HoldsInOffHand("twoHand", true) && !HoldsInOffHand("shield", true));
+
     // The three cases the user's rule names, for a token or a piece the gear score wants (Need):
     // 1. LootNeedRollLevel 1 (the default): Greed.
     assert(Polite(Vote::Need, 1, false, false, true) == Vote::Greed);
