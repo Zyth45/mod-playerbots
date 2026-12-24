@@ -1,0 +1,2 @@
+### Zul'Gurub: the bots go for Jin'do's totems, however far they stand
+Jin'do the Hexxer's totems appear anywhere in his pit. The damage dealers now walk to the marked Brain Wash Totem or Powerful Healing Ward, even far from the main tank, then come back once it is destroyed. They used to stop at about 38 yards from the tank and shoot from out of range. Healers and the other tanks stay with the main tank. Known limit: the marks come from a bot main tank. When a player is the main tank, put the skull on the totems yourself.

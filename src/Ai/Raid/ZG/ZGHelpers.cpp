@@ -12,6 +12,7 @@
 #include "DynamicObject.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 
 namespace ZulGurubHelpers
@@ -41,6 +42,14 @@ bool IsGazedByMandokir(Player* bot)
 bool ZgCoaFixesOn()
 {
     return sPlayerbotAIConfig.coaCombatZulGurubEnable;
+}
+
+bool GoesForJindoTotem(Player* bot, Unit const* target)
+{
+    // The map first: this is asked in every dungeon fight, and the roles cost more.
+    return target && target->GetMapId() == ZG_MAP_ID && ZgCoaFixesOn() &&
+           LeavesTankFor(target->GetMapId(), target->GetEntry(), target->IsAlive(), PlayerbotAI::IsHeal(bot),
+                         PlayerbotAI::IsTank(bot));
 }
 
 bool LacksPoisonousBlood(Player* bot)

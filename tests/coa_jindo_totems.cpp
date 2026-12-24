@@ -1,0 +1,37 @@
+// The bots that leave the tank for Jin'do's totems (src/Ai/Raid/ZG/JindoTotemRule.h), and what brings them back
+// (src/Ai/Coa/Gardes/Regroup/CoaRegroupDecision.h).
+#include "Ai/Coa/Gardes/Regroup/CoaRegroupDecision.h"
+#include "Ai/Raid/ZG/JindoTotemRule.h"
+
+#include <cassert>
+#include <initializer_list>
+
+using namespace ZulGurubHelpers;
+
+int main()
+{
+    static_assert(LeavesTankFor(309, 15112, true, false, false) && LeavesTankFor(309, 14987, true, false, false));
+    // Not the healers, not a dead totem, not the other tanks.
+    static_assert(!LeavesTankFor(309, 15112, true, true, false) && !LeavesTankFor(309, 14987, true, true, false));
+    static_assert(!LeavesTankFor(309, 15112, false, false, false));
+    static_assert(!LeavesTankFor(309, 15112, true, false, true) && !LeavesTankFor(309, 14987, true, false, true));
+    // Zul'Gurub only, and nothing else there: Jin'do, his shades, the trolls of the pit.
+    for (std::uint32_t map : {0u, 1u, 409u, 469u, 509u, 531u, 568u, 859u})
+        assert(!LeavesTankFor(map, 15112, true, false, false) && !LeavesTankFor(map, 14987, true, false, false));
+    for (std::uint32_t entry : {0u, 11380u, 14986u, 14826u})
+        assert(!LeavesTankFor(309, entry, true, false, false));
+
+    // The totem dead, a bot past the tether walks back at once, even with Jin'do in sight.
+    CoaRegroupDecision::RegroupInputs in;
+    in.hasVisibleAttacker = in.hasLosTarget = in.tankLos = true;
+    in.tankDist2d = 60.0f;
+    in.healRange = 38.5f;
+    in.hardTether = 40.0f;
+    in.slack = 8.0f;
+    auto const verdict = CoaRegroupDecision::DecideCombatRegroup(in);
+    assert(verdict == CoaRegroupDecision::RegroupVerdict::HardTether);
+    CoaRegroupDecision::RegroupLatch latch;
+    CoaRegroupDecision::StandDown(latch);
+    assert(CoaRegroupDecision::Step(latch, verdict, 1000, 5000));
+    return 0;
+}

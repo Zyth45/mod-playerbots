@@ -8,16 +8,16 @@
 #define PLAYERBOTS_ZGHELPERS_H
 
 #include "Define.h"
+#include "JindoTotemRule.h"
 
 #include <cmath>
 
 class DynamicObject;
 class Player;
+class Unit;
 
 namespace ZulGurubHelpers
 {
-constexpr uint32 ZG_MAP_ID = 309;
-
 enum class ZulGurubSpells : uint32
 {
     // Hakkar
@@ -86,10 +86,10 @@ constexpr uint32 SPELL_COA_MENACING_GAZE = 2118423;
 // HK1: the Heart of Hakkar the CoA script summons during Blood Siphon (boss_hakkar_coa.cpp), not 9780022.
 constexpr uint32 NPC_COA_HEART_OF_HAKKAR_SCRIPT = 92005;
 
-// TK1 / JD1: the adds that die first.
-constexpr uint32 NPC_BRAIN_WASH_TOTEM = 15112;
-constexpr uint32 NPC_POWERFUL_HEALING_WARD = 14987;
+// TK1 / JD1: the adds that die first, with the two totems of JindoTotemRule.h.
 constexpr uint32 NPC_SHADE_OF_JINDO = 14986;
+// JD2: the bot goes for one of Jin'do's totems, however far from the main tank (LeavesTankFor).
+bool GoesForJindoTotem(Player* bot, Unit const* target);
 
 // EM1: Gri'lek's Pursuit (2118801) on his prey; he walks at half speed, so the prey keeps away.
 constexpr uint32 SPELL_GRILEK_PURSUIT = 2118801;
