@@ -25,6 +25,7 @@ namespace CoaManastormZonesRule
         {663028, 9.0f, true},   // Mana Bomb: at 4 s 93365 burns half the mana, 93489 drains more for 5 s, 9 yd
         {663029, 10.0f, false}, // Vortex: at 3.9 s 93419 pulls and throws up everyone within 10 yd. The whirl it leaves
                                 // (93420, 3.5 yd, 20 s) is a damage area, already avoided
+        {80914, 1.0f, false},   // Fungal: a mushroom (93379), Toxic Spores within 1 yd for 8 s
     };
 
     inline Zone const* Find(std::uint32_t entry)
