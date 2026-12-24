@@ -235,17 +235,18 @@ namespace
         return playersAccounts.contains(account);
     }
 
-    std::unordered_set<uint32> FriendsOfPlayers()
+    // The friend -> one of the players who have it.
+    std::unordered_map<uint32, uint32> FriendsOfPlayers()
     {
-        std::unordered_set<uint32> friends;
+        std::unordered_map<uint32, uint32> friends;
         if (QueryResult result = CharacterDatabase.Query(
-                "SELECT s.`friend`, c.`account` FROM `character_social` s JOIN `characters` c ON c.`guid` = s.`guid` "
+                "SELECT s.`friend`, c.`account`, s.`guid` FROM `character_social` s JOIN `characters` c ON c.`guid` = s.`guid` "
                 "WHERE s.`flags` & 1"))
             do
             {
                 Field* fields = result->Fetch();
                 if (IsPlayersAccount(fields[1].Get<uint32>()))
-                    friends.insert(fields[0].Get<uint32>());
+                    friends.try_emplace(fields[0].Get<uint32>(), fields[2].Get<uint32>());
             } while (result->NextRow());
         return friends;
     }
@@ -300,7 +301,7 @@ namespace
     std::unordered_map<uint32, Reroll> living;
     std::atomic<bool> anyLiving = false;  // the hooks' first look
 
-    std::unordered_set<uint32> playerGuilds;  // guilds with a real player, as last read; under livingLock
+    std::unordered_map<uint32, uint32> playerGuilds;  // guilds with a real player -> one of them, as last read; under livingLock
 
     // Someone at the keyboard, whatever the account: a bot's account may be logged into as well.
     bool IsRealSession(Player* player)
@@ -348,7 +349,7 @@ namespace
             "OR EXISTS (SELECT 1 FROM `character_social` s LEFT JOIN `characters` p ON p.`guid` = s.`friend` WHERE s.`guid` = {0} AND "
             "(p.`guid` IS NULL OR p.`account` NOT IN ({1}))) "
             "OR EXISTS (SELECT 1 FROM `mail` m LEFT JOIN `characters` p ON p.`guid` = m.`sender` WHERE m.`receiver` = {0} AND "
-            "m.`messageType` = 0 AND (p.`guid` IS NULL OR p.`account` NOT IN ({1}))) "
+            "m.`messageType` = 0 AND m.`sender` <> 0 AND (p.`guid` IS NULL OR p.`account` NOT IN ({1}))) "
             "OR EXISTS (SELECT 1 FROM `group_member` me JOIN `group_member` gm ON gm.`guid` = me.`guid` LEFT JOIN `characters` p ON "
             "p.`guid` = gm.`memberGuid` WHERE me.`memberGuid` = {0} AND (p.`guid` IS NULL OR p.`account` NOT IN ({1}))) "
             "OR EXISTS (SELECT 1 FROM `petition_sign` t LEFT JOIN `characters` p ON p.`guid` = t.`ownerguid` WHERE t.`playerguid` = {0} "
@@ -423,8 +424,9 @@ namespace
         return count;
     }
 
-    // For good. Any thread.
-    void Tie(uint32 guid)
+    // For good. Any thread. how, with: the link and the character at the other end (0: none, or not known), for the one line a
+    // reroll gets in playerbots.coa when it stops being one that may be recycled.
+    void Tie(uint32 guid, char const* how, uint32 with = 0)
     {
         {
             std::lock_guard<std::mutex> guard(livingLock);
@@ -434,20 +436,29 @@ namespace
             itr->second.tied = true;
         }
         CharacterDatabase.Execute("UPDATE `coa_world_population_reroll` SET `tied` = 1 WHERE `guid` = {}", guid);
+        std::string other;
+        if (with)
+        {
+            uint32 const account = sCharacterCache->GetCharacterAccountIdByGuid(ObjectGuid::Create<HighGuid::Player>(with));
+            other = Acore::StringFormat(", with character {} of account {}{}", with, account,
+                                        sPlayerbotAIConfig.IsInRandomAccountList(account) ? " (a bots' account)" : "");
+        }
+        LOG_INFO("playerbots.coa", "CoA World population: reroll {} is linked, never recycled: {}{}", guid, how, other);
     }
 
-    // The two met: if one is a real player's, the other is tied.
-    void Met(ObjectGuid a, ObjectGuid b)
+    // The two met: if one is a real player's, the other is tied. One of them empty (a letter of the game itself, the daily
+    // login reward) is nobody, not a player of an unknown account.
+    void Met(ObjectGuid a, ObjectGuid b, char const* how)
     {
-        if (!anyLiving)
+        if (!anyLiving || !a || !b)
             return;
         if (IsPlayersGuid(a))
-            Tie(b.GetCounter());
+            Tie(b.GetCounter(), how, a.GetCounter());
         if (IsPlayersGuid(b))
-            Tie(a.GetCounter());
+            Tie(a.GetCounter(), how, b.GetCounter());
     }
 
-    std::unordered_set<uint32> RealPlayerGuilds();
+    std::unordered_map<uint32, uint32> RealPlayerGuilds();
 
     // The rerolls: one new character at a time, on the account of the level 60 bot chosen by the pass.
     class Rerolls
@@ -636,20 +647,20 @@ namespace
                                       "VALUES (0, 0, 0, {})", uint32(now));
             if (!anyLiving)
                 return;
-            for (uint32 guid : FriendsOfPlayers())
-                Tie(guid);
-            std::unordered_set<uint32> const guilds = RealPlayerGuilds();
-            std::vector<uint32> members;
+            for (auto const& [guid, player] : FriendsOfPlayers())
+                Tie(guid, "a player's friend list", player);
+            std::unordered_map<uint32, uint32> const guilds = RealPlayerGuilds();
+            std::vector<std::pair<uint32, uint32>> members;
             {
                 std::lock_guard<std::mutex> guard(livingLock);
                 playerGuilds = guilds;
                 for (auto const& [guid, reroll] : living)
                     if (uint32 const guild = sCharacterCache->GetCharacterGuildIdByGuid(ObjectGuid::Create<HighGuid::Player>(guid));
                         guild && guilds.contains(guild))
-                        members.push_back(guid);
+                        members.emplace_back(guid, guilds.at(guild));
             }
-            for (uint32 guid : members)
-                Tie(guid);
+            for (auto const& [guid, player] : members)
+                Tie(guid, "a guild", player);
             if (_unclean)
                 Sweep(now);
         }
@@ -888,11 +899,14 @@ namespace
             int32 const exalted = ExaltedInDatabase(r.guid);
             if (exalted < 0)
                 return;
-            if (exalted || Remembered(r.guid) ||
+            char const* const link = exalted ? "exalted, in the database" :
+                Remembered(r.guid) ? "a memory, a trust, an order or a realm first" :
                 CountOf(CharacterDatabase, "SELECT COUNT(*) FROM `characters` WHERE `guid` = " + guid + " AND " +
-                                           LinkedSql(guid, bots, true), 1))
+                                           LinkedSql(guid, bots, true), 1) ?
+                "a guild, a friend list, a letter, a group or a charter, in the database" : nullptr;
+            if (link)
             {
-                Tie(r.guid);
+                Tie(r.guid, link);
                 return;
             }
             if (AuctionsKeep().contains(r.guid))
@@ -1134,16 +1148,16 @@ namespace
     }
 
     // Guilds with a character of a real player (online or not): their bots stay.
-    std::unordered_set<uint32> RealPlayerGuilds()
+    std::unordered_map<uint32, uint32> RealPlayerGuilds()
     {
-        std::unordered_set<uint32> guilds;
+        std::unordered_map<uint32, uint32> guilds;
         if (QueryResult result = CharacterDatabase.Query(
-                "SELECT gm.`guildid`, c.`account` FROM `guild_member` gm JOIN `characters` c ON c.`guid` = gm.`guid`"))
+                "SELECT gm.`guildid`, c.`account`, gm.`guid` FROM `guild_member` gm JOIN `characters` c ON c.`guid` = gm.`guid`"))
             do
             {
                 Field* fields = result->Fetch();
                 if (IsPlayersAccount(fields[1].Get<uint32>()))
-                    guilds.insert(fields[0].Get<uint32>());
+                    guilds.try_emplace(fields[0].Get<uint32>(), fields[2].Get<uint32>());
             } while (result->NextRow());
         return guilds;
     }
@@ -1226,13 +1240,14 @@ namespace
             return;
 
         uint32 const topKeep = Rules::TopKeepLevel(levels, settings.topKeepPct);
-        std::unordered_set<uint32> const realGuilds = RealPlayerGuilds();
+        std::unordered_map<uint32, uint32> const realGuilds = RealPlayerGuilds();
         std::vector<Player*> humans;
         for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
             if (IsHumanPlayer(player))
                 humans.push_back(player);
         // With the rerolls on only.
-        std::unordered_set<uint32> friends, raiders;
+        std::unordered_map<uint32, uint32> friends;
+        std::unordered_set<uint32> raiders;
         std::unordered_map<uint32, uint32> gear;  // of the level 60 bots online
         std::vector<uint32> gears;
         if (settings.rerolls)
@@ -1275,7 +1290,7 @@ namespace
                     ties.recentRaid = raiders.contains(id);
                     ties.exalted = bot->GetReputationMgr().GetExaltedFactionCount() > 0;
                     if (ties.exalted)
-                        Tie(id);
+                        Tie(id, "exalted");
                 }
                 ties.level = bot->GetLevel();
                 if (auto itr = gear.find(id); itr != gear.end())
@@ -1609,7 +1624,7 @@ public:
     {
         if (settings.rerolls && IsRealSession(player))
         {
-            Tie(player->GetGUID().GetCounter());  // played by hand
+            Tie(player->GetGUID().GetCounter(), "played by hand", player->GetGUID().GetCounter());
             if (sPlayerbotAIConfig.IsInRandomAccountList(player->GetSession()->GetAccountId()))
             {
                 std::unique_lock<std::shared_mutex> guard(playersAccountsLock);
@@ -1639,21 +1654,21 @@ public:
     void OnPlayerDuelStart(Player* player1, Player* player2) override
     {
         if (settings.rerolls && player1 && player2)
-            Met(player1->GetGUID(), player2->GetGUID());
+            Met(player1->GetGUID(), player2->GetGUID(), "a duel");
     }
 
     // A whisper of a player. One of the bot's alone is no link: the player's answer is.
     bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 language, std::string& /*msg*/, Player* receiver) override
     {
         if (settings.rerolls && anyLiving && language != LANG_ADDON && player && receiver && IsPlayersGuid(player->GetGUID()))
-            Tie(receiver->GetGUID().GetCounter());
+            Tie(receiver->GetGUID().GetCounter(), "a whisper", player->GetGUID().GetCounter());
         return true;
     }
 
     bool OnPlayerCanInitTrade(Player* player, Player* target) override
     {
         if (settings.rerolls && player && target)
-            Met(player->GetGUID(), target->GetGUID());
+            Met(player->GetGUID(), target->GetGUID(), "a trade");
         return true;
     }
 };
@@ -1667,16 +1682,18 @@ public:
     {
         if (!settings.rerolls || !anyLiving || !group)
             return;
+        char const* const how = group->isBGGroup() ? "a battleground's raid" : group->isBFGroup() ? "a battlefield's raid" : "a group";
         bool const player = IsPlayersGuid(guid);
-        bool with = player;
+        uint32 with = player ? guid.GetCounter() : 0;
         for (Group::MemberSlot const& slot : group->GetMemberSlots())
         {
-            with = with || IsPlayersGuid(slot.guid);
+            if (!with && IsPlayersGuid(slot.guid))
+                with = slot.guid.GetCounter();
             if (player)
-                Tie(slot.guid.GetCounter());
+                Tie(slot.guid.GetCounter(), how, guid.GetCounter());
         }
         if (with)
-            Tie(guid.GetCounter());
+            Tie(guid.GetCounter(), how, with);
     }
 };
 
@@ -1690,22 +1707,22 @@ public:
     {
         if (!settings.rerolls || !anyLiving || !guild || !player)
             return;
-        std::vector<uint32> ties;
+        std::vector<std::pair<uint32, uint32>> ties;
         bool const real = IsPlayersGuid(player->GetGUID());
         {
             std::lock_guard<std::mutex> guard(livingLock);
             if (real)
             {
-                playerGuilds.insert(guild->GetId());
+                playerGuilds.try_emplace(guild->GetId(), player->GetGUID().GetCounter());
                 for (auto const& [guid, reroll] : living)
                     if (sCharacterCache->GetCharacterGuildIdByGuid(ObjectGuid::Create<HighGuid::Player>(guid)) == guild->GetId())
-                        ties.push_back(guid);
+                        ties.emplace_back(guid, player->GetGUID().GetCounter());
             }
-            else if (playerGuilds.contains(guild->GetId()))
-                ties.push_back(player->GetGUID().GetCounter());
+            else if (auto itr = playerGuilds.find(guild->GetId()); itr != playerGuilds.end())
+                ties.emplace_back(player->GetGUID().GetCounter(), itr->second);
         }
-        for (uint32 guid : ties)
-            Tie(guid);
+        for (auto const& [guid, with] : ties)
+            Tie(guid, "a guild", with);
     }
 };
 
@@ -1720,7 +1737,7 @@ public:
     {
         if (settings.rerolls && sender.GetMailMessageType() == MAIL_NORMAL)
             Met(ObjectGuid::Create<HighGuid::Player>(sender.GetSenderId()),
-                ObjectGuid::Create<HighGuid::Player>(receiver.GetPlayerGUIDLow()));
+                ObjectGuid::Create<HighGuid::Player>(receiver.GetPlayerGUIDLow()), "a letter");
     }
 };
 
@@ -1736,7 +1753,7 @@ public:
         if (settings.rerolls && entry && entry->owner && entry->bidder &&
             !auctionbot->IsHouseCharacter(entry->owner.GetCounter()) &&
             !auctionbot->IsHouseCharacter(entry->bidder.GetCounter()))
-            Met(entry->owner, entry->bidder);
+            Met(entry->owner, entry->bidder, "an auction");
     }
 };
 
