@@ -37,8 +37,8 @@ inline bool Free(Doing const& d)
            !d.lfg && !d.mastered && !d.lent;
 }
 
-// Who asks for a bot: an event or a simulated run; a player who gathers the guild; the evening raid, told in the chat of
-// the guild while a player of it is online.
+// Who asks for a bot: an event or a simulated run; a player who gathers the guild; the evening raid, told in the chat
+// of the guild while a player of it is online.
 enum class Purpose
 {
     Event,
@@ -46,17 +46,17 @@ enum class Purpose
     EveningRaid
 };
 
-// kept: a bot of a player's guild (PlayerbotFactory::IsGuildKeptBot). While a player of that guild is online it is there
-// for the player; with all of them away it goes on with its runs, which equip it. Asked when it is picked, and again
-// until a simulated dungeon or a ship leaves. One already gone, or at an event, finishes it; a stuck one is freed
+// kept: a bot of a player's guild (PlayerbotFactory::IsGuildKeptBot). While a player of that guild is online it is
+// there for the player; with all of them away it goes on with its runs, which equip it. Asked when it is picked, and
+// again until a simulated dungeon or a ship leaves. One already gone, or at an event, finishes it; a stuck one is freed
 // whatever this says.
 inline bool LeftToItsPlayers(bool kept, bool playerOnline, Purpose purpose)
 {
     return kept && playerOnline && purpose == Purpose::Event;
 }
 
-// Someone else has it now: a player or a group above all, who come before the simulation. It is given up for good, where a
-// fight, a trade, a duel, a death or a flight on the way only waits.
+// Someone else has it now: a player or a group above all, who come before the simulation. It is given up for good,
+// where a fight, a trade, a duel, a death or a flight on the way only waits.
 inline bool Taken(Doing const& d)
 {
     return d.inWorld && (d.grouped || d.pvp || d.instance || d.lfg || d.mastered || d.lent);
