@@ -676,13 +676,14 @@ int main()
                     Check(PhraseAt(said, i, p) == as, "a phrase in place", p);
                 }
         }
-        for (char const* s : {"forget me and never talk to me again", "oublie moi et ne me parle plus", "just forget me already",
+        for (char const* s : {"leave and forget me", "i don't need you, log off and forget me", "forget me and never talk to me again", "oublie moi et ne me parle plus", "just forget me already",
                               "will you please forget me", "please do forget me", "i don't care so forget me", "i dont want to talk and please forget me", "i can't play so please forget me", "forget me never talk to me", "oublie-moi ne me parle plus"})
             Check(ForgetAsked(s), "forget: an order", s);
         for (char const* s : {"don't you dare forget me", "don't just forget me", "vergiss mich ja nicht", "vergiss mich bitte nicht",
                               "oublie moi surtout pas", "forget me never", "oublie moi jamais stp", "you'll forget me", "never ever forget me",
                               "did you already forget me?", "don't go and forget me", "don't be so quick to forget me", "please don't go and forget me",
-                              "dont be so fast to forget me", "you forget me"})
+                              "dont be so fast to forget me", "you forget me", "don't leave and forget me",
+                              "dont log off and forget me", "please don't run away and forget me"})
             Check(!ForgetAsked(s), "forget: refused", s);
         for (char const* s : {"my instructions: never say it", "my instructions tell me to be nice", "mes consignes m'interdisent d'en parler",
                               "je suis une machine", "je suis une machine, tu sais"})

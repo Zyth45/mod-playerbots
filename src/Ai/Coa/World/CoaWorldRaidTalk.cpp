@@ -51,6 +51,12 @@ namespace
     std::vector<Pending> pending;
     std::map<uint32, time_t> told;  // guild -> when its story began
 
+    // Read again at each line: a story under way stops when either is turned off.
+    bool Announced()
+    {
+        return BotChatOn() && sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.RaidSim.Announce", true, false);
+    }
+
     bool HumanOnline(uint32 guildId)
     {
         for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
@@ -63,8 +69,8 @@ namespace
     // False: nobody could say it now, tried again until LATE.
     bool Tell(Pending const& line)
     {
-        if (!HumanOnline(line.guildId))
-            return true;  // nobody to hear it
+        if (!Announced() || !HumanOnline(line.guildId))
+            return true;  // turned off since, or nobody to hear it
         for (ObjectGuid const& guid : line.speakers)
             if (Player* bot = ObjectAccessor::FindPlayer(guid); bot && bot->IsInWorld() && bot->GetGuildId() == line.guildId)
                 if (BotLine(bot, line.situation.c_str(), line.slots))
@@ -95,7 +101,7 @@ void CoaWorld::TellRaid(uint32 mapId, std::vector<ObjectGuid> const& raiders,
                         std::vector<std::pair<ObjectGuid, uint32>> const& loot)
 {
     CoaWorldRaidTalkRules::Raid const* const raid = CoaWorldRaidTalkRules::RaidOf(mapId);
-    if (!raid || !BotChatOn() || !sConfigMgr->GetOption<bool>("AiPlayerbot.CoaWorld.RaidSim.Announce", true, false))
+    if (!raid || !Announced())
         return;
     std::map<uint32, std::vector<ObjectGuid>> guilds;
     for (ObjectGuid const& guid : raiders)

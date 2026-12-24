@@ -2326,7 +2326,8 @@ inline bool ForgetAsked(std::string const& lowered)
                                      "niemals"};
     static char const* const tells[] = {"ever", "did", "will", "ll", "already", "always"};  // just before: no order
     static char const* const joins[] = {"and", "but", "then", "so", "et", "mais", "puis", "alors", "und", "aber", "dann"};
-    static char const* const onward[] = {"go", "come", "try", "up"};
+    static char const* const onward[] = {"go", "come", "try", "up", "leave", "quit", "run", "walk", "log", "logout",
+                                         "off", "out", "away"};
     static char const* const asks[] = {"can", "could", "would", "please", "pls", "just"};
     static char const* const noAfter[] = {"not", "pas", "nicht"};
     static char const* const neverAfter[] = {"never", "jamais", "nie", "niemals"};
