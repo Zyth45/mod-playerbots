@@ -221,7 +221,7 @@ bool PossessesTarget(SpellInfo const* info)
             effect.TargetA.GetTarget() != TARGET_UNIT_CASTER)
             return true;
         // A puppet summon is steered the same way: a Tinker healer's Build: Destructo-Bot left it standing 45 s,
-        // twice, while both channeler tanks died at Magtheridon (ladiabale, 20/10).
+        // twice, while both channeler tanks died at Magtheridon (player report, 20/10).
         if (effect.Effect == SPELL_EFFECT_SUMMON)
             if (SummonPropertiesEntry const* properties = sSummonPropertiesStore.LookupEntry(effect.MiscValueB))
                 if (properties->Category == SUMMON_CATEGORY_PUPPET)
@@ -302,7 +302,7 @@ bool TeleportsCasterHome(SpellInfo const* info)
 bool ForcesCasterForward(SpellInfo const* info)
 {
     // A leap made by a script, which the spell's effects do not show: Vault (Witch Hunter), about 16 yd forward
-    // every 12 s, took a main tank out of its healers' reach and into two more packs (ladiabale, Gruul 2.5).
+    // every 12 s, took a main tank out of its healers' reach and into two more packs (player report, Gruul 2.5).
     if (info->Id == 500085)
         return true;
     for (SpellEffectInfo const& effect : info->Effects)
@@ -1313,7 +1313,7 @@ bool IsFriendlyDispel(uint16 kind)
 {
     // An area that cleanses allies and also purges or hurts the enemies in it (Resonance Rune) is
     // still a cleanse: it was taken for an attack only, and during a Hex on the healer it was the only
-    // cleanse the group had (ladiabale, Zul'Farrak, 12/10).
+    // cleanse the group had (player report, Zul'Farrak, 12/10).
     return (kind & KIND_DISPEL) && !(kind & KIND_CONTROL) && (!(kind & KIND_HOSTILE) || (kind & KIND_AOE));
 }
 
@@ -1434,7 +1434,7 @@ bool IsAttack(uint16 kind, bool tank)
         return false;
 
     // A taunt pulls aggro off the tank, with or without damage: only tanks use it. A Witch Hunter
-    // dealing damage kept taunting the mobs off a player tank (Dogsmeller, 07/10).
+    // dealing damage kept taunting the mobs off a player tank (player report, 07/10).
     if (kind & KIND_TAUNT)
         return tank;
 
@@ -1662,7 +1662,7 @@ Player* GroupPlayer(PlayerbotAI* botAI, Player* bot)
 // The living tank of the bot's group on its own map instance, other than the bot itself: the one being hit (the
 // lowest in health when several are), else the main tank, else the first. The first in member order only: healers
 // sat on a main tank at full health while the Olm tank starved at Maulgar, and walked 124 times between the Maiden
-// pillars and the other tank (ladiabale, Gruul 18/10, Karazhan 20/10).
+// pillars and the other tank (player report, Gruul 18/10, Karazhan 20/10).
 Player* GroupTank(Player* bot)
 {
     Group* group = bot->GetGroup();
@@ -1692,7 +1692,7 @@ Player* GroupTank(Player* bot)
 
 // A healer does not spend its casts on damage while a tank in the fight is below 60%: at Maulgar the healers wanded
 // while the main tank went from 85% to dead in a second, and at Magtheridon they hit the boss before the tank had him
-// and took him (ladiabale, 18 and 20/10). A healer whose damage is its healing is left alone.
+// and took him (player report, 18 and 20/10). A healer whose damage is its healing is left alone.
 bool HealerHoldsDamage(Player* bot)
 {
     if (!SmartHeal() || GetCoaRole(bot) != CoaRole::Heal || !bot->GetGroup())
@@ -2140,7 +2140,7 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
         SpellInfo const* const info = EffectiveSpell(bot, spell.info);
 
         // Feared, stunned, confused or silenced, the bot only looks at what it may use as it is; the rest is neither
-        // tried nor set aside. 310 heals were tried under Hellmaw's fear (ladiabale, 16/10).
+        // tried nor set aside. 310 heals were tried under Hellmaw's fear (player report, 16/10).
         if (!CanActNow(bot, info))
             continue;
 
@@ -2477,7 +2477,7 @@ bool HasBuffOfCategory(Unit* unit, uint32 category, uint32 exceptSpellId)
         SpellInfo const* auraInfo = application->GetBase()->GetSpellInfo();
         // An aura hidden from the player is a marker, not a buff it chose: Draconic Form Hidden (704262)
         // shares its category with the Draconic Aspect form (802117), and the Pyromancers who carried it
-        // never took their form (mightyrathalos, 14/10).
+        // never took their form (player report, 14/10).
         if (auraInfo && auraInfo->GetCategory() == category && !auraInfo->HasAttribute(SPELL_ATTR0_DO_NOT_DISPLAY))
             return true;
     }
@@ -3507,7 +3507,7 @@ public:
         if (!SmartHeal() || !bot->IsInCombat() || !ClassHas(bot, KIND_HOT))
             return false;
         // The class kit has one, this bot may not know it yet: a Fleshweaver fired this every update and
-        // nothing answered the tank between 65 and 85% (ladiabale, Sunken Temple, 12/10).
+        // nothing answered the tank between 65 and 85% (player report, Sunken Temple, 12/10).
         if (!HasReadyAbility(botAI, bot, [](uint16 kind) { return (kind & KIND_HOT) && !(kind & (KIND_CONTROL | KIND_HOSTILE)); }))
             return false;
         Player* tank = GroupTank(bot);
@@ -3546,7 +3546,7 @@ public:
             return false;
         Player* tank = GroupTank(bot);
         // In a raid the boss strategies place the healers (Gruul's ring, the Maiden pillars): there only out of healing
-        // reach, or the healer walked between its spot and the tank all fight (59 to 86 times at Gruul, ladiabale).
+        // reach, or the healer walked between its spot and the tank all fight (59 to 86 times at Gruul, player report).
         float const reach = bot->GetMap()->IsRaid() ? sPlayerbotAIConfig.healDistance - 2.0f : StayNearTank + 4.0f;
         return tank && (bot->GetDistance2d(tank) > reach || !bot->IsWithinLOSInMap(tank));
     }
@@ -3587,7 +3587,7 @@ public:
     }
 
     // Not while standing in an enemy ground effect: the tether outranked "avoid aoe" (95 against 90) and walked a healer
-    // back into the same Acid Pool 8 times in 13 s (ladiabale, ZG 22/10).
+    // back into the same Acid Pool 8 times in 13 s (player report, ZG 22/10).
     bool isUseful() override
     {
         return !bot->IsNonMeleeSpellCast(false, true, true) && !AI_VALUE(Aura*, "area debuff");
@@ -3731,7 +3731,7 @@ public:
 
 // "taunt spell" for a CoA tank: the raid strategies (Tempest Keep, Zul'Aman, Molten Core) set the target first and then
 // ask for it by that name, which only the vanilla tanks had. Al'ar's phase 2 swap never happened and a tank held her
-// for 70 s under Melt Armor (ladiabale, TK 22/10). The strategy chose the mob, so another tank holding it is no reason
+// for 70 s under Melt Armor (report, TK 22/10). The strategy chose the mob, so another tank holding it is no reason
 // to wait.
 class CoaTauntSpellAction : public Action
 {
@@ -4299,7 +4299,7 @@ public:
             return false;
 
         // Only the cleanses ready now: a Ranger whose one cleanse able to clear her debuff was on
-        // cooldown kept firing the action, which found nothing to cast (24 silent failures, ladiabale).
+        // cooldown kept firing the action, which found nothing to cast (24 silent failures, player report).
         std::vector<Usable> const spells = KnownAbilities(bot, IsGroupDispel);
         for (Player* member : NearbyGroup(bot))
             for (Usable const& spell : spells)
@@ -4445,7 +4445,7 @@ float MarkRadius(SpellInfo const* aura)
 
         // What the aura casts from the carrier, now (periodic) or when it ends (trigger rider). A dummy aura can name
         // it in its base points instead: Solarian's Wrath of the Astromancer (42783) does, and 'coa marked ally' never
-        // saw it, so a carrier blew up among the group (ladiabale, TK 22/10).
+        // saw it, so a carrier blew up among the group (player report, TK 22/10).
         uint32 triggerId = effect.TriggerSpell;
         if (!triggerId && (effect.Effect == SPELL_EFFECT_DUMMY ||
                            (effect.Effect == SPELL_EFFECT_APPLY_AURA && effect.ApplyAuraName == SPELL_AURA_DUMMY)))
@@ -5042,7 +5042,7 @@ public:
 
 protected:
     float InterruptPriority() override { return ACTION_MEDIUM_HEAL + 7; }
-    // At 26 the healer's dispel sat under every heal (30 to 34) and never went off in Zul'Gurub (Azuriah, 05/11): just
+    // At 26 the healer's dispel sat under every heal (30 to 34) and never went off in Zul'Gurub (report, 05/11): just
     // above the lowest of them now, still under the heals of a member in danger. To watch on the bench (deaths).
     float DispelPriority() override { return ACTION_CRITICAL_HEAL + 0.5f; }
     // Above the heals of a member at medium health, below those of a member at low health.
@@ -5099,7 +5099,7 @@ Unit* NextPull(PlayerbotAI* botAI, Player* bot, Player* master)
         // (jealous-sound/azerothcore-wotlk-coa#5552, #5395).
         if (!creature->IsHostileTo(master) || creature->HasNpcFlag(NPCFlags(UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER)))
             continue;
-        // Never a boss, the player opens those: a tank pulled Prince Malchezaar on its own (ladiabale, Karazhan
+        // Never a boss, the player opens those: a tank pulled Prince Malchezaar on its own (player report, Karazhan
         // 20/10). Nor a patrol, which walks into the next packs: the Library Spell Shade brought two Horror packs.
         if (creature->IsDungeonBoss() || creature->isWorldBoss() ||
             creature->GetDefaultMovementType() == WAYPOINT_MOTION_TYPE)
@@ -5131,7 +5131,7 @@ public:
             !bot->GetMap()->IsDungeon())
             return false;
         // Not in a raid, whose packs and encounters a player leads: both Karazhan tanks pulled a pack each 2 s apart,
-        // the Banquet wipe (ladiabale, 20/10), and a tank started Magtheridon with ten players.
+        // the Banquet wipe (player report, 20/10), and a tank started Magtheridon with ten players.
         if (bot->GetMap()->IsRaid())
             return false;
         // One puller: with two tanks in the group, the main tank only.
@@ -5236,7 +5236,7 @@ bool ClaimedByOther(Player* bot, Player* dead)
            !Passed(getMSTime(), found->second.second);
 }
 
-// A bot walking to a corpse it claimed: it keeps it past sight range and nothing else takes it away (ladiabale, TK 22/10).
+// A bot walking to a corpse it claimed: it keeps it past sight range and nothing else takes it away (report, TK 22/10).
 bool HoldsCorpseClaim(Player* bot, Player* dead = nullptr)
 {
     std::lock_guard<std::mutex> guard(ResurrectClaimsLock);
@@ -5332,7 +5332,7 @@ public:
             ClaimCorpse(bot, dead);
             // A step refused while the last one runs is still the walk: returning false let loot, follow and three
             // catch-up teleports undo it until the corpse was out of sight, and a healer stayed dead 12 minutes
-            // (ladiabale, TK 22/10).
+            // (player report, TK 22/10).
             if (bot->isMoving() && walk.Heading(key))
                 return true;
             if (!walk.MayTry(key, now) || IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL) ||
@@ -5393,7 +5393,7 @@ public:
         Player* master = botAI->GetMaster();
         // In a battleground the bot plays its objective; teleporting it to the player broke flag runs.
         // While the player fights too, but later: a bot left out of a fight it cannot reach is stuck. A Runemaster
-        // stood out of reach of Attumen the whole fight, follow failing 217 times (ladiabale, Karazhan 20/10).
+        // stood out of reach of Attumen the whole fight, follow failing 217 times (player report, Karazhan 20/10).
         bool lost = master && !GET_PLAYERBOT_AI(master) && !bot->InBattleground() && bot->IsAlive() &&
                          master->IsAlive() && !bot->IsInCombat() && !master->IsInFlight() &&
                          !master->IsBeingTeleported() && OnSameInstance(bot, master) &&
@@ -5744,7 +5744,7 @@ bool IsCoaOrRebornTank(Player const* bot)
 bool CoaTankOnlySpell(Player* bot, SpellInfo const* info, Unit* target)
 {
     // Every taunt of the spell store, read from its effects: the class kits knew 28 of them, and a taunt cast
-    // by a damage spell, swapped in at run time or learned outside the kit went through (Dogsmeller, 10/10:
+    // by a damage spell, swapped in at run time or learned outside the kit went through (player report, 10/10:
     // damage dealers taunting in mythic+).
     static std::unordered_set<uint32> const taunts = []
     {
@@ -5870,7 +5870,7 @@ bool CoaCarriesBotAway(Player* bot, SpellInfo const* info)
         (MovesCaster(info) || ForcesCasterForward(info) || SendsCasterAhead(info)))
         return true;
     // In an instance, no leap, charge or dash across an enemy ground effect: Vault and Flame Step, cast as buffs, carried
-    // bots back into the pools they had just left, 48 times for one tank at Hakkar (ladiabale, ZG 22/10).
+    // bots back into the pools they had just left, 48 times for one tank at Hakkar (player report, ZG 22/10).
     if (bot->IsInCombat() && bot->GetMap()->IsDungeon() &&
         (MovesCaster(info) || ForcesCasterForward(info) || SendsCasterAhead(info)))
         if (Unit* victim = bot->GetVictim())

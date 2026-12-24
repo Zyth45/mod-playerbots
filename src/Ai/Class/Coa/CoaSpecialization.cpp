@@ -1859,7 +1859,7 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
 
     // The raid panel counts tanks and healers from the group roles, and one tank carries the main tank flag: without
     // it, the first living tank in member order (newest first) was main tank, another one from one fight to the next
-    // (the off-tank's ogre went to Maulgar, ladiabale, Gruul 2.4). A dead main tank hands over to the next living tank
+    // (the off-tank's ogre went to Maulgar, report, Gruul 2.4). A dead main tank hands over to the next living tank
     // (PlayerbotAI::GetMainTankGuid); a main tank that is no longer a tank hands the flag over (CoaSyncMainTankFlag).
     CoaSyncMainTankFlag(group, true);
     // Recruits that did not reach the player (a teleport refused or never finished) are brought again 5 and 15

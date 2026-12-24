@@ -323,7 +323,7 @@ int32 StatsWeightCalculator::PickBestRandomPropertyId(uint32 itemId)
 }
 
 // Without a floor on stamina the best suffix is the one with the most damage or healing stat: bots wore "glass
-// cannon" suffixes (Resinate). Stamina weighs at least 0.6 of the main stat, 1.2 for a tank, whose defense, dodge
+// cannon" suffixes (player report). Stamina weighs at least 0.6 of the main stat, 1.2 for a tank, whose defense, dodge
 // and parry weigh at least 0.8 of it. Spirit is left as the spec weighs it.
 void StatsWeightCalculator::ApplySuffixSurvivalFloors()
 {

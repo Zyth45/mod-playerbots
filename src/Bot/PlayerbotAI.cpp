@@ -807,7 +807,7 @@ void PlayerbotAI::RejoinLfgDungeon()
 }
 // A bot alive when its master released was told to wait there, and only reclaiming the corpse near it
 // brought it back to follow: bots dead by then, or a master raised by a spirit healer, a resurrection or a
-// GM, kept "stay" for good (ladiabale, Road to De Other Side, 24/10). The wait ends once the master lives.
+// GM, kept "stay" for good (player report, Road to De Other Side, 24/10). The wait ends once the master lives.
 void PlayerbotAI::ResumeFollowAfterMasterRevive()
 {
     if (!waitingForMasterRevive)
@@ -3110,7 +3110,7 @@ int32 PlayerbotAI::GetMeleeIndex(Player* player)
 
 // Spell::Spell's m_canReflect rule, then the chance Unit::SpellHitResult rolls. Under half, the bot casts anyway: a
 // passive 10 % reflect must not stop it fighting. Before 2.5 nothing looked: in the Steamvault two bots started 100
-// casts on Kalithresh during his 6 s full reflect (ladiabale, 16/10).
+// casts on Kalithresh during his 6 s full reflect (player report, 16/10).
 bool PlayerbotAI::WouldBeReflected(Unit* caster, SpellInfo const* spellInfo, Unit* target)
 {
     if (!caster || !spellInfo || !target || target == caster || !caster->IsValidAttackTarget(target))
@@ -3324,7 +3324,7 @@ ObjectGuid PlayerbotAI::GetMainTankGuid(Group* group)
     for (Group::member_citerator itr = slots.begin(); itr != slots.end(); ++itr)
     {
         // A main tank set by the raid frame but dead stayed main tank: nobody took Maulgar after she died and he
-        // roamed 2:50, his Arcing Smash on the damage dealers (ladiabale, Gruul 2.5). The next living tank takes over.
+        // roamed 2:50, his Arcing Smash on the damage dealers (report, Gruul 2.5). The next living tank takes over.
         if (itr->flags & MEMBER_FLAG_MAINTANK)
         {
             Player* flagged = ObjectAccessor::FindPlayer(itr->guid);
@@ -4495,7 +4495,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
     }
 
     // CoA: no cast bar while standing in an enemy ground effect the bot can step out of: "avoid aoe" goes first.
-    // Healers stood in raid ground effects to cast slow heals (Yeh, 21/10).
+    // Healers stood in raid ground effects to cast slow heals (player report, 21/10).
     if (CastingTime && sPlayerbotAIConfig.autoAvoidAoe && bot->GetGroup())
         if (Aura* ground = GetAiObjectContext()->GetValue<Aura*>("area debuff")->Get())
             if (ground->GetType() == DYNOBJ_AURA_TYPE && !ground->IsRemoved())

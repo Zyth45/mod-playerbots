@@ -94,7 +94,7 @@ bool CoaHoldsExclusiveSibling(Player* bot, SpellInfo const* info);
 bool CoaRotationMayCast(PlayerbotAI* botAI, Player* bot, SpellInfo const* info);
 
 // Whether a bot that is no tank must leave this spell alone: a taunt, or a buff raising the threat of the
-// bot itself (Dogsmeller, 07/10: a damage dealer taunting the mobs off the tank). Every cast passes here.
+// bot itself (player report, 07/10: a damage dealer taunting the mobs off the tank). Every cast passes here.
 bool CoaTankOnlySpell(Player* bot, SpellInfo const* info, Unit* target);
 
 // Whether the target already wears a rival buff of this one from the bot (a caster keeps one of them on each target).

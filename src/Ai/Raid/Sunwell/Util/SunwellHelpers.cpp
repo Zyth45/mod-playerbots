@@ -104,7 +104,7 @@ bool ShouldEnterSpectralRealm(Player* bot, Creature* kalecgos)
         return true;
 
     // Never the dragon's tank: Spectral Blast never takes him either, and the dragon would turn on the raid
-    // (ladiabale, Kalecgos 22/10).
+    // (player report, Kalecgos 22/10).
     if (IsKalecgosTank(bot, kalecgos))
         return false;
 
@@ -152,7 +152,7 @@ bool ShouldEnterSpectralRealm(Player* bot, Creature* kalecgos)
         quota = largeRaid ? 5 : 3;
 
     // Arcane Buffet stacks only fall off in the realm and nobody went on purpose: 14.8k per buffet in the end. A bot
-    // with high stacks gets extra room (ladiabale, Kalecgos 22/10).
+    // with high stacks gets extra room (player report, Kalecgos 22/10).
     if (role != RealmRole::Tank && GetArcaneBuffetStacks(bot) >= highStacks)
         quota += 2;
 

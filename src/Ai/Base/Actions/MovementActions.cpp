@@ -350,7 +350,7 @@ bool MovementAction::MoveTo(uint32 mapId, float x, float y, float z, bool /*idle
     }
     // CoA: no walk into or through an enemy ground effect from outside it: at Venoxis, bots stepped out of a Toxic Cloud
     // or an Acid Pool and walked back in 66 times in 157 s, on their way to the boss, the tank's attacker or the tank
-    // (ladiabale, ZG 22/10). Fleeing (forced) and moves of a bot already standing in one are left alone.
+    // (player report, ZG 22/10). Fleeing (forced) and moves of a bot already standing in one are left alone.
     if (priority != MovementPriority::MOVEMENT_FORCED && bot->GetMap()->IsDungeon() && bot->GetMapId() == mapId)
     {
         std::vector<CoaGround> const zones = CoaHostileGround(bot);
@@ -2314,7 +2314,7 @@ bool AvoidAoeAction::AvoidAuraWithDynamicObj()
     std::ostringstream name;
     name << spellInfo->SpellName[LOCALE_enUS];  // << "] (aura)";
     // Out onto a spot really outside the cloud first (StepOutOfCloud); the old flee only when none is clear.
-    // Forced: a running combat move (a 30 yd reach melee) held the flee back for its estimated time (ladiabale, ZG).
+    // Forced: a running combat move (a 30 yd reach melee) held the flee back for its estimated time (report, ZG).
     if (StepOutOfCloud(dynOwner, radius) ||
         FleePosition(dynOwner->GetPosition(), radius, 1000, MovementPriority::MOVEMENT_FORCED))
     {
@@ -2524,7 +2524,7 @@ Position MovementAction::BestPositionForMeleeToFlee(Position pos, float radius)
             continue;
         }
         Position fleePos{dx, dy, dz};
-        // Not into another ground effect: 91 pool entries at Hakkar came from fleeing one pool into the next (ladiabale).
+        // Not into another ground effect: 91 pool entries at Hakkar came from fleeing one pool into the next (report).
         if (!zones.empty() && CoaInGround(zones, dx, dy) &&
             std::hypot(dx - pos.GetPositionX(), dy - pos.GetPositionY()) > radius + 1.5f)
             continue;
@@ -2593,7 +2593,7 @@ Position MovementAction::BestPositionForRangedToFlee(Position pos, float radius)
             continue;
         }
         Position fleePos{dx, dy, dz};
-        // Not into another ground effect: 91 pool entries at Hakkar came from fleeing one pool into the next (ladiabale).
+        // Not into another ground effect: 91 pool entries at Hakkar came from fleeing one pool into the next (report).
         if (!zones.empty() && CoaInGround(zones, dx, dy) &&
             std::hypot(dx - pos.GetPositionX(), dy - pos.GetPositionY()) > radius + 1.5f)
             continue;

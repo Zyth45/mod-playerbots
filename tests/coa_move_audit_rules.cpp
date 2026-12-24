@@ -7,7 +7,7 @@ using namespace CoaMoveAuditRules;
 
 int main()
 {
-    // In the air: 2.8 yards above the floor under it (Valorenz, 19/11), never when flying or falling.
+    // In the air: 2.8 yards above the floor under it (player report, 19/11), never when flying or falling.
     assert(InAir(97.15f, 94.33f, false));
     assert(!InAir(97.15f, 94.33f, true));
     assert(!InAir(99.57f, 99.57f, false));       // on the bank's floor (19/11): not in the air

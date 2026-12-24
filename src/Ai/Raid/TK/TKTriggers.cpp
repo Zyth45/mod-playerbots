@@ -158,7 +158,7 @@ bool VoidReaverArcaneOrbIsIncomingTrigger::IsActive()
     if (botAI->IsTank(bot))
         return false;
 
-    // Orbs already in the air still land after he dies: one cast as he died hit a healer (ladiabale, Void Reaver 22/10).
+    // Orbs already in the air still land after he dies: one cast as he died hit a healer (report, Void Reaver 22/10).
     Unit* voidReaver = AI_VALUE2(Unit*, "find target", "void reaver");
     if (voidReaver && voidReaver->GetVictim() == bot)
         return false;
@@ -183,7 +183,7 @@ bool VoidReaverArcaneOrbIsIncomingTrigger::IsActive()
 }
 
 // Only with something left to erase: it fired at priority 101 on every tick out of combat in the instance, 20,855
-// times in 12 minutes (ladiabale, TK 22/10).
+// times in 12 minutes (player report, TK 22/10).
 bool VoidReaverBotIsNotInCombatTrigger::IsActive()
 {
     return bot->GetMapId() == TEMPEST_KEEP_MAP_ID &&
@@ -203,7 +203,7 @@ bool HighAstromancerSolarianBossCastsWrathOfTheAstromancerTrigger::IsActive()
     if (!botAI->IsRanged(bot))
         return false;
 
-    // Not while she is vanished: the stack anchor stepped out of the stack (ladiabale, Solarian 22/10).
+    // Not while she is vanished: the stack anchor stepped out of the stack (player report, Solarian 22/10).
     Unit* astromancer = AI_VALUE2(Unit*, "find target", "high astromancer solarian");
     Creature* astromancerCreature = astromancer ? astromancer->ToCreature() : nullptr;
     return astromancerCreature && !astromancer->HasAura(SPELL_SOLARIAN_TRANSFORM) &&
@@ -282,7 +282,7 @@ bool KaelthasSunstriderSanguinarEngagedByMainTankTrigger::IsActive()
         return false;
 
     // Once Kael'thas is in the fight he is the main tank's: when he joined on the timer with Sanguinar still up, the
-    // main tank swapped the star and its target between the two 112 times and Kael was never tanked (ladiabale, 22/10).
+    // main tank swapped the star and its target between the two 112 times and Kael was never tanked (report, 22/10).
     if (Unit* kaelthas = AI_VALUE2(Unit*, "find target", "kael'thas sunstrider"))
         if (boss_kaelthas* kaelAI = dynamic_cast<boss_kaelthas*>(kaelthas->GetAI()))
             if (kaelAI->GetPhase() == PHASE_FINAL)
@@ -536,7 +536,7 @@ bool KaelthasSunstriderBossIsCastingPyroblastTrigger::IsActive()
         return false;
 
     // Also once the barrier is broken and Pyroblast is still being cast: the interrupt branch of the action needs the
-    // barrier down, which this trigger never let happen (ladiabale, Kael 22/10).
+    // barrier down, which this trigger never let happen (player report, Kael 22/10).
     Unit* kaelthas = AI_VALUE2(Unit*, "find target", "kael'thas sunstrider");
     return kaelthas && (kaelthas->HasAura(SPELL_SHOCK_BARRIER) || kaelthas->FindCurrentSpellBySpellId(SPELL_KAEL_PYROBLAST));
 }

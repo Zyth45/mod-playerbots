@@ -120,7 +120,7 @@ float HighKingMaulgarAvoidWhirlwindMultiplier::GetValueInEncounter(Action* actio
     if (!maulgar || !maulgar->HasAura(Id(GruulSpells::SPELL_WHIRLWIND)))
         return 1.0f;
 
-    // Healers walk back to heal (ladiabale, Gruul 18/10).
+    // Healers walk back to heal (player report, Gruul 18/10).
     if (PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsHeal(bot))
         return 1.0f;
 

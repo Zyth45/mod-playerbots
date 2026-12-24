@@ -104,7 +104,7 @@ bool HighWarlordNajentusPlayerIsImpaledTrigger::IsActive()
 }
 
 // One thrower per Tidal Shield: every spine holder threw at once, 2-3 spines went on one shield, and at the next one
-// only a far healer had a spine left, which took it 31 s (ladiabale, Black Temple 21/10). The nearest holder that is
+// only a far healer had a spine left, which took it 31 s (report, Black Temple 21/10). The nearest holder that is
 // not a healer throws; if the shield still stands 6 s later the next one does, up to three.
 namespace
 {

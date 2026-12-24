@@ -17,7 +17,7 @@ using namespace SunwellHelpers;
 
 bool KalecgosSpectralRealmRotationTrigger::IsActive()
 {
-    // The rift was never used: bots only reached the realm through Spectral Blast (ladiabale, Kalecgos 22/10).
+    // The rift was never used: bots only reached the realm through Spectral Blast (player report, Kalecgos 22/10).
     Creature* kalecgos = GetKalecgos(bot);
     return kalecgos && GetSpectralRift(bot) && ShouldEnterSpectralRealm(bot, kalecgos);
 }
@@ -42,7 +42,7 @@ bool KalecgosBotOutsideFlanksTrigger::IsActive()
         return false;
 
     // Frost Breath covers 30 yd in front and Tail Lash 30 yd behind; the flanks are clear. 40 degrees of slack
-    // on each side of the flank so a turning dragon does not make the raid dance (ladiabale, Kalecgos 22/10).
+    // on each side of the flank so a turning dragon does not make the raid dance (player report, Kalecgos 22/10).
     float const relative = kalecgos->GetRelativeAngle(bot);
     float const flank = relative < static_cast<float>(M_PI) ? static_cast<float>(M_PI / 2) :
                                                               static_cast<float>(3 * M_PI / 2);

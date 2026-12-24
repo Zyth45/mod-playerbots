@@ -24,7 +24,7 @@ float KalecgosStayOnFlanksMultiplier::GetValue(Action* action)
     if (!kalecgos || IsBanished(kalecgos) || IsKalecgosTank(bot, kalecgos))
         return 1.0f;
 
-    // "set behind" walked the melee into Tail Lash, 30 yd behind him (ladiabale, Kalecgos 22/10).
+    // "set behind" walked the melee into Tail Lash, 30 yd behind him (player report, Kalecgos 22/10).
     if (dynamic_cast<SetBehindTargetAction*>(action))
         return 0.0f;
 
@@ -45,7 +45,7 @@ float KalecgosSpectralRealmFocusMultiplier::GetValue(Action* action)
         return 1.0f;
 
     // In the realm only Sathrovarr counts: the target pickers would hand Kalecgos back
-    // (ladiabale, Kalecgos 22/10).
+    // (player report, Kalecgos 22/10).
     if (dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action) ||
         dynamic_cast<DpsAoeAction*>(action) || dynamic_cast<AttackRtiTargetAction*>(action))
     {

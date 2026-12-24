@@ -336,7 +336,7 @@ Player* GetCapernianTank(Player* bot)
 
     Player* fallbackWarlock = nullptr;
     // Without a Warlock, a ranged damage bot holds her at range: no CoA class is one, and with nobody on her a tank took
-    // her Fireballs while the healers kept their distance (ladiabale, Kael 22/10).
+    // her Fireballs while the healers kept their distance (player report, Kael 22/10).
     Player* fallbackRanged = nullptr;
 
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())

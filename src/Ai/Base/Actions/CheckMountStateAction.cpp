@@ -148,7 +148,7 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     bool const noRealMaster = (!master || master == bot);
 
     // In a battleground, an enemy player hitting the bot from close by gets it off its mount at once, before it has
-    // even picked a target: it stayed mounted a few seconds under attack (Discord, FeelSoClose).
+    // even picked a target: it stayed mounted a few seconds under attack (Discord).
     if (inBattleground && bot->IsMounted() && !bot->IsFlying() && bot->IsInCombat())
     {
         float const reach = CalculateDismountDistance() + 5.0f;
@@ -252,7 +252,7 @@ bool CheckMountStateAction::isUseful()
     return true;
 }
 
-// CoA lets a player ride before level 20, and the alts stayed on foot behind their mounted player (Discord, Maky).
+// CoA lets a player ride before level 20, and the alts stayed on foot behind their mounted player (Discord).
 // Only an alt that knows a mount of the master's type: Mount() first strips the bot's form, and a bot without one
 // would lose its form again at each tick for nothing.
 bool CheckMountStateAction::FollowsMountedMasterBelowMinLevel()

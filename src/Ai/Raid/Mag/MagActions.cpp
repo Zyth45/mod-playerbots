@@ -461,7 +461,7 @@ bool MagtheridonUseManticronCubeAction::HandleWaitingPhase(CubeInfo const& cubeI
 
     // Next to the cube, so the click comes at once (GameObject::Use has no range check). The test used to measure
     // with GetDistance2d, which takes off the bot's combat reach: on its 8 yd ring point a clicker read 6.5 yd, failed,
-    // and its rotation started 2-3 s casts right before the nova (ladiabale, Magtheridon 20/10). While waiting the
+    // and its rotation started 2-3 s casts right before the nova (player report, Magtheridon 20/10). While waiting the
     // clicker does nothing else.
     constexpr float safeWaitDistance = 3.0f;
 
@@ -520,7 +520,7 @@ bool MagtheridonUseManticronCubeAction::HandleCubeInteraction(
         return true;
 
     // A clicker that lost its grasp gets Mind Exhaustion and the cube refuses it without a word: it hands over (see
-    // NeedsCubeReassignment). Two Stormbringers kept clicking for nothing while the nova ran (ladiabale, 20/10).
+    // NeedsCubeReassignment). Two Stormbringers kept clicking for nothing while the nova ran (player report, 20/10).
     if (bot->HasAura(static_cast<uint32>(MagtheridonSpells::SPELL_MIND_EXHAUSTION)))
         return false;
 

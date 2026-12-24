@@ -21,7 +21,7 @@ static bool CoaPvpRuleset(Unit const* unit)
 }
 
 // A member of the bot's group, or a friendly player under a mind control: not someone to fight. At Blackheart the
-// charmed members were picked as enemies from the combat references and from the party attackers (ladiabale, 16/10).
+// charmed members were picked as enemies from the combat references and from the party attackers (report, 16/10).
 static bool CoaTeammate(Player* bot, Unit* unit)
 {
     Player* player = unit ? unit->ToPlayer() : nullptr;

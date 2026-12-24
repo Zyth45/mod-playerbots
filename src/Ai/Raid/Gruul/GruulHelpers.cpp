@@ -38,7 +38,7 @@ bool IsBlindeyeTank(Player* bot)
 }
 
 // A CoA raid has no Mage nor Druid: Krosh and his Greater Fireballs (8.7k) went on the main tank until she died
-// (ladiabale, Gruul 2.5). A caster ogre is held by a tank that is neither main tank nor one of the two assist tanks
+// (player report, Gruul 2.5). A caster ogre is held by a tank that is neither main tank nor one of the two assist tanks
 // (when tanks are allowed), else by the living ranged non-healer bot with the most health, not the other holder.
 ObjectGuid FindCoaOgreHolderGuid(Player* bot, ObjectGuid exclude, bool tanks)
 {

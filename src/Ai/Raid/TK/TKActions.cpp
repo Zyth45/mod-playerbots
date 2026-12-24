@@ -177,7 +177,7 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
     if (!alar)
         return false;
 
-    // Healers have no Ember rule of their own: they stood in the blast with the ranged (ladiabale, Al'ar 22/10).
+    // Healers have no Ember rule of their own: they stood in the blast with the ranged (player report, Al'ar 22/10).
     if (botAI->IsHeal(bot))
     {
         auto [firstEmber, secondEmber] = GetFirstTwoEmbersOfAlar(botAI);
@@ -317,7 +317,7 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase2Embers()
         else if (bot->IsWithinMeleeRange(firstEmber))
         {
             constexpr float safeDistance = 16.0f;
-            // From the other tanks too: each Ember death hit both tanks for 7-10k and killed one (ladiabale, Al'ar 22/10).
+            // From the other tanks too: each Ember death hit both tanks for 7-10k and killed one (report, Al'ar 22/10).
             if (GetNearestPlayerInRadius(bot, safeDistance))
                 return MoveFromGroup(safeDistance);
         }
@@ -339,7 +339,7 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase2Embers()
         else if (bot->IsWithinMeleeRange(secondEmber))
         {
             constexpr float safeDistance = 16.0f;
-            // From the other tanks too: each Ember death hit both tanks for 7-10k and killed one (ladiabale, Al'ar 22/10).
+            // From the other tanks too: each Ember death hit both tanks for 7-10k and killed one (report, Al'ar 22/10).
             if (GetNearestPlayerInRadius(bot, safeDistance))
                 return MoveFromGroup(safeDistance);
         }
@@ -353,7 +353,7 @@ bool AlarRangedDpsPrioritizeEmbersAction::Execute(Event /*event*/)
     auto [firstEmber, secondEmber] = GetFirstTwoEmbersOfAlar(botAI);
 
     // Ember Blast reaches 15 y: 16 left a yard of margin, and an Ember killed one second after it spawned among the
-    // ranged took two healers and the damage dealer with it (ladiabale, Al'ar 22/10). An Ember is only shot once the
+    // ranged took two healers and the damage dealer with it (report, Al'ar 22/10). An Ember is only shot once the
     // tank has dragged it clear of everyone but tanks.
     constexpr float safeDistance = 20.0f;
     auto clearOfGroup = [this](Unit* ember)
@@ -563,7 +563,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
         !alar->IsVisible())
     {
         // From her centre: GetDistance2d removes her large reach, so 20 y put everyone 36 y out and nobody was in
-        // melee when she came back, which she answers with Flame Buffet (ladiabale, Al'ar 22/10).
+        // melee when she came back, which she answers with Flame Buffet (player report, Al'ar 22/10).
         float currentDistance = bot->GetExactDist2d(alar);
         constexpr float safeDistance = 22.0f;
         if (currentDistance < safeDistance)
@@ -680,7 +680,7 @@ bool VoidReaverUseAggroDumpAbilityAction::Execute(Event /*event*/)
     }
 
     // A class with none of these (every CoA class) no longer resets itself on every tick for nothing: 25 failed
-    // tries at priority 96 in the room-pull wipe (ladiabale, Void Reaver 22/10). It survives the hit instead.
+    // tries at priority 96 in the room-pull wipe (player report, Void Reaver 22/10). It survives the hit instead.
     return botAI->DoSpecificAction("coa defensive", Event(), true);
 }
 
@@ -814,7 +814,7 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
         bot->AttackStop();
         bot->CastStop();
         // Straight out of the blast in one move: 5 y flee steps took 4-5 moves in a 5-6 s flight and most of them were
-        // refused while the last one ran (ladiabale, Void Reaver 22/10).
+        // refused while the last one ran (player report, Void Reaver 22/10).
         float const dx = bot->GetPositionX() - fleeDest.GetPositionX();
         float const dy = bot->GetPositionY() - fleeDest.GetPositionY();
         float const dist = std::sqrt(dx * dx + dy * dy);
@@ -872,7 +872,7 @@ bool HighAstromancerSolarianRangedLeaveSpaceForMeleeAction::Execute(Event /*even
         return false;
 
     // A healer finishes its heal first: heals failed on "bot is moving" while Arcane Missiles killed their target
-    // (ladiabale, Solarian 22/10).
+    // (player report, Solarian 22/10).
     if (botAI->IsHeal(bot) && bot->IsNonMeleeSpellCast(false, true, true))
         return false;
 
@@ -888,7 +888,7 @@ bool HighAstromancerSolarianMoveAwayFromGroupAction::Execute(Event /*event*/)
 {
     constexpr float safeDistance = 15.0f;
     // Only the cast and the attack are dropped: Reset() on every step also cleared the target and the strategy state
-    // (ladiabale, Solarian 22/10).
+    // (player report, Solarian 22/10).
     if (GetNearestPlayerInRadius(bot, safeDistance))
     {
         if (bot->IsNonMeleeSpellCast(false))
@@ -1050,7 +1050,7 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
     float currentDistance = bot->GetExactDist2d(thaladred);
     constexpr float safeDistance = 25.0f;
     // When the step away is refused, the generic flee finds another way out: the fixated bot logged only failed kites
-    // for 5 seconds and died (ladiabale, Kael 22/10).
+    // for 5 seconds and died (player report, Kael 22/10).
     if (currentDistance < safeDistance)
         return MoveAway(thaladred, safeDistance - currentDistance) || botAI->DoSpecificAction("flee", Event(), true);
 
@@ -1133,7 +1133,7 @@ bool KaelthasSunstriderMainTankPositionSanguinarAction::Execute(Event /*event*/)
         return Attack(sanguinar);
 
     // Taken by taunt when another tank holds it: Sanguinar and two advisors meleed the off-tank for 50 s while the
-    // main tank only attacked (ladiabale, Kael 22/10).
+    // main tank only attacked (player report, Kael 22/10).
     if (sanguinar->GetVictim() != bot && botAI->DoSpecificAction("taunt spell", Event(), true))
         return true;
 
@@ -1713,7 +1713,7 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::ShouldBotLootWeapon(uint32 we
                    (botAI->IsDps(bot) && bot->getClass() == CLASS_DEATH_KNIGHT);
 
         // CoA classes (past the stock ones) match none of the class tests: the blade that breaks mind controls and the
-        // shield went to nobody (ladiabale, Kael 22/10). They take them when they can wield them.
+        // shield went to nobody (player report, Kael 22/10). They take them when they can wield them.
         case NPC_INFINITY_BLADES:
             if (bot->getClass() > CLASS_DRUID)
                 return botAI->IsDps(bot) && botAI->IsMelee(bot) && bot->HasSkill(SKILL_DAGGERS);
@@ -1857,7 +1857,7 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::UseEquippedItemWithPacket(Item
     }
 
     // The CoA versions of these weapons cast their own spells with 30 to 180 s cooldowns that the stock stop conditions
-    // never see: a healer and a DPS used them 4 times a second for 5 minutes and did nothing else (ladiabale, Kael 22/10).
+    // never see: a healer and a DPS used them 4 times a second for 5 minutes and did nothing else (report, Kael 22/10).
     if (!spellId || bot->HasSpellCooldown(spellId))
         return false;
 
@@ -2095,7 +2095,7 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
     }
 
     // Any hit of the Infinity Blade breaks it: a CoA carrier knows none of the spells above, and two mind controls took
-    // three bots each with none broken (ladiabale, Kael 22/10).
+    // three bots each with none broken (player report, Kael 22/10).
     if (AI_VALUE(Unit*, "current target") != mcTarget)
         return Attack(mcTarget);
 

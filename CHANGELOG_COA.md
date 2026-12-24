@@ -544,7 +544,7 @@ None of this touches the players' characters: simulated runs and both shops only
   restored.
 - **Battlegrounds**: safety nets against world server crashes (battleground objects and creatures looked up within
   bounds, end of battleground scores guarded), and the bots' battleground tactics only run on the battleground's own
-  map. Thanks to nightlund (#52).
+  map (#52).
 - Manastorm: the Horde teleport pad fixed in 2.8 stays in place.
 
 ### Bots
@@ -614,7 +614,6 @@ None of this touches the players' characters: simulated runs and both shops only
 - Maiden of Virtue: tanks reach a stunned healer up to 23 yd away.
 - Offensive healers stop mana-costing attacks below 25 % mana in raids.
 - Tanks no longer taunt enemies immune to taunt.
-- Thanks to ladiabale for the detailed raid reports.
 
 ### Auction house
 - The buyer bot can settle a bid at once: the sale ends and the gold arrives by mail right away instead of 12-48 h later
@@ -636,7 +635,7 @@ None of this touches the players' characters: simulated runs and both shops only
 
 ## v2.7 — Smarter bots in raids, Reborn bots with mystic enchants (October 2026)
 
-Many of these fixes come from the raid and dungeon reports of ladiabale and Yeh: thank you both.
+Many of these fixes come from the raid and dungeon reports of players.
 
 ### All realms
 - Melee bots: Auto Attack no longer blocks the rotation (CoA melee specializations gain 30 to 55 % damage).
@@ -855,7 +854,7 @@ Many of these fixes come from the raid and dungeon reports of ladiabale and Yeh:
   nothing on the bot. **Chronomancer Infinite**: Discordance higher. Dead lines removed (Templar Chastise, Barbarian
   Whirling Advance, Runemaster Palm Sigil: Fire, Incarnation of Chaos, Wand of Time).
 
-### Rotations — from the specs site reports (thanks kuribo)
+### Rotations — from the specs site reports
 - **Cultist Heretic / Sun Cleric Blessings** (healers): Abyssal Covenant and Bless kept on the tank, so it gets the
   extra healing; Bless on the wounded ally stays below.
 - **Sun Cleric Blessings**: no Shoot, Wand, Horusath Blast, Gavel of Wrath or Chains of Light; Ascension only on group
@@ -885,7 +884,7 @@ Many fixes from ladiabale's test runs and pull requests (thanks!).
 - Shipped as `zz_coa_rotation_corrections_2_2_2_time_out.sql` and `zz_coa_rotation_corrections_2_2_2_peak_posture.sql`
   (default rotations only, rows chosen by content, re-runnable). Restart the worldserver to see the change.
 
-### Rotations — from the specs site reports (thanks kuribo)
+### Rotations — from the specs site reports
 - **Witch Doctor Shadowhunting**: Frenzied Spirits and Spirit Eclipse at 5 stacks of Spirit, no Hex of Malice nor
   Malefic Wrath, Shadow Avatar up first.
 - **Primalist Mountain King** (tank): Earthen Avatar under low health, Bearskin and Primal Convergence under critical
@@ -893,7 +892,7 @@ Many fixes from ladiabale's test runs and pull requests (thanks!).
 - **Venomancer Fortitude** (tank): Weakening Venom instead of Adrenal Venom, Lifeblood under low health.
 - Shipped as `zz_coa_rotation_corrections_2_3.sql`.
 
-### Healers and cleanses (from ladiabale's Zul'Farrak and Sunken Temple runs)
+### Healers and cleanses (from a player's Zul'Farrak and Sunken Temple runs)
 - **Resonance Rune** (Runemaster) is used to cleanse allies: it was taken for an attack only because it also purges
   the enemies in its area, so during Hex on the healer the one cleanse the group had was never cast on her.
 - A cleanse is only tried when one able to clear the debuff is ready: a Ranger whose self-cleanse was on cooldown
@@ -903,7 +902,7 @@ Many fixes from ladiabale's test runs and pull requests (thanks!).
 
 ### Fixes
 - **Pyromancer Draconic** bots carrying the hidden Draconic Form aura (704262) take their Draconic Aspect form again:
-  that hidden marker shares the form's spell category and counted as a buff already worn (thanks mightyrathalos).
+  that hidden marker shares the form's spell category and counted as a buff already worn (reported by a player).
 
 ### Bots
 - **Lower spell ranks usable again** after a bot is rebuilt at a lower level: the rank kept below a removed one
@@ -954,7 +953,7 @@ its follow-up: "Join as Group" in the rated solo system, Arena Points and runes 
 
 ### Rotations — from the specs site reports
 - **Primalist Mountain King**: Geode Barrage only on the Aftershock proc (instant), no more channelled filler.
-- **Primalist Grovekeeper**: the Aftershock proc is spent on Geode Barrage at once (thanks Yeh).
+- **Primalist Grovekeeper**: the Aftershock proc is spent on Geode Barrage at once (reported by a player).
 - **Ranger Archery**: Uncover Weakness with 5 stacks of Advantage, right after Serrated Shot.
 - **Bloodmage Fleshweaver**: no more Scarlet Delirium spam (an area fear, cast even with no enemy around).
 - **Witch Doctor Voodoo**: Spirit Idol when mana runs low.
@@ -970,7 +969,7 @@ its follow-up: "Join as Group" in the rated solo system, Arena Points and runes 
   animations, Graveyard, Unholy Frenzy, Command: Undead, Death's Due, Blight left to burst and Lichfrost on a
   blighted target; no March of the Dead on a single target, no other raises next to the six Skeletal Warriors.
 - **Pyromancer Flameweaving** (healer): no more Dragon Leap or Flame Step on cooldown into unpulled packs, and
-  Kindle heals the group when mana runs low (PR #27 by ladiabale, from headless Deadmines runs; thanks!).
+  Kindle heals the group when mana runs low (PR #27 by ladiabale, from headless Deadmines runs).
 - Shipped as `zz_coa_rotation_corrections_2_1_1.sql` and `zz_coa_rotation_corrections_2_1_1_b.sql` (default
   rotations only, applied once at server start).
 
@@ -1004,11 +1003,11 @@ Each behaviour change has its own switch in `playerbots.conf` (all on by default
 
 ### Fixes
 - **Interrupts**: no kick wasted on a caster immune to its interrupt, even when the kick also deals damage (most
-  classic dungeon bosses; issue #28 by ladiabale).
+  classic dungeon bosses; issue #28).
 - **Pyromancer Draconic** bots now take Draconic Aspect: the spec's passive of the same name counted as the form, so
-  they never cast it (issue #29 by mightyrathalos).
-- **Worldforged chests**: bots no longer duplicate their loot by opening them again and again (squidbots-addon#2 by
-  Dogsmeller), and no longer run back and forth to a pickup they have already looted (reported by Maky).
+  they never cast it (issue #29).
+- **Worldforged chests**: bots no longer duplicate their loot by opening them again and again (squidbots-addon#2),
+  and no longer run back and forth to a pickup they have already looted (reported by a player).
 - **Full bags**: random bots whose bags are full now also get rid of gear they could wear but that is worse than
   their own (level 60 bots kept every soulbound raid epic they looted).
 - **Custom races** (custom races module of the CoA Server Manager): random bots only take them when
@@ -1018,7 +1017,7 @@ Each behaviour change has its own switch in `playerbots.conf` (all on by default
 ### Gathering
 - Bots with herbalism, mining or skinning only gather what still raises their skill (green or better for their
   client): no more bags of Peacebloom and Copper at level 60, and two alts with the same profession no longer fight
-  over the same nodes (idea by Maky). `AiPlayerbot.GatherOnlySkillUp` (default 1); `nc +gather all` lets one bot
+  over the same nodes (a player's idea). `AiPlayerbot.GatherOnlySkillUp` (default 1); `nc +gather all` lets one bot
   gather everything again.
 
 ### Gear
@@ -1058,7 +1057,7 @@ Icecrown summon leak). Bots module: branch `coa-2.1`, tag `v2.1`.
     talent frame's rules (level, prerequisites, active specialization, points of the level). Random bots keep their
     community build; `talents autopick` sets it again.
 
-### Dungeons — from ladiabale's headless test runs
+### Dungeons — from a player's headless test runs
 - Healer bots never cast a spell that moves them (no more Dragon Leap into unpulled packs).
 - Bots step out of a point blank spin of **any** nearby enemy (Bladestorm), not only their own target's.
 - Tank bots no longer chase a mob running away or for help.
@@ -1070,7 +1069,7 @@ Icecrown summon leak). Bots module: branch `coa-2.1`, tag `v2.1`.
 - A ranged damage dealer no longer leaps forward into the fight (Venomancer Skitter).
 
 ### Rotations
-- **Primalist Grovekeeper** rebuilt from 12 real players' combat logs (thanks Mighty_Rathalos for the report): Seismic Wave and Earthquake on rage first,
+- **Primalist Grovekeeper** rebuilt from 12 real players' combat logs (reported by a player): Seismic Wave and Earthquake on rage first,
   Wildclaw core, Geode Barrage only as a filler, Stoneshard removed.
 
 ### Fixes
@@ -1094,9 +1093,9 @@ Icecrown summon leak). Bots module: branch `coa-2.1`, tag `v2.1`.
   XP; Teams (log a saved group in at once) and linked Accounts.
 - **Bot sheet** for every bot: gear with the bot in 3D and its item level, bags and bank (give, equip, use, sell, drag
   and drop), quests (abandon), talents (see them, choose your alts' talents), favourite mount.
-- Mounts and talents need CoA Bots 2.1. Thanks to Maky for the ideas.
+- Mounts and talents need CoA Bots 2.1.
 
-Thanks to ladiabale for the dungeon reports, MinecraftParker, Mighty_Rathalos and everyone who reported on Discord.
+Thanks to everyone who reported on Discord.
 
 ## v2.0 — Tanks that hold, dungeons played like players (October 2026) — release main-20261011-a543922b
 Core and bots are updated together. `CoA-Update-2.0\Update-2.0.bat` takes a **CoA Bots 1.9.1** install
@@ -1258,7 +1257,7 @@ the `worldserver.conf` it builds at each start, and the full repack ships 60. Do
   the CoA Bots line keeps the source link and credits mod-playerbots.
 
 ### Fixes
-- **No more taunts from damage dealers and healers** (reported by Dogsmeller): no taunt at all outside tanks, even
+- **No more taunts from damage dealers and healers** (reported by a player): no taunt at all outside tanks, even
   one that deals damage; checked on every spell cast, rotation lines included
 - **Threat buffs for tanks only**: a damage dealer or a healer removes a threat buff it put on itself, and a threat
   buff only goes on a tank
@@ -1386,7 +1385,7 @@ battle cost some CPU: see "Battlegrounds" below for how to lower it.
 - **SquidBots Lite 1.9: Specializations**. Ask a bot for a specialization from its party frame menu (Tank, Healer or
   Damage in one click, or any of its specializations), or the whole group from **Bots > Specializations**
   (`/sbl spec`): **Balance the group** gives one tank, one healer and everyone else on damage. No GM rights needed,
-  and it works for your alts. Idea from **Ard**
+  and it works for your alts. A player's idea
 - **Dashboard 1.9**: a **PvP** tab (battlegrounds, arenas, top arena teams, High Risk and War Mode), and the bot chat
   language on Settings and Chat & Loot
 
@@ -1433,7 +1432,7 @@ battle cost some CPU: see "Battlegrounds" below for how to lower it.
 - Moving from the all-in-one repack of 15 September has not been tested
 
 Thanks to **Jealous-Sound** for the core, to **Corfirean** for the CoA Server Manager and the crash fixes our core
-commit builds on, to **Ard** for the Specializations idea, and to the players who sent their tips.
+commit builds on, and to the players who sent their ideas and tips.
 
 ## v1.8 — Full Strength (4 October 2026) — the CoA repack of 30/09 brought to the 1.8 core
 Core and bots are updated together: `CoA-Update-1.8\Update-1.8.bat` on the repack of 30 September
@@ -1457,7 +1456,7 @@ fought without their passives), the rest from the rotations, the talents and the
   Ancestry lost about a third of its damage without it) — `AiPlayerbot.Coa.AncestralCombatFix` (on)
 
 ### Held channels — `AiPlayerbot.CoaKeepChannels` (on)
-- From a report by **Yeh** (Maelstrom). Attack channels are held to the end (Stormflow, Aortic Assault,
+- From a player's report (Maelstrom). Attack channels are held to the end (Stormflow, Aortic Assault,
   Twilight Frenzy, Carve): the next attack waits instead of breaking them. Spells the class may cast during
   the channel without breaking it are allowed (Brine and Electrocute during Stormflow)
 - Heals, defensives, taunts, interrupts and movement still break the channel. Never held: healing or
@@ -1481,14 +1480,14 @@ becomes the default only when it wins overall and in each group of bots. Gain = 
   Valkyrie x1.22-1.55, Bloodmage Accursed x1.37-1.54, Guardian Gladiator x1.41-1.49, Reaper Harvest
   x1.27-1.41, Starcaller Sentinel x1.28-1.36, Ranger Brigand x1.34, Chronomancer Artificer x1.14-1.29
 - **3 October, evening (11 specs)**: Chronomancer Infinite x1.59, Runemaster Engravement x1.57, Necromancer
-  Animation x1.52, Primalist Wildwalker x1.40, Witch Hunter Houndmaster x1.40 (**Dogsmeller's tips**), Knight
+  Animation x1.52, Primalist Wildwalker x1.40, Witch Hunter Houndmaster x1.40 (a player's tips), Knight
   of Xoroth Hellfire x1.39, Barbarian Brutality x1.32, Barbarian Ancestry x1.27, Starcaller Warden x1.23,
   Necromancer Death x1.19, Guardian Inspiration x1.18
 - **4 October, morning (6 specs)**: Templar Zealot x1.76 and Barbarian Headhunting x1.33
-  (**StarTraderPaulus's tips**), Stormbringer Lightning x1.36, Bloodmage Sanguine x1.32, Venomancer Stalking
+  (a player's tips), Stormbringer Lightning x1.36, Bloodmage Sanguine x1.32, Venomancer Stalking
   x1.29, Runemaster Riftblade x1.11
-- Still on the bench (no clear difference yet): ilusixn's tips for Moon Guard and Brutality, Yeh's Maelstrom
-  rotation, StarTraderPaulus's tips for Knight of Xoroth War, Animation, Mountain King and Corruption. Tips
+- Still on the bench (no clear difference yet): players' tips for Moon Guard and Brutality, a Maelstrom
+  rotation, and tips for Knight of Xoroth War, Animation, Mountain King and Corruption. Tips
   that lost were taken out. Ranger Farstrider is left aside (Falconstrike, see Known issues)
 - Shipped as `Database\playerbots\custom\zz_coa_rotation_corrections_1_8.sql`: default rotations only (the
   bots' own lines are not touched), checks itself, safe to run again
@@ -1629,8 +1628,7 @@ From now on the addon and the dashboard carry the version number of CoA Bots.
   (`Start_All_Bots.bat` refuses on its own)
 - Moving from the all-in-one repack of 15 September has not been tested
 
-Thanks to **Jealous-Sound** for the core, and to **Dogsmeller**, **Yeh**, **ilusixn** and **StarTraderPaulus**
-for their tips.
+Thanks to **Jealous-Sound** for the core, and to the players who sent their tips.
 
 ## v1.7 — Ready to Raid — for repack main-20260930-df4dea11 (same repack as 1.6: only the CoA-Bots folder changes)
 ### Raids
@@ -1774,7 +1772,7 @@ for their tips.
 - **No more trade windows out of nowhere**: bots took any sentence holding an "item word" for a trade
   request, and those words include chat names and qualities ("whisper", "party", "raid", "epic", "head",
   "5g"...): the word "whisper" in Newcomers opened a trade window from the bots. Outside a whisper, only a
-  real item link asks a bot to trade now (reported on Discord by mrtheplague, `a9f6d144`)
+  real item link asks a bot to trade now (reported on Discord, `a9f6d144`)
 
 ### Bots use the spells of their level
 - **No more spell ranks above the bot's level**: the core grants CoA ranks, Character Advancement entries,
@@ -1818,7 +1816,7 @@ for their tips.
   `AiPlayerbot.BotsWhisperPublic = 1`, so every bot whispered its master each quest item picked up, quest
   taken and quest turned in. 1.4 made 0 the default, but an update keeps your playerbots.conf, so early
   installs still had 1. On the first start with bots, CoA Bots sets it to 0 once and says so; set it back to
-  1 if you want those reports, it will not be changed again (reported on Discord by Gristwood)
+  1 if you want those reports, it will not be changed again (reported on Discord)
 
 ### Setup
 - **The bot database follows the repack's MySQL**: `playerbots.conf` kept the MySQL port and password of the day

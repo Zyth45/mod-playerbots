@@ -12,7 +12,7 @@
 // "Only one Module per Tinker can be active" (Mana Module 803658-803664, Greater Mana Module 803665, Power Module
 // 706742, 707346-707350, 707688, Greater Power Module 680315; jealous-sound #11164, as on the live realm): a Tinker bot
 // that put Mana Module on one ally and Power Module on another took the first off with the second, saw it missing and
-// put it back, for ever (Yeh, Discord, 07/11). Each Tinker bot now keeps one kind for the group, apart from the game
+// put it back, for ever (report, Discord, 07/11). Each Tinker bot now keeps one kind for the group, apart from the game
 // objects so that tests/coa_tinker_module.cpp can check it.
 enum class CoaModule : uint8_t
 {

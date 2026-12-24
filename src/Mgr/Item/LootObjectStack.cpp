@@ -405,7 +405,7 @@ bool LootObject::IsLootPossible(Player* bot)
         return false;
 
     // Alts ran alone to corpses and nodes up to 100 yards off, jumped off ships for them, and went back at once after
-    // a regroup (Discord, Maky): an alt that follows a player loots only near that player, never while the player
+    // a regroup (Discord): an alt that follows a player loots only near that player, never while the player
     // rides a transport or a flight path. A target the player left behind stops being possible, so the alt drops it.
     Player* master = botAI->GetMaster();
     if (master && master != bot && !GET_PLAYERBOT_AI(master) && !sRandomPlayerbotMgr.IsRandomBot(bot) &&

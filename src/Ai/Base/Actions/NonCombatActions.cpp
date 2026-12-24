@@ -16,7 +16,7 @@ constexpr uint32 BG_WS_SPELL_SILVERWING_FLAG = 23335;
 constexpr uint32 BG_EY_NETHERSTORM_FLAG_SPELL = 34976;
 
 // Standing in an enemy ground effect or in lava: a bot that sits down to eat there dies (Nightbane's Charred Earth,
-// ladiabale 20/10; lava, Yeh 21/10). "avoid aoe" moves it out first.
+// player reports, 20/10; lava, 21/10). "avoid aoe" moves it out first.
 bool InHarmfulGround(PlayerbotAI* botAI, Player* bot)
 {
     if (botAI->GetAiObjectContext()->GetValue<Aura*>("area debuff")->Get())
