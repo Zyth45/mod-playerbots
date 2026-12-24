@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "CoaArenaPairing.h"
 #include "CoaBotMute.h"
 #include "CoaStatWeights.h"
 #include "CoaFormulas.h"
@@ -646,6 +647,9 @@ public:
 
         PlayerbotWorldThreadProcessor::instance().Update(diff);
         sRandomPlayerbotMgr.UpdateAI(diff);  // World thread only
+        // Its own five seconds: the manager's update runs every ten or twenty.
+        if (sPlayerbotAIConfig.enabled && sPlayerbotAIConfig.randomBotAutologin && sPlayerbotAIConfig.randomBotJoinBG)
+            CoaArenaPairing::Update();
         sRandomPlayerbotMgr.CoaReleaseOrphanGroups();
         CoaRegroupUpdate();  // raid check after ".playerbots coa raid" (RC11c), world thread
         CityDuels::Update(diff);

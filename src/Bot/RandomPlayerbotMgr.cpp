@@ -557,8 +557,6 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
         if (time(nullptr) > (ArenaTeamCheckTimer + 60) &&
             (!sPlayerbotAIConfig.disabledWithoutRealPlayer || realPlayerIsLogged))
             KeepArenaTeamsOnline();
-
-        CoaArenaPairing::Update();
     }
 
     if (sPlayerbotAIConfig.randomBotJoinLfg /* && !players.empty()*/)
@@ -4794,7 +4792,7 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     // A bot of an arena team that plays stays in it between its matches: the server queues two teams that meet at once,
     // and the time in the queue was the one its gear went on in.
     bool const pvp = (sPlayerbotAIConfig.coaGearHighRiskPvp && bot->HasAura(COA_RULESET_HIGH_RISK)) ||
-                     (!IsRealPlayer(botAI->GetMaster()) && CoaArenaPairing::Plays(bot)) ||
+                     (!IsRealPlayer(botAI->GetMaster()) && !InPlayersGroup(bot) && CoaArenaPairing::Plays(bot)) ||
                      bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
 
     // The level 60 honor sets: Knight-Lieutenant's (rare 66), Knight-Captain's (rare 68), Lieutenant Commander's

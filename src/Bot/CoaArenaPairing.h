@@ -24,8 +24,11 @@ void SetMatches(uint32 twos, uint32 threes, uint32 fives);
 void Update();
 
 // Whether the bot is in a team that plays these matches: it is kept for them (no battleground of bots, no flight, and
-// it stays in PvP gear). Any thread.
+// it stays in PvP gear), but while it is at an event or lent. Any thread.
 bool Plays(Player* bot);
+
+// Whether a player is in the bot's group, offline or not. World thread.
+bool InGroupOfPlayer(Player* bot);
 
 // Whether the bot leads the group its arena team plays with: full, and of its members only.
 bool LeadsTeamGroup(Player* bot, ArenaTeam* team);

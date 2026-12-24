@@ -110,7 +110,9 @@ Played Play(std::size_t count, std::uint32_t target, bool withPlayer, std::uint3
                     Team const x = teamOf(queue[a].team);
                     Team const y = teamOf(queue[b].team);
                     std::int64_t const waited = now - std::min(queue[a].since, queue[b].since);
-                    if ((Gap(x, y) > limits.ratingGap && waited < limits.anyRatingAfter) ||
+                    std::int64_t const least = now - std::max(queue[a].since, queue[b].since);
+                    bool const anyRating = waited >= limits.anyRatingAfter && (!least || least >= limits.anyRatingAfter);
+                    if ((Gap(x, y) > limits.ratingGap && !anyRating) ||
                         (MetLast(x, y) && waited < limits.sameOpponentAfter && (x.id + y.id) % 2 == 0))
                         continue;
                     for (std::size_t each : {a, b})
@@ -229,6 +231,18 @@ int main()
     assert(Choose(format, limits).empty());
     format.queued = {{{99, 1600, 98}, true, 5}, {{98, 1650, 99}, true, 5}};
     assert(Choose(format, limits).size() == 1);
+
+    // One that waited ten minutes takes any newcomer, not a team that was already there and has not waited as long.
+    format.free = {a, b, c, d};
+    format.queued = {{{99, 2300}, true, 600}, {{98, 1650}, true, 100}};
+    assert((Choose(format, limits) == Sent{2}));
+    format.free = {b, d};
+    format.queued = {{{98, 1650}, true, 100}, {{99, 2300}, true, 600}};
+    assert((Choose(format, limits) == Sent{1}));
+    format.queued[0].seconds = 0;
+    assert(Choose(format, limits).empty());
+    format.queued[0].seconds = 600;
+    assert(Choose(format, limits).empty());
 
     // One left alone in the queue (a player took its opponent) gets another. Its last opponent never when that was the
     // last match of both, unless there are only two teams.

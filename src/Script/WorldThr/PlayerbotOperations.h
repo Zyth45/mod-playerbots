@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_PLAYERBOTOPERATIONS_H
 #define PLAYERBOTS_PLAYERBOTOPERATIONS_H
 
+#include "CoaArenaPairing.h"
 #include "CoaArenaRules.h"
 #include "CoaBotLoan.h"
 #include "CoaWorldBots.h"
@@ -320,9 +321,11 @@ public:
             return false;
         }
 
-        // A bot at an event (a city raid, an invasion) or lent to another module is not taken from it.
+        // A bot at an event (a city raid, an invasion), lent to another module or grouped with a player meanwhile is not
+        // taken from it.
         if (!CoaArenaRules::MayGather(m_leaderGuid, m_memberGuids, [](ObjectGuid const& guid)
-                                      { return CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid); }))
+                                      { return CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid) ||
+                                                 CoaArenaPairing::InGroupOfPlayer(ObjectAccessor::FindPlayer(guid)); }))
             return false;
 
         // Step 1: Remove all members from their existing groups

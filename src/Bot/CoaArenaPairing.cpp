@@ -49,7 +49,7 @@ namespace
 constexpr uint32 PASS_MS = 5 * IN_MILLISECONDS;
 constexpr int64 GATHER_SECONDS = 30;      // for the groups to be made and brought together
 constexpr int64 JOIN_SECONDS = 15;        // for the core to take the packet
-constexpr int64 RETRY_SECONDS = 60;       // a team whose group was not made
+constexpr int64 RETRY_SECONDS = 60;       // a team whose group was not made, or that the core refused
 constexpr int64 REPORT_SECONDS = 10 * MINUTE;
 constexpr uint32 LOGIN_DELAY_MS = 120 * IN_MILLISECONDS;  // as BGJoinAction
 
@@ -94,19 +94,11 @@ int64 reportedAt = 0;
 
 std::mutex playingLock;
 std::unordered_set<uint32> playing;  // the teams that play the matches of bots
+std::unordered_set<ObjectGuid> away;  // their members at an event or lent: they live by it meanwhile
 
 bool IsBotAccount(ObjectGuid guid)
 {
     return sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(guid));
-}
-
-bool HasPlayerInGroup(Player* bot)
-{
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
-    return std::any_of(group->GetMemberSlots().begin(), group->GetMemberSlots().end(),
-                       [](Group::MemberSlot const& slot) { return !IsBotAccount(slot.guid); });
 }
 
 // Whether the bot may leave what it does for a match. Nothing a player counts on, and nothing the core refuses.
@@ -117,7 +109,7 @@ bool IsReady(Player* bot)
         !bot->HasFreeBattlegroundQueueId() || bot->GetLevel() < RandomPlayerbotFactory::ArenaTeamMinLevel())
         return false;
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-    if (!botAI || IsRealPlayer(botAI->GetMaster()) || botAI->HasGameClientMaster() || HasPlayerInGroup(bot))
+    if (!botAI || IsRealPlayer(botAI->GetMaster()) || botAI->HasGameClientMaster() || CoaArenaPairing::InGroupOfPlayer(bot))
         return false;
     if (!bot->GetMap() || bot->GetMap()->Instanceable())
         return false;
@@ -200,12 +192,11 @@ bool Advance(Sent& way, int64 now)
         ready = ready && captain && CoaArenaPairing::LeadsTeamGroup(captain, team) && !LineUp(team).empty();
         captains.emplace_back(team, captain);
     }
-    if (way.joined)
-        return !inQueue && now - way.at < JOIN_SECONDS;
-
-    if (!ready)
+    if (way.joined && inQueue)
+        return false;
+    if (way.joined || !ready)
     {
-        if (now - way.at < GATHER_SECONDS)
+        if (now - way.at < (way.joined ? JOIN_SECONDS : GATHER_SECONDS))
             return true;
         ++report.failed;
         for (uint32 teamId : way.teams)
@@ -245,12 +236,23 @@ void Send(std::size_t format, std::vector<ArenaTeam*> const& teams, int64 now)
         sent.push_back(std::move(way));
 }
 
+// The bracket the teams of bots queue in, which the players of their level share: the core files a team by its level,
+// whatever AiPlayerbot.RandomBotAutoJoinArenaBracket says.
+uint32 BracketOf(FormatOf const& of)
+{
+    if (RandomPlayerbotFactory::ArenaTeamMinLevel() < 70)
+        if (Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(of.queue)))
+            if (PvPDifficultyEntry const* range =
+                    GetBattlegroundBracketByLevel(bg->GetMapId(), RandomPlayerbotFactory::ArenaTeamMinLevel()))
+                return range->GetBracketId();
+    return std::min<uint32>(sPlayerbotAIConfig.randomBotAutoJoinArenaBracket, MAX_BATTLEGROUND_BRACKETS - 1);
+}
+
 // The teams of the format in the queue, with the matches running there.
 void ReadQueue(FormatOf const& of, CoaArenaPairs::Format& format, std::unordered_set<uint32>& instances)
 {
     BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(of.queue);
-    uint32 const bracket =
-        std::min<uint32>(sPlayerbotAIConfig.randomBotAutoJoinArenaBracket, MAX_BATTLEGROUND_BRACKETS - 1);
+    uint32 const bracket = BracketOf(of);
     uint32 const now = GameTime::GetGameTimeMS().count();
     for (uint32 side : {BG_QUEUE_PREMADE_ALLIANCE, BG_QUEUE_PREMADE_HORDE})
         for (GroupQueueInfo const* group : queue.m_QueuedGroups[bracket][side])
@@ -272,7 +274,7 @@ void ReadQueue(FormatOf const& of, CoaArenaPairs::Format& format, std::unordered
         }
 }
 
-void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays)
+void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays, std::unordered_set<ObjectGuid>& gone)
 {
     FormatOf const& of = FORMATS[which];
     CoaArenaPairs::Format format;
@@ -290,7 +292,12 @@ void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays)
     {
         uint32 const teamId = team->GetId();
         if (matches[which])
+        {
             plays.insert(teamId);
+            for (ArenaTeamMember const& member : team->GetMembers())
+                if (CoaWorld::IsBorrowedBot(member.Guid) || CoaBotLoan::IsWorldBotLent(member.Guid))
+                    gone.insert(member.Guid);
+        }
         for (ArenaTeamMember const& member : team->GetMembers())
             if (Player* player = ObjectAccessor::FindConnectedPlayer(member.Guid))
                 if (Battleground* bg = player->GetBattleground(); bg && bg->isArena() && bg->isRated() &&
@@ -353,15 +360,17 @@ void Update()
     int64 const now = GameTime::GetGameTime().count();
 
     std::unordered_set<uint32> plays;
+    std::unordered_set<ObjectGuid> gone;
     if (sArenaSeasonMgr->GetSeasonState() != ARENA_SEASON_STATE_DISABLED)
     {
         std::erase_if(sent, [now](Sent& way) { return !Advance(way, now); });
         for (std::size_t format = 0; format < FORMATS.size(); ++format)
-            Pass(format, now, plays);
+            Pass(format, now, plays, gone);
     }
     {
         std::lock_guard<std::mutex> guard(playingLock);
         playing = std::move(plays);
+        away = std::move(gone);
     }
 
     auto const spent = std::chrono::steady_clock::now() - start;
@@ -375,7 +384,7 @@ void Update()
         return;
     if (report.pairs + report.forPlayers + report.alone + report.failed)
         LOG_INFO("playerbots.coa", "coa arenas: {} pairs of bot teams sent to the queue, {} teams for a player, {} for a "
-                 "team that waited alone, {} groups not made; {} passes, {} us each, {} us at most", report.pairs,
+                 "team that waited alone, {} not queued; {} passes, {} us each, {} us at most", report.pairs,
                  report.forPlayers, report.alone, report.failed, report.passes, report.totalUs / report.passes,
                  report.maxUs);
     report = {};
@@ -391,7 +400,18 @@ bool Plays(Player* bot)
     if (!any)
         return false;
     std::lock_guard<std::mutex> guard(playingLock);
+    if (away.contains(bot->GetGUID()))
+        return false;
     return std::any_of(teams.begin(), teams.end(), [](uint32 team) { return team && playing.contains(team); });
+}
+
+bool InGroupOfPlayer(Player* bot)
+{
+    Group* group = bot ? bot->GetGroup() : nullptr;
+    if (!group)
+        return false;
+    return std::any_of(group->GetMemberSlots().begin(), group->GetMemberSlots().end(),
+                       [](Group::MemberSlot const& slot) { return !IsBotAccount(slot.guid); });
 }
 
 bool LeadsTeamGroup(Player* bot, ArenaTeam* team)

@@ -29,6 +29,9 @@ struct Limits
     std::uint32_t sameOpponentAfter = 120;
 };
 
+// Seconds in the queue: a team on its way, or that the core pairs now.
+inline constexpr std::uint32_t JUST_CAME = 10;
+
 struct Team
 {
     std::uint32_t id = 0;
@@ -113,7 +116,11 @@ inline std::vector<std::size_t> Choose(Format const& format, Limits const& limit
         {
             if (other.team.id == waiting.team.id)
                 return false;
-            bool const anyRating = waiting.seconds >= limits.anyRatingAfter || other.seconds >= limits.anyRatingAfter;
+            // The core starts from the rating of the team that just came, then from that of the oldest one: a team that
+            // waited long takes any newcomer, but no other that was already there and has not waited as long.
+            bool const anyRating = std::max(waiting.seconds, other.seconds) >= limits.anyRatingAfter &&
+                                   (std::min(waiting.seconds, other.seconds) >= limits.anyRatingAfter ||
+                                    std::min(waiting.seconds, other.seconds) < JUST_CAME);
             return (anyRating || Gap(waiting.team, other.team) <= limits.ratingGap) &&
                    (waiting.withPlayer != other.withPlayer || !MetLast(waiting.team, other.team));
         });
