@@ -51,6 +51,7 @@ constexpr uint32 PASS_MS = 5 * IN_MILLISECONDS;
 constexpr int64 GATHER_SECONDS = 30;      // for the groups to be made and brought together
 constexpr int64 JOIN_SECONDS = 15;        // for the core to take the packet
 constexpr int64 RETRY_SECONDS = 60;       // a team whose group was not made, or that the core refused
+constexpr int64 FRESH_SECONDS = 2 * MINUTE;  // for a captain that queues its team itself to do it, its group made
 constexpr int64 REPORT_SECONDS = 10 * MINUTE;
 constexpr uint32 LOGIN_DELAY_MS = 120 * IN_MILLISECONDS;  // as BGJoinAction
 
@@ -91,7 +92,12 @@ std::array<uint32, 3> matches{};
 std::vector<Sent> sent;
 std::unordered_map<uint32, int64> sentAt;   // team -> the last time it was sent
 std::unordered_map<uint32, int64> retryAt;  // team -> not before, its group was not made
-std::unordered_map<uint32, ObjectGuid> formed;  // team -> the group made for its matches
+struct FormedGroup
+{
+    ObjectGuid group;
+    int64 at = 0;
+};
+std::unordered_map<uint32, FormedGroup> formed;  // team -> the group made for its matches
 Report report;
 int64 reportedAt = 0;
 
@@ -169,8 +175,9 @@ CoaArenaPairs::Team TeamOf(ArenaTeam* team, uint32 rating, bool forPlayers)
 }
 
 // A team that only plays against a player, and none waits: its bots leave the queue, and once out of a match they go back
-// to their lives, each on its own. A group they made themselves stays.
-void Release(ArenaTeam* team, FormatOf const& of)
+// to their lives, each on its own. A group they made themselves stays. leavesQueue: false for a team that plays, whose
+// place in the queue is counted.
+void Release(ArenaTeam* team, FormatOf const& of, bool leavesQueue = true)
 {
     if (std::any_of(sent.begin(), sent.end(), [&](Sent const& way)
                     { return std::find(way.teams.begin(), way.teams.end(), team->GetId()) != way.teams.end(); }))
@@ -190,7 +197,7 @@ void Release(ArenaTeam* team, FormatOf const& of)
     {
         Player* player = ref->GetSource();
         GroupQueueInfo info;
-        if (player && player->InBattlegroundQueue() && queue.GetPlayerGroupInfoData(player->GetGUID(), &info) &&
+        if (leavesQueue && player && player->InBattlegroundQueue() && queue.GetPlayerGroupInfoData(player->GetGUID(), &info) &&
             info.IsRated && !info.IsInvitedToBGInstanceGUID)
         {
             // As BGStatusAction leaves a queue.
@@ -202,7 +209,7 @@ void Release(ArenaTeam* team, FormatOf const& of)
         ready = ready && IsReady(player);
     }
     auto const made = formed.find(team->GetId());
-    if (!ready || made == formed.end() || made->second != group->GetGUID())
+    if (!ready || made == formed.end() || made->second.group != group->GetGUID())
         return;
     formed.erase(made);
     group->Disband();
@@ -234,6 +241,32 @@ bool PlayerWaits(std::size_t format)
                             [](ObjectGuid const& guid) { return !IsBotAccount(guid); }))
                 return true;
     return false;
+}
+
+// When the captains queue their teams themselves: the groups that have no match to go to are disbanded, or their captains
+// would lead them for good, out of the battlegrounds. Not one just made: its captain queues it on its next try.
+void ReleaseIdle(int64 now)
+{
+    std::erase_if(formed, [](auto const& each) { return !sArenaTeamMgr->GetArenaTeamById(each.first); });
+    auto const settled = [now](ArenaTeam* team)
+    {
+        auto const made = formed.find(team->GetId());
+        return made != formed.end() && now - made->second.at >= FRESH_SECONDS;
+    };
+    for (std::size_t format = 0; format < FORMATS.size(); ++format)
+    {
+        FormatOf const& of = FORMATS[format];
+        if (!PlayerWaits(format))
+            for (ArenaTeam* team : RandomPlayerbotFactory::ArenaTeamsForPlayers(of.type))
+                if (settled(team))
+                    Release(team, of);
+        BattlegroundInfo const& info = sRandomPlayerbotMgr.BattlegroundData[of.queue][CoaArenaPairing::Bracket()];
+        if (!CoaArenaRules::PlacesOpen(info.ratedArenaBotCount + info.ratedArenaPlayerCount, uint32(of.type),
+                                       info.activeRatedArenaQueue, info.ratedArenaInstanceCount))
+            for (ArenaTeam* team : RandomPlayerbotFactory::ArenaTeamsToPlay(of.type))
+                if (settled(team))
+                    Release(team, of, false);
+    }
 }
 
 // Joins the teams of one Sent once all their groups are made. False: it is over, one way or the other.
@@ -429,6 +462,7 @@ void Update()
     {
         // Turned off by a reload: no team of it stays on its way or kept.
         sent.clear();
+        ReleaseIdle(GameTime::GetGameTime().count());
         std::lock_guard<std::mutex> guard(playingLock);
         playing.clear();
         away.clear();
@@ -476,7 +510,7 @@ void Update()
 
 bool Ready(Player* bot) { return IsReady(bot); }
 
-void Formed(uint32 teamId, ObjectGuid group) { formed[teamId] = group; }
+void Formed(uint32 teamId, ObjectGuid group) { formed[teamId] = {group, GameTime::GetGameTime().count()}; }
 
 bool Plays(Player* bot)
 {
@@ -503,14 +537,7 @@ uint32 Bracket()
     return std::min<uint32>(sPlayerbotAIConfig.randomBotAutoJoinArenaBracket, MAX_BATTLEGROUND_BRACKETS - 1);
 }
 
-bool InGroupOfPlayer(Player* bot)
-{
-    Group* group = bot ? bot->GetGroup() : nullptr;
-    if (!group)
-        return false;
-    return std::any_of(group->GetMemberSlots().begin(), group->GetMemberSlots().end(),
-                       [](Group::MemberSlot const& slot) { return !IsBotAccount(slot.guid); });
-}
+bool InGroupOfPlayer(Player* bot) { return RandomPlayerbotFactory::GroupedWithPlayer(bot); }
 
 bool LeadsTeamGroup(Player* bot, ArenaTeam* team)
 {

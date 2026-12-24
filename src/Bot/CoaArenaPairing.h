@@ -18,8 +18,8 @@ class Player;
 // the queues of players: one of their teams that waits there gets the next bot team that suits it.
 namespace CoaArenaPairing
 {
-// AiPlayerbot.RandomBotArenaPairing. Off, the captains queue their teams themselves (BGJoinAction): Update does nothing and
-// Plays is false. Any thread.
+// AiPlayerbot.RandomBotArenaPairing. Off, the captains queue their teams themselves (BGJoinAction): Update only
+// disbands the groups that have no match to go to, and Plays is false. Any thread.
 bool Enabled();
 
 // The matches bots keep going between them in each format; 0: none, only players are served. World thread.

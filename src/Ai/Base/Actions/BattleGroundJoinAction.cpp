@@ -82,7 +82,7 @@ bool ArenaTeamIsNeeded(Player* bot)
     {
         uint32 const teamId = bot->GetArenaTeamId(ArenaTeam::GetSlotByType(type));
         ArenaTeam* team = teamId ? sArenaTeamMgr->GetArenaTeamById(teamId) : nullptr;
-        if (!team || team->GetMembersSize() < uint32(type))
+        if (!team || team->GetMembersSize() < uint32(type) || RandomPlayerbotFactory::HasPlayerMember(team))
             continue;
         BattlegroundInfo const& info =
             sRandomPlayerbotMgr.BattlegroundData[queue][CoaArenaPairing::Bracket()];
@@ -96,10 +96,12 @@ bool ArenaTeamIsNeeded(Player* bot)
 
 // Whether enough of its members for a match are online, out of the battlegrounds and their queues, and not lent to
 // another module. Its captain leads the group: never without it. One at a CoA World event is seen in the world thread
-// only (ArenaGroupFormationOperation).
+// only (ArenaGroupFormationOperation). Never a team with a player in it, online or not: its rating would move without the
+// player, who queues it.
 bool MembersAreFree(ArenaTeam* team, ArenaType type)
 {
-    if (team->GetMembersSize() < uint32(type) || CoaBotLoan::IsWorldBotLent(team->GetCaptain()))
+    if (team->GetMembersSize() < uint32(type) || CoaBotLoan::IsWorldBotLent(team->GetCaptain()) ||
+        RandomPlayerbotFactory::HasPlayerMember(team))
         return false;
     uint32 free = 0;
     for (ArenaTeamMember const& member : team->GetMembers())
@@ -197,7 +199,7 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type)
     if (!arenateam)
         return false;
 
-    if (arenateam->GetMembersSize() < ((uint32)arenateam->GetType()))
+    if (arenateam->GetMembersSize() < ((uint32)arenateam->GetType()) || RandomPlayerbotFactory::HasPlayerMember(arenateam))
         return false;
 
     // The group is formed in the world thread (ArenaGroupFormationOperation, below): this bot leads it, full and of
