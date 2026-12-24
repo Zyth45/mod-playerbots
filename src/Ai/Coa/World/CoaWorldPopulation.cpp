@@ -43,7 +43,8 @@
  *    at its time: never one from before the rerolls (the bot's main);
  *  - never one linked to a real player, now or before: `tied` in that table is set for good by a group, a trade, a
  *    mail or an auction sold either way (hooks), a guild or a friend list (every 5 minutes), a memory or a trust of the bot's; also by exalted. A
- *    real player seen while nobody watched (rerolls off for a time) ties them all;
+ *    real player seen while nobody watched (rerolls off for a time) ties them all. A battleground shared with a
+ *    player is no link (Rules::CompanyLinks); an arena team is;
  *  - nor one online, held, lent, grouped, leading a guild, in an arena team, in a recent evening raid, with an
  *    epic bound when equipped on sale or an auction with a player on the other side, among the best geared, or
  *    played less than RecycleHoursAt60 at 60; its other auctions are withdrawn, a bot's bid is paid back;
@@ -64,6 +65,7 @@
 #include "ArenaTeamMgr.h"
 #include "AsyncCallbackProcessor.h"
 #include "AuctionHouseMgr.h"
+#include "Battleground.h"
 #include "CalendarMgr.h"
 #include "CharacterCache.h"
 #include "CoaAuctionHouseBot.h"
@@ -1682,7 +1684,14 @@ public:
     {
         if (!settings.rerolls || !anyLiving || !group)
             return;
-        char const* const how = group->isBGGroup() ? "a battleground's raid" : group->isBFGroup() ? "a battlefield's raid" : "a group";
+        // The core puts all of one side of a battleground in one raid, arenas too: only the joiner's battle tells them apart.
+        Player* const joiner = group->isBGGroup() ? ObjectAccessor::FindConnectedPlayer(guid) : nullptr;
+        Battleground const* const battle = joiner ? joiner->GetBattleground() : nullptr;
+        Rules::Company const company = Rules::CompanyOf(group->isBGGroup(), group->isBFGroup(), battle != nullptr, battle && battle->isArena());
+        if (!Rules::CompanyLinks(company))
+            return;
+        char const* const how = company == Rules::Company::Arena ? "an arena team" :
+            company == Rules::Company::Battlefield ? "a battlefield's raid" : "a group";
         bool const player = IsPlayersGuid(guid);
         uint32 with = player ? guid.GetCounter() : 0;
         for (Group::MemberSlot const& slot : group->GetMemberSlots())

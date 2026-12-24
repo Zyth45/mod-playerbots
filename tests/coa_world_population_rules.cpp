@@ -331,6 +331,18 @@ int main()
         assert(reachedAt >= 0);
         std::printf("rerolls: %u bots, 1-19 at its floor after %d hours\n", target, reachedAt / 12);
     }
+    // A battleground with a player links nobody; a group, a dungeon's or a raid's, an arena team and the rest do.
+    assert(CompanyOf(true, false, true, false) == Company::Battleground);
+    assert(!CompanyLinks(CompanyOf(true, false, true, false)));
+    assert(CompanyOf(true, false, true, true) == Company::Arena);
+    assert(CompanyLinks(CompanyOf(true, false, true, true)));
+    assert(CompanyLinks(CompanyOf(true, false, false, false)));  // the battle is not found: kept
+    assert(CompanyOf(false, false, false, false) == Company::Group);
+    assert(CompanyLinks(CompanyOf(false, false, false, false)));
+    assert(CompanyLinks(CompanyOf(false, false, true, false)));  // a group made while one of them is in a battleground
+    assert(CompanyOf(false, true, false, false) == Company::Battlefield);
+    assert(CompanyLinks(CompanyOf(false, true, false, false)));
+
     std::printf("coa_world_population_rules: ok\n");
     return 0;
 }
