@@ -2752,6 +2752,10 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
                                  (target->GetVictim() == bot && !target->isFrozen() && !target->HasRootAura());
             role = tanking ? Rule::Role::Tank : Rule::Role::Melee;
             aim.meleeReach = bot->GetMeleeRange(target);
+            if (sPlayerbotAIConfig.coaCombatMoltenCoreEnable &&
+                Rule::TakesBossOut(cloud->GetSpellId(), target->GetEntry(),
+                                   PlayerbotAI::IsTank(bot) && target->GetVictim() == bot))
+                aim.bossRoom = aim.meleeReach;
         }
         else
         {
@@ -2801,6 +2805,9 @@ bool MovementAction::StepOutOfCloud(DynamicObject* cloud, float radius)
             continue;
         // A wall can cut the step short: check again where it ended.
         if (!Rule::Clear(area, others, x, y))
+            continue;
+        // Cut short, the boss would stop in the cloud after all: another way round, else the plain step out.
+        if (spot.tier < 0 && std::hypot(x - area.x, y - area.y) < Rule::BossOutRing(area.r, aim.bossRoom) - 1.0f)
             continue;
         if (!live.empty() && (CoaHazard::PointIsHot(live, x, y, z) || CoaHazard::PointIsInVacateBand(live, x, y, z)))
             continue;

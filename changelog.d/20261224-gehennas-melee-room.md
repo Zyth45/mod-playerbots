@@ -1,0 +1,2 @@
+### Molten Core: room for the melee on Gehennas
+When Gehennas' Rain of Fire falls on the bot tank who holds him, the tank now walks far enough to bring him out of it too, about 19 yards from its centre. It used to stop just outside, so the boss stayed in the fire and the melee had nowhere to stand. If there is no room, the tank steps out as before. Known limit: when the rain falls on the melee and the tank is already outside, the tank does not move the boss.

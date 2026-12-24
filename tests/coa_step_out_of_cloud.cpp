@@ -81,6 +81,65 @@ int main()
         assert(kept);
     }
 
+    // The tank who holds Gehennas in his Rain of Fire takes him out of it: wherever he stops behind the tank, within
+    // melee reach, he is out of the 10 yd rain, and the melee can stand all round but on the rain's side.
+    {
+        static_assert(TakesBossOut(19717, 12259, true));
+        static_assert(!TakesBossOut(19717, 12259, false));  // not the off tank, nor a tank who lost him
+        // Nor on one of his adds, nor for another spell.
+        static_assert(!TakesBossOut(19717, 11661, true) && !TakesBossOut(19718, 12259, true));
+
+        float const reach = 7.33f;                       // 4.5 (Gehennas) + 1.5 + 4/3
+        Circle const rain{0.0f, 0.0f, 10.0f + 1.5f + 0.39f};
+        for (float botX : {0.0f, 3.0f, -3.0f, 8.0f})
+            for (float bossAngle = 0.0f; bossAngle < 6.2f; bossAngle += 0.3f)
+            {
+                Target boss;
+                boss.present = true;
+                boss.x = botX + std::cos(bossAngle) * 7.0f;
+                boss.y = std::sin(bossAngle) * 7.0f;
+                boss.meleeReach = reach;
+                float const away = std::atan2(-boss.y, botX - boss.x);
+                std::vector<Spot> const before = StepOutSpots(rain, noOthers, botX, 0.0f, away, Role::Tank, boss);
+                boss.bossRoom = reach;
+                std::vector<Spot> const spots = StepOutSpots(rain, noOthers, botX, 0.0f, away, Role::Tank, boss);
+                // The old spots are all still there, in the same order, after the new ones.
+                size_t const added = spots.size() - before.size();
+                for (size_t i = 0; i < before.size(); ++i)
+                    assert(Near(spots[added + i].x, before[i].x) && Near(spots[added + i].y, before[i].y));
+                assert(added > 0);
+                for (size_t i = 0; i < added; ++i)
+                {
+                    Spot const& s = spots[i];
+                    assert(s.tier == -1 && Near(std::hypot(s.x, s.y), rain.r + reach));
+                    assert(FitsRole(Role::Tank, boss, botX, 0.0f, s.x, s.y));  // never through the boss
+                    for (float stop = 0.0f; stop < 6.28f; stop += 0.1f)
+                    {
+                        float const behind = reach - 0.01f;
+                        assert(!Inside(rain, s.x + std::cos(stop) * behind, s.y + std::sin(stop) * behind));
+                    }
+                }
+                // Before: the boss could stop inside.
+                assert(Near(std::hypot(before[0].x, before[0].y), rain.r + EXIT_MARGIN) && EXIT_MARGIN < reach);
+            }
+
+        // No room for the wide ring (other clouds over it): the plain step out, as before.
+        Target boss;
+        boss.present = true;
+        boss.x = 7.0f;
+        boss.y = 0.0f;
+        boss.meleeReach = boss.bossRoom = reach;
+        std::vector<Circle> const others = {{-19.0f, 0.0f, 4.0f}, {-13.6f, 13.6f, 4.0f}, {-13.6f, -13.6f, 4.0f},
+                                            {0.0f, 19.2f, 4.0f},  {0.0f, -19.2f, 4.0f}};
+        std::vector<Spot> const plain = StepOutSpots(rain, others, -1.0f, 0.0f, 0.0f, Role::Tank, boss);
+        assert(!plain.empty() && plain[0].tier == 0 && Near(std::hypot(plain[0].x, plain[0].y), rain.r + EXIT_MARGIN));
+
+        // The other roles never look at it.
+        for (Role role : {Role::None, Role::Melee, Role::Ranged})
+            for (Spot const& s : StepOutSpots(rain, noOthers, -1.0f, 0.0f, 0.0f, role, boss))
+                assert(s.tier >= 0);
+    }
+
     // Melee: the boss stands on the rim east of the bot. Not over the boss's back, but within reach on its side.
     {
         Circle const cloud{0.0f, 0.0f, 3.0f};
