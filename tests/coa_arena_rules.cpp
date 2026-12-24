@@ -107,6 +107,44 @@ int main()
     Sides const big = Place(12, 16, {90, 90});
     assert(big.two[0] + big.two[1] == 12 && big.three[0] + big.three[1] == 16);
 
+    // By each side's share of the bots, not all to the larger one: 38 and 34 of the 72 seats.
+    auto const seats = [](Sides const& sides, std::size_t side) { return sides.two[side] * 2 + sides.three[side] * 3; };
+    auto const total = [](Side const& teams) { return teams[0] + teams[1]; };
+    Sides const first = Place(12, 16, {800, 700});
+    assert(total(first.two) == 12 && total(first.three) == 16);
+    assert(seats(first, 0) >= 36 && seats(first, 0) <= 41 && seats(first, 0) + seats(first, 1) == 72);
+    // The sides change: the same teams, no new one.
+    Sides const then = Place(12, 16, {700, 800}, first);
+    assert(then.two == first.two && then.three == first.three);
+    // A team of the first server on one side only: the missing ones go to the other, up to the count.
+    Sides const oneSide = Place(12, 16, {700, 800}, {{12, 0}, {8, 0}});
+    assert(oneSide.two == (Side{12, 0}) && oneSide.three == (Side{8, 8}));
+    // More teams than asked: a part of them play, none is made.
+    Sides const many = Place(4, 6, {33, 32}, {{10, 10}, {10, 10}});
+    assert(total(many.two) == 4 && total(many.three) == 6);
+
+    // The plan of a side. Alliance: 2v2 with one of two to fill, 3v3 with one missing; Horde has its own.
+    std::vector<Format> formats(2);
+    formats[0] = {2, {{2, 0}, {1, 0}, {1, 1}}, true, {2, 1}};
+    formats[1] = {3, {{3, 0}}, true, {2, 0}};
+    using Index = std::vector<std::size_t>;
+    assert(PlanOf(formats, 0, 0, {50, 50}).fill == Index{1} && !PlanOf(formats, 0, 0, {50, 50}).make);
+    assert(PlanOf(formats, 0, 1, {50, 50}).fill == Index{2} && PlanOf(formats, 1, 0, {50, 50}).make == 1);
+    assert(!PlanOf(formats, 1, 1, {50, 50}).make && PlanOf(formats, 0, 2, {50, 50}).fill.empty());
+    // The room is shared: six members, one seat to fill in 2v2, then three for a new 3v3 make ten.
+    assert(PlanOf(formats, 1, 0, {10, 50}).make == 1 && !PlanOf(formats, 1, 0, {9, 50}).make);
+    assert(PlanOf(formats, 0, 0, {7, 50}).fill == Index{1} && PlanOf(formats, 0, 0, {6, 50}).fill.empty());
+    // A team with a player is never filled and takes no place: another is made.
+    formats[1].teams.push_back({1, 0, true});
+    assert(PlanOf(formats, 1, 0, {50, 50}).fill.empty() && PlanOf(formats, 1, 0, {50, 50}).make == 1);
+    // Only the 3v3 count is the owner's own: whole, whatever the sides, and out of the half of the 2v2.
+    formats[1] = {3, {{3, 0}, {3, 0}, {2, 1}}, false, {}, 5};
+    assert(PlanOf(formats, 1, 1, {0, 0}).fill == Index{2} && PlanOf(formats, 1, 0, {0, 0}).fill.empty());
+    assert(PlanOf(formats, 1, 0, {0, 0}).make == 2 && PlanOf(formats, 0, 0, {4, 50}).fill == Index{1});
+    // At the target or under the floor, an incomplete team stays as it is.
+    formats[0].perSide = {1, 0};
+    assert(PlanOf(formats, 0, 0, {50, 50}).fill.empty() && PlanOf(formats, 0, 1, {50, 50}).fill.empty());
+
     // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
     assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
 

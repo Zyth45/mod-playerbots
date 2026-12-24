@@ -9,13 +9,16 @@
 
 #include "ArenaTeam.h"
 #include "Battleground.h"
+#include "CoaArenaRules.h"
 #include "Common.h"
 #include "DBCEnums.h"
 #include "SharedDefines.h"
 #include <array>
 #include <map>
+#include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Player;
@@ -75,6 +78,8 @@ public:
     // fourth reads the field that follows them, the honor points, so a bot with honor passed for a team member.
     // Its own team of the rated solo queue is none.
     static bool InArenaTeam(Player* bot);
+    // Whether its arena team plays or fills up. One in an incomplete team over the count is free for the rest. Any thread.
+    static bool KeptForArena(Player* bot);
     static bool IsPersonalArenaTeam(ArenaTeam* team, std::string const& captain);
     static uint32 GetBotArenaTeamCount(ArenaType type);
     // The full teams of bots the server keeps going, those with the most members online first.
@@ -95,13 +100,14 @@ private:
 
     static inline std::vector<std::string> _availableArenaTeamNames;
     static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
-    struct ArenaTeamPlan;
-    static ArenaTeamPlan PlanOf(ArenaType type, TeamId side);
+    static std::vector<CoaArenaRules::Format> ArenaFormats(std::array<std::vector<ArenaTeam*>, 3>& teams);
     static uint32 NewArenaTeams(ArenaType type, TeamId side);
     static inline std::map<ArenaType, uint32> _configTargets;
     static inline std::map<ArenaType, uint32> _teamTargets;
     static inline std::map<ArenaType, std::array<uint32, 2>> _sideTargets;  // the formats at our default count
     static inline std::array<uint32, 2> _sideSeats{};                       // half of the bots of each side
+    static inline std::mutex _idleTeamsLock;
+    static inline std::unordered_set<uint32> _idleTeams;  // incomplete, no longer filled
 };
 
 #endif
