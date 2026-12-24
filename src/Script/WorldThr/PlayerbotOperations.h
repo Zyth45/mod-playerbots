@@ -320,9 +320,11 @@ public:
             return false;
         }
 
-        // A bot at an event (a city raid, an invasion) or lent to another module is not taken from it.
+        // A bot at an event (a city raid, an invasion), lent to another module or grouped with a player is not taken from
+        // it.
         if (!CoaArenaRules::MayGather(m_leaderGuid, m_memberGuids, [](ObjectGuid const& guid)
-                                      { return CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid); }))
+                                      { return CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid) ||
+                                                 RandomPlayerbotFactory::GroupedWithPlayer(ObjectAccessor::FindPlayer(guid)); }))
             return false;
 
         // Step 1: Remove all members from their existing groups

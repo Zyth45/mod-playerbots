@@ -1140,6 +1140,16 @@ bool RandomPlayerbotFactory::HasPlayerMember(ArenaTeam* team)
     return false;
 }
 
+bool RandomPlayerbotFactory::GroupedWithPlayer(Player* bot)
+{
+    Group* group = bot ? bot->GetGroup() : nullptr;
+    if (group)
+        for (Group::MemberSlot const& slot : group->GetMemberSlots())
+            if (!sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(slot.guid)))
+                return true;
+    return false;
+}
+
 // The only way a team of bots is disbanded: never one with a player in it, whatever the counts and
 // DeleteRandomBotArenaTeams say. A player lost the team, and its rating, at a restart.
 bool RandomPlayerbotFactory::DisbandBotArenaTeam(ArenaTeam* team)

@@ -67,6 +67,23 @@ int main()
     check(alone < solo && solo < player && player < leave && leave != std::string::npos, "an invited bot leaves a player's team");
     check(Count(action, "->Disband(") == 1 && Count(action, "->DelMember(") == 1, "a new way out in ArenaTeamActions");
 
+    // Its bot captain does not queue it, nor keep its bots for it; and no bot is taken out of a player's group for a match.
+    std::string const join = Read(src / "Ai/Base/Actions/BattleGroundJoinAction.cpp");
+    auto const guarded = [&](char const* function, char const* then)
+    {
+        std::size_t const begin = join.find(function), end = join.find("\n}", begin);
+        std::size_t const at = join.find("RandomPlayerbotFactory::HasPlayerMember(", begin), next = join.find(then, begin);
+        return begin != std::string::npos && at < next && next < end;
+    };
+    check(guarded("\nbool ArenaTeamIsNeeded(", "PlacesOpen("), "a player's team keeps its bots out of the battlegrounds");
+    check(guarded("\nbool MembersAreFree(", "++free"), "a bot captain queues a player's team");
+    check(guarded("\nbool BGJoinAction::gatherArenaTeam(", "ArenaGroupFormationOperation>("), "a player's team is gathered");
+    check(Count(join, "ratedList.push_back(") == 2 && Count(join, "MembersAreFree(captainTeam, type)") == 2,
+          "a rated arena is listed without its check");
+    std::string const operations = Read(src / "Script/WorldThr/PlayerbotOperations.h");
+    std::size_t const grouped = operations.find("RandomPlayerbotFactory::GroupedWithPlayer("), taken = operations.find("// Step 1: Remove all members");
+    check(grouped < taken && taken != std::string::npos, "a bot is taken out of a player's group");
+
     // No other file touches an arena team.
     for (auto const& entry : std::filesystem::recursive_directory_iterator(src))
     {
