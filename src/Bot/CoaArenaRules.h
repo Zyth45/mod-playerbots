@@ -325,6 +325,27 @@ inline Sides Place(std::uint32_t two, std::uint32_t three, std::array<std::uint3
     return {twos.teams, threes.teams};
 }
 
+// The teams wanted in both formats. ours: the format is at our default count, its teams are shared out by side.
+inline void SetTargets(Format& twos, Format& threes, std::uint32_t two, std::uint32_t three, bool ours2v2,
+                       bool ours3v3, std::array<std::uint32_t, 2> const& bots)
+{
+    auto const there = [](Format const& format)
+    {
+        std::array<std::uint32_t, 2> count{};
+        for (Format::Team const& team : format.teams)
+            if (!team.withPlayer && team.side < 2)
+                ++count[team.side];
+        return count;
+    };
+    Sides const sides = Place(ours2v2 ? two : 0, ours3v3 ? three : 0, bots, {there(twos), there(threes)});
+    twos.bySide = ours2v2;
+    twos.perSide = sides.two;
+    twos.both = two;
+    threes.bySide = ours3v3;
+    threes.perSide = sides.three;
+    threes.both = three;
+}
+
 // Whether the random bots are in, so that battles of their own may start. 95 % of the count asked was the only rule,
 // and a realm whose bots leave for simulated battles and dungeons stayed at 92 % for good, without a battle. Half of
 // them, and no new most in five minutes, is enough.

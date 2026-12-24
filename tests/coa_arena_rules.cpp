@@ -145,6 +145,30 @@ int main()
     formats[0].perSide = {1, 0};
     assert(PlanOf(formats, 0, 0, {50, 50}).fill.empty() && PlanOf(formats, 0, 1, {50, 50}).fill.empty());
 
+    // A small server, 14 and 12 bots: two teams of each format, the same ones when the sides change.
+    auto const [smallTwo, smallThree] = teams(26);
+    std::vector<Format> small(2);
+    small[0].size = 2;
+    small[1].size = 3;
+    SetTargets(small[0], small[1], smallTwo, smallThree, true, true, {14, 12});
+    assert(small[0].perSide == (Side{1, 1}) && small[1].perSide == (Side{1, 1}));
+    small[0].teams = {{2, 0}, {2, 1}};
+    small[1].teams = {{3, 0}, {3, 1}};
+    SetTargets(small[0], small[1], smallTwo, smallThree, true, true, {12, 14});
+    for (std::size_t which : {0u, 1u})
+        for (std::uint32_t side : {0u, 1u})
+            assert(!PlanOf(small, which, side, {6, 7}).make && PlanOf(small, which, side, {6, 7}).fill.empty());
+    // One side has no room left for its 2v2: one more on the other, so that the first has an opponent.
+    SetTargets(small[0], small[1], 2, 2, true, true, {16, 8});
+    assert(small[0].perSide == (Side{2, 0}) && small[1].perSide == (Side{1, 1}));
+    // A team with a player is not one of the two.
+    small[0].teams = {{2, 0, true}, {2, 1}};
+    SetTargets(small[0], small[1], 2, 2, true, true, {14, 12});
+    assert(small[0].perSide == (Side{1, 1}) && PlanOf(small, 0, 0, {7, 6}).make == 1);
+    // The 3v3 count is the owner's own: the 2v2 keep their share.
+    SetTargets(small[0], small[1], 2, 9, true, false, {14, 12});
+    assert(small[0].bySide && !small[1].bySide && small[1].both == 9 && small[0].perSide == (Side{1, 1}));
+
     // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
     assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
 

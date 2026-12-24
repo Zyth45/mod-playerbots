@@ -1210,38 +1210,20 @@ void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v
     for (auto& [type, ids] : _botArenaTeamRegistry)
         std::erase_if(ids, [](uint32 teamId) { return !sArenaTeamMgr->GetArenaTeamById(teamId); });
 
-    CoaArenaRules::Sides have;
-    for (auto const& [type, ids] : _botArenaTeamRegistry)
-        for (uint32 teamId : ids)
-        {
-            ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId);
-            TeamId const side = SideOf(team);
-            if (side >= PVP_TEAMS_COUNT || HasPlayerMember(team))
-                continue;
-            if (type == ARENA_TYPE_2v2)
-                ++have.two[side];
-            else if (type == ARENA_TYPE_3v3)
-                ++have.three[side];
-        }
-    CoaArenaRules::Sides const sides =
-        CoaArenaRules::Place(ours2v2 ? teams2v2 : 0, ours3v3 ? teams3v3 : 0, bots, have);
+    std::array<std::vector<ArenaTeam*>, 3> teams;
+    std::vector<CoaArenaRules::Format> formats = ArenaFormats(teams);
+    CoaArenaRules::SetTargets(formats[0], formats[1], teams2v2, teams3v3, ours2v2, ours3v3, bots);
     _sideSeats = {bots[0] / 2, bots[1] / 2};
     _sideTargets.clear();
-    if (ours2v2)
+    for (std::size_t i : {0u, 1u})
     {
-        _sideTargets[ARENA_TYPE_2v2] = sides.two;
-        teams2v2 = sides.two[0] + sides.two[1];
+        CoaArenaRules::Format const& format = formats[i];
+        if (format.bySide)
+            _sideTargets[ARENA_FORMATS[i]] = format.perSide;
+        _teamTargets[ARENA_FORMATS[i]] = format.bySide ? format.perSide[0] + format.perSide[1] : format.both;
     }
-    if (ours3v3)
-    {
-        _sideTargets[ARENA_TYPE_3v3] = sides.three;
-        teams3v3 = sides.three[0] + sides.three[1];
-    }
-    _teamTargets = {{ARENA_TYPE_2v2, teams2v2}, {ARENA_TYPE_3v3, teams3v3}};
 
     // The incomplete teams that no longer fill up: their members are free for the rest (KeptForArena).
-    std::array<std::vector<ArenaTeam*>, 3> teams;
-    std::vector<CoaArenaRules::Format> const formats = ArenaFormats(teams);
     std::unordered_set<uint32> idle;
     for (std::size_t i = 0; i < formats.size(); ++i)
     {
