@@ -84,6 +84,13 @@ int main()
         assert(ArenaShopDue(start + week / 2, 0, start, 4294967295u, 1, true));
         assert(!ArenaShopDue(start + week - 1, start, start, 0, 1, false) && ArenaShopDue(start + week, start, start, 0, 1, false));
         assert(!ArenaShopDue(start + week / 2 - 1, start, start, 0, 1, true) && ArenaShopDue(start + week / 2, start, start, 0, 1, true));
+        // Closed more than a week: a new start, and a bot that bought long ago waits for its moment too.
+        assert(!ArenaShopReopens(start + week, start) && ArenaShopReopens(start + week + 1, start) && !ArenaShopReopens(start, 0));
+        assert(!ArenaShopReopens(start - 5, start));  // the clock went back
+        int64_t const again = start + 3 * week;
+        assert(!ArenaShopDue(again + 499, start, again, 500, 1, false) && ArenaShopDue(again + 500, start, again, 500, 1, false));
+        // Bought just before a new start: never two in seven days.
+        assert(!ArenaShopDue(again + 500, again - 100, again, 500, 1, false));
     }
     // The lists a vendor opens: its own, then those of its gossip, through the sub-menus, each once, loops included.
     {

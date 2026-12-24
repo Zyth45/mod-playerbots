@@ -968,7 +968,8 @@ namespace
                               // Not coa_item_origin nor coa_item_event: the item may be a player's by now, they age by themselves.
                               { "coa_formula_event", "owner" }, { "mod_ascension_bank_item", "owner_id" },
                               { "mod_ascension_bank_money", "owner_id" }, { "mod_ascension_bank_log", "owner_id" },
-                              { "mod_ascension_bank_tab", "owner_id" }, { "coa_world_sim_daily", "guid" }, { "coa_world_raid_sim", "guid" } });
+                              { "mod_ascension_bank_tab", "owner_id" }, { "coa_world_sim_daily", "guid" }, { "coa_world_raid_sim", "guid" },
+                              { "coa_world_arena_shop", "guid" } });
                         static auto const playerbots = Existing(PlayerbotsDatabase,
                             { { "playerbots_coa_soul", "bot_guid" }, { "playerbots_db_store", "guid" },
                               { "playerbots_preferred_mounts", "guid" }, { "playerbots_coa_starter_weapon", "bot" },

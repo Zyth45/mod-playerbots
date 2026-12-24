@@ -81,6 +81,7 @@ using namespace CoaWorldBgSimRules;
 constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.BgSim.";
 constexpr uint32 CHECK_MS = 30 * IN_MILLISECONDS;
 constexpr uint32 RETURN_WAIT_SECONDS = 15 * MINUTE;
+constexpr uint32 ARENA_SHOP_OPEN = 4294967295;  // the row of coa_world_arena_shop that says when it was last seen open
 constexpr int64 SHOP_RETRY_SECONDS = 6 * HOUR;  // a bot that found nothing is looked at again after this at the latest
 // ItemUsage asked of the best pieces only (heavy, cached per bot): the 3 best, then the 3 next if all 3 were refused,
 // 9 at most per piece bought (with 3, cheap pieces first in gain per point could all be refused and the bot gave up).
@@ -634,51 +635,84 @@ private:
         return SpawnedNow(offer.event, [](uint32 event) { return sGameEventMgr->IsActiveEvent(uint16(event)); });
     }
 
-    // When the shop for arena points opened on this realm and each bot's last piece, read once. Without its table (its
-    // SQL not applied): no such purchase.
+    // When the shop for arena points opened on this realm and each bot's last piece, read once; then, each hour, that it is
+    // open. coa_world_arena_shop has two rows that are no bot's: guid 0, the start, and ARENA_SHOP_OPEN, last seen open.
+    // Not read: no such purchase.
     void LoadArenaShop(time_t now)
     {
-        if (_arenaShopRead || !settings.arenaPiecesPerWeek)
+        if (!settings.arenaPiecesPerWeek)
             return;
-        _arenaShopRead = true;
+        if (!_arenaShopRead)
+        {
+            _arenaShopRead = true;
+            if (!ReadArenaShop())
+            {
+                _arenaShopStart = 0;
+                LOG_ERROR("playerbots.coa", "CoA World: coa_world_arena_shop could not be read, the bots buy nothing for arena "
+                          "points until the next restart");
+                return;
+            }
+            if (!_arenaShopStart)
+                StartArenaShop(now);
+            CharacterDatabase.Execute("DELETE FROM `coa_world_arena_shop` WHERE `guid` > 0 AND `guid` < {} AND `at` < {}",
+                                      ARENA_SHOP_OPEN, uint32(now - time_t(WEEK_SECONDS)));
+        }
+        if (!_arenaShopStart)
+            return;
+        if (ArenaShopReopens(int64(now), int64(_arenaShopOpen)))
+            StartArenaShop(now);
+        if (now >= _arenaShopOpen + HOUR)
+        {
+            _arenaShopOpen = now;
+            CharacterDatabase.Execute("REPLACE INTO `coa_world_arena_shop` (`guid`, `at`) VALUES ({}, {})", ARENA_SHOP_OPEN,
+                                      uint32(now));
+        }
+    }
+
+    void StartArenaShop(time_t now)
+    {
+        _arenaShopStart = now;
+        CharacterDatabase.Execute("REPLACE INTO `coa_world_arena_shop` (`guid`, `at`) VALUES (0, {})", uint32(now));
+    }
+
+    bool ReadArenaShop()
+    {
+        // As data/sql/characters/updates/2026_12_24_01_coa_world_arena_shop.sql: the packages do not carry it.
+        CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `coa_world_arena_shop` (`guid` INT UNSIGNED NOT NULL, "
+                                        "`at` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Looked at before it is read: a query on an unknown table would stop the server.
         if (!CharacterDatabase.Query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND "
                                      "table_name = 'coa_world_arena_shop'"))
-        {
-            LOG_ERROR("playerbots.coa", "CoA World: no table coa_world_arena_shop, the bots buy nothing for arena points");
-            return;
-        }
+            return false;
         // Counted first: an empty table and a failed query look the same.
         QueryResult count = CharacterDatabase.Query("SELECT COUNT(*) FROM `coa_world_arena_shop`");
         if (!count)
-            return;
-        if (count->Fetch()[0].Get<uint64>())
+            return false;
+        if (!count->Fetch()[0].Get<uint64>())
+            return true;
+        QueryResult result = CharacterDatabase.Query("SELECT `guid`, `at` FROM `coa_world_arena_shop`");
+        if (!result)
+            return false;
+        do
         {
-            QueryResult result = CharacterDatabase.Query("SELECT `guid`, `at` FROM `coa_world_arena_shop`");
-            if (!result)
-                return;
-            do
-            {
-                Field* f = result->Fetch();
-                if (uint32 const guid = f[0].Get<uint32>())
-                    _arenaBoughtAt[guid] = time_t(f[1].Get<uint32>());
-                else
-                    _arenaShopStart = time_t(f[1].Get<uint32>());
-            } while (result->NextRow());
-        }
-        if (!_arenaShopStart)
-        {
-            _arenaShopStart = now;
-            CharacterDatabase.Execute("REPLACE INTO `coa_world_arena_shop` (`guid`, `at`) VALUES (0, {})", uint32(now));
-        }
-        CharacterDatabase.Execute("DELETE FROM `coa_world_arena_shop` WHERE `guid` > 0 AND `at` < {}",
-                                  uint32(now - time_t(WEEK_SECONDS)));
+            Field* f = result->Fetch();
+            uint32 const guid = f[0].Get<uint32>();
+            time_t const at = time_t(f[1].Get<uint32>());
+            if (!guid)
+                _arenaShopStart = at;
+            else if (guid == ARENA_SHOP_OPEN)
+                _arenaShopOpen = at;
+            else
+                _arenaBoughtAt[guid] = at;
+        } while (result->NextRow());
+        return true;
     }
 
     bool ArenaDue(uint32 guid, time_t now) const
     {
         auto const last = _arenaBoughtAt.find(guid);
         return ArenaShopDue(int64(now), last == _arenaBoughtAt.end() ? 0 : int64(last->second), int64(_arenaShopStart),
-                            CoaWorldPvpRegularsRules::Rank(guid), settings.arenaPiecesPerWeek, CoaWorldIsPvpRegular(guid));
+                            CoaWorldPvpRegularsRules::Rank(guid + uint32(_arenaShopStart)), settings.arenaPiecesPerWeek, CoaWorldIsPvpRegular(guid));
     }
 
     // A bot worth queuing: honor or arena points for the cheapest piece, or gold beyond the reputation shop's floor.
@@ -1210,7 +1244,8 @@ private:
     Round _round;                                   // counted for the round's closing line
     std::unordered_map<uint32, time_t> _goldBoughtAt;  // bot -> its last gold piece (read back at the first shop)
     std::unordered_map<uint32, time_t> _arenaBoughtAt;  // bot -> its last piece for arena points
-    time_t _arenaShopStart = 0;                     // 0: not read, or no table
+    time_t _arenaShopStart = 0;                     // 0: not read
+    time_t _arenaShopOpen = 0;                      // last seen open
     bool _arenaShopRead = false;
     std::unordered_set<uint32> _skipped;            // bots skipped as busy this round: first in the next one
     std::unordered_set<uint32> _inRealBg;          // random bots seen in a real battleground at the last check

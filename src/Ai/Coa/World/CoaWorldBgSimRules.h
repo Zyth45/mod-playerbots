@@ -96,7 +96,8 @@ inline uint32_t PointsCost(uint32_t honor, uint32_t maxHonor, uint32_t arenaPoin
 // The pieces bought for arena points: the bots saved these points for months with nothing to buy, spent at once they would
 // lift every level 60 bot in a day. perWeek for each bot, twice that for a PvP regular, evenly spaced: never closer than
 // their share of a week, so never more in any seven days. The first one waits for a moment of the bot's own (rank: any
-// number that stays the same for it) in the first share after start, when the shop opened on the realm. last: 0, none.
+// number that stays the same for it) in the first share after start, when the shop opened on the realm, or opened again
+// (ArenaShopReopens). last: 0, none.
 constexpr int64_t WEEK_SECONDS = 7 * 86400;
 inline bool ArenaShopDue(int64_t now, int64_t last, int64_t start, uint32_t rank, uint32_t perWeek, bool regular)
 {
@@ -104,7 +105,14 @@ inline bool ArenaShopDue(int64_t now, int64_t last, int64_t start, uint32_t rank
     if (!pieces || !start)
         return false;
     int64_t const share = WEEK_SECONDS / pieces;
-    return last ? now >= last + share : now >= start + int64_t(rank) % share;
+    return now >= start + int64_t(rank) % share && (!last || now >= last + share);
+}
+
+// The shop was closed more than a week (the server off, the key at 0), so every bot is due: they start again, each at its
+// own moment. open: the last time it was seen open, 0 not known.
+inline bool ArenaShopReopens(int64_t now, int64_t open)
+{
+    return open && now > open + WEEK_SECONDS;
 }
 
 // The sale lists a vendor opens to a player: its own, and those its gossip opens, through its sub-menus too. options, by
