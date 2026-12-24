@@ -1301,6 +1301,10 @@ namespace
 bool InPlayersGroup(Player* bot);
 }
 
+// Whether the random bots are in, for the battles of their own (CheckBgQueue) and the line about the regear
+// (CoaReportWeightRegear). World thread.
+static CoaArenaRules::BotsIn botsIn;
+
 // A random bot leaves a battleground queue that will not start: 2 minutes after the last real player of that queue
 // left it, or after 10 minutes in any case. Bots had filled a queue to 26/20 for a duo who then left it; the battle
 // never started and the next players of that bracket waited behind them. Queues the bots fill on their own
@@ -1638,7 +1642,6 @@ void RandomPlayerbotMgr::CheckBgQueue()
 
     // If enabled, wait for the bots to have logged in before queueing for arenas and battlegrounds
     // (CoaArenaRules::BotsIn). Never for all of them: a few are always logging out and in again.
-    static CoaArenaRules::BotsIn botsIn;
     bool const botsAreIn = botsIn.Update(playerBots.size(), GetMaxAllowedBotCount(), time(nullptr));
     static bool saidIn = false;
     if (botsAreIn != saidIn && sPlayerbotAIConfig.randomBotAutoJoinBG)
@@ -4728,7 +4731,7 @@ void RandomPlayerbotMgr::CoaReportWeightRegear()
     std::lock_guard<std::mutex> guard(weightRegear.lock);
     time_t const now = time(nullptr);  // under the lock: never before lastAt
     if (weightRegear.said == Line::Over || weightRegear.said == Line::Nothing || now - weightRegear.lookedAt < MINUTE ||
-        !CoaWeightRegearAllIn(playerBots.size(), GetMaxAllowedBotCount()))
+        !botsIn.Update(playerBots.size(), GetMaxAllowedBotCount(), now))
         return;
     weightRegear.lookedAt = now;
     if (!weightRegear.allInAt)

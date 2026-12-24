@@ -17,12 +17,6 @@
 // ever has it, 0 included (a bot on its own in PvE). It fits the signed INT column of playerbots_random_bots.
 inline constexpr uint32_t COA_GEAR_SCORE_REGEAR = 999999;
 
-// Nearly all bots are online (as for the battlegrounds): the lines about the regear wait for that.
-inline constexpr bool CoaWeightRegearAllIn(uint32_t online, uint32_t wanted)
-{
-    return online && uint64_t(online) * 100 >= uint64_t(wanted) * 95;
-}
-
 // The line about the regear, once per start; after StillWaiting the end is said as well.
 enum class CoaWeightRegearLine : uint8_t
 {
@@ -33,7 +27,7 @@ enum class CoaWeightRegearLine : uint8_t
 };
 
 // said: the last line written. waiting: bots online still to gear. quiet: seconds since the last one geared, or since
-// nearly all bots are online when that is later.
+// the bots are in (CoaArenaRules::BotsIn) when that is later.
 inline constexpr CoaWeightRegearLine CoaWeightRegearSays(CoaWeightRegearLine said, uint32_t done, uint32_t waiting,
                                                          uint32_t quiet)
 {

@@ -196,8 +196,7 @@ int main()
     // The regear target matches no item level, 0 included, and fits a signed INT column.
     static_assert(COA_GEAR_SCORE_REGEAR > 65535u && COA_GEAR_SCORE_REGEAR <= 2147483647u, "regear mark");
 
-    // The line that ends the regear: once, with nobody left, a minute after the last, nearly all bots online.
-    static_assert(CoaWeightRegearAllIn(950, 1000) && !CoaWeightRegearAllIn(949, 1000) && !CoaWeightRegearAllIn(0, 0));
+    // The line that ends the regear: once, with nobody left, a minute after the last, once the bots are in.
     {
         using Line = CoaWeightRegearLine;
         static_assert(CoaWeightRegearSays(Line::None, 3, 0, 60) == Line::Over);
