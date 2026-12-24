@@ -284,6 +284,10 @@ void PlayerbotGuildMgr::DeleteRandomBotGuilds()
             uint32 guildId = fields[0].Get<uint32>();
             ObjectGuid leader = ObjectGuid::Create<HighGuid::Player>(fields[1].Get<uint32>());
 
+            // A bot may lead a guild a player joined: that one is the player's too, whatever the options say.
+            if (CoaPlayerGuilds::Has(guildId))
+                continue;
+
             // The leader's account is checked instead of the 'add' event or anything else that depends on the
             // bot being online.
             if (sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(leader)))

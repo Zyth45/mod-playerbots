@@ -156,6 +156,15 @@ int main()
         ++errors;
     }
 
+    // DeleteRandomBotGuilds spares the guild a player joined, led by a bot or not.
+    std::string const disband = Body("Mgr/Guild/PlayerbotGuildMgr.cpp", "void PlayerbotGuildMgr::DeleteRandomBotGuilds()");
+    std::size_t const spared = disband.find("CoaPlayerGuilds::Has(guildId)");
+    if (spared == std::string::npos || spared > disband.find("guildsToDisband.push_back("))
+    {
+        std::puts("DeleteRandomBotGuilds: disbands the guild of a player");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)
