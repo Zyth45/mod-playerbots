@@ -5297,7 +5297,8 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Any other count is made whole, each format apart. Teams already made are never disbanded for this: those above the
 # count stay, and an incomplete one is then no longer filled.
 # Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
-# A count of 0 disbands the bot teams of that format at start, never one with a player in it.
+# A count of 0 disbands the bot teams of that format at start, never one with a player in it. Such a team is not filled
+# nor signed up for matches by the server: its player does it. If its bot captain is deleted, the player becomes captain.
 AiPlayerbot.RandomBotArenaTeam2v2Count = 12
 AiPlayerbot.RandomBotArenaTeam3v3Count = 16
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0

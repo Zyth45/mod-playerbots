@@ -581,6 +581,16 @@ void RandomPlayerbotFactory::CreateRandomBots()
         std::string loginDBName = LoginDatabase.GetConnectionInfo()->database;
         std::string characterDBName = CharacterDatabase.GetConnectionInfo()->database;
 
+        // The arena teams led by a bot with a player in them go to that player: without their captain, the core disbands
+        // them at the next start.
+        std::string const botAccountIds = "(SELECT id FROM " + loginDBName + ".account WHERE username LIKE '{}%%')";
+        CharacterDatabase.DirectExecute(
+            "UPDATE arena_team t JOIN characters k ON k.guid = t.captainGuid JOIN (SELECT m.arenaTeamId, MIN(m.guid) AS guid "
+            "FROM arena_team_member m JOIN characters c ON c.guid = m.guid WHERE c.account NOT IN " + botAccountIds +
+            " GROUP BY m.arenaTeamId) p ON p.arenaTeamId = t.arenaTeamId SET t.captainGuid = p.guid WHERE k.account IN " +
+            botAccountIds,
+            sPlayerbotAIConfig.randomBotAccountPrefix, sPlayerbotAIConfig.randomBotAccountPrefix);
+
         // Delete all characters from bot accounts
         CharacterDatabase.Execute("DELETE FROM characters WHERE account IN (SELECT id FROM " + loginDBName + ".account WHERE username LIKE '{}%%')",
             sPlayerbotAIConfig.randomBotAccountPrefix.c_str());
@@ -1138,6 +1148,23 @@ bool RandomPlayerbotFactory::DisbandBotArenaTeam(ArenaTeam* team)
         return false;
     team->Disband(nullptr);
     return true;
+}
+
+// The core gives the team of a deleted captain to nobody and disbands it at the next start.
+void RandomPlayerbotFactory::PassArenaTeams(ObjectGuid deleted)
+{
+    for (auto const& [id, team] : sArenaTeamMgr->GetArenaTeams())
+    {
+        if (team->GetCaptain() != deleted)
+            continue;
+        for (ArenaTeamMember const& member : team->GetMembers())
+            if (member.Guid != deleted &&
+                !sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(member.Guid)))
+            {
+                team->SetCaptain(member.Guid);
+                break;
+            }
+    }
 }
 
 // The side of a team: its captain's.

@@ -87,6 +87,8 @@ public:
     static void LoadArenaTeamData();
     static bool IsBotArenaTeam(ArenaTeam const* team);
     static bool HasPlayerMember(ArenaTeam* team);
+    // A character deleted for good: a team it led with a player in it goes to that player.
+    static void PassArenaTeams(ObjectGuid deleted);
 
 private:
     friend class ArenaTeamAssignOperation;

@@ -52,6 +52,15 @@ int main()
     check(Count(factory, "->Disband(") == 1, "a team is disbanded beside DisbandBotArenaTeam");
     check(Count(factory, "+= DisbandBotArenaTeam(") == 2, "the start no longer goes through DisbandBotArenaTeam");
 
+    // A bot captain deleted for good hands the team to the player in it: the core disbands a team without its captain.
+    std::string const script = Read(src / "Script/Playerbots.cpp");
+    std::size_t const hook = script.find("void OnPlayerDeleteFromDB(");
+    check(hook != std::string::npos && script.find("RandomPlayerbotFactory::PassArenaTeams(", hook) < script.find("\n    }", hook),
+          "a deleted captain leaves its team to nobody");
+    std::size_t const pass = factory.find("SET t.captainGuid = p.guid"), purge = factory.find("DELETE FROM characters WHERE account IN");
+    check(pass < purge && purge != std::string::npos, "the bot accounts are deleted before their captains hand over");
+    check(factory.find("team->SetCaptain(member.Guid)") != std::string::npos, "no player made captain");
+
     // A bot invited by its master: its own team of one is disbanded; it leaves another only without a player in it.
     std::size_t const alone = action.find("held->GetMembersSize() <= 1"), solo = action.find("held->Disband(nullptr)");
     std::size_t const player = action.find("!RandomPlayerbotFactory::HasPlayerMember(held)"), leave = action.find("held->DelMember(");
