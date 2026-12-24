@@ -27,6 +27,10 @@ void Update();
 // it stays in PvP gear), but while it is at an event or lent. Any thread.
 bool Plays(Player* bot);
 
+// The bracket the teams of bots queue in, which the players of their level share: the core files a team by its level,
+// whatever AiPlayerbot.RandomBotAutoJoinArenaBracket says on a realm that ends before level 70.
+uint32 Bracket();
+
 // Whether a player is in the bot's group, offline or not. World thread.
 bool InGroupOfPlayer(Player* bot);
 

@@ -232,6 +232,27 @@ int main()
     format.queued = {{{99, 1600, 98}, true, 5}, {{98, 1650, 99}, true, 5}};
     assert(Choose(format, limits).size() == 1);
 
+    // The teams kept for the players: theirs when none of those that play suits, before a last opponent, and in no
+    // match of bots.
+    {
+        Team spare{5, 1600}, other{6, 1610};
+        spare.forPlayers = other.forPlayers = true;
+        Format kept;
+        kept.teams = {a, b, c, d};
+        kept.target = 3;
+        kept.free = {spare, a, other};
+        kept.queued = {player};
+        assert((Choose(kept, limits) == Sent{1}));
+        kept.queued = {{{99, 1600, 1}, true, 5}};
+        assert((Choose(kept, limits) == Sent{0}));
+        kept.queued = {};
+        assert(Choose(kept, limits).empty());
+        kept.free = {spare, other};
+        assert(Choose(kept, limits).empty());
+        kept.queued = {{a, false, 200}};
+        assert(Choose(kept, limits).empty());
+    }
+
     // One that waited ten minutes takes any newcomer, not a team that was already there and has not waited as long.
     format.free = {a, b, c, d};
     format.queued = {{{99, 2300}, true, 600}, {{98, 1650}, true, 100}};

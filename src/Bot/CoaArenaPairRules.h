@@ -38,6 +38,7 @@ struct Team
     std::uint32_t rating = 0;  // of matchmaking
     std::uint32_t last = 0;    // its last opponent
     std::int64_t sentAt = 0;   // to the queue, the last time; 0: not yet
+    bool forPlayers = false;   // of bots that live as the others do: it only plays against a player
 };
 
 // A team in the queue, not invited to a match yet, or on its way there.
@@ -50,8 +51,8 @@ struct Queued
 
 struct Format
 {
-    std::vector<Team> teams;     // of bots, that play: free or not
-    std::vector<Team> free;      // those that can queue now
+    std::vector<Team> teams;     // of bots, that play the matches of bots: free or not
+    std::vector<Team> free;      // those that can queue now, with those for the players
     std::vector<Queued> queued;  // those of players included
     std::uint32_t running = 0;   // the matches of the format
     std::uint32_t target = 0;    // the matches wanted (Target)
@@ -76,10 +77,10 @@ inline bool CanMeet(Team const& a, Team const& b, Limits const& limits)
     return a.id != b.id && Gap(a, b) <= limits.ratingGap && !MetLast(a, b);
 }
 
-// The free team of bots to send to one that waits in the queue. A player's gets one whenever the core allows it: its
-// last opponent too, when there is no other, as that rule of the core lasts two minutes only. After these two minutes, a
-// team of bots may meet the last opponent of one of the two, not of both, unless there is no third team: with few
-// teams, all could have met the same one last, and none played any more.
+// The free team of bots to send to one that waits in the queue. A player's gets one whenever the core allows it: one of
+// those kept for the players when no other suits, its last opponent when there is no other at all, as that rule of the
+// core lasts two minutes only. After these two minutes, a team of bots may meet the last opponent of one of the two, not
+// of both, unless there is no third team: with few teams, all could have met the same one last, and none played any more.
 inline std::optional<std::size_t> OpponentFor(Queued const& waiting, Format const& format, Limits const& limits)
 {
     bool const anyRating = waiting.seconds >= limits.anyRatingAfter;
@@ -92,12 +93,12 @@ inline std::optional<std::size_t> OpponentFor(Queued const& waiting, Format cons
     };
     std::optional<std::size_t> best;
     auto const worse = [&](Team const& team)
-    { return std::pair(MetLast(waiting.team, team), Gap(waiting.team, team)); };
+    { return std::tuple(MetLast(waiting.team, team), team.forPlayers, Gap(waiting.team, team)); };
     for (std::size_t i = 0; i < format.free.size(); ++i)
     {
         Team const& team = format.free[i];
-        if (team.id == waiting.team.id || (!anyRating && Gap(waiting.team, team) > limits.ratingGap) ||
-            isRefused(team))
+        if (team.id == waiting.team.id || (team.forPlayers && !waiting.withPlayer) ||
+            (!anyRating && Gap(waiting.team, team) > limits.ratingGap) || isRefused(team))
             continue;
         if (!best || worse(team) < worse(format.free[*best]))
             best = i;
@@ -157,7 +158,8 @@ inline std::vector<std::size_t> Choose(Format const& format, Limits const& limit
     };
     for (std::size_t a = 0; a < format.free.size(); ++a)
         for (std::size_t b = a + 1; b < format.free.size(); ++b)
-            if (CanMeet(format.free[a], format.free[b], limits) && !meetsAgain(format.free[a]) &&
+            if (!format.free[a].forPlayers && !format.free[b].forPlayers &&
+                CanMeet(format.free[a], format.free[b], limits) && !meetsAgain(format.free[a]) &&
                 !meetsAgain(format.free[b]) && (pair.empty() || before(a, b) < before(pair[0], pair[1])))
                 pair = {a, b};
     if (!pair.empty())
@@ -169,7 +171,7 @@ inline std::vector<std::size_t> Choose(Format const& format, Limits const& limit
                     [](Queued const& waiting) { return !waiting.withPlayer; }))
         return {};
     for (std::size_t i = 0; i < format.free.size(); ++i)
-        if (format.teams.size() > 1 &&
+        if (!format.free[i].forPlayers && format.teams.size() > 1 &&
             std::none_of(format.teams.begin(), format.teams.end(),
                          [&](Team const& other) { return CanMeet(format.free[i], other, limits); }))
             return {i};

@@ -17,6 +17,7 @@
 #include "CoaBotLoan.h"
 #include "CoaSpecialization.h"
 #include "CoaWorldBots.h"
+#include "DBCStores.h"
 #include "GameTime.h"
 #include "Group.h"
 #include "LFGMgr.h"
@@ -109,7 +110,8 @@ bool IsReady(Player* bot)
         !bot->HasFreeBattlegroundQueueId() || bot->GetLevel() < RandomPlayerbotFactory::ArenaTeamMinLevel())
         return false;
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-    if (!botAI || IsRealPlayer(botAI->GetMaster()) || botAI->HasGameClientMaster() || CoaArenaPairing::InGroupOfPlayer(bot))
+    if (!botAI || IsRealPlayer(botAI->GetMaster()) || botAI->HasGameClientMaster() ||
+        CoaArenaPairing::InGroupOfPlayer(bot))
         return false;
     if (!bot->GetMap() || bot->GetMap()->Instanceable())
         return false;
@@ -158,10 +160,24 @@ uint32 RatingOf(ArenaTeam* team, std::vector<Player*> const& lineUp)
     return count ? sum / count : 0;
 }
 
-CoaArenaPairs::Team TeamOf(ArenaTeam* team, uint32 rating)
+CoaArenaPairs::Team TeamOf(ArenaTeam* team, uint32 rating, bool forPlayers)
 {
     auto const at = sentAt.find(team->GetId());
-    return {team->GetId(), rating, team->GetPreviousOpponents(), at != sentAt.end() ? at->second : 0};
+    return {team->GetId(), rating, team->GetPreviousOpponents(), at != sentAt.end() ? at->second : 0, forPlayers};
+}
+
+// A team that only plays against a player: its bots go back to their lives after the match, each on its own.
+void Release(ArenaTeam* team)
+{
+    Player* captain = ObjectAccessor::FindConnectedPlayer(team->GetCaptain());
+    if (!captain || !CoaArenaPairing::LeadsTeamGroup(captain, team) ||
+        std::any_of(sent.begin(), sent.end(), [&](Sent const& way)
+                    { return std::find(way.teams.begin(), way.teams.end(), team->GetId()) != way.teams.end(); }))
+        return;
+    for (GroupReference* ref = captain->GetGroup()->GetFirstMember(); ref; ref = ref->next())
+        if (!IsReady(ref->GetSource()))
+            return;
+    captain->GetGroup()->Disband();
 }
 
 // Queues a formed team, as its captain did at the battlemaster (BGJoinAction::JoinQueue).
@@ -236,23 +252,11 @@ void Send(std::size_t format, std::vector<ArenaTeam*> const& teams, int64 now)
         sent.push_back(std::move(way));
 }
 
-// The bracket the teams of bots queue in, which the players of their level share: the core files a team by its level,
-// whatever AiPlayerbot.RandomBotAutoJoinArenaBracket says.
-uint32 BracketOf(FormatOf const& of)
-{
-    if (RandomPlayerbotFactory::ArenaTeamMinLevel() < 70)
-        if (Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(of.queue)))
-            if (PvPDifficultyEntry const* range =
-                    GetBattlegroundBracketByLevel(bg->GetMapId(), RandomPlayerbotFactory::ArenaTeamMinLevel()))
-                return range->GetBracketId();
-    return std::min<uint32>(sPlayerbotAIConfig.randomBotAutoJoinArenaBracket, MAX_BATTLEGROUND_BRACKETS - 1);
-}
-
 // The teams of the format in the queue, with the matches running there.
 void ReadQueue(FormatOf const& of, CoaArenaPairs::Format& format, std::unordered_set<uint32>& instances)
 {
     BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(of.queue);
-    uint32 const bracket = BracketOf(of);
+    uint32 const bracket = CoaArenaPairing::Bracket();
     uint32 const now = GameTime::GetGameTimeMS().count();
     for (uint32 side : {BG_QUEUE_PREMADE_ALLIANCE, BG_QUEUE_PREMADE_HORDE})
         for (GroupQueueInfo const* group : queue.m_QueuedGroups[bracket][side])
@@ -283,15 +287,24 @@ void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays, std::
     bool const players = std::any_of(format.queued.begin(), format.queued.end(),
                                      [](CoaArenaPairs::Queued const& queued) { return queued.withPlayer; });
     bool const onWay = std::any_of(sent.begin(), sent.end(), [&](Sent const& way) { return way.format == which; });
+    std::vector<ArenaTeam*> const others = RandomPlayerbotFactory::ArenaTeamsForPlayers(of.type);
+    if (!players)
+        std::for_each(others.begin(), others.end(), Release);
     if (!matches[which] && !players && !onWay && format.queued.empty())
         return;
 
     format.target = CoaArenaPairs::Target(matches[which]);
     std::vector<ArenaTeam*> free;
-    for (ArenaTeam* team : RandomPlayerbotFactory::ArenaTeamsToPlay(of.type))
+    std::vector<ArenaTeam*> teams = RandomPlayerbotFactory::ArenaTeamsToPlay(of.type);
+    std::size_t const toPlay = teams.size();
+    if (players)
+        teams.insert(teams.end(), others.begin(), others.end());
+    for (std::size_t i = 0; i < teams.size(); ++i)
     {
+        ArenaTeam* team = teams[i];
+        bool const forPlayers = i >= toPlay;
         uint32 const teamId = team->GetId();
-        if (matches[which])
+        if (matches[which] && !forPlayers)
         {
             plays.insert(teamId);
             for (ArenaTeamMember const& member : team->GetMembers())
@@ -305,8 +318,9 @@ void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays, std::
                     instances.insert(bg->GetInstanceID());
 
         std::vector<Player*> const lineUp = LineUp(team);
-        CoaArenaPairs::Team const one = TeamOf(team, RatingOf(team, lineUp));
-        format.teams.push_back(one);
+        CoaArenaPairs::Team const one = TeamOf(team, RatingOf(team, lineUp), forPlayers);
+        if (!forPlayers)
+            format.teams.push_back(one);
         auto const inQueue = [&] { return std::any_of(format.queued.begin(), format.queued.end(),
             [&](CoaArenaPairs::Queued const& queued) { return queued.team.id == teamId; }); };
         if (std::any_of(sent.begin(), sent.end(), [&](Sent const& way)
@@ -403,6 +417,17 @@ bool Plays(Player* bot)
     if (away.contains(bot->GetGUID()))
         return false;
     return std::any_of(teams.begin(), teams.end(), [](uint32 team) { return team && playing.contains(team); });
+}
+
+uint32 Bracket()
+{
+    if (RandomPlayerbotFactory::ArenaTeamMinLevel() < 70)
+        if (Battleground* bg =
+                sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(BATTLEGROUND_QUEUE_2v2)))
+            if (PvPDifficultyEntry const* range =
+                    GetBattlegroundBracketByLevel(bg->GetMapId(), RandomPlayerbotFactory::ArenaTeamMinLevel()))
+                return range->GetBracketId();
+    return std::min<uint32>(sPlayerbotAIConfig.randomBotAutoJoinArenaBracket, MAX_BATTLEGROUND_BRACKETS - 1);
 }
 
 bool InGroupOfPlayer(Player* bot)

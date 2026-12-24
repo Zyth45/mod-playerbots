@@ -67,23 +67,35 @@ int main()
     // No more members than there is room for.
     assert(ToFill({1, 2}, 2, 3, 2) == std::vector<std::size_t>{1} && !ToMake({1, 2}, 2, 3, 3) && ToMake({}, 4, 3, 7) == 2);
 
-    // 12 teams of two and 16 of three from 180 bots of the bracket. With 65, one more than the five matches take; with 20,
-    // five of each, as far as half of each side goes (Place); with fewer, none.
-    auto const teams = [](std::uint32_t bots)
-    {
-        Matches const kept = Share({DEFAULT_2V2, DEFAULT_3V3}, bots, 40);
-        return std::pair(Teams(TEAMS_2V2, TEAMS_2V2, kept.two, TEAMS_SEATS, bots, 40),
-                         Teams(TEAMS_3V3, TEAMS_3V3, kept.three, TEAMS_SEATS, bots, 40));
-    };
-    assert(TEAMS_SEATS == 72 && teams(180) == std::pair(12u, 16u) && teams(1000) == std::pair(12u, 16u));
-    assert(teams(65) == std::pair(5u, 7u) && teams(20) == std::pair(5u, 5u) && teams(19) == std::pair(0u, 0u));
+    // The bots of the arena: 4 % of the realm's, 15 % of its level 60 bots at most. 60 at 1,500 bots.
+    assert(Population(1500, 4, 800, 15) == 60 && Population(1500, 4, 200, 15) == 30 && Population(1500, 4, 50, 15) == 7);
+    assert(Population(130, 4, 50, 15) == 5 && Population(1500, 0, 800, 15) == 0);
+    assert(Population(1500, 100, 800, 0) == 800 && Population(0, 4, 0, 15) == 0);
+    // Their teams: 2v2 first, up to three, then as many of each.
+    Asked const twos{TEAMS_2V2, true, true}, threes{TEAMS_3V3, true, true};
+    assert((Playing(60, twos, threes) == Teams{12, 12}) && (Playing(50, twos, threes) == Teams{10, 10}));
+    assert((Playing(30, twos, threes) == Teams{6, 6}) && (Playing(80, twos, threes) == Teams{16, 16}));
+    assert((Playing(12, twos, threes) == Teams{3, 2}) && (Playing(11, twos, threes) == Teams{5, 0}));
+    assert((Playing(7, twos, threes) == Teams{3, 0}) && (Playing(5, twos, threes) == Teams{2, 0}));
+    assert((Playing(3, twos, threes) == Teams{0, 0}) && (Playing(0, twos, threes) == Teams{0, 0}));
     for (std::uint32_t bots = 0; bots < 400; ++bots)
-        assert(bots < BOTS_LEAST || (teams(bots).first > 2 * Share(ours, bots, 40).two && teams(bots).second > 2 * Share(ours, bots, 40).three));
-    // None for a format without a match, but the share of the server.
-    assert(Teams(TEAMS_2V2, TEAMS_2V2, 0, TEAMS_SEATS, 20, 40) == 1);
-    // Matches of the owner's own count make no team under the floor.
-    assert(Teams(TEAMS_2V2, TEAMS_2V2, 5, TEAMS_SEATS, 19, 40) == 0);
-    assert(Teams(20, TEAMS_2V2, 2, TEAMS_SEATS, 10, 40) == 20 && Teams(TEAMS_2V2, TEAMS_2V2, 2, TEAMS_SEATS, 10, 0) == 12);
+    {
+        Teams const teams = Playing(bots, twos, threes);
+        assert(teams.two != 1 && teams.three != 1 && teams.two * 2 + teams.three * 3 <= bots);
+        assert(bots < 12 || teams.two * 2 + teams.three * 3 + 2 >= bots);
+    }
+    // A count of the owner's own is kept, even none; the other format has its part, or all of it without the first.
+    assert((Playing(60, {20, false, true}, threes) == Teams{20, 12}) && (Playing(60, twos, {4, false, true}) == Teams{12, 4}));
+    assert((Playing(60, twos, {0, false, true}) == Teams{30, 0}) && (Playing(60, {5, false, false}, threes) == Teams{5, 20}));
+    // No match of a format asked for: the bots play the other one.
+    assert((Playing(60, twos, {TEAMS_3V3, true, false}) == Teams{30, 0}));
+    // The teams there are: three at least for the players, none under twenty level 60 bots.
+    assert(There(12, twos, 800) == 12 && There(0, threes, 50) == 3 && There(2, twos, 19) == 0 && There(1, {1, false, true}, 5) == 1);
+
+    // Those that play: complete ones online first, then the same as before.
+    using Order60 = std::vector<std::size_t>;
+    assert((Order({{1, true}, {2, false}, {2, true}, {0, false}, {1, false}}, 2) == Order60{2, 1, 0, 4, 3}));
+    assert(Order({}, 2).empty());
 
     // By side: never more than half of its bots, never a format with one team.
     using Side = std::array<std::uint32_t, 2>;
@@ -95,15 +107,20 @@ int main()
     for (std::uint32_t alliance = 0; alliance < 200; ++alliance)
         for (std::uint32_t horde = 0; horde < 200; ++horde)
         {
-            auto const [two, three] = teams(alliance + horde);
+            std::uint32_t const bots = alliance + horde;
+            Teams const playing = Playing(Population(1500, 4, bots, 15), twos, threes);
+            std::uint32_t const two = There(playing.two, twos, bots), three = There(playing.three, threes, bots);
             Sides const sides = Place(two, three, {alliance, horde});
             assert(2 * (sides.two[0] * 2 + sides.three[0] * 3) <= alliance && 2 * (sides.two[1] * 2 + sides.three[1] * 3) <= horde);
             assert(sides.two[0] + sides.two[1] != 1 && sides.three[0] + sides.three[1] != 1);
+            // The bots that play always have their teams: 15 % is far under half of a side, on a realm with both.
+            assert(alliance < 40 || horde < 40 ||
+                   (sides.two[0] + sides.two[1] >= playing.two && sides.three[0] + sides.three[1] >= playing.three));
             assert(sides.two[0] + sides.two[1] <= two && sides.three[0] + sides.three[1] <= three);
         }
-    // A small server, 50 bots: five teams of two and four of three, 22 of its 24 seats.
-    Sides const little = Place(teams(50).first, teams(50).second, {25, 25});
-    assert(little.two == (Side{3, 2}) && little.three == (Side{2, 2}));
+    // A small server, 50 bots: the three teams of each format there for the players.
+    Sides const little = Place(3, 3, {25, 25});
+    assert(little.two[0] + little.two[1] == 3 && little.three[0] + little.three[1] == 3);
     Sides const big = Place(12, 16, {90, 90});
     assert(big.two[0] + big.two[1] == 12 && big.three[0] + big.three[1] == 16);
 

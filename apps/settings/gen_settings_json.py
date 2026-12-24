@@ -126,10 +126,16 @@ SETTINGS = [
      'How many rated 3v3 arenas the bot teams keep going at once. Bot teams also queue when a player joins a rated queue. 0 = none.'),
     ('RandomBotAutoJoinBGRatedArena5v5Count', 'activities', 'Rated 5v5 arenas between bots',
      'How many rated 5v5 arenas the bot teams keep going at once. Bot teams also queue when a player joins a rated queue. 0 = none.'),
+    ('RandomBotArenaPct', 'activities', 'Share of bots playing arenas (%)',
+     'Percentage of the random bots that live for the rated 2v2 and 3v3 arenas: 4 is 60 bots out of 1,500, in 24 teams. '
+     '0 = no arena between bots.'),
+    ('RandomBotArenaMaxPctOfLevel60', 'activities', 'Arena bots among level 60 bots, at most (%)',
+     'The arena bots are never more than this percentage of the level 60 bots, so that the first ones on a new server go '
+     'to dungeons. 0 = no limit.'),
     ('RandomBotArenaTeam2v2Count', 'activities', 'Bot arena teams (2v2)',
-     'Number of 2v2 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
+     'Number of 2v2 arena teams of bots; at 12, the default, it follows the share of bots playing arenas. Each has a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
     ('RandomBotArenaTeam3v3Count', 'activities', 'Bot arena teams (3v3)',
-     'Number of 3v3 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
+     'Number of 3v3 arena teams of bots; at 16, the default, it follows the share of bots playing arenas. Each has a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
     ('RandomBotArenaTeam5v5Count', 'activities', 'Bot arena teams (5v5)',
      'Number of 5v5 arena teams of bots, each with a rating from 1000 to 2000 kept between restarts. A bot is in one team at most.'),
     ('CoaRulesetForBots', 'activities', 'High Risk and War Mode bots',

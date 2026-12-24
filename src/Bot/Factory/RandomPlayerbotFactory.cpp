@@ -1183,7 +1183,13 @@ uint32 RandomPlayerbotFactory::MissingArenaSeats(TeamId side)
 uint32 RandomPlayerbotFactory::ArenaTeamTarget(ArenaType type)
 {
     auto const set = _teamTargets.find(type);
-    return set != _teamTargets.end() ? std::min(set->second, _configTargets[type]) : _configTargets[type];
+    return set != _teamTargets.end() ? set->second : _configTargets[type];
+}
+
+uint32 RandomPlayerbotFactory::ArenaTeamShare(ArenaType type)
+{
+    auto const share = _teamShares.find(type);
+    return share != _teamShares.end() ? share->second : ArenaTeamTarget(type);
 }
 
 // The teams of that type still to make for bots of that side.
@@ -1204,8 +1210,8 @@ bool RandomPlayerbotFactory::KeptForArena(Player* bot)
     return CoaArenaRules::Kept(teams, [](uint32 teamId) { return _idleTeams.contains(teamId); });
 }
 
-void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v3, bool ours2v2, bool ours3v3,
-                                                 std::array<uint32, 2> const& bots)
+void RandomPlayerbotFactory::SetArenaTeamTargets(CoaArenaRules::Teams const& there, CoaArenaRules::Teams const& playing,
+                                                 bool ours2v2, bool ours3v3, std::array<uint32, 2> const& bots)
 {
     // Those disbanded since.
     for (auto& [type, ids] : _botArenaTeamRegistry)
@@ -1213,7 +1219,7 @@ void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v
 
     std::array<std::vector<ArenaTeam*>, 3> teams;
     std::vector<CoaArenaRules::Format> formats = ArenaFormats(teams);
-    CoaArenaRules::SetTargets(formats[0], formats[1], teams2v2, teams3v3, ours2v2, ours3v3, bots);
+    CoaArenaRules::SetTargets(formats[0], formats[1], there.two, there.three, ours2v2, ours3v3, bots);
     _sideSeats = {bots[0] / 2, bots[1] / 2};
     _sideTargets.clear();
     for (std::size_t i : {0u, 1u})
@@ -1221,14 +1227,31 @@ void RandomPlayerbotFactory::SetArenaTeamTargets(uint32 teams2v2, uint32 teams3v
         CoaArenaRules::Format const& format = formats[i];
         if (format.bySide)
             _sideTargets[ARENA_FORMATS[i]] = format.perSide;
-        _teamTargets[ARENA_FORMATS[i]] = format.bySide ? format.perSide[0] + format.perSide[1] : format.both;
+        uint32 const target = format.bySide ? format.perSide[0] + format.perSide[1] : format.both;
+        _teamTargets[ARENA_FORMATS[i]] = target;
+        _teamShares[ARENA_FORMATS[i]] = std::min(target, i ? playing.three : playing.two);
+    }
+    for (ArenaType type : ARENA_FORMATS)
+    {
+        std::vector<ArenaTeam*> const whole = WholeArenaTeams(type);
+        std::unordered_set<uint32>& plays = _playingTeams[type];
+        plays.clear();
+        for (std::size_t i = 0; i < whole.size() && i < ArenaTeamShare(type); ++i)
+            plays.insert(whole[i]->GetId());
     }
 
-    // The incomplete teams that no longer fill up: their members are free for the rest (KeptForArena).
+    // The teams that no longer fill up, and once those that play are all there, every other one: their members are free
+    // for the rest (KeptForArena).
     std::unordered_set<uint32> idle;
     for (std::size_t i = 0; i < formats.size(); ++i)
         for (std::size_t team : CoaArenaRules::Idle(formats, i, _sideSeats))
             idle.insert(teams[i][team]->GetId());
+    for (std::size_t i = 0; i < formats.size(); ++i)
+        if (std::unordered_set<uint32> const& plays = _playingTeams[ARENA_FORMATS[i]];
+            plays.size() >= ArenaTeamShare(ARENA_FORMATS[i]))
+            for (std::size_t team = 0; team < teams[i].size(); ++team)
+                if (!formats[i].teams[team].withPlayer && !plays.contains(teams[i][team]->GetId()))
+                    idle.insert(teams[i][team]->GetId());
     std::lock_guard<std::mutex> guard(_idleTeamsLock);
     _idleTeams = std::move(idle);
 }
@@ -1354,9 +1377,12 @@ uint32 RandomPlayerbotFactory::GetBotArenaTeamCount(ArenaType type)
     return it != _botArenaTeamRegistry.end() ? static_cast<uint32>(it->second.size()) : 0;
 }
 
-std::vector<ArenaTeam*> RandomPlayerbotFactory::ArenaTeamsToPlay(ArenaType type)
+// The full teams of bots, those to play first (CoaArenaRules::Order).
+std::vector<ArenaTeam*> RandomPlayerbotFactory::WholeArenaTeams(ArenaType type)
 {
-    std::vector<std::pair<uint32, ArenaTeam*>> whole;  // members online
+    std::vector<ArenaTeam*> teams;
+    std::vector<CoaArenaRules::Whole> whole;
+    std::unordered_set<uint32> const& plays = _playingTeams[type];
     for (uint32 teamId : _botArenaTeamRegistry[type])
     {
         ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(teamId);
@@ -1365,26 +1391,26 @@ std::vector<ArenaTeam*> RandomPlayerbotFactory::ArenaTeamsToPlay(ArenaType type)
         uint32 online = 0;
         for (ArenaTeamMember const& member : team->GetMembers())
             online += ObjectAccessor::FindConnectedPlayer(member.Guid) != nullptr;
-        whole.emplace_back(online, team);
+        whole.push_back({online, plays.contains(teamId)});
+        teams.push_back(team);
     }
-    std::stable_sort(whole.begin(), whole.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
-    std::vector<ArenaTeam*> teams;
-    auto const target = _sideTargets.find(type);
-    std::array<uint32, 2> taken{};
-    for (auto const& [online, team] : whole)
-    {
-        if (target != _sideTargets.end())
-        {
-            TeamId const side = SideOf(team);
-            if (side < PVP_TEAMS_COUNT && taken[side] < target->second[side])
-            {
-                ++taken[side];
-                teams.push_back(team);
-            }
-        }
-        else if (teams.size() < ArenaTeamTarget(type))
-            teams.push_back(team);
-    }
+    std::vector<ArenaTeam*> ordered;
+    for (std::size_t team : CoaArenaRules::Order(whole, uint32(type)))
+        ordered.push_back(teams[team]);
+    return ordered;
+}
+
+std::vector<ArenaTeam*> RandomPlayerbotFactory::ArenaTeamsToPlay(ArenaType type)
+{
+    std::vector<ArenaTeam*> teams = WholeArenaTeams(type);
+    std::erase_if(teams, [&](ArenaTeam* team) { return !_playingTeams[type].contains(team->GetId()); });
+    return teams;
+}
+
+std::vector<ArenaTeam*> RandomPlayerbotFactory::ArenaTeamsForPlayers(ArenaType type)
+{
+    std::vector<ArenaTeam*> teams = WholeArenaTeams(type);
+    std::erase_if(teams, [&](ArenaTeam* team) { return _playingTeams[type].contains(team->GetId()); });
     return teams;
 }
 
@@ -1417,6 +1443,7 @@ void RandomPlayerbotFactory::DeleteBotArenaTeams()
     }
 
     _botArenaTeamRegistry.clear();
+    _playingTeams.clear();
     LOG_INFO("playerbots", "Deleted {} random bot arena teams", teamsToDisband.size());
 }
 

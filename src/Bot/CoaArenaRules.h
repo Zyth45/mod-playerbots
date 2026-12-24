@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <limits>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // The rated arenas the teams of random bots keep going on their own (RandomPlayerbotMgr::CheckBgQueue).
@@ -24,8 +25,7 @@ inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
 inline constexpr std::uint32_t TEAMS_2V2 = 12;
 inline constexpr std::uint32_t TEAMS_3V3 = 16;
-inline constexpr std::uint32_t TEAMS_LEAST = 5;  // of each format, on a small server
-inline constexpr std::uint32_t TEAMS_SEATS = TEAMS_2V2 * 2 + TEAMS_3V3 * 3;
+inline constexpr std::uint32_t TEAMS_READY = 3;  // of each format at our default count, for the players who queue
 
 // The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
 // field after them, the honor points: a bot with honor passed for a team member, and got no team.
@@ -219,21 +219,81 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
     return kept;
 }
 
-// The teams of a format. Our default count is for a server whose level 60 bots fill it with maxPct of them; a smaller
-// one has its share of it, and none under BOTS_LEAST. With just two teams for each match, those out of one had only
-// their last opponent left: one more than that, and five at least (two matches at once for 40 % of the time instead of
-// 28 %). A count of the owner's own is kept.
-// seats: of all the formats at their default count.
-inline std::uint32_t Teams(std::uint32_t configured, std::uint32_t ours, std::uint32_t matches, std::uint32_t seats,
-                           std::uint32_t bots, std::uint32_t maxPct)
+// A format: the count of teams configured, whether it is our default one, which stands for the share of the bots below,
+// and whether bots keep matches of it going.
+struct Asked
 {
-    if (configured != ours || !maxPct || std::uint64_t(seats) * 100 <= std::uint64_t(bots) * maxPct)
-        return configured;
-    if (bots < BOTS_LEAST)
-        return 0;
-    std::uint32_t const share = std::uint32_t(std::uint64_t(configured) * bots * maxPct / (std::uint64_t(seats) * 100));
-    std::uint32_t const least = matches ? std::max(2 * matches + 1, TEAMS_LEAST) : 0;
-    return std::min(configured, std::max(share, least));
+    std::uint32_t configured = 0;
+    bool ours = false;
+    bool matches = false;
+};
+
+struct Teams
+{
+    std::uint32_t two = 0;
+    std::uint32_t three = 0;
+
+    bool operator==(Teams const& other) const { return two == other.two && three == other.three; }
+};
+
+// The bots that live for the arena: pct of the realm's, and maxPct of its level 60 bots at most (0: no such limit), so
+// that the first ones to get there run dungeons. realm: the bots asked for, of all levels.
+inline std::uint32_t Population(std::uint32_t realm, std::uint32_t pct, std::uint32_t level60, std::uint32_t maxPct)
+{
+    std::uint64_t const share = std::uint64_t(realm) * pct / 100;
+    std::uint64_t const most = maxPct ? std::uint64_t(level60) * maxPct / 100 : level60;
+    return std::uint32_t(std::min(share, most));
+}
+
+// Their teams: three of 2v2 first, then two of 3v3, then as many of each. One alone has nobody to play against. A count
+// of the owner's own is kept, and the other format has its part of the bots, two fifths in 2v2.
+inline Teams Playing(std::uint32_t population, Asked const& two, Asked const& three)
+{
+    Teams teams{two.ours ? 0 : two.configured, three.ours ? 0 : three.configured};
+    bool const twos = two.ours && two.matches;
+    bool const threes = three.ours && three.matches;
+    if (twos && threes)
+    {
+        for (std::uint32_t left = population;;)
+        {
+            if (teams.two >= 3 && !teams.three && left >= 6)
+            {
+                teams.three = 2;
+                left -= 6;
+            }
+            else if (teams.three && teams.three <= teams.two && left >= 3)
+            {
+                ++teams.three;
+                left -= 3;
+            }
+            else if (left >= 2)
+            {
+                ++teams.two;
+                left -= 2;
+            }
+            else
+                break;
+        }
+    }
+    else if (twos)
+        teams.two = (teams.three && three.matches ? population * 2 / 5 : population) / 2;
+    else if (threes)
+        teams.three = (teams.two && two.matches ? population * 3 / 5 : population) / 3;
+    if (two.ours && teams.two == 1)
+        teams.two = 0;
+    if (three.ours && teams.three == 1)
+        teams.three = 0;
+    return teams;
+}
+
+// The teams there are of a format at our default count: those that play, and three at least, or a player who queues on a
+// small realm, or a new one, would find nobody. The bots of the others live as the rest do, and play only against a
+// player. None under BOTS_LEAST.
+inline std::uint32_t There(std::uint32_t playing, Asked const& asked, std::uint32_t level60)
+{
+    if (!asked.ours)
+        return asked.configured;
+    return level60 < BOTS_LEAST ? 0 : std::max(playing, TEAMS_READY);
 }
 
 // The teams of each side (Alliance, Horde): a team is of one faction, and half of a side's level 60 bots at most are in
@@ -328,6 +388,25 @@ inline void SetTargets(Format& twos, Format& threes, std::uint32_t two, std::uin
     threes.bySide = ours3v3;
     threes.perSide = sides.three;
     threes.both = three;
+}
+
+// The teams that play the matches of bots, best first: those with everyone online, then those that played already, so
+// that they stay the same, then those with the most members online. The others are for the players.
+struct Whole
+{
+    std::uint32_t online = 0;
+    bool played = false;
+};
+
+inline std::vector<std::size_t> Order(std::vector<Whole> const& teams, std::uint32_t size)
+{
+    std::vector<std::size_t> order(teams.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    auto const rank = [&](std::size_t i)
+    { return std::tuple(teams[i].online >= size, teams[i].played, teams[i].online); };
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rank(a) > rank(b); });
+    return order;
 }
 
 // The incomplete teams of a format that no longer fill up: their members are free for the rest.
