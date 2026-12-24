@@ -130,7 +130,7 @@ inline size_t CodePoints(std::string const& s)
     return n;
 }
 
-// `word` as a whole word of `line`, with its exact case ("Rot" names a legend, "let it rot" does not).
+// `word` as a whole word of `line`, with its exact case ("Oak" names a legend, "an oak tree" does not).
 inline bool ExactWord(std::string const& line, std::string const& word)
 {
     auto letter = [](char c) { return CoaLiveMindRules::Letter((c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c); };
@@ -146,7 +146,7 @@ inline bool ExactWord(std::string const& line, std::string const& word)
 }
 
 // One name or alias in the line: EXACT_MAX code points or fewer, or marked EXACT ("=Silent": a common word), with
-// its exact case; else as a whole word (or words: "The Chicken" needs both), case and accents aside.
+// its exact case; else as a whole word (or words: "The Wanderer" needs both), case and accents aside.
 constexpr char EXACT = '=';
 inline bool NamedAs(std::string const& line, std::string const& folded, std::string const& written)
 {

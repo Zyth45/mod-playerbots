@@ -120,7 +120,7 @@ int main()
     b.race = "human";
     b.cls = "priest";
     b.zone = "Redridge";
-    b.playerName = "Thechicken";
+    b.playerName = "Testplayer";
     std::string const body = ChatBody("qwen3:8b", b, Memory(), {{true, "yo"}, {false, "hey"}}, "how are you", false, 0);
     JValue jb;
     Check(ParseJson(body, jb) && jb.obj["messages"].arr.size() == 6, "chat body", body.substr(0, 200));
@@ -129,7 +129,7 @@ int main()
     ParseJson(ChatBody("qwen3:8b", b, m, {}, "hey", false, 5000), jb2);
     Check(jb.obj["messages"].arr[0].obj["content"].str == jb2.obj["messages"].arr[0].obj["content"].str, "fixed preamble", "");
     JValue jc;
-    Check(ParseJson(CondenseBody("qwen3:8b", "Bollaine", "Thechicken", {{true, "yo"}}, m, true), jc) &&
+    Check(ParseJson(CondenseBody("qwen3:8b", "Bollaine", "Testplayer", {{true, "yo"}}, m, true), jc) &&
               jc.obj["messages"].arr[0].obj["content"].str.find("{bot}") == std::string::npos &&
               jc.obj["messages"].arr[0].obj["content"].str.find("{\"summary\"") != std::string::npos,
           "condense body", "");
@@ -419,10 +419,10 @@ int main()
     g.events = {"rez:Arathi"};
     Check(Known(g, 100) && !Known(g, 100 + 31 * 86400), "greet moment, expired", "");
     Sheet gs;
-    gs.name = "Morwen", gs.playerName = "Kevinou";
+    gs.name = "Morwen", gs.playerName = "Demoheal";
     JValue jg;
     ParseJson(GreetBody("m", gs, g, true, 200), jg);
-    Check(jg.obj["messages"].arr.size() == 3 && jg.obj["messages"].arr[2].obj["content"].str.find("Kevinou passe") == 0,
+    Check(jg.obj["messages"].arr.size() == 3 && jg.obj["messages"].arr[2].obj["content"].str.find("Demoheal passe") == 0,
           "greet body", jg.obj["messages"].arr[2].obj["content"].str);
 
     // The model leaves the GPU KeepAliveMinutes after the last call (30 s of margin); never used = cold
@@ -431,7 +431,7 @@ int main()
           "keep alive", LoadBody("m", Options{0.8, 80, 8192, 5}));
 
     // mind.rarefier: "jsp" never tacked on at the end, never twice in a row; "mdr" stays (the user, 28/11)
-    Check(Rarer("ok je viens jsp", "") == "ok je viens" && Rarer("salut kevinou, mdr", "") == "salut kevinou, mdr" &&
+    Check(Rarer("ok je viens jsp", "") == "ok je viens" && Rarer("salut demoheal, mdr", "") == "salut demoheal, mdr" &&
               Rarer("jsp trop, on verra", "jsp je sais") == "trop, on verra" && Rarer("Jsp.", "x") == "Jsp." &&
               Rarer("t'es drÃ´le mdr", "mdr") == "t'es drÃ´le mdr",
           "rarer", Rarer("jsp trop, on verra", "jsp je sais"));
