@@ -78,8 +78,9 @@ constexpr uint32 PriorityCasts[] = {
     2102208,                               // Conflagration
     // Big hits on the whole group
     15245, 2100055, 2102781, 2090114, 2100054, 2090112,  // Shadow Bolt Volley
+    2100053, 2100056,                      // the same, Normal and fourth difficulty (SpellDifficulty 1844)
     17203, 22425,                          // Fireball Volley
-    8398, 2100368,                         // Frostbolt Volley
+    8398, 2100366, 2100367, 2100368, 2100369,  // Frostbolt Volley (the last four: SpellDifficulty 1887)
     2102834, 2102186,                      // Pyroblast
     2102791, 11082,                        // Mega Volt, Megavolt
     2102774,                               // Lightning Nova

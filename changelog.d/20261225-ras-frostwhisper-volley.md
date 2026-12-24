@@ -1,0 +1,2 @@
+### Scholomance: Ras Frostwhisper's Frostbolt Volley
+The bots now treat his Frostbolt Volley as a priority interrupt on every difficulty; only the Mythic version was on the list. While he casts it, the damage dealers and healers in front of him also step out of the cone, except the player it is aimed at. Known limits: from 30 yards the way out takes about 2 of the 3 seconds, so a ranged interrupt can come late and a healer can lose a heal. If the way out would pull another pack, the bot stays in the cone instead of trying the other side.

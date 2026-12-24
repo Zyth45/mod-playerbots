@@ -14,7 +14,8 @@ void VanillaDungeonScholoStrategy::InitTriggers(std::vector<TriggerNode*>& trigg
     // Ghoulish Potion, Banish, Incinerate), adds (Rise!, Illusions), ground effects (Flamestrike) and point blank
     // spells of 10 yd (War Stomp, Chill Nova). The class actions, "avoid aoe" and "coa boss dodge" cover them.
 
-    // Lorekeeper Polkelt, The Ravenian, Lord Alexei Barov: nobody stands in a cone aimed at someone else.
+    // Lorekeeper Polkelt, The Ravenian, Lord Alexei Barov, Ras Frostwhisper, Marduk Blackpool: nobody
+    // stands in a cone aimed at someone else.
     triggers.push_back(new TriggerNode("scholo frontal cone",
             { NextAction("scholo move from frontal cone", ACTION_RAID + 1) }));
 }
