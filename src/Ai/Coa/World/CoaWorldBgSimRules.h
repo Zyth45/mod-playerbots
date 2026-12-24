@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include <unordered_map>
 
 namespace CoaWorldBgSimRules
 {
@@ -51,21 +52,135 @@ inline uint32_t MatchMinutes(uint32_t min, uint32_t max, uint32_t roll)
     return min + (max - min) * std::min<uint32_t>(roll, 100) / 100;
 }
 
-// A side has enough players: at least half of the team size, and at least 2.
-inline bool EnoughPerSide(uint32_t have, uint32_t teamSize) { return have >= std::max<uint32_t>(2, (teamSize + 1) / 2); }
-// An extended cost the honor shop pays: honor only (no arena points, no personal rating, no item asked).
-inline bool HonorOnlyCost(uint32_t honor, uint32_t arenaPoints, uint32_t personalRating, bool itemsAsked)
+// The battleground of a draw (roll: any number) among these weights, -1 when all are 0.
+inline int PickWeighted(std::vector<uint32_t> const& weights, uint32_t roll)
 {
-    return honor > 0 && !arenaPoints && !personalRating && !itemsAsked;
+    uint32_t total = 0;
+    for (uint32_t w : weights)
+        total += w;
+    if (!total)
+        return -1;
+    roll %= total;
+    for (int i = 0; i < int(weights.size()); ++i)
+    {
+        if (roll < weights[i])
+            return i;
+        roll -= weights[i];
+    }
+    return -1;
 }
 
-// What a player of this bot's side could buy and wear: a vendor of its side, no honor rank asked, the item's class,
+// A side has enough players: at least half of the team size, and at least 2.
+inline bool EnoughPerSide(uint32_t have, uint32_t teamSize) { return have >= std::max<uint32_t>(2, (teamSize + 1) / 2); }
+// An extended cost the PvP shop pays: honor, arena points or both, no item asked. The personal rating it may ask is the
+// bot's (PointsAfford).
+inline bool PointsOnlyCost(uint32_t honor, uint32_t arenaPoints, bool itemsAsked)
+{
+    return (honor || arenaPoints) && !itemsAsked;
+}
+
+inline bool PointsAfford(uint32_t honor, uint32_t arenaPoints, uint32_t rating, uint32_t botHonor, uint32_t botArenaPoints,
+                         uint32_t botRating)
+{
+    return honor <= botHonor && arenaPoints <= botArenaPoints && rating <= botRating;
+}
+
+// The two currencies on one scale, for the ranking: the ten-thousandths of the most a character keeps of each.
+inline uint32_t PointsCost(uint32_t honor, uint32_t maxHonor, uint32_t arenaPoints, uint32_t maxArenaPoints)
+{
+    uint64_t const cost = uint64_t(honor) * 10000 / std::max<uint32_t>(1, maxHonor) +
+                          uint64_t(arenaPoints) * 10000 / std::max<uint32_t>(1, maxArenaPoints);
+    return uint32_t(std::clamp<uint64_t>(cost, 1, 1000000000));
+}
+
+// The pieces bought for arena points: the bots saved these points for months with nothing to buy, spent at once they would
+// lift every level 60 bot in a day. perWeek for each bot, twice that for a PvP regular, evenly spaced: never closer than
+// their share of a week, so never more in any seven days. The first one waits for a moment of the bot's own (rank: any
+// number that stays the same for it) in the first share after start, when the shop opened on the realm, or opened again
+// (ArenaShopReopens). last: 0, none.
+constexpr int64_t WEEK_SECONDS = 7 * 86400;
+inline bool ArenaShopDue(int64_t now, int64_t last, int64_t start, uint32_t rank, uint32_t perWeek, bool regular)
+{
+    uint32_t const pieces = regular ? perWeek * 2 : perWeek;
+    if (!pieces || !start)
+        return false;
+    int64_t const share = WEEK_SECONDS / pieces;
+    return now >= start + int64_t(rank) % share && (!last || now >= last + share);
+}
+
+// The shop was closed more than a week (the server off, the key at 0), so every bot is due: they start again, each at its
+// own moment. open: the last time it was seen open, 0 not known.
+inline bool ArenaShopReopens(int64_t now, int64_t open)
+{
+    return open && now > open + WEEK_SECONDS;
+}
+
+// The table coa_world_arena_shop. Two rows are no bot's: guid 0, when the shop opened, and ARENA_SHOP_OPEN, when it was last
+// seen open.
+constexpr uint32_t ARENA_SHOP_OPEN = 4294967295;
+struct ArenaShopTable
+{
+    int64_t start = 0;  // 0: not read
+    int64_t open = 0;
+    std::unordered_map<uint32_t, int64_t> boughtAt;  // bot -> its last piece for arena points
+
+    void Row(uint32_t guid, int64_t at)
+    {
+        if (!guid)
+            start = at;
+        else if (guid == ARENA_SHOP_OPEN)
+            open = at;
+        else
+            boughtAt[guid] = at;
+    }
+    int64_t Last(uint32_t guid) const
+    {
+        auto const last = boughtAt.find(guid);
+        return last == boughtAt.end() ? 0 : last->second;
+    }
+};
+
+// The sale lists a vendor opens to a player: its own, and those its gossip opens, through its sub-menus too. options, by
+// menu: OptionType 3 opens the list ActionMenuID, OptionType 1 the menu ActionMenuID.
+struct GossipOpens
+{
+    uint32_t type;
+    uint32_t action;
+};
+inline std::vector<uint32_t> VendorLists(uint32_t vendor, uint32_t menu,
+                                         std::unordered_map<uint32_t, std::vector<GossipOpens>> const& options)
+{
+    std::vector<uint32_t> lists{ vendor }, menus{ menu };
+    for (size_t i = 0; i < menus.size(); ++i)
+    {
+        auto const found = options.find(menus[i]);
+        if (!menus[i] || found == options.end())
+            continue;
+        for (GossipOpens const& option : found->second)
+        {
+            if (!option.action || (option.type != 1 && option.type != 3))
+                continue;
+            std::vector<uint32_t>& to = option.type == 3 ? lists : menus;
+            if (std::find(to.begin(), to.end(), option.action) == to.end())
+                to.push_back(option.action);
+        }
+    }
+    return lists;
+}
+
+// A spawn is in the world: all year (0), while its event runs, or (negative) while it does not.
+template <class IsActive>
+bool SpawnedNow(int32_t event, IsActive isActive)
+{
+    return !event || (event > 0 ? isActive(uint32_t(event)) : !isActive(uint32_t(-event)));
+}
+
+// What a player of this bot's side could buy and wear: a vendor of its side, the item's class,
 // race and level (CanUseItem), its reputation, not owned already, a slot to wear it in, and wearable there now
 // (CanEquipNewItem: unique-equipped and item limit categories, so a second insignia is never paid for the bag).
 struct HonorOfferFacts
 {
     bool vendorOfSide;
-    bool honorRankAsked;
     bool canUse;
     bool reputationOk;
     bool owned;
@@ -74,7 +189,7 @@ struct HonorOfferFacts
 };
 inline bool HonorOfferAllowed(HonorOfferFacts const& f)
 {
-    return f.vendorOfSide && !f.honorRankAsked && f.canUse && f.reputationOk && !f.owned && f.hasSlot && f.canEquip;
+    return f.vendorOfSide && f.canUse && f.reputationOk && !f.owned && f.hasSlot && f.canEquip;
 }
 
 // Why an offer is refused, for the shop's diagnostic line: the first fact that fails, in HonorOfferRefusalName's
@@ -82,7 +197,6 @@ inline bool HonorOfferAllowed(HonorOfferFacts const& f)
 enum HonorOfferRefusal
 {
     HONOR_OFFER_SIDE,
-    HONOR_OFFER_RANK,
     HONOR_OFFER_USE,
     HONOR_OFFER_REPUTATION,
     HONOR_OFFER_OWNED,
@@ -95,8 +209,6 @@ inline HonorOfferRefusal HonorOfferRefused(HonorOfferFacts const& f)
 {
     if (!f.vendorOfSide)
         return HONOR_OFFER_SIDE;
-    if (f.honorRankAsked)
-        return HONOR_OFFER_RANK;
     if (!f.canUse)
         return HONOR_OFFER_USE;
     if (!f.reputationOk)
@@ -111,7 +223,7 @@ inline HonorOfferRefusal HonorOfferRefused(HonorOfferFacts const& f)
 }
 inline char const* HonorOfferRefusalName(HonorOfferRefusal r)
 {
-    static char const* const names[] = { "side", "rank", "use", "rep", "owned", "slot", "equip", "ok" };
+    static char const* const names[] = { "side", "use", "rep", "owned", "slot", "equip", "ok" };
     return names[r];
 }
 
@@ -161,18 +273,22 @@ inline bool GoldBuyAllowed(int64_t now, int64_t lastBuyAt, uint32_t botDays, uin
     return (lastBuyAt <= 0 || now >= lastBuyAt + int64_t(botDays) * 86400) && boughtToday < perDay;
 }
 
-// A round's queue: the bots skipped as busy in the last round first (they waited a whole round already), then the
-// highest level first (the level 60 bots hold the most honor and the biggest gap); the rest keeps its order.
+// A round's queue: the PvP regulars first, then the bots skipped as busy in the last round (they waited a whole round
+// already), then the highest level first (the level 60 bots hold the most honor and the biggest gap); the rest keeps
+// its order.
 struct ShopQueueEntry
 {
     uint32_t id;
     uint32_t level;
     bool skippedBefore;
+    bool regular = false;
 };
 inline void OrderShopQueue(std::vector<ShopQueueEntry>& queue)
 {
     std::stable_sort(queue.begin(), queue.end(), [](ShopQueueEntry const& a, ShopQueueEntry const& b)
     {
+        if (a.regular != b.regular)
+            return a.regular;
         if (a.skippedBefore != b.skippedBefore)
             return a.skippedBefore;
         return a.level > b.level;
@@ -215,7 +331,18 @@ struct HonorPiece
 {
     uint32_t honor;
     float gain;
+    bool clears = true;  // the gain passes EquipUpgradeThreshold: worth asking the bot's judgment first
 };
+
+// A gain the bot's judgment can accept: ItemUsage wants score > worn * threshold (1.1). worn 0: any gain.
+inline bool ClearsThreshold(float gain, float wornScore, float threshold)
+{
+    return gain > 0.0f && gain + wornScore > wornScore * threshold;
+}
+
+// A ring or a trinket has two places: the piece is measured against the lower of the two worn (0 first, 1 second).
+// Measured against the first only, the second one was never replaced.
+inline int LowerOfPair(float first, float second) { return second < first ? 1 : 0; }
 
 // The affordable pieces with a gain, the best gain per point of honor first, then the larger gain. Per point and not
 // the largest gain: the largest gain first spends a whole stock of honor on one epic trinket and leaves the other
@@ -228,6 +355,9 @@ inline std::vector<int> RankHonorPieces(std::vector<HonorPiece> const& pieces, u
             order.push_back(i);
     std::stable_sort(order.begin(), order.end(), [&pieces](int a, int b)
     {
+        // Else a handful of cheap pieces with a gain too small to be worn use up the checks.
+        if (pieces[a].clears != pieces[b].clears)
+            return pieces[a].clears;
         float const left = pieces[a].gain * float(std::max<uint32_t>(1, pieces[b].honor));
         float const right = pieces[b].gain * float(std::max<uint32_t>(1, pieces[a].honor));
         return left > right || (left == right && pieces[a].gain > pieces[b].gain);

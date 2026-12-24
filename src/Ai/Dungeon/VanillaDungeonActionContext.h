@@ -21,6 +21,8 @@
 #include "StratActionContext.h"
 #include "UldaActionContext.h"
 #include "VaultsActionContext.h"
+#include "AtalzulActionContext.h"
+#include "BlackrockCavernsActionContext.h"
 #include "DMActionContext.h"
 #include "WCActionContext.h"
 

@@ -1,0 +1,2 @@
+### Dungeons and raids: more adds the bots kill before the boss
+Ayamiss' larva on its way to the altar, Thermaplugg's Walking Bombs (ranged bots only), the Spawns of Fankriss, Baron Rivendare's skeletons, Willey's riflemen, Kaldros' witches, Mar'li's eggs while they hatch, Moam's Mana Fiends, and Lethon's shades. Needs `AiPlayerbot.CoaDungeonPriorities`. New setting `AiPlayerbot.CoaCombat.KillFirst.Enable`, 0 by default. Kaldros and Lethon also need `AiPlayerbot.CoaCombat.WorldBosses.Enable` (0 by default).

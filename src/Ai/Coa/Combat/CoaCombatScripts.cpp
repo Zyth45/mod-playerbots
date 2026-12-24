@@ -12,6 +12,7 @@
 #include "CoaBreathGuard.h"
 #include "CoaCombatPurge.h"
 #include "CoaGearPvp.h"
+#include "CoaWakingTears.h"
 #include "PlayerbotAIConfig.h"
 #include "ScriptMgr.h"
 
@@ -50,4 +51,5 @@ namespace
 void AddCoaCombatScripts()
 {
     new CoaCombatWorldScript();
+    CoaWakingTears::AddScripts();
 }

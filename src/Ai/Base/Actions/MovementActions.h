@@ -37,7 +37,8 @@ struct CoaGround
 };
 // Hakkar's Blood Siphon is running (Heart of Hakkar 9780022 near): his poison pools are its counter then.
 bool CoaHakkarSiphon(Player* bot);
-std::vector<CoaGround> CoaHostileGround(Player* bot);
+// Dungeons and raids; `openWorld`: also elsewhere, for the moves a world boss forces.
+std::vector<CoaGround> CoaHostileGround(Player* bot, bool openWorld = false);
 // The aura reaches about radius + 1.5 yd (the player's combat reach); margin comes on top of that.
 bool CoaInGround(std::vector<CoaGround> const& zones, float x, float y, float margin = 0.5f);
 bool CoaSegmentCrossesGround(std::vector<CoaGround> const& zones, float x0, float y0, float x1, float y1, float margin = 0.5f);
@@ -52,7 +53,7 @@ protected:
     bool MoveNear(uint32 mapId, float x, float y, float z, float distance = sPlayerbotAIConfig.contactDistance,
                   MovementPriority priority = MovementPriority::MOVEMENT_NORMAL);
     bool MoveToLOS(WorldObject* target, bool ranged = false);
-    bool IsBodyPullRisk(float x, float y, float z);
+    bool IsBodyPullRisk(float x, float y, float z, bool forcedAway = false);
     bool MoveTo(uint32 mapId, float x, float y, float z, bool idle = false, bool react = false,
                 bool normal_only = false, bool exact_waypoint = false,
                 MovementPriority priority = MovementPriority::MOVEMENT_NORMAL, bool lessDelay = false,
@@ -67,6 +68,9 @@ protected:
     bool ChaseTo(WorldObject* obj, float distance = 0.0f);
     bool ReachCombatTo(Unit* target, float distance = 0.0f);
     bool WaitsForPackOnWay(Unit* target, PathGenerator const& path);
+    bool WaitsToHeal(Unit* target, PathGenerator const& path);
+    bool IdlePackOnWay(WorldObject* target, PathGenerator const& path);
+    bool PlayerTanksHere();
     float MoveDelay(float distance, bool backwards = false);
     void WaitForReach(float distance);
     void SetNextMovementDelay(float delayMillis);
@@ -256,6 +260,9 @@ public:
     MoveToLootAction(PlayerbotAI* botAI) : MovementAction(botAI, "move to loot") {}
 
     bool Execute(Event event) override;
+
+private:
+    CoaReachPathRule::Wait packOnWay;  // of its own: a loot does not use up the wait of the next fight
 };
 
 class MoveOutOfEnemyContactAction : public MovementAction

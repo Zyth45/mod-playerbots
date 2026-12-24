@@ -11,6 +11,7 @@ int main()
     // Targorr's marker and its twin are listed; an ordinary spell is not.
     Telegraph const* targorr = Find(2102735);
     assert(targorr && Find(2100633));
+    assert(Find(2119120) && Find(2119789) && Find(2119794));  // Azuregos, Snowgrave
     assert(!Find(0) && !Find(133));
 
     // 4 yd marker, 1.5 yd margin: safe from 5.5 yd.

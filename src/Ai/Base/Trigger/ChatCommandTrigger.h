@@ -25,7 +25,6 @@ public:
 
 private:
     std::string param;
-    bool triggered;
     ObjectGuid ownerGuid;
 };
 

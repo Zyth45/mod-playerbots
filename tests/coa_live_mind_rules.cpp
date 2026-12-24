@@ -28,6 +28,16 @@ int main()
     assert(RoleAnswer(ROLE_TANK, true, {}, false, 2, true) == "yo hago de tanque");
     assert(AsksRole(" quien es el tanque ", true) == ROLE_TANK && AsksRole(" hay sanador ", true) == ROLE_HEAL);
     assert(AsksRole(" \xc2\xbfqui\xc3\xa9n cura ", true) == ROLE_HEAL);
+    // German (3.6.1): asked and answered by the code.
+    assert(AsksRole(" wer tankt ", false) == ROLE_TANK && AsksRole(" gibt es einen heiler ", false) == ROLE_HEAL);
+    assert(RoleAnswer(ROLE_TANK, true, {}, false, 3, false) == "ich tanke");
+    assert(RoleAnswer(ROLE_HEAL, false, {"Mira", "Alex"}, false, 3, true) == "Heiler: Mira und Alex");
+    assert(RoleAnswer(ROLE_TANK, false, {}, false, 3, true) == "im Raid ist gerade niemand als Tank eingeteilt");
+    assert(RoleAnswer(ROLE_HEAL, false, {}, true, 3, false) == "du bist der Heiler!");
+    assert(AsksRank(" was ist mein rang ", true) && AsksRank(" welchen rang habe ich ", false));
+    assert(RankAnswer(0, 3) == "du bist der Gildenmeister, klar" && RankAnswer(2, 3) == "du bist Mitglied der Gilde");
+    assert(AsksLeader(" wer ist der gildenmeister ") && LeaderAnswer("Rowan", false, false, 3) == "das ist Rowan");
+    assert(AwayAnswer("Rowan", 3) == "Rowan ist gerade nicht online");
     assert(AsksRank(" \xc2\xbfqu\xc3\xa9 rango tengo aqu\xc3\xad ", true));
     // 3.4.2-b: "what is my rank here?" answered by the code, the player's rank (the probe's master got "plain member").
     assert(AsksRank(" what is my rank here ", true) && AsksRank(" je suis quel rang ici ", true));

@@ -72,7 +72,8 @@ namespace
         bool found = false;
         ForEachBagItem(botAI->GetBot(), [&](Item* item)
         {
-            if (!found && !item->IsSoulBound() && UsageOf(botAI, item) == ITEM_USAGE_AH)
+            if (!found && !item->IsSoulBound() && UsageOf(botAI, item) == ITEM_USAGE_AH &&
+                !BotAuctions::IsLeftForVendor(item->GetGUID()))
                 found = true;
         });
         return found;
@@ -94,18 +95,28 @@ namespace
         return {BotAuctions::IsEnabled(), BagUsed(botAI), Materials::StockReagents(bot), Artisans::EnchantReagents(bot)};
     }
 
-    bool SoldAtVendor(PlayerbotAI* botAI, Item* item, VendorPlan const& plan)
+    // inThisSale: how many of the same item the sale under way already takes, so that it leaves the stock.
+    bool SoldAtVendor(PlayerbotAI* botAI, Item* item, VendorPlan const& plan, uint32 inThisSale = 0)
     {
         ItemTemplate const* proto = item->GetTemplate();
         if (!proto || !proto->SellPrice || item->IsInTrade())
             return false;
         Player* bot = botAI->GetBot();
         // An artisan keeps its reagents, an enchanter those of its enchantments (3.2.2), unless the bags are nearly full.
-        if (plan.bagUsed < 95 && (Materials::KeepsInStock(bot, item, plan.stock) ||
-                                  Artisans::KeepsForEnchanting(bot, item, plan.enchanting)))
+        auto const kept = [&]
+        {
+            return Materials::KeepsInStock(bot, item, plan.stock, inThisSale) ||
+                   Artisans::KeepsForEnchanting(bot, item, plan.enchanting, inThisSale);
+        };
+        if (plan.bagUsed < 95 && kept())
             return false;
         ItemUsage const usage = UsageOf(botAI, item);
-        return CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR, usage == ITEM_USAGE_AH, plan.botAuctions,
+        // 3.7.0: what its turn at the house left for a vendor is a vendor good, a rare recipe or gem too.
+        bool const marked = plan.botAuctions && !item->IsSoulBound() && BotAuctions::IsLeftForVendor(item->GetGUID());
+        bool const idleStock = (usage == ITEM_USAGE_SKILL || usage == ITEM_USAGE_NONE) && plan.stock.count(proto->ItemId);
+        bool const left = marked && CoaEconomyRules::SellsLeftPiece(marked, usage == ITEM_USAGE_AH, idleStock,
+                                                                    idleStock && kept());
+        return CoaEconomyRules::SellsAtVendor(usage == ITEM_USAGE_VENDOR || left, usage == ITEM_USAGE_AH, plan.botAuctions,
                                               plan.bagUsed, proto->Quality,
                                               CoaEconomyRules::ProtectedBoe(proto->Bonding == BIND_WHEN_EQUIPPED,
                                                                             item->IsSoulBound(), proto->Quality));
@@ -196,13 +207,16 @@ namespace
         std::vector<Item*> toSell, greens;
         uint32 used = 0, total = 0;
         BagSlots(bot, used, total);
+        std::unordered_map<uint32, uint32> taken;  // item -> how many of it this sale takes
         ForEachBagItem(bot, [&](Item* item)
         {
-            if (!SoldAtVendor(botAI, item, plan))
+            uint32& inThisSale = taken[item->GetEntry()];
+            if (!SoldAtVendor(botAI, item, plan, inThisSale))
                 return;
+            inThisSale += item->GetCount();
             // 3.4 (final 8): with the bots' house on, a green piece bound when equipped goes last, only to make room.
             ItemTemplate const* proto = item->GetTemplate();
-            if (plan.botAuctions &&
+            if (plan.botAuctions && !BotAuctions::IsLeftForVendor(item->GetGUID()) &&
                 CoaEconomyRules::GreenBoe(proto->Bonding == BIND_WHEN_EQUIPPED, item->IsSoulBound(), proto->Quality))
                 greens.push_back(item);
             else
@@ -223,6 +237,7 @@ namespace
             WorldPackets::Item::SellItem sell(std::move(packet));
             sell.Read();
             CoaEconomy::ItemTrail::VendorSale trail(bot, item);
+            BotAuctions::ForgetLeftForVendor(item->GetGUID());
             ItemTemplate const* soldProto = item->GetTemplate();
             uint64 const moneyBefore = bot->GetMoney();
             bot->GetSession()->HandleSellItemOpcode(sell);

@@ -1,6 +1,7 @@
 #include "CoaWorldBgSimRules.h"
 
 #include <cassert>
+#include <vector>
 #include <string>
 
 using namespace CoaWorldBgSimRules;
@@ -51,17 +52,77 @@ int main()
     uint32_t asked = 0;
     assert(PickHonorPiece(shop, 50000, 2, [&](int) { ++asked; return false; }) == -1 && asked == 2);  // heavy: 2 at most
     assert(PickHonorPiece({ { 34100, 30.0f }, { 2500, 1.0f } }, 40000, 3, [](int i) { return i == 0; }) == 0);
+    // A gain under the threshold (1.1) comes after those the bot's judgment can accept: nine cheap small gains no longer
+    // hide the epic.
+    assert(ClearsThreshold(11.0f, 100.0f, 1.1f) && !ClearsThreshold(9.0f, 100.0f, 1.1f) && ClearsThreshold(0.1f, 0.0f, 1.1f) &&
+           !ClearsThreshold(0.0f, 0.0f, 1.1f));
+    {
+        std::vector<HonorPiece> many(9, HonorPiece{ 300, 5.0f, false });
+        many.push_back({ 34100, 30.0f, true });
+        assert(RankHonorPieces(many, 75000).front() == 9);
+        assert(PickHonorPiece(many, 75000, 9, [](int i) { return i == 9; }) == 9);
+    }
+    // Rings and trinkets: the lower of the two worn is the one to replace.
+    assert(LowerOfPair(10.0f, 5.0f) == 1 && LowerOfPair(5.0f, 10.0f) == 0 && LowerOfPair(5.0f, 5.0f) == 0);
 
-    // Only honor is paid: arena points, a personal rating or an item asked keep the piece off the shop.
-    assert(HonorOnlyCost(2500, 0, 0, false));
-    assert(!HonorOnlyCost(0, 0, 0, false) && !HonorOnlyCost(2500, 500, 0, false) && !HonorOnlyCost(2500, 0, 1500, false) &&
-           !HonorOnlyCost(2500, 0, 0, true));
+    // Honor and arena points are paid, with the rating asked; an item asked keeps the piece off the shop.
+    assert(PointsOnlyCost(2500, 0, false) && PointsOnlyCost(0, 1875, false) && PointsOnlyCost(2500, 500, false));
+    assert(!PointsOnlyCost(0, 0, false) && !PointsOnlyCost(2500, 0, true) && !PointsOnlyCost(0, 500, true));
+    assert(PointsAfford(2500, 0, 0, 2500, 0, 0) && !PointsAfford(2500, 0, 0, 2499, 9999, 0));
+    assert(PointsAfford(0, 1875, 0, 0, 1875, 0) && !PointsAfford(0, 1875, 0, 75000, 1874, 0));
+    assert(PointsAfford(0, 50, 2200, 0, 50, 2200) && !PointsAfford(0, 50, 2200, 0, 50, 2199));
+    assert(PointsCost(7500, 75000, 0, 10000) == 1000 && PointsCost(0, 75000, 1000, 10000) == 1000);
+    assert(PointsCost(0, 75000, 0, 10000) == 1 && PointsCost(5, 0, 5, 0) == 100000);
+    // Arena points: one piece a week, two for a regular, the first ones spread over the first share of the week.
+    {
+        int64_t const week = WEEK_SECONDS, start = 1000000;
+        assert(!ArenaShopDue(start + 2 * week, 0, start, 0, 0, false) && !ArenaShopDue(start + 2 * week, 0, start, 0, 0, true));
+        assert(!ArenaShopDue(start, 0, 0, 0, 1, false));  // the start is not known: none
+        assert(ArenaShopDue(start, 0, start, 0, 1, false) && !ArenaShopDue(start, 0, start, 1, 1, false));
+        assert(!ArenaShopDue(start + 499999, 0, start, 500000, 1, false) && ArenaShopDue(start + 500000, 0, start, 500000, 1, false));
+        assert(ArenaShopDue(start + week, 0, start, 4294967295u, 1, false));
+        assert(ArenaShopDue(start + week / 2, 0, start, 4294967295u, 1, true));
+        assert(!ArenaShopDue(start + week - 1, start, start, 0, 1, false) && ArenaShopDue(start + week, start, start, 0, 1, false));
+        assert(!ArenaShopDue(start + week / 2 - 1, start, start, 0, 1, true) && ArenaShopDue(start + week / 2, start, start, 0, 1, true));
+        // Closed more than a week: a new start, and a bot that bought long ago waits for its moment too.
+        assert(!ArenaShopReopens(start + week, start) && ArenaShopReopens(start + week + 1, start) && !ArenaShopReopens(start, 0));
+        assert(!ArenaShopReopens(start - 5, start));  // the clock went back
+        int64_t const again = start + 3 * week;
+        assert(!ArenaShopDue(again + 499, start, again, 500, 1, false) && ArenaShopDue(again + 500, start, again, 500, 1, false));
+        // Bought just before a new start: never two in seven days.
+        assert(!ArenaShopDue(again + 500, again - 100, again, 500, 1, false));
+    }
+    // The rows of coa_world_arena_shop: the start, the last time seen open, and the bots.
+    {
+        ArenaShopTable table;
+        assert(!table.start && !table.open && !table.Last(7));
+        for (auto const& [guid, at] : std::vector<std::pair<uint32_t, int64_t>>{ { 0, 100 }, { 7, 900 }, { 4294967295u, 950 } })
+            table.Row(guid, at);
+        assert(table.start == 100 && table.open == 950 && table.boughtAt.size() == 1);
+        assert(table.Last(7) == 900 && !table.Last(8) && !table.Last(0) && !table.Last(ARENA_SHOP_OPEN));
+    }
+    // The lists a vendor opens: its own, then those of its gossip, through the sub-menus, each once, loops included.
+    {
+        std::unordered_map<uint32_t, std::vector<GossipOpens>> const options{
+            { 10, { { 3, 900 }, { 1, 11 }, { 2, 777 }, { 3, 0 } } },
+            { 11, { { 3, 901 }, { 3, 900 }, { 1, 10 }, { 1, 12 } } },
+            { 20, { { 3, 902 } } } };
+        assert((VendorLists(5, 0, options) == std::vector<uint32_t>{ 5 }));
+        assert((VendorLists(5, 10, options) == std::vector<uint32_t>{ 5, 900, 901 }));
+        assert((VendorLists(6, 20, options) == std::vector<uint32_t>{ 6, 902 }));
+        assert((VendorLists(6, 12, options) == std::vector<uint32_t>{ 6 }));
+    }
+    // A vendor of an event sells while it runs only.
+    {
+        auto active = [](uint32_t event) { return event == 197; };
+        assert(SpawnedNow(0, active) && SpawnedNow(197, active) && !SpawnedNow(198, active));
+        assert(!SpawnedNow(-197, active) && SpawnedNow(-198, active));
+    }
 
     // What a player of this side could buy and wear, and nothing else.
-    HonorOfferFacts const ok{ true, false, true, true, false, true, true };
+    HonorOfferFacts const ok{ true, true, true, false, true, true };
     assert(HonorOfferAllowed(ok));
     HonorOfferFacts f = ok; f.vendorOfSide = false; assert(!HonorOfferAllowed(f));   // the other faction's vendor
-    f = ok; f.honorRankAsked = true; assert(!HonorOfferAllowed(f));                  // an old honor rank piece
     f = ok; f.canUse = false; assert(!HonorOfferAllowed(f));                         // plate for a mage, race, level
     f = ok; f.reputationOk = false; assert(!HonorOfferAllowed(f));
     f = ok; f.owned = true; assert(!HonorOfferAllowed(f));                           // bought once
@@ -91,7 +152,6 @@ int main()
     // The diagnostic line names the first refused fact, in the order of HonorOfferAllowed.
     assert(HonorOfferRefused(ok) == HONOR_OFFER_OK);
     f = ok; f.vendorOfSide = false; f.canUse = false; assert(HonorOfferRefused(f) == HONOR_OFFER_SIDE);
-    f = ok; f.honorRankAsked = true; assert(HonorOfferRefused(f) == HONOR_OFFER_RANK);
     f = ok; f.canUse = false; f.owned = true; assert(HonorOfferRefused(f) == HONOR_OFFER_USE);
     f = ok; f.reputationOk = false; assert(HonorOfferRefused(f) == HONOR_OFFER_REPUTATION);
     f = ok; f.owned = true; assert(HonorOfferRefused(f) == HONOR_OFFER_OWNED);
@@ -121,6 +181,9 @@ int main()
     uint32_t const order[] = { 3, 5, 2, 4, 6, 1 };
     for (size_t i = 0; i < queue.size(); ++i)
         assert(queue[i].id == order[i]);
+    std::vector<ShopQueueEntry> first = { { 1, 60, true }, { 2, 60, false, true } };
+    OrderShopQueue(first);
+    assert(first[0].id == 2);  // a PvP regular before all
     std::vector<ShopQueueEntry> none;
     OrderShopQueue(none);
     assert(none.empty());
@@ -170,5 +233,15 @@ int main()
     assert(!GoldBuyAllowed(1000000, 1000000 - 86400, 7, 0, 20));  // a day ago
     assert(GoldBuyAllowed(1000000, 1000000 - 7 * 86400, 7, 0, 20));
     assert(!GoldBuyAllowed(1000000, 0, 7, 20, 20));               // the day's 20 sold
+
+    // The draw follows the weights; a weight of 0 never comes, all at 0: none.
+    {
+        std::vector<uint32_t> const weights{ 1, 0, 3 };
+        uint32_t drawn[3] = { 0, 0, 0 };
+        for (uint32_t roll = 0; roll < 400; ++roll)
+            ++drawn[PickWeighted(weights, roll)];
+        assert(drawn[0] == 100 && drawn[1] == 0 && drawn[2] == 300);
+        assert(PickWeighted({ 0, 0 }, 7) == -1 && PickWeighted({}, 7) == -1);
+    }
     return 0;
 }

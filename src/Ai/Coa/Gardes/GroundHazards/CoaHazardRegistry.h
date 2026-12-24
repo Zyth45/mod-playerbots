@@ -69,18 +69,29 @@ struct CoaTrapHazard
 
 namespace CoaHazardRegistry
 {
-    inline bool HasEmitters(std::uint32_t mapId)
+    // The rows with a switch of their own (AiPlayerbot.CoaCombat.BossPools.Enable): Aku'mai's pools, the spills of
+    // the Crown Chemical Co., VanCleef's cannon fire, Ouro's mounds.
+    inline bool IsBossPool(std::uint32_t mapId, std::uint32_t id)
+    {
+        return (mapId == 48 && (id == 9604829 || id == 9504829)) || (mapId == 33 && (id == 68798 || id == 68614)) ||
+               (mapId == 36 && id == 9780600) || (mapId == 531 && id == 15712);
+    }
+
+    inline bool HasBossPools(std::uint32_t mapId) { return mapId == 48 || mapId == 33 || mapId == 36 || mapId == 531; }
+
+    // `pools`: whether the boss pools are in use.
+    inline bool HasEmitters(std::uint32_t mapId, bool pools)
     {
         for (auto const& e : CoaHazardData::kEmitters)
-            if (e.mapId == mapId)
+            if (e.mapId == mapId && (pools || !IsBossPool(mapId, e.creatureEntry)))
                 return true;
         return false;
     }
 
-    inline bool HasGroundHazards(std::uint32_t mapId)
+    inline bool HasGroundHazards(std::uint32_t mapId, bool pools)
     {
         for (auto const& g : CoaHazardData::kGroundHazards)
-            if (g.mapId == mapId)
+            if (g.mapId == mapId && (pools || !IsBossPool(mapId, g.spellId)))
                 return true;
         return false;
     }
@@ -95,9 +106,9 @@ namespace CoaHazardRegistry
 
     // A row of ANY kind: the cheap early-out of the live predicates and the vacate trigger, so a map that registers
     // only a pool (Scholomance) or only a trap is not skipped by a creature-only check.
-    inline bool HasAnyHazard(std::uint32_t mapId)
+    inline bool HasAnyHazard(std::uint32_t mapId, bool pools)
     {
-        return HasEmitters(mapId) || HasGroundHazards(mapId) || HasTrapHazards(mapId);
+        return HasEmitters(mapId, pools) || HasGroundHazards(mapId, pools) || HasTrapHazards(mapId);
     }
 
     inline CoaHazardEmitter const* Find(std::uint32_t mapId, std::uint32_t creatureEntry)

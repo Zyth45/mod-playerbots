@@ -30,8 +30,9 @@
  *  - "dungeon" and "raid" (3.3.1): a piece looted in a dungeon or a raid map, group rolls included, instead of "loot".
  *  - 3.3.1, every way in: "start" for any piece the factory stores (OnPlayerStoreNewItem under a StartGearScope),
  *    "mail" for a piece taken from a mail that brought no other origin, "trade" and "guildbank" for a piece handed
- *    over (the last hand-over wins, a crafted piece stays a craft), "vendor" for an honor purchase of the simulated
- *    battlegrounds, "invasion" for an invasion's reward. Grey and white pieces are not recorded (MinQuality).
+ *    over (the last hand-over wins, a crafted piece stays a craft), "vendor" for a gold purchase, "honor" for
+ *    one paid with honor points (a vendor's or the simulated battlegrounds' honor shop), "invasion" for an
+ *    invasion's reward. Grey and white pieces are not recorded (MinQuality).
  *  - Written with the origins every 60 s; each character's events past the 20 last go once an hour.
  * Only official-core hooks: works the same on the official AzerothCore.
  */
@@ -42,6 +43,7 @@
 
 #include "AuctionHouseMgr.h"
 #include "Config.h"
+#include "DBCStores.h"
 #include "DatabaseEnv.h"
 #include "Group.h"
 #include "Guild.h"
@@ -395,11 +397,15 @@ public:
 
     void OnPlayerAfterStoreOrEquipNewItem(Player* player, uint32 /*vendorslot*/, Item* item, uint8 /*count*/,
                                           uint8 /*bag*/, uint8 /*slot*/, ItemTemplate const* proto, Creature* vendor,
-                                          VendorItem const* /*crItem*/, bool store) override
+                                          VendorItem const* crItem, bool store) override
     {
         if (!item || !Wanted(proto))
             return;
         uint32 const npc = vendor ? vendor->GetEntry() : 0;
+        // Paid with honor points (its extended cost): "honor", a player's or a bot's purchase alike.
+        ItemExtendedCostEntry const* cost =
+            crItem && crItem->ExtendedCost ? sItemExtendedCostStore.LookupEntry(crItem->ExtendedCost) : nullptr;
+        char const* const bought = CoaWorldItemOriginRules::VendorSource(cost ? cost->reqhonorpoints : 0);
         if (!store)
         {
             // Bought and worn at once: OnPlayerEquip came first, with no origin; its "equip" event gets the vendor.
@@ -408,18 +414,18 @@ public:
                 uint32 const itemId = uint32(item->GetGUID().GetCounter());
                 if (!events.empty() && events.back().item == itemId && !*events.back().source)
                 {
-                    events.back().source = "vendor";
+                    events.back().source = bought;
                     events.back().detail = npc;
                 }
                 if (auto itr = worn.find(itemId); itr != worn.end())
-                    itr->second.source = "vendor";
+                    itr->second.source = bought;
             }
             if (settings.enabled)
-                Queue(player, item, "vendor", npc);
+                Queue(player, item, bought, npc);
             return;
         }
         std::lock_guard<std::mutex> guard(lock);
-        NoteLocked(item->GetGUID().GetCounter(), "vendor", npc);
+        NoteLocked(item->GetGUID().GetCounter(), bought, npc);
     }
 
     // Every new item a player gets: under the factory or the auto-gear, "start" (its tools, its gear stored in the

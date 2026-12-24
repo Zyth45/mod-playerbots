@@ -75,7 +75,8 @@ namespace CoaEconomy::Artisans
     // on (empty when off, or for a bot without Enchanting). It keeps one stack of each in its bags (KeepsForEnchanting:
     // true while that item is not beyond it), and is short of them while one is under a full stack.
     std::unordered_set<uint32> EnchantReagents(Player* bot);
-    bool KeepsForEnchanting(Player* bot, Item* item, std::unordered_set<uint32> const& reagents);
+    bool KeepsForEnchanting(Player* bot, Item* item, std::unordered_set<uint32> const& reagents,
+                            uint32 inThisSale = 0);
     bool ShortOfEnchantReagents(Player* bot, std::unordered_set<uint32> const& reagents);
     // 3.2.2 (EnchantForSelf.HourlyCount): items an enchanter bot disenchanted, for the hourly line in playerbots.coa.
     void NoteDisenchants(uint32 count);

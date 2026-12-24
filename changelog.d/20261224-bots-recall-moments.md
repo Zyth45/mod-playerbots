@@ -1,0 +1,2 @@
+### Bots remember what you did together, with no model
+A bot that passes you may whisper you about a dungeon you finished together, a resurrection or a duel ("hey, good times in Deadmines"), even with IA MIND+ off. It says so at most every six hours to the same player, and the moments last `AiPlayerbot.CoaMind.MemoryDays` days (30). `AiPlayerbot.CoaMind.Events = 0` turns it off, and "forget me" whispered to the bot erases them. New file `zz_coa_live_3_7_1_moments.sql`.

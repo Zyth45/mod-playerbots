@@ -31,6 +31,9 @@ namespace CoaTelegraphRule
     inline constexpr Telegraph TELEGRAPHS[] = {
         {2102735, DEFAULT_MARGIN},  // Berserker Leap Dest Area (ASC D0), 4 yd, 3.5 s: Targorr the Dread, Stockade
         {2100633, DEFAULT_MARGIN},  // Berserker Leap Dest Area (ASC D0), same marker on another kit
+        {2119120, DEFAULT_MARGIN},  // Ice Spikes - Hidden - Pre, 5 yd, 4 s: Azuregos
+        {2119789, DEFAULT_MARGIN},  // Ice Spikes - Hidden - Pre, 5 yd, 2.5 s: Korrim Snowgrave
+        {2119794, DEFAULT_MARGIN},  // Cave In - Pre Spawn, 8 yd: Korrim Snowgrave
     };
 
     inline Telegraph const* Find(std::uint32_t spellId)

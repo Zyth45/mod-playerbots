@@ -1,0 +1,2 @@
+### Bots you invite no longer vanish into a simulated dungeon
+I fixed bots logging out in the middle of something else: a bot picked for a simulated dungeon run, or waiting for a boat or a zeppelin, left even if you had invited it to your group in the meantime, or if it was trading or dueling with you, in a dungeon group or in a queue. Now you come first: a bot you invite, or one offered to you by "lfg", leaves the simulation and stays with you. The other bots of the run go on without it if at least 3 are left, otherwise the run is called off.

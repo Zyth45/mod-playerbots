@@ -1274,7 +1274,7 @@ void PlayerbotAIConfig::LoadRandomBotLevelConfig()
 
 bool PlayerbotAIConfig::IsInRandomAccountList(uint32 id)
 {
-    return find(randomBotAccounts.begin(), randomBotAccounts.end(), id) != randomBotAccounts.end();
+    return randomBotAccountSet.contains(id);
 }
 
 void PlayerbotAIConfig::LoadGuildBankDepositItems(std::string const& value)

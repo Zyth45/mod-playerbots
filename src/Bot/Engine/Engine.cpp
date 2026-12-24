@@ -7,6 +7,7 @@
 #include "Engine.h"
 #include "Action.h"
 #include "Event.h"
+#include "FiredList.h"
 #include "PerfMonitor.h"
 #include "Playerbots.h"
 #include "Queue.h"
@@ -214,7 +215,9 @@ bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
                     }
                 }
 
-                PerfMonitorOperation* pmo = sPerfMonitor.start(PERF_MON_ACTION, action->getName(), &aiObjectContext->performanceStack);
+                PerfMonitorOperation* pmo = nullptr;
+                if (sPlayerbotAIConfig.perfMonEnabled)
+                    pmo = sPerfMonitor.start(PERF_MON_ACTION, action->getName(), &aiObjectContext->performanceStack);
                 actionExecuted = ListenAndExecute(action, event);
                 if (pmo)
                     pmo->finish();
@@ -448,7 +451,7 @@ Strategy* Engine::GetStrategy(std::string const name)
 
 void Engine::ProcessTriggers(bool minimal)
 {
-    std::unordered_map<Trigger*, Event> fires;
+    FiredList<Trigger*, Event> fires;
     uint32 now = getMSTime();
     // CoA World (SlowIdleTriggers): out of combat, for a bot nothing forces to stay active (AllowActive), the
     // triggers of relevance under 100 are checked once a second at most. The combat engine is not touched.
@@ -464,14 +467,18 @@ void Engine::ProcessTriggers(bool minimal)
         Trigger* trigger = node->getTrigger();
         if (!trigger)
         {
+            // A name no context creates is looked for once: the creators are fixed at start-up.
+            if (node->unknownName)
+                continue;
             trigger = aiObjectContext->GetTrigger(node->getName());
             node->setTrigger(trigger);
+            node->unknownName = !trigger;
         }
 
-        if (!trigger)
+        if (!trigger || trigger->WaitsForEvent())
             continue;
 
-        if (fires.find(trigger) != fires.end())
+        if (fires.Find(trigger))
             continue;
 
         if (testMode || trigger->needCheck(now))
@@ -479,15 +486,18 @@ void Engine::ProcessTriggers(bool minimal)
             if (minimal && node->getFirstRelevance() < 100)
                 continue;
 
-            if (slow && node->getFirstRelevance() < 100)
+            // Not a packet that has come: put off, it would be lost in the reset below. Orders and invitations, at 100,
+            // are never slowed; only the emotes a bot answers (RandomBotEmote) are under it.
+            if (slow && node->getFirstRelevance() < 100 && !trigger->HasPendingEvent())
             {
                 if (trigger->coaSlowCheckedAt && now - trigger->coaSlowCheckedAt < 1000)
                     continue;
                 trigger->coaSlowCheckedAt = now;
             }
 
-            PerfMonitorOperation* pmo =
-                sPerfMonitor.start(PERF_MON_TRIGGER, trigger->getName(), &aiObjectContext->performanceStack);
+            PerfMonitorOperation* pmo = nullptr;
+            if (sPlayerbotAIConfig.perfMonEnabled)  // else the name was copied for nothing
+                pmo = sPerfMonitor.start(PERF_MON_TRIGGER, trigger->getName(), &aiObjectContext->performanceStack);
             Event event = trigger->Check();
             if (pmo)
                 pmo->finish();
@@ -498,25 +508,28 @@ void Engine::ProcessTriggers(bool minimal)
             if (trigger->IsBuffTrigger() && !trigger->IsDebuffTrigger())
                 botAI->forceRebuff.NoteBuffProposed();
 
-            fires[trigger] = event;
+            fires.Add(trigger, event);
             LogAction("T:%s", trigger->getName().c_str());
         }
     }
 
+    if (!fires.Empty())
+        for (TriggerNode* node : triggers)
+        {
+            if (!node)
+                continue;
+            Event const* const fired = fires.Find(node->getTrigger());
+            if (!fired)
+                continue;
+
+            Event event = *fired;
+            MultiplyAndPush(node->getHandlers(), 0.0f, false, event, "trigger");
+        }
+
     for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
     {
-        TriggerNode* node = *i;
-        Trigger* trigger = node->getTrigger();
-        if (fires.find(trigger) == fires.end())
-            continue;
-
-        Event event = fires[trigger];
-        MultiplyAndPush(node->getHandlers(), 0.0f, false, event, "trigger");
-    }
-
-    for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
-    {
-        if (Trigger* trigger = (*i)->getTrigger())
+        // An emote a minimal pass left unread goes too, as before: kept, the bot would answer it minutes later.
+        if (Trigger* trigger = (*i)->getTrigger(); trigger && !trigger->WaitsForEvent())
             trigger->Reset();
     }
 }

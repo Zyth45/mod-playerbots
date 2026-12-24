@@ -26,7 +26,7 @@ namespace
             return false;
 
         uint32 const mapId = bot->GetMapId();
-        return CoaTargetExclusion::HasRowsFor(mapId) && CoaGroupTank::ModuleGuardActs(bot, CoaTargetExclusionGuard) &&
+        return CoaTargetExclusion::HasRows(mapId) && CoaGroupTank::ModuleGuardActs(bot, CoaTargetExclusionGuard) &&
                CoaTargetExclusion::IsExcluded(bot, mapId, picked->GetEntry());
     }
 }
@@ -59,7 +59,7 @@ bool CoaTargetExclusionStrategy::HasTargetExclusions() const
     // Map-keyed, like Dungeon Clear's: the engine caches this per strategy add/remove, and the instance strategies
     // are added/removed on every map change, so the answer is refreshed exactly when the map changes.
     Player* const self = botAI ? botAI->GetBot() : nullptr;
-    return self && CoaTargetExclusion::HasRowsFor(self->GetMapId());
+    return self && CoaTargetExclusion::HasRows(self->GetMapId());
 }
 
 void CoaTargetExclusionStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
@@ -76,7 +76,7 @@ void CoaTargetExclusionStrategy::AppendTargetExclusions(GuidSet& exclusions, Tar
         return;
 
     uint32 const mapId = self->GetMapId();
-    if (!CoaTargetExclusion::HasRowsFor(mapId) || !CoaGroupTank::ModuleGuardActs(self, CoaTargetExclusionGuard))
+    if (!CoaTargetExclusion::HasRows(mapId) || !CoaGroupTank::ModuleGuardActs(self, CoaTargetExclusionGuard))
         return;
 
     bool const forTank = type == TargetValueExclusionType::TankTarget || (forAoe && PlayerbotAI::IsTank(self));

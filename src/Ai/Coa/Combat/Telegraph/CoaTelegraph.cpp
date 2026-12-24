@@ -134,16 +134,20 @@ DynamicObject* CoaTelegraph::MarkerToHoldFor(Player* bot, Unit* target, GuidVect
     return nullptr;
 }
 
+bool CoaTelegraph::IsApproachMove(Action* action)
+{
+    return dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<MeleeAction*>(action) ||
+           dynamic_cast<ReachTargetAction*>(action) || dynamic_cast<AttackAction*>(action) ||
+           dynamic_cast<FollowAction*>(action) || dynamic_cast<CoaCombatRegroupAction*>(action) ||
+           dynamic_cast<CoaTankFightAssistAction*>(action) || dynamic_cast<CoaHealRepositionAction*>(action);
+}
+
 float CoaTelegraphMeleeMultiplier::GetValue(Action* action)
 {
     if (!sPlayerbotAIConfig.coaCombatTelegraphEnable || PlayerbotAI::IsTank(bot))
         return 1.0f;
     bool const melee = dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<MeleeAction*>(action);
-    bool const approach = melee || dynamic_cast<ReachTargetAction*>(action) || dynamic_cast<AttackAction*>(action) ||
-                          dynamic_cast<FollowAction*>(action) || dynamic_cast<CoaCombatRegroupAction*>(action) ||
-                          dynamic_cast<CoaTankFightAssistAction*>(action) ||
-                          dynamic_cast<CoaHealRepositionAction*>(action);
-    if (!approach)
+    if (!CoaTelegraph::IsApproachMove(action))
         return 1.0f;
     Unit* target = AI_VALUE(Unit*, "current target");
     float safeDistance = 0.0f;

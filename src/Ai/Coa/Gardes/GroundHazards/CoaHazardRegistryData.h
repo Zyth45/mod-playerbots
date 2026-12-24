@@ -316,7 +316,7 @@ namespace CoaHazardData
     // (2105418) until it despawns. Nothing to fight (copied from the WotLK Flame Orb 30702,
     // unselectable): leave it once, every role. The pulse radius is not read here; 6yd
     // vacate plus the default bands is a guess to check on the bench.
-    inline constexpr std::array<CoaHazardEmitter, 14> kEmitters = {{
+    inline constexpr std::array<CoaHazardEmitter, 18> kEmitters = {{
         //                    radius  zBand  vacate  hold  slack
         { 578, 28166, /*Unstable Sphere    (leave once)  */  6.0f,  8.0f,  8.0f, 2.0f, 6.0f },
         { 668, 36954, /*Lich King, Remorseless Winter    */ 12.0f, 10.0f,  0.0f, 2.0f, 6.0f },
@@ -332,6 +332,15 @@ namespace CoaHazardData
         { 230, 108982, /*Ironhand Guardian (IP, avoided) */ 30.0f, 12.0f,  0.0f, 2.0f, 6.0f },
         { 230,  8982, /*Ironhand Guardian (avoided)      */ 30.0f, 12.0f,  0.0f, 2.0f, 6.0f },
         { 409, 80644, /*Gehennas Flame Orb (CoA, leave)  */  8.0f,  8.0f,  6.0f, 2.0f, 6.0f },
+        // CoA: Aku'mai's Shadow Pools (Heroic, Mythic), three every 25 s under three players, for 20 s. An
+        // unselectable creature that casts Consumption (64208, 5yd) every second from its script.
+        { 48, 9604829, /*Shadow Pool, Heroic (leave)     */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
+        { 48, 9504829, /*Shadow Pool, Mythic (leave)     */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
+        // CoA: VanCleef's cannon fire (Heroic, Mythic): a marker under each player, a shot of about 4,400 within 5yd
+        // three seconds later (2116582).
+        { 36, 9780600, /*Cannonball Target  (leave)      */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
+        // Ouro's dirt mounds: Quake (26093), about 750 within 8yd every second while they roam.
+        { 531, 15712, /*Dirt Mound          (leave)      */ 10.0f,  8.0f,  8.0f, 2.0f, 6.0f },
     }};
 
     // ---- the ground-pool table ------------------------------------------
@@ -658,7 +667,7 @@ namespace CoaHazardData
     //
     // vacate 10 is the aura; hold 2 reads in danger inside 12yd; slack 6 aims the step at
     // 16yd, outside the 13yd placement radius.
-    inline constexpr std::array<CoaGroundHazard, 17> kGroundHazards = {{
+    inline constexpr std::array<CoaGroundHazard, 19> kGroundHazards = {{
         //                   radius  zBand  vacate  hold  slack
         // Cloud of Disease — the pool a dying Diseased Ghoul (10495) leaves.
         { 289, 17742, 8.0f, 6.0f, 5.0f, 2.0f, 6.0f },
@@ -700,6 +709,10 @@ namespace CoaHazardData
         { 409, 2105714, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
         { 409, 2105715, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
         { 409, 2105716, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
+        // The Crown Chemical Co. (Shadowfang Keep, Love is in the Air): the spills of perfume and cologne, 3yd. Their
+        // tick is a dummy aura (226) whose damage comes from a script.
+        { 33, 68798, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
+        { 33, 68614, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
     }};
 
     // ---- the trap table --------------------------------------------------

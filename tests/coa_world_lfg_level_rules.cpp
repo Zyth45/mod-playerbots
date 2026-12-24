@@ -35,6 +35,21 @@ int main()
 
     assert(Spread(0) == NEAR_SPREAD && Spread(WIDE_AFTER_SECONDS) == WIDE_SPREAD);
 
+    // LfgBotLevelWindow: 0 the two steps above (the default), unchanged.
+    assert(Window(0) == 0 && NearPlayers(58, 60, 60, 0, 0) && !NearPlayers(57, 60, 60, 0, 0));
+    assert(NearPlayers(55, 60, 60, 120, 0) && !NearPlayers(54, 60, 60, 600, 0));
+    // A number: that window from the start, and it does not widen with the wait.
+    assert(Window(10) == 10 && Spread(0, 10) == 10 && Spread(600, 3) == 3);
+    assert(NearPlayers(50, 60, 60, 0, 10) && !NearPlayers(49, 60, 60, 0, 10) && NearPlayers(30, 20, 20, 0, 10));
+    assert(!NearPlayers(56, 60, 60, 600, 3) && !NearPlayers(1, 60, 60, 0, 10));
+    // Any level (-1, or below): a player of 20 and a bot of 40.
+    assert(Window(-1) == WINDOW_ANY && Window(-7) == WINDOW_ANY && Window(500) == WINDOW_MAX);
+    assert(NearPlayers(40, 20, 20, 0, WINDOW_ANY) && NearPlayers(1, 60, 60, 0, WINDOW_ANY));
+    // Whatever the window, the dungeon's own range still holds (a 15-59 dungeon).
+    assert(BotLevelFits(40, 15, 59, true, NearPlayers(40, 20, 20, 0, WINDOW_ANY)));
+    assert(!BotLevelFits(60, 15, 59, true, NearPlayers(60, 20, 20, 0, WINDOW_ANY)));
+    assert(!BotLevelFits(14, 15, 59, false, NearPlayers(14, 20, 20, 0, WINDOW_ANY)));
+
     // Shadowfang Keep as Conquest of Azeroth lists it (15-59), players of 26-27 waiting: the players decide, the
     // stock "minimum + 10" cap no longer keeps out a bot of 27.
     assert(BotLevelFits(27, 15, 59, true, NearPlayers(27, 26, 27, 0)));

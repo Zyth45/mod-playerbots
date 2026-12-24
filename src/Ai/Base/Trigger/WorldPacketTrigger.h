@@ -17,7 +17,7 @@ class WorldPacket;
 class WorldPacketTrigger : public Trigger
 {
 public:
-    WorldPacketTrigger(PlayerbotAI* botAI, std::string const command) : Trigger(botAI, command), triggered(false) {}
+    WorldPacketTrigger(PlayerbotAI* botAI, std::string const command) : Trigger(botAI, command) { eventGate.driven = true; }
 
     using Trigger::ExternalEvent;  // keep the std::string overload visible
     void ExternalEvent(WorldPacket& packet, Player* owner = nullptr) override;
@@ -26,8 +26,7 @@ public:
 
 private:
     WorldPacket packet;
-    bool triggered;
-    Player* owner;
+    Player* owner = nullptr;
 };
 
 #endif

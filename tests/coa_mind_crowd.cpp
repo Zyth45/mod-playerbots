@@ -252,7 +252,7 @@ int main()
     // 3.4.2, the probe of 02/12: 70 % of the shorter answer's words.
     assert(Near("ouais ça roule, et toi ? toujours à vouloir tout faire, toi ?",
                 "tout va bien, et toi ? toujours à vouloir tout faire, hein ?"));
-    assert(Near("tout va bien pour moi, sondeur, tu fais quoi ?", "tout va bien, sondeur, toi aussi ? tu fais quoi là ?"));
+    assert(Near("tout va bien pour moi, rowan, tu fais quoi ?", "tout va bien, rowan, toi aussi ? tu fais quoi là ?"));
     assert(!Near("prêt pour le boss, j'ai mes potions", "on attend le tank, il revient vite"));
     {
         Crowd c;
@@ -350,8 +350,8 @@ int main()
     // The starts the next answer avoids: the other bots' last answers to the player, two words each.
     {
         Crowd c;
-        c.Heard(9, 1, "Tout va bien pour moi, sondeur", 1000);
-        c.Heard(9, 2, "salut Sondeur, tu fais quoi ?", 2000);
+        c.Heard(9, 1, "Tout va bien pour moi, rowan", 1000);
+        c.Heard(9, 2, "salut Rowan, tu fais quoi ?", 2000);
         c.Heard(9, 4, "tout va bien, et toi ?", 3000);
         std::vector<std::string> const s = c.Starts(9, 2, 4000);
         assert(s.size() == 2 && s[0] == "tout va" && s[1] == "tout");  // "tout" began 2 lines: alone too

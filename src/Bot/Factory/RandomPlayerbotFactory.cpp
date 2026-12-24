@@ -14,6 +14,7 @@
 #include "CoaBotRaces.h"
 #include "CoaReborn.h"
 #include "CoaWildcard.h"
+#include "CoaWorldBots.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "DatabaseEnv.h"
@@ -861,7 +862,12 @@ void RandomPlayerbotFactory::CreateRandomBots()
         Field* fields = result->Fetch();
         uint32 accountId = fields[0].Get<uint32>();
 
-        sPlayerbotAIConfig.randomBotAccounts.push_back(accountId);
+        // Run again by a reload, with the map threads reading the set: the ids it already holds are not written again.
+        if (!sPlayerbotAIConfig.randomBotAccountSet.contains(accountId))
+        {
+            sPlayerbotAIConfig.randomBotAccounts.push_back(accountId);
+            sPlayerbotAIConfig.randomBotAccountSet.insert(accountId);
+        }
 
         uint32 count = AccountMgr::GetCharactersCount(accountId);
         if (count >= 10)
@@ -873,6 +879,7 @@ void RandomPlayerbotFactory::CreateRandomBots()
         {
             nameCached = true;
             LOG_INFO("playerbots", "Creating cache for names per gender and race...");
+            std::unordered_set<std::string> const gone = CoaWorld::GoneNames();
             QueryResult result = CharacterDatabase.Query("SELECT name, gender FROM playerbots_names");
             if (!result)
             {
@@ -884,7 +891,7 @@ void RandomPlayerbotFactory::CreateRandomBots()
                 Field* fields = result->Fetch();
                 std::string name = fields[0].Get<std::string>();
                 NameRaceAndGender raceAndGender = static_cast<NameRaceAndGender>(fields[1].Get<uint8>());
-                if (sObjectMgr->CheckPlayerName(name) == CHAR_NAME_SUCCESS)
+                if (!gone.contains(name) && sObjectMgr->CheckPlayerName(name) == CHAR_NAME_SUCCESS)
                 {
                     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
                     stmt->SetData(0, name);
@@ -979,6 +986,44 @@ void RandomPlayerbotFactory::CreateRandomBots()
 
     LOG_INFO("server.loading", ">> {} random bot accounts with {} characters available",
             sPlayerbotAIConfig.randomBotAccounts.size(), totalRandomBotChars);
+}
+
+std::vector<uint8> RandomPlayerbotFactory::CoaBirthClasses()
+{
+    if (IsWildcardRealm())
+        return { CLASS_HERO };
+    bool const reborn = IsRebornRealm();
+    std::vector<uint8> classes;
+    for (uint8 cls = CLASS_WARRIOR; cls < MAX_CLASSES; ++cls)
+    {
+        if (cls == CLASS_DEATH_KNIGHT || !((1 << (cls - 1)) & CLASSMASK_ALL_PLAYABLE) || !sChrClassesStore.LookupEntry(cls))
+            continue;
+        if (cls <= 32 && ((1u << (cls - 1)) & sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_CLASSMASK)))
+            continue;
+        if (reborn ? !IsRebornClass(cls) : (sPlayerbotAIConfig.coaClassesOnly && !IsAscensionClass(cls)))
+            continue;
+        classes.push_back(cls);
+    }
+    return classes;
+}
+
+uint32 RandomPlayerbotFactory::CoaCreateCharacter(
+    uint32 accountId, uint8 cls, std::unordered_map<NameRaceAndGender, std::vector<std::string>>& names)
+{
+    std::unique_ptr<WorldSession> session = std::make_unique<WorldSession>(
+        accountId, "", 0x0, nullptr, SEC_PLAYER, EXPANSION_WRATH_OF_THE_LICH_KING, time_t(0), LOCALE_enUS, 0, false,
+        false, 0, true);
+    RandomPlayerbotFactory factory;
+    Player* bot = factory.CreateRandomBot(session.get(), cls, names);
+    if (!bot)
+        return 0;
+    uint32 const guid = bot->GetGUID().GetCounter();
+    bot->SaveToDB(true, false);
+    sCharacterCache->AddCharacterCacheEntry(bot->GetGUID(), accountId, bot->GetName(), bot->getGender(), bot->getRace(),
+                                            bot->getClass(), bot->GetLevel());
+    bot->CleanupsBeforeDelete();
+    delete bot;
+    return guid;
 }
 
 std::string const RandomPlayerbotFactory::CreateRandomGuildName()

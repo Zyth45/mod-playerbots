@@ -85,6 +85,7 @@ namespace CoaTargetExclusion
         GundrakRaiderJustPurged,  // a combat purge just dropped this raider (an active Dungeon Clear run only)
         HorEscapeRunning,         // the Lich King escape is IN_PROGRESS
         PaletressShielded,        // Paletress carries Reflective Shield (her Memory lives)
+        YeggethShielded,          // Major Yeggeth carries his Reflective Shield
     };
 
     struct Row
@@ -121,11 +122,71 @@ namespace CoaTargetExclusion
         {TrialOfTheChampion::MAP_ID, TrialOfTheChampion::NPC_PALETRESS, Gate::PaletressShielded, false},
     };
 
-    // Does this map have any rows at all? The fast gate behind Strategy::HasTargetExclusions.
-    inline bool HasRowsFor(std::uint32_t mapId)
+    // CoA rows (not in Dungeon Clear 2.9.4).
+    inline constexpr Row kCoaRows[] = {
+        // Shadows of Obsidius (Blackrock Caverns): no damage touches them, and they turn on whoever strikes them.
+        {645, 40817, Gate::Always, true},
+        // Major Yeggeth (Ruins of Ahn'Qiraj): for 4 s his shield absorbs everything and throws 30% of it back.
+        {509, 15386, Gate::YeggethShielded, false},
+    };
+
+    // The order of a fight: `entry` is not to be shot while a `before` lives. The tank still holds it.
+    struct OrderRow
     {
+        std::uint32_t mapId;
+        std::uint32_t entry;
+        std::uint32_t before;
+    };
+
+    inline constexpr OrderRow kOrderRows[] = {
+        // Beauty (39700) goes berserk when one of her pups dies: Lucky, Spot and Runty come after her.
+        {645, 40008, 39700},
+        {645, 40011, 39700},
+        {645, 40015, 39700},
+        // The bug trio of Ahn'Qiraj: at the first death the two others heal in full, so everyone on one. Yauj, who
+        // heals, then Vem, who rages if he is the last, then Kri.
+        {531, 15544, 15543},
+        {531, 15511, 15543},
+        {531, 15511, 15544},
+        // Jarien and Sothos (Stratholme): at the first death the other heals in full and rages. Jarien first, so that
+        // everyone is on the same one.
+        {329, 16102, 16101},
+    };
+
+    // Whether a row of the fight order bars `entry` now; `alive(before)` answers for the world.
+    template <class Alive>
+    inline bool OrderHolds(std::uint32_t mapId, std::uint32_t entry, Alive&& alive)
+    {
+        for (OrderRow const& r : kOrderRows)
+            if (r.mapId == mapId && r.entry == entry && alive(r.before))
+                return true;
+        return false;
+    }
+
+    // Does this map have any rows at all? The fast gate behind Strategy::HasTargetExclusions. `coaRows`: whether the CoA
+    // rows and the fight orders are in use.
+    inline bool HasRowsFor(std::uint32_t mapId, bool coaRows)
+    {
+        if (coaRows)
+        {
+            for (Row const& r : kCoaRows)
+                if (r.mapId == mapId)
+                    return true;
+            for (OrderRow const& r : kOrderRows)
+                if (r.mapId == mapId)
+                    return true;
+        }
         for (Row const& r : kRows)
             if (r.mapId == mapId)
+                return true;
+        return false;
+    }
+
+    // Whether a CoA row names it: those have a switch of their own (AiPlayerbot.CoaCombat.KillOrder.Enable).
+    inline bool IsCoaRow(std::uint32_t mapId, std::uint32_t entry)
+    {
+        for (Row const& r : kCoaRows)
+            if (r.mapId == mapId && r.entry == entry)
                 return true;
         return false;
     }
@@ -142,6 +203,9 @@ namespace CoaTargetExclusion
                     return false;
                 return r.gate == Gate::Always || inForce(r.gate);
             }
+        for (Row const& r : kCoaRows)
+            if (r.mapId == mapId && r.entry == entry)
+                return (!forTank || r.alsoTank) && (r.gate == Gate::Always || inForce(r.gate));
         return false;
     }
 

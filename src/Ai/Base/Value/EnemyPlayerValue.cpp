@@ -6,7 +6,10 @@
 
 #include "EnemyPlayerValue.h"
 #include "AttackersValue.h"
+#include "CellImpl.h"
 #include "CombatManager.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "Vehicle.h"
@@ -27,6 +30,54 @@ static bool CoaTeammate(Player* bot, Unit* unit)
     if (bot->IsInSameRaidWith(player))
         return true;
     return player->IsCharmed() && player->GetTeamId(true) == bot->GetTeamId(true);
+}
+
+namespace
+{
+// Tests of AcceptUnit that cost next to nothing, asked before the reaction and visibility ones: same answer, sooner.
+class EnemyPlayerInRangeCheck
+{
+public:
+    EnemyPlayerInRangeCheck(Player* bot, PlayerbotAI* botAI, float range)
+        : bot(bot), botAI(botAI), unfriendly(bot, bot, range)
+    {
+    }
+
+    bool operator()(Player* player)
+    {
+        return botAI->IsOpposing(player) && !bot->IsInSameRaidWith(player) && player->IsPvP() && unfriendly(player);
+    }
+
+private:
+    Player* bot;
+    PlayerbotAI* botAI;
+    Acore::AnyUnfriendlyUnitInObjectRangeCheck unfriendly;
+};
+
+// AttackersValue::IsPossibleTarget calls the bot's pets off a player, or a player's pet, where PvP is prohibited.
+bool PetFightsPlayerOrPet(Player* bot)
+{
+    for (Unit* controlled : bot->m_Controlled)
+        if (Unit* victim = controlled ? controlled->GetVictim() : nullptr)
+            if (victim->IsPlayer() || victim->GetGUID().IsPet())
+                return true;
+    return false;
+}
+}  // namespace
+
+// 3.7.0: AcceptUnit keeps players only, and the creatures around went through all its tests for nothing. Players alone
+// are searched, unless a pet of the bot may have to be called off (above): then every unit goes through, as before.
+void NearestEnemyPlayersValue::FindUnits(std::list<Unit*>& targets)
+{
+    if (PetFightsPlayerOrPet(bot))
+    {
+        PossibleTargetsValue::FindUnits(targets);
+        return;
+    }
+
+    EnemyPlayerInRangeCheck check(bot, botAI, range);
+    Acore::PlayerListSearcher<EnemyPlayerInRangeCheck> searcher(bot, targets, check);
+    Cell::VisitObjects(bot, searcher, range);
 }
 
 bool NearestEnemyPlayersValue::AcceptUnit(Unit* unit)
