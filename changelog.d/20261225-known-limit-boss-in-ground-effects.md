@@ -1,0 +1,2 @@
+### Known limit: some bosses can stay in their ground effects
+When the tank steps out of a ground effect, the boss can stop inside it and leave the melee little room. This version only corrects it for Gehennas. It can still happen with Commander Springvale (Shadowfang Keep), Lady Anacondra (Wailing Caverns), Lord Incendius (Blackrock Depths), High Priest Venoxis (Zul'Gurub) and Kurinnaxx (Ruins of Ahn'Qiraj).
