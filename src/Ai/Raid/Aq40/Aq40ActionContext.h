@@ -35,6 +35,7 @@ public:
         creators["aq40 skeram stop attack"] = &RaidAq40ActionContext::skeram_stop_attack;
         creators["aq40 skeram avoid psychic shock"] = &RaidAq40ActionContext::skeram_avoid_psychic_shock;
         creators["aq40 skeram gaze spread"] = &RaidAq40ActionContext::skeram_gaze_spread;
+        creators["aq40 ouro leave breath"] = &RaidAq40ActionContext::ouro_leave_breath;
     }
 
 private:
@@ -58,6 +59,7 @@ private:
     static Action* viscidus_shatter(PlayerbotAI* ai) { return new Aq40ViscidusShatterAction(ai); }
     static Action* twin_emperors_apart(PlayerbotAI* ai) { return new Aq40TwinEmperorsApartAction(ai); }
     static Action* cthun_join_devour(PlayerbotAI* ai) { return new Aq40CthunJoinDevourAction(ai); }
+    static Action* ouro_leave_breath(PlayerbotAI* ai) { return new Aq40OuroLeaveBreathAction(ai); }
 };
 
 #endif

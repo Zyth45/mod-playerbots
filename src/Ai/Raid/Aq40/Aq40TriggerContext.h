@@ -32,6 +32,7 @@ public:
         creators["aq40 viscidus shatter"] = &RaidAq40TriggerContext::viscidus_shatter;
         creators["aq40 twin emperors apart"] = &RaidAq40TriggerContext::twin_emperors_apart;
         creators["aq40 cthun join devour"] = &RaidAq40TriggerContext::cthun_join_devour;
+        creators["aq40 ouro breath"] = &RaidAq40TriggerContext::ouro_breath;
     }
 
 private:
@@ -52,6 +53,7 @@ private:
     static Trigger* viscidus_shatter(PlayerbotAI* ai) { return new Aq40ViscidusShatterTrigger(ai); }
     static Trigger* twin_emperors_apart(PlayerbotAI* ai) { return new Aq40TwinEmperorsApartTrigger(ai); }
     static Trigger* cthun_join_devour(PlayerbotAI* ai) { return new Aq40CthunJoinDevourTrigger(ai); }
+    static Trigger* ouro_breath(PlayerbotAI* ai) { return new Aq40OuroBreathTrigger(ai); }
 };
 
 #endif

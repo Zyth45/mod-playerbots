@@ -5,6 +5,7 @@
  */
 
 #include "Aq40Actions.h"
+#include "Aq40BreathCones.h"
 #include "Aq40Helpers.h"
 #include "ObjectMgr.h"
 #include "Playerbots.h"
@@ -232,4 +233,11 @@ bool Aq40CthunJoinDevourAction::Execute(Event /*event*/)
         return false;
     return MoveTo(bot->GetMapId(), prey->GetPositionX(), prey->GetPositionY(), prey->GetPositionZ(), false, false,
                   false, true, MovementPriority::MOVEMENT_FORCED);
+}
+
+bool Aq40OuroLeaveBreathAction::Execute(Event /*event*/)
+{
+    DungeonBoss::FrontalCone const* cone = nullptr;
+    Unit* caster = DungeonBoss::ConeOver(botAI, context, bot, CoaAq40::OURO_BREATHS, cone);
+    return caster && MoveOutOfCone(caster, *cone);
 }

@@ -5,7 +5,9 @@
  */
 
 #include "Aq40Triggers.h"
+#include "Aq40BreathCones.h"
 #include "Aq40Helpers.h"
+#include "DungeonBossHelpers.h"
 #include "Playerbots.h"
 #include "Aq20Utils.h"
 #include "Group.h"
@@ -252,4 +254,13 @@ bool Aq40CthunJoinDevourTrigger::IsActive()
         return false;
     Player* prey = CoaAq40::GetDevourPrey(bot);
     return prey && CoaAq40::IsDevourCompanion(bot, prey) && bot->GetExactDist2d(prey) > CoaAq40::DEVOUR_JOIN_YARDS;
+}
+
+bool Aq40OuroBreathTrigger::IsActive()
+{
+    if (!AqCoaFixesOn() || PlayerbotAI::IsTank(bot))
+        return false;
+
+    DungeonBoss::FrontalCone const* cone = nullptr;
+    return DungeonBoss::ConeOver(botAI, context, bot, CoaAq40::OURO_BREATHS, cone) != nullptr;
 }

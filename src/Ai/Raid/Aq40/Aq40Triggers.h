@@ -173,4 +173,12 @@ public:
     bool IsActive() override;
 };
 
+// CoA Combat: in front of Ouro while he breathes, neither tank nor target (OURO_BREATHS).
+class Aq40OuroBreathTrigger : public Trigger
+{
+public:
+    Aq40OuroBreathTrigger(PlayerbotAI* botAI) : Trigger(botAI, "aq40 ouro breath") {}
+    bool IsActive() override;
+};
+
 #endif
