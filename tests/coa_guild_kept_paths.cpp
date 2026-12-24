@@ -135,6 +135,15 @@ int main()
         }
     }
 
+    // Nor does it keep the place of a guild for the bots without one: those a player joined are not counted.
+    std::string const assign = Body("Mgr/Guild/PlayerbotGuildMgr.cpp", "std::string PlayerbotGuildMgr::AssignToGuild(");
+    if (assign.find("!CoaPlayerGuilds::Has(pair.first)") == std::string::npos ||
+        assign.find("!CoaPlayerGuilds::Has(id)") == std::string::npos)
+    {
+        std::puts("AssignToGuild: counts the guilds a player joined");
+        ++errors;
+    }
+
     // The orders of a player are carried out.
     for (char const* order : {"bool BisGearAction::Execute(", "bool AutoGearAction::Execute("})
         if (Body("Ai/Base/Actions/TrainerAction.cpp", order).find("OrderScope const order;") == std::string::npos)

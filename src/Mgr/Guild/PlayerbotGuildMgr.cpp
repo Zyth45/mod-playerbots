@@ -124,7 +124,7 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
         _guildCache.begin(), _guildCache.end(),
         [](std::pair<const uint32, GuildCache> const& pair)
         {
-            return !pair.second.hasRealPlayer;
+            return !pair.second.hasRealPlayer && !CoaPlayerGuilds::Has(pair.first);
         }
         );
 
@@ -134,7 +134,7 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
         // Balanced generation (idea of Coralis, GPL-2.0): a new bot guild only for the side that has fewer.
         uint32 sideGuilds[2] = { 0, 0 };
         for (auto const& [id, cached] : _guildCache)
-            if (!cached.hasRealPlayer && cached.faction < 2)
+            if (!cached.hasRealPlayer && cached.faction < 2 && !CoaPlayerGuilds::Has(id))
                 ++sideGuilds[cached.faction];
         if (!CoaWorldGuildSideMayCreate(playerFaction, sideGuilds[0], sideGuilds[1]))
             return "";
