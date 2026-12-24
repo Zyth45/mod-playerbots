@@ -38,6 +38,7 @@
 
 #include "CoaMissionMgr.h"
 #include "CoaEconomyRules.h"
+#include "CoaKeptGear.h"
 #include "Config.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
@@ -876,6 +877,7 @@ private:
         // An honor purchase: detail 0; a gold one: the vendor's entry (the pace is read back from it after a restart).
         CoaWorld::NoteItemOrigin(item, "vendor", gold ? best->vendor : 0);
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(best->item);
+        CoaKeptGear::Keep(bot, item);
         if (gold)
         {
             LOG_INFO("playerbots.coa", "CoA World: reputation shop: {} (level {}) bought {} [{}] ilvl {} for {}g {}s from {} ({}g -> {}g), gain {:.1f}, {}",
