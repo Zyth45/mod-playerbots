@@ -1,4 +1,5 @@
 // The cones of the boss tables that are only there during a cast (src/Ai/Dungeon/*/*FrontalCones.h).
+#include "Ai/Dungeon/Mara/MaraFrontalCones.h"
 #include "Ai/Dungeon/Scholo/ScholoFrontalCones.h"
 
 #include <cassert>
@@ -50,5 +51,12 @@ int main()
     assert(polkelt && polkelt->reach == 45.0f && std::string(polkelt->spell) == "Corrosive Acid");
     assert(Row(FRONTAL_CONES, "the ravenian") && !Row(FRONTAL_CONES, "the ravenian")->spell);
     assert(Row(FRONTAL_CONES, "lord alexei barov") && !Row(FRONTAL_CONES, "lord alexei barov")->spell);
+
+    FrontalCone const* const veng = Row(Maraudon::FRONTAL_CONES, "veng");
+    Check(veng, "Cut Down", 15.0f, 3.0f);
+    FrontalCone const* const vyletongue = Row(Maraudon::FRONTAL_CONES, "lord vyletongue");
+    assert(vyletongue && vyletongue->reach == 100.0f && std::string(vyletongue->spell) == "Focused Burst");
+    FrontalCone const* const gizlock = Row(Maraudon::FRONTAL_CONES, "tinkerer gizlock");
+    assert(gizlock && gizlock->reach == 10.0f && std::string(gizlock->spell) == "Goblin Dragon Gun");
     return 0;
 }

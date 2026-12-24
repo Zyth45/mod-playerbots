@@ -19,8 +19,8 @@ void VanillaDungeonMaraStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
     triggers.push_back(new TriggerNode("mara hurl boulder",
             { NextAction("mara share boulder", ACTION_RAID + 2) }));
 
-    // Lord Vyletongue (Focused Burst) and Tinkerer Gizlock (Goblin Dragon Gun): nobody but the target stands in
-    // the cone.
+    // Lord Vyletongue (Focused Burst), Tinkerer Gizlock (Goblin Dragon Gun) and Veng (Cut Down): nobody but the
+    // target stands in the cone.
     triggers.push_back(new TriggerNode("mara frontal cone",
             { NextAction("mara move from frontal cone", ACTION_RAID + 1) }));
 
