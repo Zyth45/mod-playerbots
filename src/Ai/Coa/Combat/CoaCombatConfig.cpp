@@ -42,6 +42,7 @@ void PlayerbotAIConfig::LoadCoaCombatConfig()
     coaCombatQuietWayEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.QuietWay.Enable", false);
     coaCombatPursuitStopEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.PursuitStop.Enable", false);
     coaCombatOffTankEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.OffTank.Enable", false);
+    coaCombatManastormEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.Manastorm.Enable", false);
     coaCombatGearScoreEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.GearScore.Enable", true);
     coaCombatLootNeedWaitMs = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaCombat.LootNeedWaitSeconds", 20) * 1000;
     coaCombatMoltenCoreEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.MoltenCore.Enable", true);

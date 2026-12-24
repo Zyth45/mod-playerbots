@@ -11,6 +11,8 @@
 #include "CoaHazard.h"
 
 #include "CoaHazardValues.h"
+#include "CoaManastormZones.h"
+#include "CoaManastormZonesRule.h"
 #include "CoaWakingTears.h"
 #include "DynamicObject.h"
 #include "GameObject.h"
@@ -44,6 +46,11 @@ CoaHazard::LiveSet CoaHazard::Sample(Player* bot)
     for (CoaWakingTearsRule::Tear const& tear : CoaWakingTears::Around(bot))
         live.push_back({tear.x, tear.y, tear.z, CoaWakingTearsRule::RADIUS + 1.0f, 6.0f, CoaWakingTearsRule::RADIUS,
                         1.5f, 3.0f, true});
+    // The Manastorm's have a marker creature, on any map: rows by entry alone, only on a Manastorm floor.
+    for (CoaManastormZones::Spot const& spot : CoaManastormZones::Around(bot))
+        live.push_back({spot.x, spot.y, spot.z, spot.hit + CoaManastormZonesRule::BODY, CoaManastormZonesRule::HEIGHT,
+                        spot.hit + CoaManastormZonesRule::BODY, CoaManastormZonesRule::HOLD,
+                        CoaManastormZonesRule::SLACK, true});
     if (!wantEmitters && !wantGround && !wantTraps)
         return live;
 

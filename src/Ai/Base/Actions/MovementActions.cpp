@@ -27,6 +27,7 @@
 #include "CoaMoveAudit.h"
 #include "CoaSafeMoveRules.h"
 #include "CoaHazard.h"
+#include "CoaManastormZones.h"
 #include "Ai/Base/Actions/CoaStepOutRule.h"
 #include "Ai/Coa/Combat/Telegraph/CoaTelegraphRule.h"
 #include "Ai/Coa/Combat/WakingTears/CoaWakingTears.h"
@@ -244,6 +245,8 @@ std::vector<CoaGround> CoaHostileGround(Player* bot, bool openWorld)
     }
     for (CoaWakingTearsRule::Tear const& tear : CoaWakingTears::Around(bot))
         zones.push_back({tear.x, tear.y, CoaWakingTearsRule::RADIUS});
+    for (CoaManastormZones::Spot const& spot : CoaManastormZones::Around(bot))
+        zones.push_back({spot.x, spot.y, spot.hit});
     return zones;
 }
 

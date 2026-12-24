@@ -889,6 +889,8 @@ public:
     bool coaCombatPursuitStopEnable = false;
     // Off-tank: a second tank takes the loose adds and never taunts what another tank holds.
     bool coaCombatOffTankEnable = false;
+    // Manastorm affixes: the bots leave the marked ground and mind the reflecting creatures.
+    bool coaCombatManastormEnable = false;
     // Gear score: item set bonuses and raid tokens count in the choice of gear (CoaGearScore).
     bool coaCombatGearScoreEnable = false;
     // At LootNeedRollLevel 2, how long a bot that wants an item waits for the real players to vote first (ms).
