@@ -220,6 +220,26 @@ inline Matches Share(Matches asked, std::uint32_t bots, std::uint32_t maxPct)
     return kept;
 }
 
+// When the captains queue their teams themselves (AiPlayerbot.RandomBotArenaPairing = 0), the matches worth of teams that
+// may wait in the queue. One more than are missing: the core only pairs teams within 150 points of matchmaking rating for
+// the first ten minutes, so two teams alone often waited for nothing. The same for a player who waits, up to two matches
+// more than asked: the bots of those would play each other all the same.
+inline constexpr std::uint32_t FOR_PLAYER = 2;
+
+inline std::uint32_t Waiting(std::uint32_t wanted, std::uint32_t running, bool playerWaits)
+{
+    if (running < wanted)
+        return wanted - running + 1;
+    return playerWaits && running < wanted + FOR_PLAYER ? 2 : 0;
+}
+
+// Places still open in the matches of a format then, running and waiting. A team of that format comes first to them:
+// while there are some, its members take no place in a battleground of bots, where they would keep it from playing.
+inline bool PlacesOpen(std::uint32_t taken, std::uint32_t teamSize, std::uint32_t waiting, std::uint32_t running)
+{
+    return taken < 2 * teamSize * (waiting + running);
+}
+
 // A format: the count of teams configured, whether it is TEAMS_BY_SHARE, and whether bots keep matches of it going.
 struct Asked
 {

@@ -415,6 +415,8 @@ void Pass(std::size_t which, int64 now, std::unordered_set<uint32>& plays, std::
 
 namespace CoaArenaPairing
 {
+bool Enabled() { return sPlayerbotAIConfig.randomBotArenaPairing; }
+
 void SetMatches(uint32 twos, uint32 threes, uint32 fives) { matches = {twos, threes, fives}; }
 
 void Update()
@@ -423,6 +425,16 @@ void Update()
     if (passAt && GetMSTimeDiffToNow(passAt) < PASS_MS)
         return;
     passAt = getMSTime();
+    if (!Enabled())
+    {
+        // Turned off by a reload: nothing of it stays.
+        sent.clear();
+        formed.clear();
+        std::lock_guard<std::mutex> guard(playingLock);
+        playing.clear();
+        away.clear();
+        return;
+    }
     auto const start = std::chrono::steady_clock::now();
     int64 const now = GameTime::GetGameTime().count();
 

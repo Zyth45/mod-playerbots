@@ -126,6 +126,8 @@ SETTINGS = [
      'How many rated 3v3 arenas the bot teams keep going at once. Bot teams also queue when a player joins a rated queue. 0 = none.'),
     ('RandomBotAutoJoinBGRatedArena5v5Count', 'activities', 'Rated 5v5 arenas between bots',
      'How many rated 5v5 arenas the bot teams keep going at once. Bot teams also queue when a player joins a rated queue. 0 = none.'),
+    ('RandomBotArenaPairing', 'activities', 'Server pairs the arena teams of bots',
+     'The server picks two bot teams that can play each other and queues them together. Off: each captain queues its team on its own, as before 3.7.0.'),
     ('RandomBotArenaPct', 'activities', 'Share of bots playing arenas (%)',
      'Percentage of the random bots that live for the rated 2v2 and 3v3 arenas: 4 is 60 bots out of 1,500, in 24 teams. '
      '0 = no arena between bots.'),

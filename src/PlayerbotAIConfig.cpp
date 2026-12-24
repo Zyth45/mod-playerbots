@@ -1022,6 +1022,7 @@ bool PlayerbotAIConfig::Initialize()
         std::max(sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotArenaTeam2v2Count", -1), -1);
     randomBotArenaTeam3v3Count =  // -1: CoaArenaRules::TEAMS_BY_SHARE
         std::max(sConfigMgr->GetOption<int32>("AiPlayerbot.RandomBotArenaTeam3v3Count", -1), -1);
+    randomBotArenaPairing = sConfigMgr->GetOption<bool>("AiPlayerbot.RandomBotArenaPairing", true);
     randomBotArenaPct = std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.RandomBotArenaPct", 4), 100);
     randomBotArenaMaxPctOfLevel60 =
         std::min<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.RandomBotArenaMaxPctOfLevel60", 15), 100);

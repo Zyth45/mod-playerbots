@@ -5309,6 +5309,13 @@ AiPlayerbot.RandomBotArenaTeam2v2Count = -1
 AiPlayerbot.RandomBotArenaTeam3v3Count = -1
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 
+# How the teams of bots get to their rated matches (3.7.0). 1: the server picks two teams that can play each other every
+# five seconds and queues them together. 0: as before, each captain queues its team on its own and waits there for
+# another; the teams then keep no PvP gear on between their matches, and go to battlegrounds when their matches are full.
+# The number of teams follows the same settings either way.
+# Default: 1
+AiPlayerbot.RandomBotArenaPairing = 1
+
 # The bots that live for the rated arenas, in percent of the random bots of the server: 60 at 1,500 bots, in 12 teams of
 # 2v2 and 12 of 3v3. 2v2 comes first with few of them. 0 = no match between bots, their teams only play against players.
 # Default: 4

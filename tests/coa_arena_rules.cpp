@@ -67,6 +67,14 @@ int main()
     // No more members than there is room for.
     assert(ToFill({1, 2}, 2, 3, 2) == std::vector<std::size_t>{1} && !ToMake({1, 2}, 2, 3, 3) && ToMake({}, 4, 3, 7) == 2);
 
+    // The captains queue their teams themselves.
+    assert(Waiting(2, 0, false) == 3 && Waiting(2, 1, true) == 2);
+    assert(Waiting(2, 2, false) == 0 && Waiting(0, 0, false) == 0);
+    assert(Waiting(2, 2, true) == 2 && Waiting(0, 0, true) == 2);
+    assert(Waiting(2, 3, true) == 2 && Waiting(2, 4, true) == 0 && Waiting(0, 2, true) == 0);
+    // Two 2v2 running and full, none waiting: free for a battleground. One ended: not any more.
+    assert(!PlacesOpen(8, 2, 0, 2) && PlacesOpen(4, 2, 2, 1) && !PlacesOpen(12, 2, 2, 1) && !PlacesOpen(0, 5, 0, 0));
+
     // The bots of the arena: 4 % of the realm's, 15 % of its level 60 bots at most. 60 at 1,500 bots.
     assert(Population(1500, 4, 800, 15) == 60 && Population(1500, 4, 200, 15) == 30 && Population(1500, 4, 50, 15) == 7);
     assert(Population(130, 4, 50, 15) == 5 && Population(1500, 0, 800, 15) == 0);

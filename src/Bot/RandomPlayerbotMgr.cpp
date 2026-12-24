@@ -1475,7 +1475,9 @@ void RandomPlayerbotMgr::CheckBgQueue()
             {
                 if (BattlegroundMgr::BGArenaType(queueTypeId))
                 {
-                    if (!isRated)
+                    if (isRated)
+                        BattlegroundData[queueTypeId][bracketId].activeRatedArenaQueue = 1;
+                    else
                         BattlegroundData[queueTypeId][bracketId].activeSkirmishArenaQueue = 1;
                 }
                 else
@@ -1694,6 +1696,13 @@ void RandomPlayerbotMgr::CheckBgQueue()
             }
         };
 
+        auto updateRatedArenaInstanceCount = [&](uint32 queueType, uint32 bracket, uint32 minCount)
+        {
+            BattlegroundInfo& info = BattlegroundData[queueType][bracket];
+            uint32 const running = std::max<uint32>(info.ratedArenaInstanceCount, info.ratedArenaInstances.size());
+            info.activeRatedArenaQueue = CoaArenaRules::Waiting(minCount, running, info.activeRatedArenaQueue > 0);
+        };
+
         // Update battleground instance counts
         updateBGInstanceCount(BATTLEGROUND_QUEUE_IC, icBrackets, randomBotAutoJoinBGICCount);
         updateBGInstanceCount(BATTLEGROUND_QUEUE_AV, avBrackets, randomBotAutoJoinBGAVCount);
@@ -1738,6 +1747,13 @@ void RandomPlayerbotMgr::CheckBgQueue()
             saidOnce = true;
         }
         CoaArenaPairing::SetMatches(arenas.two, arenas.three, randomBotAutoJoinBGRatedArena5v5Count);
+        if (!CoaArenaPairing::Enabled())
+        {
+            updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_2v2, randomBotAutoJoinArenaBracket, arenas.two);
+            updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_3v3, randomBotAutoJoinArenaBracket, arenas.three);
+            updateRatedArenaInstanceCount(BATTLEGROUND_QUEUE_5v5, randomBotAutoJoinArenaBracket,
+                                          randomBotAutoJoinBGRatedArena5v5Count);
+        }
 
         // The matches stopped, or back: written, as nothing else shows it.
         BattlegroundInfo const& twos = BattlegroundData[BATTLEGROUND_QUEUE_2v2][randomBotAutoJoinArenaBracket];

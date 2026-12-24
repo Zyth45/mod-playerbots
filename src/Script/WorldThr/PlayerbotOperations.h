@@ -322,9 +322,12 @@ public:
         }
 
         // A bot at an event (a city raid, an invasion), lent to another module, grouped with a player, in a fight, in a
-        // dungeon or in the Dungeon Finder meanwhile is not taken from it.
+        // dungeon or in the Dungeon Finder meanwhile is not taken from it. When the captains queue their teams, only the
+        // first two, as before.
         if (!CoaArenaRules::MayGather(m_leaderGuid, m_memberGuids, [](ObjectGuid const& guid)
-                                      { return !CoaArenaPairing::Ready(ObjectAccessor::FindPlayer(guid)); }))
+                                      { return CoaArenaPairing::Enabled()
+                                                   ? !CoaArenaPairing::Ready(ObjectAccessor::FindPlayer(guid))
+                                                   : CoaWorld::IsBorrowedBot(guid) || CoaBotLoan::IsWorldBotLent(guid); }))
             return false;
 
         // Step 1: Remove all members from their existing groups
@@ -436,7 +439,8 @@ public:
 
         LOG_INFO("playerbots", "Team #{} <{}> Group is ready for match with {} members",
                 m_arenaTeamId, m_arenaTeamName, newGroup->GetMembersCount());
-        CoaArenaPairing::Formed(m_arenaTeamId, newGroup->GetGUID());
+        if (CoaArenaPairing::Enabled())
+            CoaArenaPairing::Formed(m_arenaTeamId, newGroup->GetGUID());
         return true;
     }
 

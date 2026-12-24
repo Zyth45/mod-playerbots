@@ -553,6 +553,7 @@ public:
     uint32 randomBotArenaTeam2v2Count;
     uint32 randomBotArenaTeam3v3Count;
     uint32 randomBotArenaTeam5v5Count;
+    bool randomBotArenaPairing;
     uint32 randomBotArenaPct;
     uint32 randomBotArenaMaxPctOfLevel60;
     bool deleteRandomBotArenaTeams;
