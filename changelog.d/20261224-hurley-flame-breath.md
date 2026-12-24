@@ -1,0 +1,2 @@
+### Blackrock Depths: the bots step out of Hurley Blackbreath's Flame Breath
+While Hurley Blackbreath draws his 2-second Flame Breath, the damage dealers and healers in front of him now step aside, even while they fight his cronies. On Mythic a single breath could kill a healer from full health. Known limits: the tank and whoever the breath is aimed at stay in front, and a bot in the middle of a cast may leave late.

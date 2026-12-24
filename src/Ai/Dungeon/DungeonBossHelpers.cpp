@@ -30,8 +30,6 @@ namespace DungeonBoss
         {
             return info && info->SpellName[LOCALE_enUS] && std::strcmp(info->SpellName[LOCALE_enUS], name) == 0;
         }
-
-        constexpr float RANGE_MARGIN = 2.0f;
     }
 
     bool HasAuraNamed(Unit const* unit, char const* name)
@@ -67,7 +65,7 @@ namespace DungeonBoss
 
     bool InFront(Unit const* unit, Player* bot, float reach, float halfArc)
     {
-        return Within(bot, unit, reach) && std::fabs(RelativeAngle(unit, bot)) < halfArc + CONE_MARGIN;
+        return InCone(bot->GetExactDist2d(unit), RelativeAngle(unit, bot), reach, halfArc, unit->GetCombatReach());
     }
 
     Unit* ConeOver(PlayerbotAI* botAI, AiObjectContext* context, Player* bot,
@@ -101,7 +99,7 @@ namespace DungeonBoss
 
     float KeepAwayDistance(Unit const* unit, float radius)
     {
-        return radius + unit->GetCombatReach() + RANGE_MARGIN;
+        return KeepAwayDistance(radius, unit->GetCombatReach());
     }
 
     Unit* CastTarget(Unit const* caster, char const* spell)
@@ -176,8 +174,7 @@ bool DungeonBossMovementAction::MoveToSpot(float x, float y)
 
 bool DungeonBossMovementAction::MoveOutOfCone(Unit* boss, FrontalCone const& cone)
 {
-    float const side = cone.halfArc + CONE_SIDE_STEP;
-    float const angle = RelativeAngle(boss, bot) >= 0.0f ? side : -side;
+    float const angle = ConeExitAngle(RelativeAngle(boss, bot), cone.halfArc);
     float const distance = std::max(bot->GetExactDist2d(boss), boss->GetCombatReach() + 2.0f);
     return MoveAround(boss, angle, distance);
 }
