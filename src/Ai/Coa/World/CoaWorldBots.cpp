@@ -295,6 +295,11 @@ namespace CoaWorld
         return IsFreeImpl(bot, purpose);
     }
 
+    bool IsLeftToItsPlayers(Player* bot)
+    {
+        return bot && LeftToItsPlayers(bot, CoaWorldFreeRules::Purpose::Event);
+    }
+
     bool MayLeaveWorld(Player* bot)
     {
         return CoaWorldFreeRules::Free(DoingOf(bot));

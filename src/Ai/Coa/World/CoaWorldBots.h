@@ -96,7 +96,11 @@ namespace CoaWorld
     // without a real-player master and not borrowed already. For an event, nor a bot of the guild of a player online.
     bool IsFreeBot(Player* bot, CoaWorldFreeRules::Purpose purpose = CoaWorldFreeRules::Purpose::Event);
 
-    // The same for a bot already borrowed, asked again right before it is teleported or logged out for the event: minutes
+    // A bot of the guild of a player online (AiPlayerbot.CoaRecruit.KeepRealGuildBots): no event takes it. World thread
+    // only, for what picks its bots without IsFreeBot (the duels before the capitals).
+    bool IsLeftToItsPlayers(Player* bot);
+
+    // The same as IsFreeBot for a bot already borrowed, asked again right before it is teleported or logged out for the event: minutes
     // after it was picked, a player or a Dungeon Clear group may have it.
     bool MayLeaveWorld(Player* bot);
     CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor);

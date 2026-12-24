@@ -196,6 +196,13 @@ int main()
         std::puts("events and simulated runs: take the bots of a player online, or refuse them to the player");
         ++errors;
     }
+    // The duels before the capitals pick their bots themselves.
+    if (!has(Body("Bot/CityDuels.cpp", "bool IsFree("), "!CoaWorld::IsLeftToItsPlayers(bot)") ||
+        !has(indented("    bool IsLeftToItsPlayers(", "\n    }\n"), "LeftToItsPlayers(bot, CoaWorldFreeRules::Purpose::Event)"))
+    {
+        std::puts("city duels: take the bots of a player online");
+        ++errors;
+    }
     std::string const doing = indented("        CoaWorldFreeRules::Doing DoingOf(", "\n        }\n");
     std::string const leaves = indented("    bool MayLeaveWorld(", "\n    }\n");
     if (doing.empty() || leaves.empty() || recovery.empty() || has(doing, "LeftToItsPlayers(") ||
