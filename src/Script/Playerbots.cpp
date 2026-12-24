@@ -12,6 +12,7 @@
 #include "CoaTrust.h"
 #include "CoaQuestTriggers.h"
 #include "CoaSeasonalBg.h"
+#include "CoaWorldBots.h"
 #include "CoaWorldGuilds.h"
 #include "CoaWorldAiBudget.h"
 #include <chrono>
@@ -518,12 +519,16 @@ public:
 
     void OnPlayerGiveXP(Player* player, uint32& amount, Unit* /*victim*/, uint8 /*xpSource*/) override
     {
-        // early return
-        if (sPlayerbotAIConfig.randomBotXPRate == 1.0 || !player)
+        if (!player)
             return;
 
         // no XP multiplier, when player is no bot.
         if (!player->GetSession()->IsBot() || !sRandomPlayerbotMgr.IsRandomBot(player))
+            return;
+
+        // CoA World: the rerolls under level 20 have a rate of their own (Population.RerollXpRateBelow20).
+        float const rate = CoaWorldPopulationXpRate(player, sPlayerbotAIConfig.randomBotXPRate);
+        if (rate == 1.0f)
             return;
 
         // no XP multiplier, when bot is in a group with a real player.
@@ -541,7 +546,7 @@ public:
         }
 
         // otherwise apply bot XP multiplier.
-        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * sPlayerbotAIConfig.randomBotXPRate));
+        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * rate));
     }
 };
 

@@ -27,6 +27,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Player;
@@ -35,6 +36,8 @@ struct QuestStatusData;
 
 namespace CoaWorld
 {
+    std::unordered_set<std::string> GoneNames();  // CoaWorldPopulation.cpp: names of deleted rerolls, not given again
+
     enum BotOwner : uint32
     {
         BOT_OWNER_INVASION_BASE = 100,  // + invasion index
@@ -188,5 +191,15 @@ void CoaWorldDensityOrderAccounts(std::vector<uint32>& accounts);
 // keep the order (off, or not a self-found realm).
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
                                                       std::vector<uint32> const& guids);
+
+// This bot is a character another bot started (Rerolls on): it keeps its level at its first login.
+bool CoaWorldPopulationIsReroll(Player* bot);
+
+// The XP rate of this random bot: `rate` (AiPlayerbot.RandomBotXPRate), or Population.RerollXpRateBelow20 for a
+// character a bot started (Rerolls on) under level 20. Map threads.
+float CoaWorldPopulationXpRate(Player* bot, float rate);
+
+// A bot Population sent offline (Rerolls on) is in a fight or a battleground: its logout waits.
+bool CoaWorldPopulationStillBusy(Player* bot);
 
 #endif
