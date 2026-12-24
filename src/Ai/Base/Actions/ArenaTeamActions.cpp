@@ -31,7 +31,7 @@ bool ArenaTeamAcceptAction::Execute(Event event)
     bool accept = true;
 
     // Invited by its master to play rated arenas together: a bot gives up the team it holds in that slot when that
-    // team is only its own solo queue team or a random bot team it does not lead.
+    // team is only its own solo queue team or a random bot team it does not lead, without a player in it.
     if (uint32 heldId = bot->GetArenaTeamId(at->GetSlot()))
     {
         ArenaTeam* held = sArenaTeamMgr->GetArenaTeamById(heldId);
@@ -39,7 +39,8 @@ bool ArenaTeamAcceptAction::Execute(Event event)
         {
             if (held->GetMembersSize() <= 1)
                 held->Disband(nullptr);
-            else if (RandomPlayerbotFactory::IsBotArenaTeam(held) && held->GetCaptain() != bot->GetGUID())
+            else if (RandomPlayerbotFactory::IsBotArenaTeam(held) && held->GetCaptain() != bot->GetGUID() &&
+                     !RandomPlayerbotFactory::HasPlayerMember(held))
                 held->DelMember(bot->GetGUID(), true);
         }
     }

@@ -5304,6 +5304,9 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Two matches of a format at once take 8 teams of it to be there most of the time, 12 to be there nearly always.
 # Teams already made are never disbanded for this; an incomplete one over the count is no longer filled.
 # Default: 2v2: 12, 3v3: 16 (= the share below), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
+# A count of 0 disbands the bot teams of that format at start, never one with a player in it. Such a team is not filled
+# nor signed up for matches by the server: its player does it. If its bot captain is deleted for good, the player
+# becomes captain (not from the character screen with CharDelete.Method = 1 in worldserver.conf).
 AiPlayerbot.RandomBotArenaTeam2v2Count = 12
 AiPlayerbot.RandomBotArenaTeam3v3Count = 16
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
@@ -5324,7 +5327,7 @@ AiPlayerbot.RandomBotArenaMaxPctOfLevel60 = 15
 AiPlayerbot.RandomBotArenaTeamMaxRating = 1600
 AiPlayerbot.RandomBotArenaTeamMinRating = 1400
 
-# Delete all randombot (and any addclass bot) arena teams on startup. While enabled,
+# Delete all randombot (and any addclass bot) arena teams on startup, except those with a player in them. While enabled,
 # no new randombot arena teams are created or joined. Set back to 0 and restart the
 # server to resume normal randombot arena team assignment.
 AiPlayerbot.DeleteRandomBotArenaTeams = 0
