@@ -201,13 +201,9 @@ int main()
     }
 
     // ---- Recycling.
-    // The keys: Rerolls never off a self-found realm; -1 as this version decides. RecycleRerolls follows it but at 0.
-    for (bool byThemselves : { false, true })
-        for (std::int32_t k : { -1, 0, 1 })
-            assert(!RerollsOn(k, false, byThemselves));
-    assert(RerollsOn(1, true, false) && RerollsOn(1, true, true));
-    assert(!RerollsOn(0, true, false) && !RerollsOn(0, true, true));
-    assert(!RerollsOn(-1, true, false) && RerollsOn(-1, true, true));
+    // The keys: Rerolls on at 1 only, never off a self-found realm; -1 is off everywhere. RecycleRerolls follows it but at 0.
+    for (std::int32_t k : { -1, 0, 1 })
+        assert(!RerollsOn(k, false) && RerollsOn(k, true) == (k == 1));
     assert(RecycleOn(-1) && RecycleOn(1) && !RecycleOn(0));
     // The limit: -1 is as many as the bots online, never none; 0 none.
     assert(RerollLimit(-1, 3000) == 3000 && RerollLimit(-1, 0) == 1 && RerollLimit(0, 3000) == 0 && RerollLimit(50, 3000) == 50);

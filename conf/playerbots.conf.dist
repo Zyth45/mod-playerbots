@@ -3464,8 +3464,7 @@ AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
 #                     empty again as the last ones level up.
 #                     The bots by ten levels are written once an hour in the table coa_world_population.
 #                     -1, 0 or 1 only: any other value is taken as 0, with an error in the log.
-#        Default:     -1 - automatic: OFF IN THIS VERSION, on every realm; a later one will turn it on on a
-#                          self-found realm
+#        Default:     -1 - off, on every realm: nobody chose yet. For Squid World without the launcher, set 1 by hand
 #                      0 - off: no character made nor deleted, nothing written, Population.Enable works as before
 #                      1 - on (on a self-found realm)
 
