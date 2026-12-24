@@ -8,6 +8,7 @@
 #include "CoaWorldBgTalk.h"
 
 #include "CoaLive.h"
+#include "CoaSpecialization.h"
 #include "RandomPlayerbotFactory.h"
 #include "WorldSession.h"
 
@@ -73,26 +74,37 @@ namespace CoaWorld
             return false;
         }
 
-        bool IsFreeImpl(Player* bot)
+        CoaWorldFreeRules::Doing DoingOf(Player* bot)
         {
-            if (!bot || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() || bot->IsInFlight() ||
-                bot->IsBeingTeleported())
-                return false;
-            // A team mate gone for a simulated battle or an event keeps its arena team from playing.
-            if (RandomPlayerbotFactory::KeptForArena(bot))
-                return false;
-            if (bot->GetGroup() || bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue())
-                return false;
-            if (!bot->GetMap() || bot->GetMap()->Instanceable() || IsBorrowed(bot->GetGUID()))
-                return false;
+            CoaWorldFreeRules::Doing doing;
+            if (!bot || !bot->IsInWorld())
+                return doing;
+            doing.inWorld = true;
+            doing.alive = bot->IsAlive();
+            doing.combat = bot->IsInCombat();
+            doing.moving = bot->IsInFlight() || bot->IsBeingTeleported();
+            doing.grouped = bot->GetGroup() || bot->GetGroupInvite() || CoaLfgOfferedToOther(bot, nullptr);
+            doing.trade = bot->GetTrader() || bot->duel;
+            doing.pvp = bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
+            doing.instance = !bot->GetMap() || bot->GetMap()->Instanceable();
             // 3.6.1: a bot waiting in the Dungeon Finder, or held by another brick (a Dungeon Clear loan, a city duel, a
             // bench: RandomBotLevelMgr::SetHeld), is not free for an event or a simulated run.
             // Queued, role check or proposal only: a state left behind after a dungeon never keeps a bot out for good.
             lfg::LfgState const lfgState = sLFGMgr->GetState(bot->GetGUID());
-            if (lfgState != lfg::LFG_STATE_NONE && lfgState < lfg::LFG_STATE_DUNGEON)
-                return false;
+            doing.lfg = lfgState != lfg::LFG_STATE_NONE && lfgState < lfg::LFG_STATE_DUNGEON;
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-            return botAI && !botAI->GetMaster() && !RandomBotLevelMgr::IsHeld(bot->GetGUID());
+            doing.mastered = !botAI || botAI->GetMaster();
+            doing.lent = RandomBotLevelMgr::IsHeld(bot->GetGUID());
+            return doing;
+        }
+
+        bool IsFreeImpl(Player* bot)
+        {
+            if (!bot || IsBorrowed(bot->GetGUID()) || !CoaWorldFreeRules::Free(DoingOf(bot)))
+                return false;
+            // A team mate gone for a simulated battle or an event keeps its arena team from playing. Asked when it is
+            // picked only: a bot in a team is not busy, it may still go home or leave with its run.
+            return !RandomPlayerbotFactory::KeptForArena(bot);
         }
 
         // Near: walks there through its usual travel. Far: brought to the rally point, never under the
@@ -243,8 +255,7 @@ namespace CoaWorld
             if (status == RPG_GO_GRIND || status == RPG_WANDER_RANDOM)
                 botAI->rpgInfo.ChangeToIdle();
 
-            if (b.teleported && returnHome && bot->IsAlive() && !bot->IsInCombat() && !bot->GetGroup() &&
-                !bot->IsBeingTeleported() && !botAI->HasPlayerNearby(UNSEEN_RANGE) &&
+            if (b.teleported && returnHome && MayLeaveWorld(bot) && !botAI->HasPlayerNearby(UNSEEN_RANGE) &&
                 !RealPlayerNear(b.home.GetMapId(), b.home, ARRIVAL_UNSEEN_RANGE))
             {
                 bot->GetMotionMaster()->Clear();
@@ -258,6 +269,18 @@ namespace CoaWorld
     bool IsFreeBot(Player* bot)
     {
         return IsFreeImpl(bot);
+    }
+
+    bool MayLeaveWorld(Player* bot)
+    {
+        return CoaWorldFreeRules::Free(DoingOf(bot));
+    }
+
+    CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor)
+    {
+        CoaWorldFreeRules::Doing const doing = DoingOf(bot);
+        // The players near it are looked for only when it is free: it is in the world then, with its AI.
+        return { doing, atDoor, !CoaWorldFreeRules::Free(doing) || GET_PLAYERBOT_AI(bot)->HasPlayerNearby(UNSEEN_RANGE) };
     }
 
     bool SendBot(uint32 owner, Player* bot, BorrowRequest const& request)
@@ -277,13 +300,10 @@ namespace CoaWorld
         if (b == itr->second.end())
             return false;
         Player* bot = ObjectAccessor::FindPlayer(guid);
-        if (!bot || !bot->IsInWorld() || !bot->IsAlive() || bot->IsInCombat() || bot->IsInFlight() ||
-            bot->IsBeingTeleported())
-            return false;
-        if (bot->GetGroup() || bot->InBattleground() || bot->InArena() || !bot->GetMap() || bot->GetMap()->Instanceable())
+        if (!MayLeaveWorld(bot))
             return false;
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-        if (!botAI || botAI->GetMaster() || botAI->HasPlayerNearby(UNSEEN_RANGE))
+        if (botAI->HasPlayerNearby(UNSEEN_RANGE))
             return false;
 
         float const facing = std::atan2(goal.GetPositionY() - at.GetPositionY(), goal.GetPositionX() - at.GetPositionX());
@@ -306,6 +326,24 @@ namespace CoaWorld
         g_borrowedSet.erase(guid);
         if (itr->second.empty())
             g_borrowed.erase(itr);
+    }
+
+    std::vector<ObjectGuid> ForgetTaken(uint32 owner)
+    {
+        std::vector<ObjectGuid> taken;
+        for (ObjectGuid const& guid : BorrowedBots(owner))
+        {
+            Player* bot = ObjectAccessor::FindPlayer(guid);
+            if (!CoaWorldFreeRules::Taken(DoingOf(bot)))
+                continue;
+            // It no longer heads for the event; one that follows a player is that player's to lead.
+            if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); botAI && !botAI->GetMaster())
+                if (NewRpgStatus const status = botAI->rpgInfo.GetStatus(); status == RPG_GO_GRIND || status == RPG_WANDER_RANDOM)
+                    botAI->rpgInfo.ChangeToIdle();
+            ForgetBot(owner, guid);
+            taken.push_back(guid);
+        }
+        return taken;
     }
 
     std::vector<ObjectGuid> BorrowedBots(uint32 owner)
