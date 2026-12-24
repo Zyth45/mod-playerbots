@@ -4140,8 +4140,9 @@ uint32 RandomPlayerbotMgr::SetEventValue(uint32 bot, std::string const& event, u
 
     // Update in-memory cache
     std::lock_guard<std::mutex> lock(eventCacheLock);
+    // The rows are read first: a bot whose first access is a write (the arena captains at startup) hid all its others.
+    FindEvent(bot, event);
     BotEventCache& cache = eventCache[bot];
-    cache.loaded = true;
 
     if (!value)
     {
@@ -4249,7 +4250,9 @@ bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, cha
         PlayerbotsDatabase.Execute(PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_RANDOM_BOTS));
         {
             std::lock_guard<std::mutex> lock(sRandomPlayerbotMgr.eventCacheLock);
-            sRandomPlayerbotMgr.eventCache.clear();
+            // Known to be empty, not to be read again: the DELETE above may still be on its way.
+            for (auto& entry : sRandomPlayerbotMgr.eventCache)
+                entry.second = BotEventCache{true, {}};
         }
         LOG_INFO("playerbots", "Random bots were reset for all players. Please restart the Server.");
         return true;
@@ -5559,7 +5562,8 @@ void RandomPlayerbotMgr::Remove(Player* bot)
     uint32 botId = owner.GetCounter();
     {
         std::lock_guard<std::mutex> lock(eventCacheLock);
-        eventCache.erase(botId);
+        // Known to be empty, not to be read again: the DELETE above may still be on its way.
+        eventCache[botId] = BotEventCache{true, {}};
     }
 
     LogoutPlayerBot(owner);
