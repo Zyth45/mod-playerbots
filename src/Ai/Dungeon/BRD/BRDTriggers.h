@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_BRDTRIGGERS_H
 #define PLAYERBOTS_BRDTRIGGERS_H
 
+#include "BRDFrontalCones.h"
 #include "DungeonBossHelpers.h"
 #include "GenericTriggers.h"
 #include "Trigger.h"
@@ -31,11 +32,6 @@ namespace BlackrockDepths
     // Lord Roccor (375944) and Grizzle (6524) stun everyone within 20 yd with Ground Tremor, without a cast bar.
     constexpr float GROUND_TREMOR_RADIUS = 20.0f;
     constexpr char const* GROUND_TREMOR_BOSSES[] = { "lord roccor", "grizzle" };
-
-    // Seeth'rel's Cone of Cold (15244): instant, every 15-17 s at the tank, 10 yd and 24 degrees.
-    constexpr DungeonBoss::FrontalCone FRONTAL_CONES[] = {
-        { "seeth'rel", 10.0f, DegreesToRadians(12.0f), nullptr },
-    };
 
     // An Ironhand Guardian breathing fire at the bot, nullptr if none.
     Creature* GoutOver(Player* bot);

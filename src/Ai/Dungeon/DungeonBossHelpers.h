@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_DUNGEONBOSSHELPERS_H
 #define PLAYERBOTS_DUNGEONBOSSHELPERS_H
 
+#include "FrontalConeRule.h"
 #include "MovementActions.h"
 
 #include <cmath>
@@ -25,8 +26,6 @@ class Unit;
 // damage change, and the Heroic/Mythic spells keep their names, so spells are matched by name.
 namespace DungeonBoss
 {
-    constexpr float DegreesToRadians(float degrees) { return degrees * float(M_PI) / 180.0f; }
-
     bool HasAuraNamed(Unit const* unit, char const* name);
     // Milliseconds left on the unit's aura of that name, -1 without one.
     int32 AuraRemainingNamed(Unit const* unit, char const* name);
@@ -34,21 +33,6 @@ namespace DungeonBoss
 
     // The unit's angle around `center`, measured from the center's facing, in (-pi, pi].
     float RelativeAngle(Unit const* center, Unit const* unit);
-
-    // A cone a boss casts in front of itself. With a spell name the cone is there while the boss casts it or
-    // carries it as an aura (a channel such as Goblin Dragon Gun); without one the boss casts it so often, or
-    // without a cast bar, that its front is never safe.
-    struct FrontalCone
-    {
-        char const* boss;
-        float reach;
-        float halfArc;
-        char const* spell;
-    };
-
-    // Margin around a cone, so that the boss turning to a new target does not catch a bot at its edge.
-    constexpr float CONE_MARGIN = DegreesToRadians(15.0f);
-    constexpr float CONE_SIDE_STEP = DegreesToRadians(30.0f);
 
     // In front of the unit, within `reach` of its edge and `halfArc` (plus the margin) of its facing.
     bool InFront(Unit const* unit, Player* bot, float reach, float halfArc);

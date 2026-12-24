@@ -15,8 +15,7 @@ void VanillaDungeonBRDStrategy::InitTriggers(std::vector<TriggerNode*>& triggers
     // their CoA kits are Fierce Blow on the tank, interruptible casts (Fireball Volley, Chain Lightning, Prayer of
     // Healing, Heal, Banish, Mana Burn), adds and totems the dungeon priorities kill first (Anvilrage Medics,
     // Scorching Totem, Spawn of Bael'Gar), ground effects (Fire Storm, Blizzard) and point blank spells of up to
-    // 10 yd. The class actions, "avoid aoe" and "coa boss dodge" cover them; Phalanx's Fireball Volley and
-    // Hurley's Flame Breath too.
+    // 10 yd. The class actions, "avoid aoe" and "coa boss dodge" cover them; Phalanx's Fireball Volley too.
 
     // Magmus: everyone, the tank too, steps out of the Ironhand Guardians' Gout of Flame.
     triggers.push_back(new TriggerNode("brd ironhand gout",
@@ -36,6 +35,7 @@ void VanillaDungeonBRDStrategy::InitTriggers(std::vector<TriggerNode*>& triggers
             { NextAction("brd move from ground tremor", ACTION_RAID) }));
 
     // Seeth'rel: nobody but the tank stands in front of Cone of Cold, which has no cast bar to react to.
+    // Hurley Blackbreath: nobody but the tank stays in front of him while he casts Flame Breath.
     triggers.push_back(new TriggerNode("brd frontal cone",
             { NextAction("brd move from frontal cone", ACTION_RAID + 1) }));
 }
