@@ -7,6 +7,7 @@
 #include "CoaWorldBots.h"
 
 #include "CoaLive.h"
+#include "CoaSpecialization.h"
 #include "WorldSession.h"
 
 #include "Config.h"
@@ -80,7 +81,7 @@ namespace CoaWorld
             doing.alive = bot->IsAlive();
             doing.combat = bot->IsInCombat();
             doing.moving = bot->IsInFlight() || bot->IsBeingTeleported();
-            doing.grouped = bot->GetGroup() || bot->GetGroupInvite();
+            doing.grouped = bot->GetGroup() || bot->GetGroupInvite() || CoaLfgOfferedToOther(bot, nullptr);
             doing.pvp = bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue();
             doing.instance = !bot->GetMap() || bot->GetMap()->Instanceable();
             // 3.6.1: a bot waiting in the Dungeon Finder, or held by another brick (a Dungeon Clear loan, a city duel, a

@@ -22,7 +22,7 @@ struct Doing
     bool alive = false;
     bool combat = true;
     bool moving = true;      // on a taxi or being teleported
-    bool grouped = true;     // in a group, a player's or a bots' one, or invited to one
+    bool grouped = true;     // in a group, a player's or a bots' one, invited to one, or offered to a player by "lfg"
     bool pvp = true;         // in a battleground or an arena, or in the queue of one
     bool instance = true;    // in a dungeon or a raid, or no map
     bool lfg = true;         // waiting in the Dungeon Finder
