@@ -16,7 +16,9 @@ namespace CoaManastormReflectRule
     inline constexpr std::uint32_t AURA = 93361;
     inline constexpr float HURT_PCT = 60.0f;
 
-    // `needed`: an interrupt, a taunt, a dispel or a spell steal.
+    // stops: an interrupt or a taunt. dispels: a dispel or a spell steal, but not one that hurts: that comes back too.
+    inline bool Needed(bool stops, bool dispels, bool hurts) { return stops || (dispels && !hurts); }
+
     inline bool HoldsFire(bool tank, bool needed, float healthPct) { return !tank && !needed && healthPct < HURT_PCT; }
 }
 
