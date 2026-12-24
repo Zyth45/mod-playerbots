@@ -72,7 +72,7 @@ int main()
     assert(Waiting(2, 2, true) == 2 && Waiting(0, 0, true) == 2);
     assert(Waiting(2, 3, true) == 2 && Waiting(2, 4, true) == 0 && Waiting(0, 2, true) == 0);
 
-    // 12 teams of two and 16 of three from 180 bots of the bracket. With 65, just those of the five matches; with 20,
+    // 10 teams of each from 125 bots of the bracket. With 65, those of the five matches and one more; with 20,
     // two of each; with fewer, none.
     auto const teams = [](std::uint32_t bots)
     {
@@ -80,13 +80,13 @@ int main()
         return std::pair(Teams(TEAMS_2V2, TEAMS_2V2, kept.two, TEAMS_SEATS, bots, 40),
                          Teams(TEAMS_3V3, TEAMS_3V3, kept.three, TEAMS_SEATS, bots, 40));
     };
-    assert(TEAMS_SEATS == 72 && teams(180) == std::pair(12u, 16u) && teams(1000) == std::pair(12u, 16u));
-    assert(teams(65) == std::pair(4u, 6u) && teams(20) == std::pair(2u, 2u) && teams(19) == std::pair(0u, 0u));
+    assert(TEAMS_SEATS == 50 && teams(125) == std::pair(10u, 10u) && teams(1000) == std::pair(10u, 10u));
+    assert(teams(65) == std::pair(5u, 6u) && teams(20) == std::pair(2u, 2u) && teams(19) == std::pair(0u, 0u));
     for (std::uint32_t bots = 0; bots < 400; ++bots)
         assert(teams(bots).first >= 2 * Share(ours, bots, 40).two && teams(bots).second >= 2 * Share(ours, bots, 40).three);
     // Matches of the owner's own count make no team under the floor.
     assert(Teams(TEAMS_2V2, TEAMS_2V2, 5, TEAMS_SEATS, 19, 40) == 0);
-    assert(Teams(20, TEAMS_2V2, 2, TEAMS_SEATS, 10, 40) == 20 && Teams(TEAMS_2V2, TEAMS_2V2, 2, TEAMS_SEATS, 10, 0) == 12);
+    assert(Teams(20, TEAMS_2V2, 2, TEAMS_SEATS, 10, 40) == 20 && Teams(TEAMS_2V2, TEAMS_2V2, 2, TEAMS_SEATS, 10, 0) == 10);
 
     // By side: never more than half of its bots, never a format with one team.
     using Side = std::array<std::uint32_t, 2>;

@@ -5292,13 +5292,13 @@ AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count = 0
 # Randombot arena team count
 # Teams are made and filled on their own, a few bots a minute, from the level 60 bots online.
 # Bots only join one arena team to avoid queueing issues. Take that into account when increasing count.
-# With these defaults, a server with fewer than 180 level 60 bots online has a part of them, enough for its matches,
+# With these defaults, a server with fewer than 125 level 60 bots online has a part of them, enough for its matches,
 # none under 20, and never more than half of the level 60 bots of a faction in teams.
 # Any other count is made whole, each format apart. Teams already made are never disbanded for this: those above the
 # count stay, and an incomplete one is then no longer filled.
-# Default: 2v2: 12 (24 bots), 3v3: 16 (48 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
-AiPlayerbot.RandomBotArenaTeam2v2Count = 12
-AiPlayerbot.RandomBotArenaTeam3v3Count = 16
+# Default: 2v2: 10 (20 bots), 3v3: 10 (30 bots), 5v5: 0 (CoA has no 5v5; bot 5v5 teams left from before are disbanded at start)
+AiPlayerbot.RandomBotArenaTeam2v2Count = 10
+AiPlayerbot.RandomBotArenaTeam3v3Count = 10
 AiPlayerbot.RandomBotArenaTeam5v5Count = 0
 
 # Arena rating is randomized on team creation, then moves with the matches. Close to each other, the teams find

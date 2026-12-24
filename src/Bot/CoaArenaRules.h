@@ -22,8 +22,8 @@ namespace CoaArenaRules
 // Our defaults, the only counts the share of bots holds back: another count is the server owner's own choice.
 inline constexpr std::uint32_t DEFAULT_2V2 = 2;
 inline constexpr std::uint32_t DEFAULT_3V3 = 3;
-inline constexpr std::uint32_t TEAMS_2V2 = 12;
-inline constexpr std::uint32_t TEAMS_3V3 = 16;
+inline constexpr std::uint32_t TEAMS_2V2 = 10;
+inline constexpr std::uint32_t TEAMS_3V3 = 10;
 inline constexpr std::uint32_t TEAMS_SEATS = TEAMS_2V2 * 2 + TEAMS_3V3 * 3;
 
 // The arena team slots of a character: 2v2, 3v3, 5v5 (and 1v1). The core's MAX_ARENA_SLOT was 4, and the fourth reads the
