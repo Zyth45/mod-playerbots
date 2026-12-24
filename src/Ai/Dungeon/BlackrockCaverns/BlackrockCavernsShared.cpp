@@ -50,6 +50,7 @@ constexpr float BEAM_SOURCE_X = 573.602f;
 constexpr float BEAM_SOURCE_Y = 910.006f;
 
 constexpr float BOSS_RANGE = 80.0f;
+constexpr float HEAL_MARGIN = 5.0f;  // a healer goes to a beam this much inside its range, and stays up to the range
 constexpr uint32 CACHE_MS = 250;  // the multiplier asks for every action; the room is read four times a second
 
 Creature* FightingBoss(Player* bot, uint32 entry)
@@ -211,6 +212,31 @@ void SetErrand(Player* bot, ObjectGuid zealot)
         beamErrands[bot->GetGUID().GetRawValue()] = {zealot, getMSTime()};
 }
 
+// In front of the zealot, on the line of its beam.
+Position BeamSpot(Creature* zealot)
+{
+    float const angle = std::atan2(zealot->GetPositionY() - BEAM_SOURCE_Y, zealot->GetPositionX() - BEAM_SOURCE_X);
+    return Position(zealot->GetPositionX() - std::cos(angle) * Rules::BEAM_BEFORE_ZEALOT,
+                    zealot->GetPositionY() - std::sin(angle) * Rules::BEAM_BEFORE_ZEALOT, zealot->GetPositionZ());
+}
+
+// Whether a healer standing at `spot` heals the tanks of its group and its real players, those of the room.
+bool HealsFrom(Player* healer, Position const& spot, float range, Creature* corla)
+{
+    for (auto const& ref : healer->GetMap()->GetPlayers())
+    {
+        Player* player = ref.GetSource();
+        if (!player || player == healer || !player->IsInWorld() || !player->IsAlive() ||
+            player->GetGroup() != healer->GetGroup() || !player->IsWithinDist(corla, BOSS_RANGE) ||
+            (!PlayerbotAI::IsTank(player) && !IsRealPlayer(player)))
+            continue;
+        if (player->GetExactDist(&spot) > range ||
+            !player->IsWithinLOS(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ() + 2.0f))
+            return false;
+    }
+    return true;
+}
+
 Order CorlaOrder(Player* bot, Creature* corla)
 {
     std::list<Creature*> found;
@@ -265,6 +291,17 @@ Order CorlaOrder(Player* bot, Creature* corla)
                 if (zealots[beam]->GetGUID() == errand)
                     member.going = int(beam);
         member.excused = FailedErrand(player, zealots);
+        if (member.bot && member.role == Rules::ROLE_HEALER)
+        {
+            member.reaches = 0;
+            for (size_t beam = 0; beam < zealots.size(); ++beam)
+            {
+                bool const there = member.beam == int(beam) || member.going == int(beam);
+                float const range = sPlayerbotAIConfig.healDistance - (there ? 0.0f : HEAL_MARGIN);
+                if (HealsFrom(player, BeamSpot(zealots[beam]), range, corla))
+                    member.reaches |= 1u << beam;
+            }
+        }
         members.push_back(member);
     }
     if (!seen)
@@ -290,9 +327,7 @@ Order CorlaOrder(Player* bot, Creature* corla)
     if (decided.action == Rules::BeamAction::ENTER)
     {
         order.move = true;
-        order.spot.Relocate(zealot->GetPositionX() - std::cos(toZealot) * Rules::BEAM_BEFORE_ZEALOT,
-                            zealot->GetPositionY() - std::sin(toZealot) * Rules::BEAM_BEFORE_ZEALOT,
-                            zealot->GetPositionZ());
+        order.spot = BeamSpot(zealot);
     }
     else if (decided.action == Rules::BeamAction::LEAVE)
     {
