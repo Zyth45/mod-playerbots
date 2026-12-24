@@ -16,6 +16,8 @@
 #include "Action.h"
 #include "AttackAction.h"
 #include "CoaDungeonPriorities.h"
+#include "CoaBossMoves.h"
+#include "CoaKillFirstRules.h"
 #include "CoaReborn.h"
 #include "CoaHealerHeavyAttackRules.h"
 #include "CoaRevealRules.h"
@@ -4580,6 +4582,27 @@ public:
  */
 constexpr float PriorityAddReach = 30.0f;
 
+// Whether adds are sorted here: every dungeon and raid, and the maps where a raid meets a world boss of the kill
+// first table (Lethon).
+bool SortsAdds(Player* bot)
+{
+    if (bot->GetMap()->IsDungeon())
+        return true;
+    return sPlayerbotAIConfig.coaCombatKillFirstEnable && bot->GetGroup() && bot->GetGroup()->isRaidGroup() &&
+           CoaKillFirst::HasRowsFor(bot->GetMapId());
+}
+
+// Whether the kill first table names this creature for this bot now.
+bool KillsFirst(Player* bot, Creature* creature)
+{
+    if (!sPlayerbotAIConfig.coaCombatKillFirstEnable)
+        return false;
+    CoaKillFirst::Row const* row = CoaKillFirst::Find(bot->GetMapId(), creature->GetEntry());
+    if (!row || (row->rangedOnly && !PlayerbotAI::IsRanged(bot)))
+        return false;
+    return !row->cast || creature->FindCurrentSpellBySpellId(row->cast);
+}
+
 // Whether the bot may put its own add in "prioritized targets": the list is empty, holds the add it
 // set itself, or only targets that are gone.
 bool OwnsPrioritizedTargets(PlayerbotAI* botAI)
@@ -4599,7 +4622,7 @@ bool OwnsPrioritizedTargets(PlayerbotAI* botAI)
 // creatures in the group's fight count: on a group member's threat list, or summoned by one that is.
 Unit* PriorityAdd(PlayerbotAI* botAI, Player* bot)
 {
-    if (!sPlayerbotAIConfig.coaDungeonPriorities || !bot->IsInCombat() || !bot->GetMap()->IsDungeon() ||
+    if (!sPlayerbotAIConfig.coaDungeonPriorities || !bot->IsInCombat() || !SortsAdds(bot) ||
         GetCoaRole(bot) != CoaRole::Dps || !bot->GetGroup())
         return nullptr;
 
@@ -4611,15 +4634,20 @@ Unit* PriorityAdd(PlayerbotAI* botAI, Player* bot)
 
     Unit* const current = context->GetValue<Unit*>("current target")->Get();
     Unit* best = nullptr;
-    float bestDistance = PriorityAddReach;
+    float bestDistance = CoaKillFirst::REACH;
     for (ObjectGuid const guid : context->GetValue<GuidVector>("possible targets")->Get())
     {
         Unit* unit = botAI->GetUnit(guid);
         Creature* creature = unit ? unit->ToCreature() : nullptr;
-        if (!creature || !creature->IsAlive() || !bot->IsWithinDistInMap(creature, PriorityAddReach))
+        if (!creature || !creature->IsAlive())
+            continue;
+        bool const first = KillsFirst(bot, creature);
+        if (!bot->IsWithinDistInMap(creature, first ? CoaKillFirst::REACH : PriorityAddReach))
             continue;
 
-        bool fighting = attackers.count(creature->GetGUID()) != 0;
+        // An egg is nobody's summon and fights no one: that it hatches is enough.
+        bool fighting = attackers.count(creature->GetGUID()) != 0 ||
+                        (first && CoaKillFirst::Find(bot->GetMapId(), creature->GetEntry())->cast);
         if (!fighting)
         {
             ObjectGuid summoner = creature->GetOwnerGUID();
@@ -4630,7 +4658,8 @@ Unit* PriorityAdd(PlayerbotAI* botAI, Player* bot)
                     summoner = summon->GetSummonerGUID();
             fighting = !summoner.IsEmpty() && attackers.count(summoner) != 0;
         }
-        if (!fighting || !CoaDungeonPriorities::HealsOrProtects(creature))
+        // Outside the instances, only the adds the table names.
+        if (!fighting || (!first && (!bot->GetMap()->IsDungeon() || !CoaDungeonPriorities::HealsOrProtects(creature))))
             continue;
 
         if (creature == current)
@@ -4652,7 +4681,7 @@ public:
 
     bool IsActive() override
     {
-        if (!sPlayerbotAIConfig.coaDungeonPriorities || !bot->IsInCombat() || !bot->GetMap()->IsDungeon())
+        if (!sPlayerbotAIConfig.coaDungeonPriorities || !bot->IsInCombat() || !SortsAdds(bot))
             return false;
         Unit* add = PriorityAdd(botAI, bot);
         return add && add != AI_VALUE(Unit*, "current target") && OwnsPrioritizedTargets(botAI);
@@ -4676,6 +4705,8 @@ public:
         if (!Attack(add))
             return false;
 
+        if (Creature* first = add->ToCreature(); first && KillsFirst(bot, first))
+            CoaBossMoves::Sign(bot, "kills first " + first->GetName());
         if (CoaDungeonPriorities::LogDue(CoaDungeonPriorities::Decision::Add))
             LOG_INFO("playerbots", "coa dungeon: {} switched from {} to {} ({}{})", bot->GetName(),
                      previous ? previous->GetName() : "nothing", add->GetName(), add->GetEntry(),
@@ -5833,6 +5864,10 @@ bool CoaCarriesBotAway(Player* bot, SpellInfo const* info)
 {
     if (!bot || !info)
         return false;
+    // A boss rule has put it where it stands.
+    if (CoaBossMoves::HoldsPlace(GET_PLAYERBOT_AI(bot)) &&
+        (MovesCaster(info) || ForcesCasterForward(info) || SendsCasterAhead(info)))
+        return true;
     // In an instance, no leap, charge or dash across an enemy ground effect: Vault and Flame Step, cast as buffs, carried
     // bots back into the pools they had just left, 48 times for one tank at Hakkar (ladiabale, ZG 22/10).
     if (bot->IsInCombat() && bot->GetMap()->IsDungeon() &&

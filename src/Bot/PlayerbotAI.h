@@ -394,6 +394,9 @@ private:
 class PlayerbotAI : public PlayerbotAIBase
 {
 public:
+    // Set by CoaBossMoves::HoldPlace, 0 for never.
+    uint32 coaHoldPlaceSinceMs = 0;
+
     PlayerbotAI();
     PlayerbotAI(Player* bot);
     virtual ~PlayerbotAI();

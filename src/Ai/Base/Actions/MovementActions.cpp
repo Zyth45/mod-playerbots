@@ -265,9 +265,11 @@ bool CoaSegmentCrossesGround(std::vector<CoaGround> const& zones, float x0, floa
     return false;
 }
 
-bool MovementAction::IsBodyPullRisk(float x, float y, float z)
+// `tankToo`: a tank that flees does not mean to pull.
+bool MovementAction::IsBodyPullRisk(float x, float y, float z, bool tankToo)
 {
-    if (!sPlayerbotAIConfig.coaBodyPullGuard || !bot->GetMap()->IsDungeon() || PlayerbotAI::IsTank(bot))
+    if (!sPlayerbotAIConfig.coaBodyPullGuard || !bot->GetMap()->IsDungeon() ||
+        (!tankToo && PlayerbotAI::IsTank(bot)))
         return false;
 
     // In a fight the healers and damage dealers keep out of every pack that is not part of it yet; only the tank

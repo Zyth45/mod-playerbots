@@ -39,6 +39,9 @@ namespace CoaTargetExclusion
     // Set once, at load, before the maps update.
     void SetRunHooks(RunHooks hooks);
 
+    // Can anything be excluded on this map? The table's rows, and the adds only ranged bots kill (CoaKillFirstRules.h).
+    bool HasRows(uint32 mapId);
+
     // Is `entry` excluded for `bot` right now? Runs the row's live gate. `forTank` asks for a TANK pick, which only
     // `alsoTank` rows bar.
     bool IsExcluded(Player* bot, uint32 mapId, uint32 entry, bool forTank = false);

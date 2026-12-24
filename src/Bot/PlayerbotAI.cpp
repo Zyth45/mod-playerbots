@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotAI.h"
+#include "BlackrockCavernsShared.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
@@ -466,7 +467,7 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         if (currentSpell->getState() == SPELL_STATE_PREPARING)
         {
             // Allow external scripts to interrupt a cast in progress
-            if (spellInterruptRequested)
+            if (spellInterruptRequested || BlackrockCavernsShared::MustDropCast(bot, currentSpell))
             {
                 spellInterruptRequested = false;
                 bot->InterruptSpell(currentSpell->GetCurrentContainer());
@@ -2338,7 +2339,7 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
 {
     static const std::vector<std::string> allInstanceStrategies =
     {
-        "aq20", "aq40", "blacktemple", "bwl", "coa-atalzul", "coa-other-side", "coa-vaults", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon", "moltencore", "naxx",
+        "aq20", "aq40", "blacktemple", "bwl", "coa-atalzul", "coa-blackrock-caverns", "coa-other-side", "coa-vaults", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon", "moltencore", "naxx",
         "onyxia", "rs", "ssc", "sunwell", "tbc-ac", "tbc-mech", "tbc-mgt", "tbc-seth", "tbc-ub", "tempestkeep", "ulduar",
         "vanilla-bfd", "vanilla-brd", "vanilla-brs", "vanilla-dm", "vanilla-mara", "vanilla-rfc", "vanilla-rfd", "vanilla-rfk",
         "vanilla-scholo", "vanilla-sfk", "vanilla-sm", "vanilla-st", "vanilla-strat", "vanilla-ulda", "vanilla-wc", "voa", "wotlk-an",
@@ -2535,6 +2536,11 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
             break;
         case 890:
             strategyName = "coa-atalzul";  // Atal'zul, the Soulreaver (CoA world boss map)
+            break;
+        case 645:
+            // Blackrock Caverns: nothing to add, nor to tell the master, with its options off.
+            if (sPlayerbotAIConfig.coaCombatBlackrockCavernsEnable || sPlayerbotAIConfig.coaCombatKillOrderEnable)
+                strategyName = "coa-blackrock-caverns";
             break;
         default:
             break;

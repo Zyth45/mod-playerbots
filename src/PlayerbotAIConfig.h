@@ -868,6 +868,16 @@ public:
     bool coaCombatSunkenTempleEnable = false;
     // Telegraphs (Targorr): leave a listed ground marker that announces a hit. New everywhere, Dungeon Clear runs too.
     bool coaCombatTelegraphEnable = false;
+    // Fight cues: walk off with a bomb, gather on a shared hit, leave a boss that hits all around it.
+    bool coaCombatFightCuesEnable = false;
+    // One switch for each boss rule, off until the bench has seen it work (conf/playerbots.conf.dist).
+    bool coaCombatKillFirstEnable = false;
+    bool coaCombatBossPoolsEnable = false;
+    bool coaCombatKillOrderEnable = false;
+    bool coaCombatGreenchEnable = false;
+    bool coaCombatBlackrockCavernsEnable = false;
+    bool coaCombatBuruEggsEnable = false;
+    bool coaCombatBasalthaneEnable = false;
     // Pursuit stop: no chase of a fleeing mob beyond 20 yd from the tank. New everywhere, Dungeon Clear runs too.
     bool coaCombatPursuitStopEnable = false;
     // Off-tank: a second tank takes the loose adds and never taunts what another tank holds.
