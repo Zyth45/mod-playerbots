@@ -125,6 +125,8 @@ AiPlayerbot.RandomBotAccountPrefix = "rndbot"
 # The purge also cleans the Conquest of Azeroth character tables (Mystic Enchants, challenges, Manastorm,
 # Mythic+, personal bank...) so new bots never inherit data from deleted bots that had the same guid.
 # A guild led by a bot is deleted with it, even with a player in it: give the lead to a player first.
+# What goes with the bots: every character on an account whose name starts with RandomBotAccountPrefix, one you played
+# yourself included; and, at the next start, an arena team whose captain was a bot, even with players in it.
 AiPlayerbot.DeleteRandomBotAccounts = 0
 
 # Disable randombots when no real players are logged in
