@@ -446,6 +446,8 @@ public:
     bool HasStrategy(std::string const name, BotState type);
     BotState GetState() { return currentState; };
     void ResetStrategies(bool load = false);
+    // A saved list was put back: "avoid aoe" is in it or the player removed it.
+    void ForgetOwedAvoidAoe() { coaAvoidAoeOwed = false; }
     void ReInitCurrentEngine();
     void Reset(bool full = false);
     void LeaveOrDisbandGroup();
@@ -750,6 +752,7 @@ protected:
     uint32 nextTransportCheck = 0;
     bool spellInterruptRequested = false;
     uint32 coaAncestralCombatCheckedAt = 0;
+    bool coaAvoidAoeOwed = false;  // the defaults were set without a group nor a player: "avoid aoe" comes with a group
     uint32 coaCursedFormCheckedAt = 0;
     uint32 coaGearCheckedAt = 0;
     uint32 coaTeamTimer = 0;

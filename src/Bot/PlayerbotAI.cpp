@@ -689,6 +689,16 @@ void PlayerbotAI::UpdateAIGroupMaster()
         return;
     }
 
+    // A group of bots alone (the Dungeon Finder's, or its leader's by invitation) sets no strategy again when it forms.
+    if (coaAvoidAoeOwed)
+    {
+        coaAvoidAoeOwed = false;
+        if (sPlayerbotAIConfig.autoAvoidAoe)
+            for (BotState const state : {BOT_STATE_COMBAT, BOT_STATE_NON_COMBAT})
+                if (!HasStrategy("avoid aoe", state))
+                    ChangeStrategy("+avoid aoe", state);
+    }
+
     // Bot in BG, but master no longer part of a group: release master
     // Exclude alt and addclass bots as they rely on current (real player) master, security-wise.
     if (bot->InBattleground() && sRandomPlayerbotMgr.IsRandomBot(bot) && master && !master->GetGroup())
@@ -2728,6 +2738,8 @@ void PlayerbotAI::ResetStrategies(bool /*load*/)
 
     for (uint8 i = 0; i < BOT_STATE_MAX; i++)
         engines[i]->Init();
+
+    coaAvoidAoeOwed = !bot->GetGroup() && !HasGameClientMaster();
 
     // if (load)
     //     PlayerbotRepository::instance().Load(this);

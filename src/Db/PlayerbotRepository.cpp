@@ -89,6 +89,7 @@ void PlayerbotRepository::Load(PlayerbotAI* botAI)
         botAI->GetAiObjectContext()->GetUntypedValue("outfit list");
 
         botAI->GetAiObjectContext()->Load(values);
+        botAI->ForgetOwedAvoidAoe();
     }
 }
 
