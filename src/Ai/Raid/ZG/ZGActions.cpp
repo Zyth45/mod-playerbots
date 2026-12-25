@@ -67,11 +67,11 @@ bool HakkarMoveToSiphonPoolAction::Execute(Event /*event*/)
 
 bool JindoWalkToTotemAction::Execute(Event /*event*/)
 {
-    Unit* const totem = HiddenJindoTotem(botAI, bot);
-    if (!totem)
+    Unit* const target = HiddenJindoTarget(botAI, bot);
+    if (!target)
         return false;
-    return MoveTo(totem->GetMapId(), totem->GetPositionX(), totem->GetPositionY(), totem->GetPositionZ(), false, false,
-                  false, false, MovementPriority::MOVEMENT_COMBAT);
+    return MoveTo(target->GetMapId(), target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false,
+                  false, false, false, MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool GrilekPreyRunAction::Execute(Event /*event*/)

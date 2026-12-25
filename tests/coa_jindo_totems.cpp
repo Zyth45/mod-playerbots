@@ -44,6 +44,29 @@ int main()
     static_assert(PicksShadeOver({true, false, false, 10.0f}, {true, false, false, 40.0f}));
     static_assert(!PicksShadeOver({true, false, false, 40.0f}, {true, false, false, 40.0f}));
 
+    // Out of sight: a Brain Wash Totem before a ward in sight, nothing before a Brain Wash Totem in sight.
+    static_assert(WalksToTotem(15112, 0) && WalksToTotem(14987, 0) && WalksToTotem(15112, 14987));
+    static_assert(!WalksToTotem(14987, 15112) && !WalksToTotem(14987, 14987) && !WalksToTotem(15112, 15112));
+    static_assert(!WalksToTotem(0, 0) && !WalksToTotem(0, 14987));
+
+    // The walk: 15 s, then 15 s without, across the wrap of the clock too.
+    for (std::uint32_t start : {0u, 1000u, 0xFFFFFFFFu - 7000u})
+    {
+        JindoWalk walk;
+        for (std::uint32_t t = 0; t < WALK_MS; t += 500)
+            assert(MayWalk(walk, start + t));
+        for (std::uint32_t t = WALK_MS; t < 2 * WALK_MS; t += 500)
+            assert(!MayWalk(walk, start + t));
+        assert(MayWalk(walk, start + 2 * WALK_MS));
+        // Seen after 10 s, then another one out of sight 6 s later: a new walk, with its own 15 s.
+        JindoWalk other;
+        for (std::uint32_t t = 0; t <= 10000; t += 500)
+            assert(MayWalk(other, start + t));
+        for (std::uint32_t t = 16000; t < 16000 + WALK_MS; t += 500)
+            assert(MayWalk(other, start + t));
+        assert(!MayWalk(other, start + 16000 + WALK_MS));
+    }
+
     // The totem dead, a bot past the tether walks back at once, even with Jin'do in sight.
     CoaRegroupDecision::RegroupInputs in;
     in.hasVisibleAttacker = in.hasLosTarget = in.tankLos = true;

@@ -19,6 +19,7 @@
 #include "CoaGardesSoins.h"
 #include "CoaGroupTank.h"
 #include "CoaTankFightAssist.h"
+#include "JindoWalkValue.h"
 #include "Playerbots.h"
 #include "Value.h"
 
@@ -60,6 +61,7 @@ CoaGardesValueContext::CoaGardesValueContext()
     creators["coa trap hazards"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CoaTrapHazardsValue(ai); };
     creators["dps target"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CoaDpsTargetValue(ai); };
     creators["dps aoe target"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CoaDpsAoeTargetValue(ai); };
+    creators["jindo walk"] = [](PlayerbotAI* ai) -> UntypedValue* { return new JindoWalkValue(ai); };
     creators["coa brd state"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CoaBrdStateValue(ai); };
     creators["coa room boss memo"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CoaRoomBossMemoValue(ai); };
     creators["coa no rti"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CoaNoRtiValue(ai); };

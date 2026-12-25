@@ -59,7 +59,7 @@ bool HakkarSiphonPoolTrigger::IsActiveInEncounter()
 
 bool JindoHiddenTotemTrigger::IsActiveInEncounter()
 {
-    return HiddenJindoTotem(botAI, bot) != nullptr;
+    return HiddenJindoTarget(botAI, bot) != nullptr;
 }
 
 bool GrilekPursuitTrigger::IsActiveInEncounter()

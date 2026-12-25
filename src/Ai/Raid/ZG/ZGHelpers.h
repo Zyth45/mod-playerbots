@@ -93,8 +93,9 @@ constexpr uint32 NPC_JINDO_THE_HEXXER = 11380;
 // JD4: what this damage dealer takes before the skull: a Shade while it is cursed, else, in a raid held by a bot main
 // tank, the totem it sees; or nullptr.
 Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot);
-// JD5: in such a raid, the totem out of sight this damage dealer walks to when it sees none, or nullptr.
-Unit* HiddenJindoTotem(PlayerbotAI* botAI, Player* bot);
+// JD5: what this damage dealer walks to out of its sight, 15 s at most, or nullptr: a Shade while it is cursed and sees
+// none, else, in such a raid, a totem (WalksToTotem).
+Unit* HiddenJindoTarget(PlayerbotAI* botAI, Player* bot);
 // JD3: the totem this damage dealer takes by itself without a skull, or nullptr.
 Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
 // HK3: the Heart of Hakkar, then the Son of Hakkar, this damage dealer takes by itself without a skull, or nullptr.

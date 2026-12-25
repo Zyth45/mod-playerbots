@@ -93,7 +93,7 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-// CoA Combat (JD5): one of Jin'do's totems stands where this damage dealer does not see it.
+// CoA Combat (JD5): one of Jin'do's totems, or a cursed bot's Shade, stands where this damage dealer does not see it.
 class JindoHiddenTotemTrigger : public ZulGurubEncounterTrigger
 {
 public:

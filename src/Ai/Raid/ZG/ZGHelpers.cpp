@@ -14,10 +14,13 @@
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "HakkarAddRule.h"
+#include "JindoWalkValue.h"
+#include "Log.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "TemporarySummon.h"
+#include "Timer.h"
 
 namespace ZulGurubHelpers
 {
@@ -88,7 +91,8 @@ bool HasLivingBotMainTank(Player* bot)
     return false;
 }
 
-Unit* PickShade(PlayerbotAI* botAI, Player* bot)
+// The Shade this cursed damage dealer goes for: among those in sight, or among those out of sight.
+Unit* PickShade(PlayerbotAI* botAI, Player* bot, bool inSight)
 {
     if (!bot->HasAura(SPELL_DELUSIONS_VISION))
         return nullptr;
@@ -101,7 +105,7 @@ Unit* PickShade(PlayerbotAI* botAI, Player* bot)
     {
         Unit* const unit = botAI->GetUnit(guid);
         if (!unit || !TakesShade(unit->GetMapId(), unit->GetEntry(), unit->IsAlive(), false, false, true) ||
-            !AttackersValue::IsValidTarget(unit, bot))
+            !AttackersValue::IsPossibleTarget(unit, bot) || bot->IsWithinLOSInMap(unit) != inSight)
             continue;
         // The core makes the cursed player the summoner of the Shade.
         TempSummon const* const summon = unit->ToTempSummon();
@@ -143,7 +147,7 @@ Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot)
     if (!IsZgDamageDealer(botAI, bot))
         return nullptr;
 
-    Unit* picked = PickShade(botAI, bot);
+    Unit* picked = PickShade(botAI, bot, true);
     if (!picked)
         picked = PickTotem(botAI, bot, true);
     if (!picked || !JindoFights(bot))
@@ -189,17 +193,34 @@ Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot)
     return hakkar && hakkar->IsInCombat() ? picked : nullptr;
 }
 
-Unit* HiddenJindoTotem(PlayerbotAI* botAI, Player* bot)
+Unit* HiddenJindoTarget(PlayerbotAI* botAI, Player* bot)
 {
-    if (!IsZgDamageDealer(botAI, bot))
+    if (!IsZgDamageDealer(botAI, bot) || PickShade(botAI, bot, true))
         return nullptr;
 
-    Unit* const totem = PickTotem(botAI, bot, false);
-    // A player main tank's skull may hold the raid on Jin'do: only a bot's raid walks to a totem out of sight.
-    if (!totem || PickTotem(botAI, bot, true) || PickShade(botAI, bot) || !HasLivingBotMainTank(bot) ||
-        !JindoFights(bot))
+    // Its Shade stands where it appeared, 15 to 30 yd from Jin'do, and only the cursed can kill it.
+    Unit* target = PickShade(botAI, bot, false);
+    if (!target)
+    {
+        target = PickTotem(botAI, bot, false);
+        if (!target)
+            return nullptr;
+        Unit* const seen = PickTotem(botAI, bot, true);
+        // A player main tank's skull may hold the raid on Jin'do: only a bot's raid walks to a totem out of sight.
+        if (!WalksToTotem(target->GetEntry(), seen ? seen->GetEntry() : 0) || !HasLivingBotMainTank(bot))
+            return nullptr;
+    }
+    if (!JindoFights(bot))
         return nullptr;
-    return totem;
+
+    JindoWalk& walk = botAI->GetAiObjectContext()->GetValue<JindoWalk&>("jindo walk")->RefGet();
+    bool const rested = walk.resting;
+    std::uint32_t const since = walk.since;
+    bool const may = MayWalk(walk, getMSTime());
+    if (may ? (walk.since != since || rested) : !rested)
+        LOG_DEBUG("playerbots.coa", "[zg:{}] Jin'do: {} the walk to {} out of sight, {:.0f} yd away", bot->GetName(),
+                  may ? "starts" : "gives up", target->GetEntry(), bot->GetDistance(target));
+    return may ? target : nullptr;
 }
 
 bool LacksPoisonousBlood(Player* bot)

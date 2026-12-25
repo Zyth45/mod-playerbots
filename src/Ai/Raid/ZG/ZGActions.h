@@ -59,7 +59,7 @@ public:
     bool Execute(Event event) override;
 };
 
-// CoA Combat (JD5): a damage dealer walks to a totem of Jin'do's it does not see, until it does.
+// CoA Combat (JD5): a damage dealer walks to a totem or a Shade of Jin'do's it does not see, until it does.
 class JindoWalkToTotemAction : public MovementAction
 {
 public:
