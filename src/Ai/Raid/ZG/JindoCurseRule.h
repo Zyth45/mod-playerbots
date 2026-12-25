@@ -20,9 +20,9 @@ namespace ZulGurubHelpers
     inline constexpr std::uint32_t SHADOW_SCHOOL = 32;
 
     // Just before the hits of 45 and 50 s, then before those of 55 and 60 s, twice as hard. Most defensives last
-    // about 10 s.
+    // 10 or 15 s, some of the strongest 8 s: from 52 s these still cover the last hit.
     inline constexpr std::uint32_t CURSE_FIRST_GUARD_MS = 41000;
-    inline constexpr std::uint32_t CURSE_LAST_GUARD_MS = 51000;
+    inline constexpr std::uint32_t CURSE_LAST_GUARD_MS = 52000;
 
     // AuraType values of the core, checked where they are used.
     inline constexpr std::uint32_t AURA_HEALTH = 34;
@@ -30,6 +30,9 @@ namespace ZulGurubHelpers
     inline constexpr std::uint32_t AURA_ABSORB = 69;
     inline constexpr std::uint32_t AURA_DAMAGE_TAKEN_PCT = 87;
     inline constexpr std::uint32_t AURA_HEALTH_PCT = 133;
+
+    // Under 10%, not worth the cast (Time Out!, Satiate: a cut of 0 or 1%).
+    inline constexpr std::int32_t LEAST_CUT_PCT = 10;
 
     // How much an aura on the bot helps against Shadow damage, 0 for not at all: a dodge, a parry, a block or a
     // physical shield does nothing. The size of an absorb is not in the data: between the weak and the strong cuts.
@@ -40,7 +43,7 @@ namespace ZulGurubHelpers
             case AURA_IMMUNITY:
                 return schools & SHADOW_SCHOOL ? 100 : 0;
             case AURA_DAMAGE_TAKEN_PCT:
-                if (basePoints >= 0 || !(schools & SHADOW_SCHOOL))
+                if (basePoints > -LEAST_CUT_PCT || !(schools & SHADOW_SCHOOL))
                     return 0;
                 return basePoints < -99 ? 99 : -basePoints;
             case AURA_ABSORB:
@@ -61,15 +64,17 @@ namespace ZulGurubHelpers
         Strongest
     };
 
-    // One at a time. With two or more ready, the weakest takes the first hits; the last one ready waits for the
-    // hardest.
-    constexpr CurseGuard PicksCurseGuard(std::uint32_t curseMs, std::size_t ready, bool guarded)
+    // With two or more ready, the weakest takes the first hits; the last one ready waits for the hardest. `active` is
+    // the strongest guard already on the bot, 0 for none: only a stronger one goes on top, so a weak one still up at
+    // 52 s does not hold back the strongest.
+    constexpr CurseGuard PicksCurseGuard(std::uint32_t curseMs, std::size_t ready, int weakest, int strongest,
+                                         int active)
     {
-        if (!ready || guarded || curseMs < CURSE_FIRST_GUARD_MS)
+        if (!ready || curseMs < CURSE_FIRST_GUARD_MS)
             return CurseGuard::None;
         if (curseMs >= CURSE_LAST_GUARD_MS)
-            return CurseGuard::Strongest;
-        return ready > 1 ? CurseGuard::Weakest : CurseGuard::None;
+            return strongest > active ? CurseGuard::Strongest : CurseGuard::None;
+        return ready > 1 && weakest > active ? CurseGuard::Weakest : CurseGuard::None;
     }
 }
 

@@ -3907,7 +3907,7 @@ private:
 
         auto const& benched = static_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext())->benchedSpells;
         time_t const now = time(nullptr);
-        bool guarded = false;
+        int active = 0;
         std::vector<std::pair<int, Usable>> ready;
         for (Usable const& spell : KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_DEFENSIVE) != 0; }))
         {
@@ -3915,26 +3915,30 @@ private:
             int const guard = ShadowGuardOf(info);
             if (!guard)
                 continue;
-            guarded |= GuardIsUp(bot, info);
+            if (GuardIsUp(bot, info))
+                active = std::max(active, guard);
             if (!bot->HasSpellCooldown(info->Id) && !IsBenched(benched, spell.info->Id, now) &&
                 !IsBenched(benched, info->Id, now))
                 ready.emplace_back(guard, spell);
         }
 
-        ZulGurubHelpers::CurseGuard const pick = ZulGurubHelpers::PicksCurseGuard(curseMs, ready.size(), guarded);
+        // Weakest first.
+        std::stable_sort(ready.begin(), ready.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+        ZulGurubHelpers::CurseGuard const pick = ZulGurubHelpers::PicksCurseGuard(
+            curseMs, ready.size(), ready.empty() ? 0 : ready.front().first, ready.empty() ? 0 : ready.back().first,
+            active);
         if (pick == ZulGurubHelpers::CurseGuard::None)
             return {};
 
-        bool const strongest = pick == ZulGurubHelpers::CurseGuard::Strongest;
-        std::stable_sort(ready.begin(), ready.end(), [strongest](auto const& a, auto const& b)
-            { return strongest ? a.first > b.first : a.first < b.first; });
-        // Before the hardest hits, the strongest is kept even when the weaker ones cannot be cast.
-        if (!strongest)
-            ready.pop_back();
+        if (pick == ZulGurubHelpers::CurseGuard::Strongest)
+            std::reverse(ready.begin(), ready.end());
+        else
+            ready.pop_back();  // the strongest is kept, even when the weaker ones cannot be cast
 
         std::vector<Usable> spells;
         for (auto const& [guard, spell] : ready)
-            spells.push_back(spell);
+            if (guard > active)
+                spells.push_back(spell);
         return spells;
     }
 };
