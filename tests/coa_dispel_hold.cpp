@@ -2,6 +2,7 @@
 #include "Ai/Coa/CoaDispelHoldRules.h"
 
 #include <cassert>
+#include <initializer_list>
 
 using namespace CoaDispelHoldRules;
 
