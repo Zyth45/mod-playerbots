@@ -57,6 +57,11 @@ bool HakkarSiphonPoolTrigger::IsActiveInEncounter()
            CoaHakkarSiphon(bot) && FindPoisonPool(bot, 60.0f);
 }
 
+bool JindoHiddenTotemTrigger::IsActiveInEncounter()
+{
+    return HiddenJindoTotem(botAI, bot) != nullptr;
+}
+
 bool GrilekPursuitTrigger::IsActiveInEncounter()
 {
     if (!ZgCoaFixesOn() || !bot->HasAura(SPELL_GRILEK_PURSUIT))

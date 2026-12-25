@@ -24,6 +24,7 @@ public:
         creators["hakkar move to siphon pool"] = &RaidZulGurubActionContext::hakkar_move_to_siphon_pool;
         creators["thekal mark"] = &RaidZulGurubActionContext::thekal_mark;
         creators["jindo mark"] = &RaidZulGurubActionContext::jindo_mark;
+        creators["jindo walk to totem"] = &RaidZulGurubActionContext::jindo_walk_to_totem;
         creators["grilek prey run"] = &RaidZulGurubActionContext::grilek_prey_run;
 
         // High Priest Venoxis
@@ -64,6 +65,7 @@ private:
             { ZulGurubHelpers::NPC_BRAIN_WASH_TOTEM, ZulGurubHelpers::NPC_POWERFUL_HEALING_WARD,
               ZulGurubHelpers::NPC_SHADE_OF_JINDO });
     }
+    static Action* jindo_walk_to_totem(PlayerbotAI* botAI) { return new JindoWalkToTotemAction(botAI); }
     static Action* grilek_prey_run(PlayerbotAI* botAI) { return new GrilekPreyRunAction(botAI); }
     static Action* hakkar_avoid_blood_scythe(PlayerbotAI* botAI) { return new HakkarAvoidBloodScytheAction(botAI); }
     static Action* hakkar_move_from_blood_pool(PlayerbotAI* botAI)

@@ -59,6 +59,14 @@ public:
     bool Execute(Event event) override;
 };
 
+// CoA Combat (JD5): a damage dealer walks to a totem of Jin'do's it does not see, until it does.
+class JindoWalkToTotemAction : public MovementAction
+{
+public:
+    JindoWalkToTotemAction(PlayerbotAI* botAI) : MovementAction(botAI, "jindo walk to totem") {}
+    bool Execute(Event event) override;
+};
+
 // CoA Combat (EM1): Gri'lek's prey keeps away from him.
 class GrilekPreyRunAction : public MovementAction
 {

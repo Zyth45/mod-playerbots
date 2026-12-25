@@ -93,6 +93,16 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+// CoA Combat (JD5): one of Jin'do's totems stands where this damage dealer does not see it.
+class JindoHiddenTotemTrigger : public ZulGurubEncounterTrigger
+{
+public:
+    JindoHiddenTotemTrigger(PlayerbotAI* botAI) : ZulGurubEncounterTrigger(botAI, "jindo hidden totem") {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 // CoA Combat (EM1): the bot is Gri'lek's prey and he is close.
 class GrilekPursuitTrigger : public ZulGurubEncounterTrigger
 {

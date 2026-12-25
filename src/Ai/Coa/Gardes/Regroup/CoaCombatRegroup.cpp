@@ -163,8 +163,9 @@ bool CoaCombatRegroupTrigger::IsActive()
         return false;
     }
 
-    // One of Jin'do's totems is worth the walk; once it is dead the tether brings the bot back.
-    if (ZulGurubHelpers::GoesForJindoTotem(bot, context->GetValue<Unit*>("current target")->Get()))
+    // One of Jin'do's totems is worth the walk, in sight or not; once it is dead the tether brings the bot back.
+    if (ZulGurubHelpers::GoesForJindoTotem(bot, context->GetValue<Unit*>("current target")->Get()) ||
+        ZulGurubHelpers::HiddenJindoTotem(botAI, bot))
     {
         CoaRegroupDecision::StandDown(latch);
         return false;

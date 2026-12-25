@@ -65,6 +65,15 @@ bool HakkarMoveToSiphonPoolAction::Execute(Event /*event*/)
                   false, true, MovementPriority::MOVEMENT_FORCED);
 }
 
+bool JindoWalkToTotemAction::Execute(Event /*event*/)
+{
+    Unit* const totem = HiddenJindoTotem(botAI, bot);
+    if (!totem)
+        return false;
+    return MoveTo(totem->GetMapId(), totem->GetPositionX(), totem->GetPositionY(), totem->GetPositionZ(), false, false,
+                  false, false, MovementPriority::MOVEMENT_COMBAT);
+}
+
 bool GrilekPreyRunAction::Execute(Event /*event*/)
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "gri'lek");

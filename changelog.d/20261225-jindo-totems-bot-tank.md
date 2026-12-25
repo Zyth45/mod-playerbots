@@ -1,0 +1,2 @@
+### Zul'Gurub: the bots spread over Jin'do's totems with a bot tank too
+When a bot was the main tank, the raid followed its skull, one totem at a time, and a totem out of their sight could hold it. Each damage dealer now goes for the nearest Brain Wash Totem it sees, then for the Powerful Healing Ward, and walks to a totem out of sight when it sees none. Needs `AiPlayerbot.CoaCombat.ZulGurub.Enable`.

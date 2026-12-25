@@ -76,6 +76,17 @@ bool JindoFights(Player* bot)
     return jindo && jindo->IsInCombat();
 }
 
+bool HasLivingBotMainTank(Player* bot)
+{
+    if (Group* const group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* const member = ref->GetSource())
+                if (member->IsAlive() && member->GetMapId() == ZG_MAP_ID && GET_PLAYERBOT_AI(member) &&
+                    PlayerbotAI::IsMainTank(member))
+                    return true;
+    return false;
+}
+
 Unit* PickShade(PlayerbotAI* botAI, Player* bot)
 {
     if (!bot->HasAura(SPELL_DELUSIONS_VISION))
@@ -102,24 +113,10 @@ Unit* PickShade(PlayerbotAI* botAI, Player* bot)
     }
     return picked;
 }
-}  // namespace
 
-Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot)
+// The totem this damage dealer goes for: among those in sight, or among those out of sight.
+Unit* PickTotem(PlayerbotAI* botAI, Player* bot, bool inSight)
 {
-    if (!IsZgDamageDealer(botAI, bot))
-        return nullptr;
-
-    Unit* const shade = PickShade(botAI, bot);
-    return shade && JindoFights(bot) ? shade : nullptr;
-}
-
-Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
-{
-    // The map first: this is asked at each choice of target.
-    if (!botAI || bot->GetMapId() != ZG_MAP_ID || !ZgCoaFixesOn() || PlayerbotAI::IsHeal(bot) ||
-        PlayerbotAI::IsTank(bot))
-        return nullptr;
-
     AiObjectContext* const context = botAI->GetAiObjectContext();
     Unit* const current = AI_VALUE(Unit*, "current target");
     Unit* picked = nullptr;
@@ -127,7 +124,8 @@ Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
     for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
     {
         Unit* const unit = botAI->GetUnit(guid);
-        if (!GoesForJindoTotem(bot, unit) || !AttackersValue::IsValidTarget(unit, bot))
+        if (!unit || !LeavesTankFor(unit->GetMapId(), unit->GetEntry(), unit->IsAlive(), false, false) ||
+            !AttackersValue::IsPossibleTarget(unit, bot) || bot->IsWithinLOSInMap(unit) != inSight)
             continue;
         TotemPick const totem{unit->GetEntry(), unit == current, bot->GetDistance(unit)};
         if (!PicksTotemOver(totem, best))
@@ -135,19 +133,44 @@ Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
         best = totem;
         picked = unit;
     }
-    if (!picked)
+    return picked;
+}
+}  // namespace
+
+Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot)
+{
+    if (!IsZgDamageDealer(botAI, bot))
         return nullptr;
 
-    // A bot main tank marks them, and the whole raid follows the mark.
-    if (Group* const group = bot->GetGroup())
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-            if (Player* const member = ref->GetSource())
-                if (member->IsAlive() && member->GetMapId() == ZG_MAP_ID && GET_PLAYERBOT_AI(member) &&
-                    PlayerbotAI::IsMainTank(member))
-                    return nullptr;
+    Unit* picked = PickShade(botAI, bot);
+    if (!picked)
+        picked = PickTotem(botAI, bot, true);
+    if (!picked || !JindoFights(bot))
+        return nullptr;
+    // Without a bot main tank a player leads: the skull comes before the totems (UnmarkedJindoTotem).
+    return picked->GetEntry() == NPC_SHADE_OF_JINDO || HasLivingBotMainTank(bot) ? picked : nullptr;
+}
 
-    Creature* const jindo = bot->FindNearestCreature(NPC_JINDO_THE_HEXXER, sPlayerbotAIConfig.sightDistance);
-    return jindo && jindo->IsInCombat() ? picked : nullptr;
+Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
+{
+    if (!IsZgDamageDealer(botAI, bot))
+        return nullptr;
+
+    Unit* const totem = PickTotem(botAI, bot, true);
+    return totem && JindoFights(bot) ? totem : nullptr;
+}
+
+Unit* HiddenJindoTotem(PlayerbotAI* botAI, Player* bot)
+{
+    if (!IsZgDamageDealer(botAI, bot))
+        return nullptr;
+
+    Unit* const totem = PickTotem(botAI, bot, false);
+    // A player main tank's skull may hold the raid on Jin'do: only a bot's raid walks to a totem out of sight.
+    if (!totem || PickTotem(botAI, bot, true) || PickShade(botAI, bot) || !HasLivingBotMainTank(bot) ||
+        !JindoFights(bot))
+        return nullptr;
+    return totem;
 }
 
 bool LacksPoisonousBlood(Player* bot)

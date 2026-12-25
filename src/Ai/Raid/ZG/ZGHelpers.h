@@ -90,9 +90,12 @@ constexpr uint32 NPC_COA_HEART_OF_HAKKAR_SCRIPT = 92005;
 // JD2: the bot goes for one of Jin'do's totems, or cursed for a Shade, however far from the main tank.
 bool GoesForJindoTotem(Player* bot, Unit const* target);
 constexpr uint32 NPC_JINDO_THE_HEXXER = 11380;
-// JD4: what this damage dealer takes before the skull: a Shade while it is cursed, or nullptr.
+// JD4: what this damage dealer takes before the skull: a Shade while it is cursed, else, in a raid held by a bot main
+// tank, the totem it sees; or nullptr.
 Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot);
-// JD3: the totem this damage dealer takes by itself while no bot main tank is there to mark one, or nullptr.
+// JD5: in such a raid, the totem out of sight this damage dealer walks to when it sees none, or nullptr.
+Unit* HiddenJindoTotem(PlayerbotAI* botAI, Player* bot);
+// JD3: the totem this damage dealer takes by itself without a skull, or nullptr.
 Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
 
 // EM1: Gri'lek's Pursuit (2118801) on his prey; he walks at half speed, so the prey keeps away.

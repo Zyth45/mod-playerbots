@@ -57,7 +57,8 @@ namespace ZulGurubHelpers
         return a.distance < b.distance;
     }
 
-    // Only a bot main tank puts the skull on the totems. With a player there, each damage dealer picks its own.
+    // Each damage dealer picks its own totem. The mark of a bot main tank holds one at a time, until it
+    // dies: on one the others do not see, they would stay on Jin'do.
     struct TotemPick
     {
         std::uint32_t entry = 0;  // 0: none yet
