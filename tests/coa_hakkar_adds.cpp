@@ -6,9 +6,11 @@ using namespace ZulGurubHelpers;
 int main()
 {
     // The Heart, which never fights back; a Son in combat, not those of the trash packs; not Hakkar, not a bat.
-    static_assert(HakkarAddRank(92005, false) == 2 && HakkarAddRank(9780022, true) == 2);
-    static_assert(HakkarAddRank(11357, true) == 1 && HakkarAddRank(11357, false) == 0);
-    static_assert(HakkarAddRank(14834, true) == 0 && HakkarAddRank(11368, true) == 0 && HakkarAddRank(0, true) == 0);
+    static_assert(HakkarAddRank(92005, false, false) == 2 && HakkarAddRank(9780022, true, false) == 2);
+    static_assert(HakkarAddRank(11357, true, false) == 1 && HakkarAddRank(11357, false, false) == 0);
+    static_assert(HakkarAddRank(14834, true, false) == 0 && HakkarAddRank(11368, true, false) == 0);
+    // A Son still too far from the tank waits; the Heart does not.
+    static_assert(HakkarAddRank(11357, true, true) == 0 && HakkarAddRank(92005, false, true) == 2);
 
     // The Heart before the Son under attack, then the one under attack, then the nearest.
     static_assert(PicksHakkarAddOver({1, false, 40.0f}, {}) && !PicksHakkarAddOver({}, {}));

@@ -16,12 +16,14 @@
 namespace ZulGurubHelpers
 {
     // Same order as the bot main tank's mark: the Heart (it only lives during the siphon), then the Sons. The same
-    // Sons also stand in the trash packs: only one in combat counts. The Heart never fights back. 0: not a target.
-    constexpr int HakkarAddRank(std::uint32_t entry, bool inCombat)
+    // Sons also stand in the trash packs: only one in combat counts, and once it is near enough
+    // to the tank for the chase leash: chosen as it comes up from its platform, 53 yd from the middle, the bot would
+    // stand still. The Heart never fights back. 0: not a target.
+    constexpr int HakkarAddRank(std::uint32_t entry, bool inCombat, bool leashed)
     {
         if (entry == 92005 || entry == 9780022)
             return 2;
-        return entry == 11357 && inCombat ? 1 : 0;
+        return entry == 11357 && inCombat && !leashed ? 1 : 0;
     }
 
     struct HakkarAddPick

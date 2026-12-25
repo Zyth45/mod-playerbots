@@ -174,12 +174,18 @@ Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot)
 
     AiObjectContext* const context = botAI->GetAiObjectContext();
     Unit* const current = AI_VALUE(Unit*, "current target");
+    // As in ReachTargetAction::IsChaseLeashed for a damage dealer.
+    Unit* const tank = sPlayerbotAIConfig.coaChaseLeash ? AI_VALUE(Unit*, "main tank") : nullptr;
+    bool const leash = tank && tank != bot && tank->IsAlive() && tank->GetMapId() == bot->GetMapId();
     Unit* picked = nullptr;
     HakkarAddPick best;
     for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
     {
         Unit* const unit = botAI->GetUnit(guid);
-        int const rank = unit ? HakkarAddRank(unit->GetEntry(), unit->IsInCombat()) : 0;
+        if (!unit)
+            continue;
+        bool const leashed = leash && tank->GetExactDist(unit) > botAI->GetRange("heal");
+        int const rank = HakkarAddRank(unit->GetEntry(), unit->IsInCombat(), leashed);
         if (!rank || !AttackersValue::IsValidTarget(unit, bot))
             continue;
         HakkarAddPick const add{rank, unit == current, bot->GetDistance(unit)};
