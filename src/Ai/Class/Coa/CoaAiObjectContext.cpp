@@ -23,6 +23,7 @@
 #include "CoaReborn.h"
 #include "CoaHealerHeavyAttackRules.h"
 #include "CoaRevealRules.h"
+#include "CoaTankStandRules.h"
 #include "CoaSpecialization.h"
 #include "CoaWildcard.h"
 #include "CoaWorldBosses.h"
@@ -119,6 +120,7 @@ struct CoaAbility
     uint32 firstSpellId;  // first rank: ranks of one spell replace each other
     uint32 purgeMask = 0;  // magic buffs and enrages it takes off an enemy (Purge, Tranquilizing Shot)
     uint32 synergy = 0;   // a Wildcard Hero's: how well the rolled entry fits the rest of its build
+    bool dropsBoss = false;  // a tank that casts it lets go of the boss (CoaTankStandRules.h)
 };
 
 struct ClassKit
@@ -263,6 +265,22 @@ bool ShieldsEnemy(SpellInfo const* info, uint8 depth = 0)
         if (effect.TriggerSpell && effect.TriggerSpell != info->Id && depth < 2)
             if (SpellInfo const* triggered = sSpellMgr->GetSpellInfo(effect.TriggerSpell))
                 if (ShieldsEnemy(triggered, depth + 1))
+                    return true;
+    }
+    return false;
+}
+
+// Whether a tank that casts it lets go of the boss, looking into the spells the cast itself triggers.
+bool DropsBoss(SpellInfo const* info, uint8 depth = 0)
+{
+    for (SpellEffectInfo const& effect : info->Effects)
+    {
+        if (CoaTankStand::EffectDropsBoss(effect.Effect, effect.ApplyAuraName, effect.MiscValue,
+                                          effect.TargetA.GetTarget(), info->GetMaxDuration()))
+            return true;
+        if (effect.TriggerSpell && effect.TriggerSpell != info->Id && !IsAuraEffect(effect) && depth < 2)
+            if (SpellInfo const* triggered = sSpellMgr->GetSpellInfo(effect.TriggerSpell))
+                if (DropsBoss(triggered, depth + 1))
                     return true;
     }
     return false;
@@ -1073,6 +1091,9 @@ void Classify(SpellInfo const* info, CoaAbility& ability, uint8 depth = 0)
             ability.kind &= ~(KIND_HOSTILE | KIND_AOE);
     }
 
+    if (!depth)
+        ability.dropsBoss = DropsBoss(info);
+
     // Nor one that makes the enemy immune or banishes it: a Templar Oathkeeper's attack kit cast Shackle the
     // Unrepentant on the enemy the group was hitting (jealous-sound/azerothcore-wotlk-coa#6724).
     if (!depth && !(ability.kind & KIND_DAMAGE) && ShieldsEnemy(info))
@@ -1281,6 +1302,23 @@ std::vector<KnownEntry> const& KnownEntries(Player* bot, std::shared_ptr<ClassKi
     return cache.entries;
 }
 
+// Whether a tank keeps the spells that drop the boss for later: an ally on the map is alive near it, player or bot.
+bool KeepsBossOnTank(Player* bot)
+{
+    Group* const group = bot->GetGroup();
+    if (!group || GetCoaRole(bot) != CoaRole::Tank)
+        return false;
+
+    bool livingAlly = false;
+    for (GroupReference* ref = group->GetFirstMember(); ref && !livingAlly; ref = ref->next())
+    {
+        Player* const member = ref->GetSource();
+        livingAlly = member && member != bot && member->IsAlive() && member->IsInMap(bot) &&
+                     bot->IsWithinDistInMap(member, 100.0f);
+    }
+    return CoaTankStand::HoldsBack(true, bot->InBattleground(), livingAlly);
+}
+
 // Active abilities the bot has reached and actually knows, for which `wanted(kind)` is true.
 template <typename Filter>
 std::vector<Usable> KnownAbilities(Player* bot, Filter wanted)
@@ -1297,7 +1335,7 @@ std::vector<Usable> KnownAbilities(Player* bot, Filter wanted)
     for (KnownEntry const& entry : KnownEntries(bot, kit))
     {
         CoaAbility const& ability = *entry.ability;
-        if (!wanted(ability.kind))
+        if (!wanted(ability.kind) || (ability.dropsBoss && KeepsBossOnTank(bot)))
             continue;
         SpellInfo const* const info = entry.info;
 
@@ -5942,6 +5980,10 @@ bool CoaRotationMayCast(PlayerbotAI* botAI, Player* bot, SpellInfo const* info)
     // (jealous-sound/azerothcore-wotlk-coa#6286). Befriend Beast, in the three Ranger rotations, possesses
     // a beast no bot can steer (#6111).
     if (TeleportsCasterHome(info) || PossessesTarget(info))
+        return false;
+    // The tank rotations hold two spells that drop the boss, both cast on the bot itself: Isolate (Cultist Dreadnought)
+    // wipes its threat, Witching Shroud (Witch Hunter Black Knight) hides it 3 s.
+    if (DropsBoss(info) && KeepsBossOnTank(bot))
         return false;
     // The Tinker's Firepot Drone flies after its target in a straight line, through walls and floors: in Shadowfang
     // Keep it pulled Captain Midwinter from the floor above, then Silverlaine and the Haunted Servitors, a wipe of 38
