@@ -87,12 +87,12 @@ constexpr uint32 SPELL_COA_MENACING_GAZE = 2118423;
 // HK1: the Heart of Hakkar the CoA script summons during Blood Siphon (boss_hakkar_coa.cpp), not 9780022.
 constexpr uint32 NPC_COA_HEART_OF_HAKKAR_SCRIPT = 92005;
 
-// TK1 / JD1: the adds that die first, with the two totems of JindoTotemRule.h.
-constexpr uint32 NPC_SHADE_OF_JINDO = 14986;
-// JD2: the bot goes for one of Jin'do's totems, however far from the main tank (LeavesTankFor).
+// JD2: the bot goes for one of Jin'do's totems, or cursed for a Shade, however far from the main tank.
 bool GoesForJindoTotem(Player* bot, Unit const* target);
-// JD3: the totem this damage dealer takes by itself while no bot main tank is there to mark one, or nullptr.
 constexpr uint32 NPC_JINDO_THE_HEXXER = 11380;
+// JD4: what this damage dealer takes before the skull: a Shade while it is cursed, or nullptr.
+Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot);
+// JD3: the totem this damage dealer takes by itself while no bot main tank is there to mark one, or nullptr.
 Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
 
 // EM1: Gri'lek's Pursuit (2118801) on his prey; he walks at half speed, so the prey keeps away.

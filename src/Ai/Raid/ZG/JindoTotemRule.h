@@ -26,6 +26,37 @@ namespace ZulGurubHelpers
                (entry == NPC_BRAIN_WASH_TOTEM || entry == NPC_POWERFUL_HEALING_WARD);
     }
 
+    // Delusions of Jin'do (2118511, every 20 s): only its carriers see the Shades, and they deal them 350% more damage.
+    // Until a Shade dies, its bolts hit the whole raid every 4 s.
+    inline constexpr std::uint32_t NPC_SHADE_OF_JINDO = 14986;
+    inline constexpr std::uint32_t SPELL_DELUSIONS_VISION = 2118511;
+
+    // Whether a bot takes a Shade before any mark: a cursed damage dealer. The tanks keep Jin'do and the trolls.
+    constexpr bool TakesShade(std::uint32_t map, std::uint32_t entry, bool alive, bool healer, bool tank, bool cursed)
+    {
+        return map == ZG_MAP_ID && entry == NPC_SHADE_OF_JINDO && alive && !healer && !tank && cursed;
+    }
+
+    struct ShadePick
+    {
+        bool found = false;  // false: none yet
+        bool own = false;    // the bot's own curse brought it
+        bool current = false;
+        float distance = 0.0f;
+    };
+
+    // Its own Shade first, then the others it sees: those of the tanks and healers have nobody else.
+    constexpr bool PicksShadeOver(ShadePick const& a, ShadePick const& b)
+    {
+        if (!b.found)
+            return a.found;
+        if (a.own != b.own)
+            return a.own;
+        if (a.current != b.current)
+            return a.current;
+        return a.distance < b.distance;
+    }
+
     // Only a bot main tank puts the skull on the totems. With a player there, each damage dealer picks its own.
     struct TotemPick
     {

@@ -1,0 +1,2 @@
+### Zul'Gurub: the bots Jin'do curses kill his Shades
+Jin'do's curse, Delusions of Jin'do, lets its carrier see the Shades that attack the raid and deal them far more damage. The bots often stayed on Jin'do, and the Shades piled up. A cursed damage dealer now goes for its own Shade first, then for any other Shade, before any skull. Tanks and healers keep to their role. Needs `AiPlayerbot.CoaCombat.ZulGurub.Enable`.

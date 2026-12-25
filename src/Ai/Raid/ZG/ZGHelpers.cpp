@@ -16,6 +16,7 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "TemporarySummon.h"
 
 namespace ZulGurubHelpers
 {
@@ -49,9 +50,67 @@ bool ZgCoaFixesOn()
 bool GoesForJindoTotem(Player* bot, Unit const* target)
 {
     // The map first: this is asked in every dungeon fight, and the roles cost more.
-    return target && target->GetMapId() == ZG_MAP_ID && ZgCoaFixesOn() &&
-           LeavesTankFor(target->GetMapId(), target->GetEntry(), target->IsAlive(), PlayerbotAI::IsHeal(bot),
-                         PlayerbotAI::IsTank(bot));
+    if (!target || target->GetMapId() != ZG_MAP_ID || !ZgCoaFixesOn())
+        return false;
+
+    bool const healer = PlayerbotAI::IsHeal(bot);
+    bool const tank = PlayerbotAI::IsTank(bot);
+    return LeavesTankFor(target->GetMapId(), target->GetEntry(), target->IsAlive(), healer, tank) ||
+           TakesShade(target->GetMapId(), target->GetEntry(), target->IsAlive(), healer, tank,
+                      bot->HasAura(SPELL_DELUSIONS_VISION));
+}
+
+namespace
+{
+bool IsZgDamageDealer(PlayerbotAI* botAI, Player* bot)
+{
+    // The map first: this is asked at each choice of target.
+    return botAI && bot->GetMapId() == ZG_MAP_ID && ZgCoaFixesOn() && !PlayerbotAI::IsHeal(bot) &&
+           !PlayerbotAI::IsTank(bot);
+}
+
+// Asked last: it searches the creatures around.
+bool JindoFights(Player* bot)
+{
+    Creature* const jindo = bot->FindNearestCreature(NPC_JINDO_THE_HEXXER, sPlayerbotAIConfig.sightDistance);
+    return jindo && jindo->IsInCombat();
+}
+
+Unit* PickShade(PlayerbotAI* botAI, Player* bot)
+{
+    if (!bot->HasAura(SPELL_DELUSIONS_VISION))
+        return nullptr;
+
+    AiObjectContext* const context = botAI->GetAiObjectContext();
+    Unit* const current = AI_VALUE(Unit*, "current target");
+    Unit* picked = nullptr;
+    ShadePick best;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* const unit = botAI->GetUnit(guid);
+        if (!unit || !TakesShade(unit->GetMapId(), unit->GetEntry(), unit->IsAlive(), false, false, true) ||
+            !AttackersValue::IsValidTarget(unit, bot))
+            continue;
+        // The core makes the cursed player the summoner of the Shade.
+        TempSummon const* const summon = unit->ToTempSummon();
+        ShadePick const shade{true, summon && summon->GetSummonerGUID() == bot->GetGUID(), unit == current,
+                              bot->GetDistance(unit)};
+        if (!PicksShadeOver(shade, best))
+            continue;
+        best = shade;
+        picked = unit;
+    }
+    return picked;
+}
+}  // namespace
+
+Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot)
+{
+    if (!IsZgDamageDealer(botAI, bot))
+        return nullptr;
+
+    Unit* const shade = PickShade(botAI, bot);
+    return shade && JindoFights(bot) ? shade : nullptr;
 }
 
 Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)

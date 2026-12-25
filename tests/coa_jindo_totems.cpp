@@ -30,6 +30,20 @@ int main()
     static_assert(PicksTotemOver({15112, false, 10.0f}, {15112, false, 40.0f}));
     static_assert(!PicksTotemOver({15112, false, 40.0f}, {15112, false, 40.0f}));
 
+    // A Shade: the cursed damage dealers only, in Zul'Gurub, while it lives.
+    static_assert(TakesShade(309, 14986, true, false, false, true));
+    static_assert(!TakesShade(309, 14986, true, false, false, false));
+    static_assert(!TakesShade(309, 14986, false, false, false, true));
+    static_assert(!TakesShade(309, 14986, true, true, false, true) && !TakesShade(309, 14986, true, false, true, true));
+    static_assert(!TakesShade(0, 14986, true, false, false, true) && !TakesShade(309, 11380, true, false, false, true));
+    // Its own first, then the one it is on, then the nearest.
+    static_assert(PicksShadeOver({true, false, false, 60.0f}, {}) && !PicksShadeOver({}, {}));
+    static_assert(PicksShadeOver({true, true, false, 60.0f}, {true, false, true, 5.0f}));
+    static_assert(!PicksShadeOver({true, false, true, 5.0f}, {true, true, false, 60.0f}));
+    static_assert(PicksShadeOver({true, false, true, 40.0f}, {true, false, false, 10.0f}));
+    static_assert(PicksShadeOver({true, false, false, 10.0f}, {true, false, false, 40.0f}));
+    static_assert(!PicksShadeOver({true, false, false, 40.0f}, {true, false, false, 40.0f}));
+
     // The totem dead, a bot past the tether walks back at once, even with Jin'do in sight.
     CoaRegroupDecision::RegroupInputs in;
     in.hasVisibleAttacker = in.hasLosTarget = in.tankLos = true;

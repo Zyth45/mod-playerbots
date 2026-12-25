@@ -279,6 +279,9 @@ protected:
 Unit* DpsTargetValue::Calculate()
 {
     GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
+    if (Unit* jindo = ZulGurubHelpers::JindoTargetBeforeMark(botAI, bot))
+        return jindo;
+
     Unit* rti = RtiTargetValue::Calculate();
     if (rti && (!sPlayerbotAIConfig.coaExclusionsEverywhere || exclusions.find(rti->GetGUID()) == exclusions.end()))
         return rti;
@@ -333,6 +336,9 @@ protected:
 Unit* DpsAoeTargetValue::Calculate()
 {
     GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
+    if (Unit* jindo = ZulGurubHelpers::JindoTargetBeforeMark(botAI, bot))
+        return jindo;
+
     Unit* rti = RtiTargetValue::Calculate();
     if (rti && (!sPlayerbotAIConfig.coaExclusionsEverywhere || exclusions.find(rti->GetGUID()) == exclusions.end()))
         return rti;
