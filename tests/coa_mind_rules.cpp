@@ -190,6 +190,13 @@ int main()
               LineLanguage(" kannst du machen ") == LANG_DE && LineLanguage(" can you make ") == LANG_EN &&
               LineLanguage(" oui ") == LANG_FR && LineLanguage(" ") == -1,
           "a buyer's words", "");
+    // "was" is English, and the German "what": German beside a German word ("was kostet [item]?" got an English quote)
+    Check(LineLanguage(" was kostet ") == LANG_DE && LineLanguage(" ja was kostet das ") == LANG_DE &&
+              LineLanguage(" was willst du ") == LANG_DE && LineLanguage(" zu teuer ") == LANG_DE &&
+              LineLanguage(" preis ") == LANG_DE && LineLanguage(" was that you ") == LANG_EN &&
+              LineLanguage(" it was good ") == LANG_EN && LineLanguage(" was afk ") == LANG_EN &&
+              LineLanguage(" how much ") == LANG_EN && LineLanguage(" c'est combien ") == LANG_FR,
+          "was: English or German", "");
 
     // Addresses outside the first six endings (3.7), and full stops with no space after them, which are none
     for (char const* line : {"schau auf buffed.de vorbei", "steht alles auf wowforum.de", "wowforum.de!", "bit.ly/abc",

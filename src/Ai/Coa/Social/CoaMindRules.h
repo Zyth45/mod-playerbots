@@ -2070,7 +2070,7 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "mira", "ayuda", "mazmorra", "misi\xc3\xb3n", "mision", "nivel", "grupo", "conmigo",
                                      "contigo", "despu\xc3\xa9s", "despues", "luego", "entonces", "hablar", "espa\xc3\xb1ol"};
     // 3.6.1, German: words neither English, French nor Spanish use ("was", "so", "in", "an", "man", "die", "hi" count
-    // for none: English too).
+    // for none: English too). 3.7: the words of price and trade ("was kostet [item]?" got its quote in English).
     static char const* const de[] = {"ich", "du", "bist", "ist", "nicht", "und", "der", "das", "dem", "den", "ein",
                                      "eine", "einen", "wie", "gehts", "geht", "gut", "danke", "hallo", "moin", "servus",
                                      "ja", "nein", "wer", "wo", "warum", "wieso", "mit", "mir", "dir", "mich", "dich",
@@ -2081,8 +2081,11 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "spielen", "spielst", "kommst", "komm", "gehen", "zusammen", "bin", "sind",
                                      "mein", "dein", "meine", "deine", "wieviel", "keine", "kein", "nichts", "etwas", "tsch\xc3\xbcss",
                                      "sch\xc3\xb6n", "f\xc3\xbcr", "\xc3\xbc" "ber", "gr\xc3\xbc\xc3\x9f" "e", "wei\xc3\x9f",
-                                     "m\xc3\xb6" "chte", "k\xc3\xb6nnen", "h\xc3\xa4" "ttest"};
+                                     "m\xc3\xb6" "chte", "k\xc3\xb6nnen", "h\xc3\xa4" "ttest",
+                                     "kostet", "kosten", "preis", "preise", "teuer", "kaufen", "kaufe", "verkaufen",
+                                     "verkaufst", "brauche", "suche", "bestellen", "herstellen", "craften", "craftest"};
     int f = 0, e = 0, s = 0, d = 0;
+    int was = 0;  // English, and the German "what"
     for (unsigned char const* p = reinterpret_cast<unsigned char const*>(line.c_str()); *p; ++p)
     {
         if (*p == 0xC3 && p[1] && (p[1] == 0xA0 || p[1] == 0xA2 || p[1] == 0xA7 || (p[1] >= 0xA8 && p[1] <= 0xAB) ||
@@ -2111,6 +2114,7 @@ inline int LineLanguage(std::string const& line, int* score)
                 f += w == k;
             for (char const* k : en)
                 e += w == k;
+            was += w == "was";
             for (char const* k : es)
                 if (w == k)
                     s += w.find("\xc3\xa9") != std::string::npos ? 3 : 1;  // "qué": its é is no French accent
@@ -2119,6 +2123,8 @@ inline int LineLanguage(std::string const& line, int* score)
             w.clear();
         }
     }
+    if (d)
+        e -= was;  // beside a German word it is German; a line with none is read as before
     if (score)
         *score = std::max(std::max(f, e), std::max(s, d));
     if (f > e && f > s && f > d)
