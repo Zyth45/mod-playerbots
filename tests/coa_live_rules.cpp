@@ -614,5 +614,17 @@ int main()
     assert(GuildMilestone(20, 19, 10) == 0);
     assert(GuildMilestone(11, 12, 1) == 12);
     assert(GuildMilestone(9, 10, 0) == 0);
+    // A guild member comes online (3.7). A bot has no PlayerbotAI yet at its login: only its session tells it from a
+    // player. "No PlayerbotAI" alone (the rule before) made it a player: greeted, and counted as a reader.
+    {
+        bool const player = ReadsGuildChat(false, false);
+        bool const botAtLogin = ReadsGuildChat(true, false);
+        assert(player && !botAtLogin && !ReadsGuildChat(true, true) && !ReadsGuildChat(false, true));
+        assert(OnGuildLogin(player, false, false) == GuildLogin::Greeted);
+        assert(OnGuildLogin(player, false, true) == GuildLogin::Greeted);
+        assert(OnGuildLogin(botAtLogin, true, false) == GuildLogin::Nothing);  // nobody to read it
+        assert(OnGuildLogin(botAtLogin, true, true) == GuildLogin::SaysHello);
+        assert(OnGuildLogin(botAtLogin, false, true) == GuildLogin::Nothing);  // an alt or a class bot
+    }
     return 0;
 }
