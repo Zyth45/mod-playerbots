@@ -36,6 +36,21 @@ enum Channel : uint8_t
     CH_PARTY = 10,
 };
 
+// A guild member who reads the guild chat at a client: no bot's session, no PlayerbotAI (a selfbot has one). The
+// session is the proof during a login: a bot gets its PlayerbotAI only after OnPlayerLogin, so it passed for a player
+// there (3.7: guildmates greeted every bot that came online, with nobody to read it, and no bot said its own hello).
+inline bool ReadsGuildChat(bool botSession, bool hasBotAI) { return !botSession && !hasBotAI; }
+
+// What the guild chat says of a member who comes online: a guildmate greets a real player; a random bot says hello
+// itself, only while a real player of the guild is online to read it; the other bots (alts, class bots): nothing.
+enum class GuildLogin : uint8_t { Nothing, Greeted, SaysHello };
+inline GuildLogin OnGuildLogin(bool reader, bool randomBot, bool readerOnline)
+{
+    if (reader)
+        return GuildLogin::Greeted;
+    return randomBot && readerOnline ? GuildLogin::SaysHello : GuildLogin::Nothing;
+}
+
 // The channel a line is said on: the situation's, unless the caller asks another (whisper first, then party, then
 // /say). 3.4.1: React set the situation's channel AFTER these options, so the bank's answer to a party or /say line
 // (a "wh_" situation) went out as a whisper since 13/11.

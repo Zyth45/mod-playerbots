@@ -2493,12 +2493,18 @@ void ChannelTimers(uint64 nowMs)
 
 // ---------------------------------------------------------------- guild events
 
+bool ReadsGuildChat(Player* player)
+{
+    return player && player->GetSession() &&
+           CoaLive::ReadsGuildChat(player->GetSession()->IsBot(), GET_PLAYERBOT_AI(player) != nullptr);
+}
+
 uint32 RealOnlineInGuild(uint32 guildId, Player* except)
 {
     uint32 n = 0;
     std::shared_lock<std::shared_mutex> playersLock(*HashMapHolder<Player>::GetLock());
     for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
-        if (player && player != except && player->IsInWorld() && player->GetGuildId() == guildId && IsRealPlayer(player))
+        if (player && player != except && player->IsInWorld() && player->GetGuildId() == guildId && ReadsGuildChat(player))
             ++n;
     return n;
 }
@@ -2769,19 +2775,22 @@ public:
     }
 
     // World thread. A real player logs in: a bot of the guild says hello. A random bot logs in in front of the
-    // guild's real players: it says hello itself.
+    // guild's real players: it says hello itself (OnGuildLogin). A bot has no PlayerbotAI yet here.
     void OnPlayerLogin(Player* player) override
     {
         if (!Enabled() || !player || !player->GetGuildId())
             return;
         uint32 const guildId = player->GetGuildId();
         std::string const scope = "g" + std::to_string(guildId);
-        if (IsRealPlayer(player))
+        bool const reader = ReadsGuildChat(player);
+        bool const random = !reader && IsRandom(player);
+        GuildLogin const says = OnGuildLogin(reader, random, random && RealOnlineInGuild(guildId, player));
+        if (says == GuildLogin::Greeted)
         {
             if (Player* bot = GuildBot(guildId, player))
                 React(bot, "guild_login", player, scope);
         }
-        else if (IsRandom(player) && RealOnlineInGuild(guildId, nullptr))
+        else if (says == GuildLogin::SaysHello)
         {
             // Logged in a moment ago: the line waits for the bot to be in the world (React needs it there).
             ReactOptions opt;
