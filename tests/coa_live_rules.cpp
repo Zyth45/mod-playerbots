@@ -354,6 +354,52 @@ int main()
            !AsksPrice(NormalizeWhisper("send it")));
     assert(DeclinesDeal(NormalizeWhisper("no thanks")) && DeclinesDeal(NormalizeWhisper("trop cher")) &&
            !DeclinesDeal(NormalizeWhisper("ok")));
+    // German: the quotes ask for a "ja" (3.7: it sold nothing).
+    for (char const* line : {"ja", "Ja!", "ja bitte", "ja, schick's"})
+    {
+        std::string low = line;
+        low[0] = low[0] == 'J' ? 'j' : low[0];
+        assert(ConfirmsDeal(NormalizeWhisper(low), low, 1) && !DeclinesDeal(NormalizeWhisper(low)));
+    }
+    for (char const* line : {"das ist ja teuer", "ja aber zu teuer", "ja nicht", "ja, was kostet das?", "naja", "nein",
+                             "ja wie viel denn", "ok wie teuer?", "ok was kostet das", "ja moment", "ja warte mal",
+                             "ja später", "ja gleich", "ja danke, kein interesse", "ja vielleicht", "ja mal sehen",
+                             "ja wer bist du", "ja was denn", "ja keine lust"})
+        assert(!ConfirmsDeal(NormalizeWhisper(line), line, 1));
+    // A Trade offer is made to all: a lone yes takes it only once the bot told this player its price.
+    {
+        std::string const cloth = "|cffffffff|hitem:2589:0:0:0:0:0:0:0:0|h[linen cloth]|h|r";
+        auto offer = [](std::string const& line, bool told) {
+            return AnswerToOffer(NormalizeWhisper(line), line, 2589, told);
+        };
+        for (char const* line : {"ok", "yes", "oui", "sure", "k", "ja", "ja bitte"})
+            assert(offer(line, false) == OfferAnswer::Quote && offer(line, true) == OfferAnswer::Yes);
+        for (char const* line : {"send it", "deal", "je prends"})
+            assert(offer(line, false) == OfferAnswer::Yes);
+        assert(offer("ja " + cloth, false) == OfferAnswer::Yes && offer("ok " + cloth, false) == OfferAnswer::Yes);
+        assert(offer("ja, was kostet das?", true) == OfferAnswer::Quote && offer("nein", true) == OfferAnswer::No);
+        // A refusal wins over the "ok" before it, and over the strong words.
+        for (char const* line : {"ok too expensive", "ok no thanks", "ok trop cher", "ok, zu teuer", "no deal", "nah",
+                                 "yes but too much"})
+            assert(offer(line, true) == OfferAnswer::No && offer(line, false) == OfferAnswer::No);
+        assert(offer("no thanks " + cloth, true) == OfferAnswer::No);
+        assert(offer("no, how much ?", true) == OfferAnswer::Quote);
+        // The price counts once said, for 5 minutes.
+        PriceSaid said;
+        assert(!PriceHeard(said, false, 1000));
+        NotePrice(said, false, 5000);
+        assert(!PriceHeard(said, true, 4000) && !PriceHeard(said, false, 4999));
+        assert(!PriceHeard(said, true, 5100));  // due, its line not played yet
+        assert(PriceHeard(said, false, 5000) && PriceHeard(said, false, 5000 + PRICE_HOLDS_MS - 1));
+        assert(!PriceHeard(said, false, 5000 + PRICE_HOLDS_MS));
+        NotePrice(said, true, 100000);  // asked again: the first one still counts, for longer
+        assert(PriceHeard(said, false, 50000) && PriceHeard(said, false, 100000 + PRICE_HOLDS_MS - 1));
+        NotePrice(said, false, 900000);  // asked again too late: from the new one only
+        assert(!PriceHeard(said, false, 899999) && PriceHeard(said, false, 900000));
+        assert(offer("lol", false) == OfferAnswer::Other && offer("ja vielleicht", true) == OfferAnswer::Other);
+    }
+    for (char const* line : {"nein", "nee danke", "zu teuer"})
+        assert(DeclinesDeal(NormalizeWhisper(line)));
     // An artisan's quote: "can you make it?" is not a yes; only the strong words ship at once.
     assert(!SaysSendIt(NormalizeWhisper("can you make a wand?")) && !SaysSendIt(NormalizeWhisper("ok how much")));
     assert(SaysSendIt(NormalizeWhisper("make me one, send it cod")) && SaysSendIt(NormalizeWhisper("fais-m'en une, envoie")));
@@ -502,6 +548,21 @@ int main()
 // 29/11: a French line from an enUS client gets French; a request to group gets its reason, never a draw.
     {
         auto nw = [](char const* line) { return NormalizeWhisper(line); };
+        // The language of a line, never of the item it links (3.7: "combien [robe of the magi]" read as English).
+        {
+            std::string const robe = "|cff1eff00|hitem:14152:0:0:0:0:0:0:0:60|h[robe of the magi and you]|h|r";
+            assert(WithoutLinks("kannst du mir " + robe + " machen?") == "kannst du mir     machen?");
+            assert(WithoutLinks("|cff1eff00|Hitem:14152:0|h[Robe of the Magi]|h|r x2") == "    x2");
+            assert(WithoutLinks("no link") == "no link" && WithoutLinks("").empty() && WithoutLinks("a|") == "a|");
+            assert(WithoutLinks("|cff") == " " && WithoutLinks("|hitem:1") == " item:1");
+            assert(NormalizeWhisper(WithoutLinks("tu peux faire " + robe + " ?")) == " tu peux faire ");
+            assert(LineLocaleOf(NormalizeWhisper("tu fais " + robe), 0) == 0 && LineLocaleOf(NormalizeWhisper(WithoutLinks("tu fais " + robe)), 0) == 2);
+            assert(NormalizeWhisper(WithoutLinks(robe)) == " ");
+            assert(NormalizeWhisper(WithoutLinks("combien " + robe + " ?")) == " combien ");
+            // The deal itself reads the whole line, its link kept.
+            std::string const send = "make me " + robe + ", send it cod";
+            assert(SaysSendIt(NormalizeWhisper(send)) && ConfirmsDeal(" oui ", "oui", 14152));
+        }
         assert(LineLocaleOf(nw("salut, tu fais quoi de beau ?"), 0) == 2 && LineLocaleOf(nw("on groupe ?"), 0) == 2);
         assert(LineLocaleOf(nw("tu veux grouper ?"), 0) == 2 && LineLocaleOf(nw("ça va ?"), 0) == 2);
         assert(LineLocaleOf(nw("what's your class?"), 2) == 0 && LineLocaleOf(nw("hey, wanna group?"), 2) == 0);

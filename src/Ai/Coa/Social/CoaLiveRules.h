@@ -489,6 +489,42 @@ inline std::string NormalizeWhisper(std::string const& lowered)
     return out;
 }
 
+// A line without its links and colours, a space in their place: what the player wrote themself. An item's name is in
+// the client's language, not the player's ("combien [Robe of the Magi] ?" was read as English). Any case of "|H".
+inline std::string WithoutLinks(std::string const& line)
+{
+    auto mark = [&line](std::size_t from) {
+        for (std::size_t i = from; i + 1 < line.size(); ++i)
+            if (line[i] == '|' && (line[i + 1] == 'h' || line[i + 1] == 'H'))
+                return i;
+        return std::string::npos;
+    };
+    std::string out;
+    for (std::size_t i = 0; i < line.size();)
+    {
+        if (line[i] != '|' || i + 1 >= line.size())
+        {
+            out += line[i++];
+            continue;
+        }
+        char const kind = line[i + 1];
+        std::size_t next = i + 2;
+        if (kind == 'c' || kind == 'C')
+            next = i + 10;  // |cAARRGGBB
+        else if (kind == 'h' || kind == 'H')
+        {
+            // |Hdata|h[name]|h
+            std::size_t const name = mark(i + 2);
+            std::size_t const end = name == std::string::npos ? name : mark(name + 2);
+            if (end != std::string::npos)
+                next = end + 2;
+        }
+        out += ' ';
+        i = std::min(next, line.size());
+    }
+    return out;
+}
+
 // The intent of a normalized whisper: the first intent (by priority) one of whose keywords is in it, else
 // "fallback".
 inline std::string Classify(std::string const& normalized, std::vector<Intent> const& intents)
@@ -705,7 +741,8 @@ inline bool AsksPrice(std::string const& normalized)
 {
     static char const* const price[] = {" how much ", " price ", " pc ", " cost ", " costs ", " how many g ",
                                         " what do you want for ", " what u want for ", " hm ", " combien ", " prix ",
-                                        " coute ", " coûte ", " tu le vends ", " tu la vends ", " tu en veux "};
+                                        " coute ", " coûte ", " tu le vends ", " tu la vends ", " tu en veux ",
+                                        " wie viel ", " wieviel ", " kostet ", " wie teuer ", " preis "};
     for (char const* word : price)
         if (normalized.find(word) != std::string::npos)
             return true;
@@ -737,7 +774,7 @@ inline bool NamesItem(std::string const& lowered, uint32_t itemId)
 // cloth COD): it names the item, the bot quotes and waits. A trade or craft word alone ("wts", "how much", "do you
 // sell") is never a yes either.
 // normalized: NormalizeWhisper; lowered: the whisper in lower case, item links kept ("|hitem:<id>:").
-inline bool ConfirmsDeal(std::string const& normalized, std::string const& /*lowered*/, uint32_t /*itemId*/)
+inline bool PlainYes(std::string const& normalized)
 {
     if (SaysSendIt(normalized))
         return true;
@@ -751,16 +788,77 @@ inline bool ConfirmsDeal(std::string const& normalized, std::string const& /*low
     return false;
 }
 
+// A German yes ("sag ja und ich schick's", the bank's craft quotes): "ja" opens the answer; inside a line it is a mere
+// filler ("das ist ja teuer"), and "ja, warte" is not yet one.
+inline bool GermanYes(std::string const& normalized)
+{
+    if (normalized.rfind(" ja ", 0) != 0 || AsksPrice(normalized))
+        return false;
+    for (char const* word : {" aber ", " nicht ", " teuer ", " nein ", " nee ", " moment ", " warte ", " später ", " spater ",
+                             " gleich ", " kein ", " keine ", " vielleicht ", " sehen ", " wer ", " was "})
+        if (normalized.find(word) != std::string::npos)
+            return false;
+    return true;
+}
+
+// The answer to a quote the bot whispered to this very player (CoA Economy keeps it 5 minutes): a yes in any language.
+inline bool ConfirmsDeal(std::string const& normalized, std::string const& /*lowered*/, uint32_t /*itemId*/)
+{
+    return PlainYes(normalized) || GermanYes(normalized);
+}
+
+// A clear no to a deal ("no", "too much", "non", "trop cher"): the bot forgets it.
+inline bool DeclinesDeal(std::string const& normalized)
+{
+    static char const* const no[] = {" no ", " nah ", " nope ", " no thanks ", " too much ", " too expensive ",
+                                     " pass ", " nvm ", " non ", " trop cher ", " laisse tomber ", " tant pis ",
+                                     " nein ", " nee ", " zu teuer "};
+    for (char const* word : no)
+        if (normalized.find(word) != std::string::npos)
+            return true;
+    return false;
+}
+
 // What a whisper to a bot with a live offer (its WTS) does: a clear yes closes the deal; a price question or the
 // item named gets the price and the offer stays open, waiting for a yes; anything else gets the usual answer.
-enum class OfferAnswer : uint8_t { Yes, Quote, Other };
-inline OfferAnswer AnswerToOffer(std::string const& normalized, std::string const& lowered, uint32_t itemId)
+// No: a refusal, even after an "ok" ("ok too expensive"): nothing is sold, the usual answer.
+enum class OfferAnswer : uint8_t { Yes, Quote, No, Other };
+// priceTold: the bot whispered its price to this very player. The announce was made to all: before that, a lone "ok" may
+// answer something else, so it gets the price first (3.7: an "ok" in a chat mailed the item, cash on delivery). The
+// strong words ("send it", "deal") and a yes that links the item need no price told.
+inline OfferAnswer AnswerToOffer(std::string const& normalized, std::string const& lowered, uint32_t itemId,
+                                 bool priceTold = true)
 {
-    if (ConfirmsDeal(normalized, lowered, itemId))
+    if (DeclinesDeal(normalized))
+        return AsksPrice(normalized) ? OfferAnswer::Quote : OfferAnswer::No;
+    if (SaysSendIt(normalized))
         return OfferAnswer::Yes;
+    if (PlainYes(normalized) || GermanYes(normalized))
+        return priceTold || NamesItem(lowered, itemId) ? OfferAnswer::Yes : OfferAnswer::Quote;
     if (AsksPrice(normalized) || NamesItem(lowered, itemId))
         return OfferAnswer::Quote;
     return OfferAnswer::Other;
+}
+
+// The price a bot whispers to one player for its Trade offer. It counts once it is said (the bot types it first: two
+// quick "ok" bought before the price was read), and for 5 minutes, as an artisan's quote.
+constexpr uint64_t PRICE_HOLDS_MS = 5 * 60 * 1000;
+struct PriceSaid
+{
+    uint64_t dueMs = 0;    // when the price is said (its line of the queue); 0: never asked
+    uint64_t untilMs = 0;  // a yes counts until then
+};
+// queued: that line still waits in the queue.
+inline bool PriceHeard(PriceSaid const& said, bool queued, uint64_t nowMs)
+{
+    return said.dueMs && !queued && nowMs >= said.dueMs && nowMs < said.untilMs;
+}
+// The price goes out again: one already heard still counts meanwhile, for longer.
+inline void NotePrice(PriceSaid& said, bool heard, uint64_t dueMs)
+{
+    if (!heard)
+        said.dueMs = dueMs;
+    said.untilMs = dueMs + PRICE_HOLDS_MS;
 }
 
 // A whisper that says yes to the bot's own Trade announce (WTS: the item goes by mail, cash on delivery): only a
@@ -769,18 +867,7 @@ inline OfferAnswer AnswerToOffer(std::string const& normalized, std::string cons
 inline bool AcceptsOffer(std::string const& /*intent*/, std::string const& normalized, std::string const& lowered,
                          uint32_t itemId)
 {
-    return ConfirmsDeal(normalized, lowered, itemId);
-}
-
-// A clear no to a deal ("no", "too much", "non", "trop cher"): the bot forgets it.
-inline bool DeclinesDeal(std::string const& normalized)
-{
-    static char const* const no[] = {" no ", " nah ", " nope ", " no thanks ", " too much ", " too expensive ",
-                                     " pass ", " nvm ", " non ", " trop cher ", " laisse tomber ", " tant pis "};
-    for (char const* word : no)
-        if (normalized.find(word) != std::string::npos)
-            return true;
-    return false;
+    return AnswerToOffer(normalized, lowered, itemId) == OfferAnswer::Yes;
 }
 
 // A whisper about guilds ("looking for a guild?", "want to join?"): the answer says what the bot would really do.

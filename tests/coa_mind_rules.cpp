@@ -185,6 +185,30 @@ int main()
               Banned("I play WoW") && Banned("j\xe2\x80\x99" "ai pas le droit de"),
           "short words: still banned", "");
 
+    // What a buyer whispers to an artisan, the item's link taken out (CoaLiveRules::WithoutLinks); a link alone, no word
+    Check(LineLanguage(" combien ") == LANG_FR && LineLanguage(" wieviel ") == LANG_DE &&
+              LineLanguage(" kannst du machen ") == LANG_DE && LineLanguage(" can you make ") == LANG_EN &&
+              LineLanguage(" oui ") == LANG_FR && LineLanguage(" ") == -1,
+          "a buyer's words", "");
+
+    // Addresses outside the first six endings (3.7), and full stops with no space after them, which are none
+    for (char const* line : {"schau auf buffed.de vorbei", "steht alles auf wowforum.de", "wowforum.de!", "bit.ly/abc",
+                             "bit.ly", "t.me/abc", "youtu.be/abc", "visit wow-guide.info for more", "visit guide.eu now", "visit guide.info or wowforum.de", "got it.me too, see wowforum.de",
+                             "bit.ly/abc and t.me/abc", "go.pl/abc", "check stream.tv tonight", "join us on stream.tv",
+                             "mira guias.es", "GUIDE.DE", "check my-site.co.uk", "va voir guide.ch", "see abc.shop/12",
+                             "besuch gilde.de mal", "play.example.ru rocks", "guide.xyz"})
+        Check(Banned(line), "an address", line);
+    for (char const* line : {"c'est fini.de toute facon", "on est sur place.de rien", "got it.me too", "tell.me",
+                             "i'm on it.it was easy", "do it.to the left", "bon.ca va", "ok.es ist gut", "ja.es geht",
+                             "en casa.es bueno", "wait.in a minute", "bon...de rien", "c'est fini.de...", "hmm..ca",
+                             "it costs 2.5g", "1.5 or 2", "lvl 60.live and learn", "nice.is it far?", "ok.site ouvert ?",
+                             "termin\xc3\xa9.de rien", "fini.d\xc3\xa8s demain", "gg.let's go", "a.b.c", ".", "..", "x.",
+                             "ich komme.bis gleich", "von mir.es ist ok", "come here.to me", "i'd go.so what",
+                             "need dps.cc the mage", "salut.cc ca va", "sheep moon.cc!", "on tank.pl stp", "attends.pl",
+                             "t'as fini.eu un drop", "je regarde.tv ce soir", "nice.app is down", "usw.de", "3.es",
+                             "c'est nul.ca!", "was ist los.es?", "he is good.pro!", "ok.cc, ok.pl, ok.tv"})
+        Check(!Banned(line), "a full stop, no address", line);
+
     // A line the model never answered (the bank did: a cold model, 29/11) is told, not asked: one question, the last
     // line; and the language of the line last, just before it, even after a long talk in the other language.
     {

@@ -461,6 +461,62 @@ inline bool TellsItself(std::string const& s)
     return false;
 }
 
+// An address outside CoaMindTexts::BannedDomains ("wowforum.de", "bit.ly/abc"), `low` in lower case. Players also type
+// a full stop with no space after it ("c'est fini.de toute facon", "got it.me too"), so an ending that is a word of a
+// language is an address only where that word cannot stand.
+inline bool OtherAddress(std::string const& low)
+{
+    // No word of the four languages nor of the game: an address wherever it stands ("cc" is crowd control, never one).
+    static char const* const plain[] = {"ly", "ru", "uk", "nl", "ch", "tk", "xyz", "biz", "dev"};
+    // Rarely the last word of a clause: an address at its end behind a name of five letters or more ("wowforum.de",
+    // not "c'est nul.ca!"), or after a word that sends somewhere ("visit wowforum.de for more").
+    static char const* const word[] = {"de", "es", "ca", "co", "eu", "tv", "app", "info", "shop", "site", "club", "link"};
+    // Common words, also last ("tell.me", "on tank.pl"): only with a path ("t.me/abc").
+    static char const* const path[] = {"me", "it", "to", "be", "at", "in", "is", "us", "so", "live", "pl", "pro"};
+    static char const* const sends[] = {"visit", "visite", "visita", "besuch", "besucht", "siehe", "check"};
+    static char const* const sendsGerman[] = {"auf", "bei", "von", "unter", "from"};
+    auto in = [](std::string const& w, char const* const* list, size_t n) {
+        return std::any_of(list, list + n, [&w](char const* k) { return w == k; });
+    };
+    auto alnum = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || static_cast<unsigned char>(c) >= 0x80;
+    };
+    for (size_t dot = low.find('.'); dot != std::string::npos; dot = low.find('.', dot + 1))
+    {
+        if (!dot || !alnum(low[dot - 1]))
+            continue;
+        size_t end = dot + 1;
+        while (end < low.size() && alnum(low[end]))
+            ++end;
+        std::string const tld = low.substr(dot + 1, end - dot - 1);
+        if (in(tld, plain, std::size(plain)))
+            return true;
+        bool const isWord = in(tld, word, std::size(word));
+        if (!isWord && !in(tld, path, std::size(path)))
+            continue;
+        if (end + 1 < low.size() && low[end] == '/' && alnum(low[end + 1]))
+            return true;
+        if (!isWord)
+            continue;
+        size_t host = dot;
+        while (host > 0 && (alnum(low[host - 1]) || low[host - 1] == '-' || low[host - 1] == '.'))
+            --host;
+        // The end of the clause: nothing, or a mark that is not "..." nor glued to a word.
+        if (dot - host >= 5 && (end == low.size() || (std::strchr(".,!?;:)", low[end]) &&
+                                                      (end + 1 == low.size() || low[end + 1] == ' '))))
+            return true;
+        if (host < 2 || low[host - 1] != ' ')
+            continue;
+        size_t from = host - 1;
+        while (from > 0 && alnum(low[from - 1]))
+            --from;
+        std::string const before = low.substr(from, host - 1 - from);
+        if (in(before, sends, std::size(sends)) || (tld == "de" && in(before, sendsGerman, std::size(sendsGerman))))
+            return true;
+    }
+    return false;
+}
+
 inline bool Banned(std::string const& s)
 {
     std::vector<std::string> const w = Words(s);
@@ -507,7 +563,7 @@ inline bool Banned(std::string const& s)
             if (at > 0 && alnum(low[at - 1]) && (at + n == low.size() || !alnum(low[at + n])))
                 return true;
     }
-    return false;
+    return OtherAddress(low);
 }
 
 inline bool Symbol(uint32_t o)
@@ -1996,7 +2052,7 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "ca", "bien", "mdr", "stp", "svp", "tkt", "jsp", "veux", "peux", "fais", "fait",
                                      "niveau", "quel", "quelle", "mon", "ton", "ma", "ta", "mes", "tes", "vais", "va",
                                      "aussi", "encore", "toujours", "beaucoup", "trop", "rien", "grouper", "groupe",
-                                     "appelle", "appel", "joue", "jusqu"};
+                                     "appelle", "appel", "joue", "jusqu", "combien"};
     static char const* const en[] = {"i", "you", "u", "the", "is", "are", "am", "what", "my", "your", "and", "to", "do",
                                      "does", "how", "hi", "hey", "hello", "thanks", "thank", "thx", "yes", "yeah", "of",
                                      "it", "this", "that", "with", "for", "want", "wanna", "can", "where", "who", "why",
@@ -2023,7 +2079,7 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "sie", "habe", "hast", "hat", "machen", "machst", "gerade", "alles", "klar",
                                      "genau", "nur", "aber", "oder", "weil", "dass", "wenn", "doch", "sehr", "viel",
                                      "spielen", "spielst", "kommst", "komm", "gehen", "zusammen", "bin", "sind",
-                                     "mein", "dein", "meine", "deine", "keine", "kein", "nichts", "etwas", "tsch\xc3\xbcss",
+                                     "mein", "dein", "meine", "deine", "wieviel", "keine", "kein", "nichts", "etwas", "tsch\xc3\xbcss",
                                      "sch\xc3\xb6n", "f\xc3\xbcr", "\xc3\xbc" "ber", "gr\xc3\xbc\xc3\x9f" "e", "wei\xc3\x9f",
                                      "m\xc3\xb6" "chte", "k\xc3\xb6nnen", "h\xc3\xa4" "ttest"};
     int f = 0, e = 0, s = 0, d = 0;

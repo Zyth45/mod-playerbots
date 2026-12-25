@@ -273,10 +273,13 @@ int main()
         for (std::string const& ask : { "how much for " + cloak, "price for " + cloak, cloak, cloak + "?",
                                         "wts? " + cloak, "can you craft " + cloak, "do you have " + cloak,
                                         cloak + " pst", "combien pour " + cloak, "prix " + cloak + " ?",
-                                        "tu le vends " + cloak, std::string("\xc3\xa7" "a co\xc3\xbbte ") + cloak })
+                                        "tu le vends " + cloak, std::string("\xc3\xa7" "a co\xc3\xbbte ") + cloak,
+                                        "was kostet " + cloak + "?", "wie viel f\xc3\xbcr " + cloak,
+                                        "wieviel " + cloak, "wie teuer ist " + cloak, "kannst du " + cloak + " machen?" })
             assert(AsksCraftQuote(ask));
         for (std::string const& other : { "look at my " + cloak, "where did you get " + cloak, "lol " + cloak,
-                                          "nice " + cloak + " grats", std::string("hi") })
+                                          "nice " + cloak + " grats", std::string("hi"),
+                                          "wo hast du " + cloak + " her", "viel spass mit " + cloak, cloak + " zu teuer" })
             assert(!AsksCraftQuote(other));
     }
     // Never cooking (185) nor first aid (129): "[X Bot] has earned the achievement [Lunch Lady]!" in bursts.

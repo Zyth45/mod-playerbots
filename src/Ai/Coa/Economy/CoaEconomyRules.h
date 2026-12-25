@@ -722,9 +722,14 @@ inline bool AsksCraftQuote(std::string const& lowered)
         "price", "prices", "cost", "costs", "much", "wts", "wtb", "craft", "crafts", "crafting", "make", "made",
         "sell", "selling", "buy", "buying", "have", "got", "need", "want", "lf", "lfw", "pst", "available", "quote",
         "cod", "order", "stock", "combien", "prix", "coute", "co\xc3\xbbte", "ach\xc3\xa8te", "vends", "vend", "achete", "fabriquer", "fabriques",
-        "faire", "fais", "dispo", "veux", "besoin", "commande"};
+        "faire", "fais", "dispo", "veux", "besoin", "commande",
+        // German. Not "hast" ("wo hast du [x] her") nor "will" (English); "wie viel" and "wie teuer" are read below
+        // ("viel spass", "zu teuer").
+        "preis", "preise", "kostet", "kosten", "wieviel", "machen", "machst", "herstellen", "craften", "craftest",
+        "verkaufst", "verkaufen", "kaufen", "kaufe", "brauche", "suche", "bestellen", "verf\xc3\xbcgbar"};
     bool anyWord = false;
     std::string word;
+    std::string before;
     auto matches = [&]() {
         for (char const* w : words)
             if (word == w)
@@ -742,8 +747,9 @@ inline bool AsksCraftQuote(std::string const& lowered)
         if (word.empty())
             continue;
         anyWord = true;
-        if (matches())
+        if (matches() || (before == "wie" && (word == "viel" || word == "teuer")))
             return true;
+        before = word;
         word.clear();
     }
     return !anyWord;

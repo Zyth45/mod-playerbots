@@ -203,6 +203,7 @@ struct Offer
     uint32 itemId = 0;
     uint32 price = 0;     // the price said, for the whole stack
     uint64 expiresMs = 0;
+    std::map<ObjectGuid, PriceSaid> told;  // the players it whispers its price to: a lone "ok" of theirs is then a yes
 };
 constexpr uint64 OFFER_MS = 15 * MINUTE * IN_MILLISECONDS;
 std::unordered_map<uint64, Offer> offers;
@@ -540,7 +541,7 @@ void NoteMindLine(Player* player, std::string const& msg)
 {
     std::string lowered = msg;
     std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-    std::string normalized = NormalizeWhisper(lowered);
+    std::string normalized = NormalizeWhisper(WithoutLinks(lowered));  // its language, never an item name's
     std::lock_guard<std::mutex> guard(liveLock);
     if (mindLastLine.size() > CoaLiveMindRules::TABLE_MAX)
         mindLastLine.clear();
@@ -3470,7 +3471,10 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
         Player* const bot = ObjectAccessor::FindPlayerByName(name + " Bot", true);
         return bot && GET_PLAYERBOT_AI(bot);
     });
-    uint8 const own = LocaleOfLine(normalized);
+    // The language of the player's own words: the name of a linked item is in the client's language.
+    bool const linked = lowered.find('|') != std::string::npos;
+    std::string const spoken = linked ? NormalizeWhisper(WithoutLinks(lowered)) : normalized;
+    uint8 const own = LocaleOfLine(spoken);
     if (lineLocale)
         *lineLocale = own;
     // The line's own keywords first (English when its locale has none: German or Spanish before the bank had them),
@@ -3482,7 +3486,7 @@ std::string LineIntent(Bank const& current, std::string const& msg, std::string&
     // A Spanish or German line: the bank has no keywords in it, so a hello, a how are you... read by the code (3.4.2-e,
     // German 3.6.1).
     if (intent == "fallback")
-        if (std::string const own = CoaMind::ModelOnlyIntent(CoaMind::LineLanguage(normalized), normalized);
+        if (std::string const own = CoaMind::ModelOnlyIntent(CoaMind::LineLanguage(spoken), normalized);
             !own.empty())
             return own;
     return intent;
@@ -3605,7 +3609,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             handler = it->second;
     }
     if (pending || handler)
-        if (CoaMind::LineLanguage(normalized) >= 0)  // the language of their answer (SayLine); an "ok" keeps the last one
+        // The language of their answer (SayLine); an "ok" or a link alone keeps the last one.
+        if (CoaMind::LineLanguage(NormalizeWhisper(WithoutLinks(lowered))) >= 0)
             NoteMindLine(from, msg);
     if (pending && pending(from, to, lowered, intent))
         return true;
@@ -3619,10 +3624,13 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
     // answer. These answers are forced: a deal never stays unanswered because of a chance roll (the soul's
     // sociability scales the rule's chance).
     bool offerLive = false;
-    if (intent != "bot" && intent != "hello" && intent != "thanks")
+    // A refusal is read in every line: "ok no thanks" is a "thanks".
+    if ((intent != "bot" && intent != "hello" && intent != "thanks") || DeclinesDeal(normalized))
     {
         Offer offer;
         bool live = false;
+        bool priceQueued = false;  // its price for this player is still being typed
+        bool priceHeard = false;
         OfferAnswer answer = OfferAnswer::Other;
         {
             std::lock_guard<std::mutex> guard(liveLock);
@@ -3631,7 +3639,13 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             {
                 offer = it->second;
                 live = true;
-                answer = AnswerToOffer(normalized, lowered, offer.itemId);
+                if (auto told = offer.told.find(from->GetGUID()); told != offer.told.end())
+                {
+                    priceQueued = std::any_of(liveQueue.begin(), liveQueue.end(), [&](Pending const& p) {
+                        return p.bot == to->GetGUID() && p.subject == from->GetGUID() && p.dueMs == told->second.dueMs;
+                    });
+                    priceHeard = PriceHeard(told->second, priceQueued, GameTime::GetGameTimeMS().count());
+                }
             }
         }
         offerLive = live;
@@ -3641,6 +3655,8 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             opt.force = true;
             opt.locale = lineLocale;
             Item* item = offer.wts ? to->GetItemByGuid(offer.item) : nullptr;
+            // Nothing to sell (a WTB, the item gone): no price to tell first, a yes gets its polite no.
+            answer = AnswerToOffer(normalized, lowered, offer.itemId, !item || priceHeard);
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(offer.itemId);
             if (proto)
                 opt.extra["item"] = ChatHelper::FormatItem(proto, item && item->GetCount() > 1 ? item->GetCount() : 0);
@@ -3648,8 +3664,27 @@ bool OnWhisper(Player* from, Player* to, std::string const& msg)
             std::string const scope = "w" + std::to_string(to->GetGUID().GetCounter());
             if (answer == OfferAnswer::Quote)
             {
-                if (item && React(to, "wh_offer_price", from, scope, opt))
+                // The price is on its way: it answers this line too.
+                if (item && priceQueued)
                     return true;
+                ReactOptions::Said said;
+                opt.said = &said;
+                if (item && React(to, "wh_offer_price", from, scope, opt))
+                {
+                    std::lock_guard<std::mutex> guard(liveLock);
+                    auto it = offers.find(to->GetGUID().GetRawValue());
+                    if (it != offers.end() && it->second.item == offer.item && it->second.price == offer.price)
+                        NotePrice(it->second.told[from->GetGUID()], priceHeard, said.dueMs);
+                    return true;
+                }
+            }
+            else if (answer == OfferAnswer::No)
+            {
+                // Turned down: a later "ok" gets the price again. The offer stays open to the others.
+                std::lock_guard<std::mutex> guard(liveLock);
+                auto it = offers.find(to->GetGUID().GetRawValue());
+                if (it != offers.end())
+                    it->second.told.erase(from->GetGUID());
             }
             else if (answer == OfferAnswer::Yes)
             {
