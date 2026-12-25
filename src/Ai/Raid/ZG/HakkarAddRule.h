@@ -24,15 +24,29 @@ namespace ZulGurubHelpers
         Kept         // no siphon yet, or its pool is already there: nobody goes for the Son
     };
 
+    struct LoneSon
+    {
+        bool started = false;    // the raid already goes for it: finished, whatever its victim's health does next
+        bool endangers = false;  // on someone it could kill
+        bool inReach = true;     // SonInReach
+    };
+
     // A second Son, or a Son on someone it could kill: no waiting. So a core that never shows the Heart keeps one at
-    // most.
-    constexpr SonsTurn SonsTurnFor(std::uint32_t sons, bool endangers, bool siphon, bool pool)
+    // most. A Son out of reach never comes before the Heart: the damage dealers would wait for it.
+    constexpr SonsTurn SonsTurnFor(std::uint32_t sons, LoneSon son, bool siphon, bool pool)
     {
         if (sons != 1)
             return SonsTurn::AfterHeart;
-        if (siphon && !pool)
+        if (siphon && !pool && son.inReach)
             return SonsTurn::First;
-        return endangers ? SonsTurn::AfterHeart : SonsTurn::Kept;
+        return son.started || son.endangers ? SonsTurn::AfterHeart : SonsTurn::Kept;
+    }
+
+    // From the main tank, within the chase leash of the damage dealers; 5 yd less to start, so that a Son at the edge
+    // does not trade the skull with the Heart.
+    constexpr bool SonInReach(float distance, float leash, bool started)
+    {
+        return distance <= (started ? leash : leash - 5.0f);
     }
 
     // Under that share of its health, whoever the Son hits and is not a tank is in danger.
