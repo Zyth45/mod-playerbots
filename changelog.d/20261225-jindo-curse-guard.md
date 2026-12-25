@@ -1,0 +1,2 @@
+### Zul'Gurub: the bots guard themselves against Jin'do's curse
+The last hits of Delusions of Jin'do can kill a bot from full health, so a defensive used at low health came too late. From 41 seconds into the curse, a bot of a CoA class uses its defensives that work against Shadow damage, one at a time, and keeps the strongest for the hits at 55 and 60 seconds. Needs `AiPlayerbot.CoaCombat.ZulGurub.Enable`.

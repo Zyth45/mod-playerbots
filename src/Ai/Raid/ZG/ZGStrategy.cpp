@@ -34,6 +34,8 @@ void RaidZulGurubStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("thekal mark", { NextAction("thekal mark", ACTION_RAID) }));
     triggers.push_back(new TriggerNode("jindo mark", { NextAction("jindo mark", ACTION_RAID) }));
     triggers.push_back(new TriggerNode("jindo hidden totem", { NextAction("jindo walk to totem", ACTION_RAID + 1) }));
+    // The action belongs to the CoA classes (CoaAiObjectContext.cpp), like "coa defensive".
+    triggers.push_back(new TriggerNode("jindo late curse", { NextAction("coa curse guard", ACTION_EMERGENCY + 5) }));
     triggers.push_back(new TriggerNode("grilek pursuit", { NextAction("grilek prey run", ACTION_RAID + 2) }));
 
     // High Priest Venoxis: his threat list is wiped when he turns into a snake; a tank takes him back at once,

@@ -7558,8 +7558,8 @@ AiPlayerbot.CoaCombat.BlackwingLair.Enable = 1
 # AiPlayerbot.CoaCombat.ZulGurub.Enable
 #     Description: The CoA Combat fixes to the bots' Zul'Gurub strategy: Mandokir's CoA gaze, Hakkar's CoA heart and
 #                  Sons, the poison pools during Blood Siphon, kill orders on Thekal's zealots and Jin'do's totems, the
-#                  bots Jin'do curses take his Shades first, the prey of Gri'lek runs. The stock strategy is
-#                  unchanged when this is 0.
+#                  bots Jin'do curses take his Shades first and guard themselves late in the curse, the prey of
+#                  Gri'lek runs. The stock strategy is unchanged when this is 0.
 #     Default:     1 - (Enabled, since 3.1.6)
 #                  0 - (Disabled)
 

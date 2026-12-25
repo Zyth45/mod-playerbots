@@ -8,12 +8,14 @@
 #include "AttackersValue.h"
 #include "Player.h"
 #include "Spell.h"
+#include "SpellAuras.h"
 #include "SpellInfo.h"
 #include "CellImpl.h"
 #include "DynamicObject.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "HakkarAddRule.h"
+#include "JindoCurseRule.h"
 #include "JindoWalkValue.h"
 #include "Log.h"
 #include "PlayerbotAI.h"
@@ -221,6 +223,17 @@ Unit* HiddenJindoTarget(PlayerbotAI* botAI, Player* bot)
         LOG_DEBUG("playerbots.coa", "[zg:{}] Jin'do: {} the walk to {} out of sight, {:.0f} yd away", bot->GetName(),
                   may ? "starts" : "gives up", target->GetEntry(), bot->GetDistance(target));
     return may ? target : nullptr;
+}
+
+uint32 JindoCurseMs(Player* bot)
+{
+    if (bot->GetMapId() != ZG_MAP_ID || !ZgCoaFixesOn())
+        return 0;
+
+    for (uint32 spellId = SPELL_DELUSIONS_DAMAGE_FIRST; spellId <= SPELL_DELUSIONS_DAMAGE_LAST; ++spellId)
+        if (Aura const* const curse = bot->GetAura(spellId))
+            return uint32(std::max(0, curse->GetMaxDuration() - curse->GetDuration()));
+    return 0;
 }
 
 bool LacksPoisonousBlood(Player* bot)

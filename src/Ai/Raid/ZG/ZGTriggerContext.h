@@ -24,6 +24,7 @@ public:
         creators["thekal mark"] = &RaidZulGurubTriggerContext::thekal_mark;
         creators["jindo mark"] = &RaidZulGurubTriggerContext::jindo_mark;
         creators["jindo hidden totem"] = &RaidZulGurubTriggerContext::jindo_hidden_totem;
+        creators["jindo late curse"] = &RaidZulGurubTriggerContext::jindo_late_curse;
         creators["grilek pursuit"] = &RaidZulGurubTriggerContext::grilek_pursuit;
 
         // High Priest Venoxis
@@ -49,6 +50,7 @@ private:
         return new ZulGurubCoaKillOrderTrigger(botAI, "jindo mark", "jin'do the hexxer");
     }
     static Trigger* jindo_hidden_totem(PlayerbotAI* botAI) { return new JindoHiddenTotemTrigger(botAI); }
+    static Trigger* jindo_late_curse(PlayerbotAI* botAI) { return new JindoLateCurseTrigger(botAI); }
     static Trigger* grilek_pursuit(PlayerbotAI* botAI) { return new GrilekPursuitTrigger(botAI); }
     static Trigger* venoxis_venom_spit(PlayerbotAI* botAI) { return new VenoxisVenomSpitTrigger(botAI); }
     static Trigger* venoxis_backup_taunt(PlayerbotAI* botAI)

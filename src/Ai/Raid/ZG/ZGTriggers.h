@@ -103,6 +103,16 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+// CoA Combat (JD6): the hits of Jin'do's curse on the bot are about to be the hardest.
+class JindoLateCurseTrigger : public ZulGurubEncounterTrigger
+{
+public:
+    JindoLateCurseTrigger(PlayerbotAI* botAI) : ZulGurubEncounterTrigger(botAI, "jindo late curse") {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 // CoA Combat (EM1): the bot is Gri'lek's prey and he is close.
 class GrilekPursuitTrigger : public ZulGurubEncounterTrigger
 {

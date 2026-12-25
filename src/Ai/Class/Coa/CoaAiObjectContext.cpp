@@ -28,6 +28,8 @@
 #include "CoaWildcard.h"
 #include "CoaWorldBosses.h"
 #include "AscensionWildcard.h"
+#include "JindoCurseRule.h"
+#include "ZGHelpers.h"
 #include "CombatStrategy.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
@@ -3848,6 +3850,95 @@ public:
     }
 };
 
+// How much the spell guards its caster against Shadow damage (JindoCurseRule.h), through the spells it fires too.
+int ShadowGuardOf(SpellInfo const* info, uint8 depth = 0)
+{
+    static_assert(ZulGurubHelpers::AURA_HEALTH == uint32(SPELL_AURA_MOD_INCREASE_HEALTH) &&
+                  ZulGurubHelpers::AURA_IMMUNITY == uint32(SPELL_AURA_SCHOOL_IMMUNITY) &&
+                  ZulGurubHelpers::AURA_ABSORB == uint32(SPELL_AURA_SCHOOL_ABSORB) &&
+                  ZulGurubHelpers::AURA_DAMAGE_TAKEN_PCT == uint32(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN) &&
+                  ZulGurubHelpers::AURA_HEALTH_PCT == uint32(SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT) &&
+                  ZulGurubHelpers::SHADOW_SCHOOL == uint32(SPELL_SCHOOL_MASK_SHADOW));
+
+    int best = 0;
+    for (SpellEffectInfo const& effect : info->Effects)
+    {
+        if (IsAuraEffect(effect) && effect.TargetA.GetTarget() == TARGET_UNIT_CASTER)
+            best = std::max(best, ZulGurubHelpers::ShadowGuard(uint32(effect.ApplyAuraName), effect.BasePoints,
+                                                               uint32(effect.MiscValue)));
+        if (effect.Effect == SPELL_EFFECT_TRIGGER_SPELL && effect.TriggerSpell && !depth)
+            if (SpellInfo const* fired = sSpellMgr->GetSpellInfo(effect.TriggerSpell))
+                best = std::max(best, ShadowGuardOf(fired, 1));
+    }
+    return best;
+}
+
+// Whether what the spell leaves on its caster is still there.
+bool GuardIsUp(Player* bot, SpellInfo const* info)
+{
+    if (bot->HasAura(info->Id))
+        return true;
+    for (SpellEffectInfo const& effect : info->Effects)
+        if (effect.Effect == SPELL_EFFECT_TRIGGER_SPELL && effect.TriggerSpell && bot->HasAura(effect.TriggerSpell))
+            return true;
+    return false;
+}
+
+// Late in Jin'do's curse (Zul'Gurub), a defensive that works against Shadow, before the hit rather than after it.
+class CoaCurseGuardAction : public Action
+{
+public:
+    CoaCurseGuardAction(PlayerbotAI* botAI) : Action(botAI, "coa curse guard") {}
+
+    bool Execute(Event /*event*/) override
+    {
+        return RecordUsage(USAGE_DEFENSIVE, CastFirst(botAI, bot, Picked(), bot, LoopUsage(USAGE_DEFENSIVE)));
+    }
+
+    bool isUseful() override { return bot->IsAlive() && ClassHas(bot, KIND_DEFENSIVE) && !Picked().empty(); }
+
+private:
+    // The ready defensives in the order to try them, or none for now.
+    std::vector<Usable> Picked()
+    {
+        uint32 const curseMs = ZulGurubHelpers::JindoCurseMs(bot);
+        if (!curseMs)
+            return {};
+
+        auto const& benched = static_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext())->benchedSpells;
+        time_t const now = time(nullptr);
+        bool guarded = false;
+        std::vector<std::pair<int, Usable>> ready;
+        for (Usable const& spell : KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_DEFENSIVE) != 0; }))
+        {
+            SpellInfo const* const info = EffectiveSpell(bot, spell.info);
+            int const guard = ShadowGuardOf(info);
+            if (!guard)
+                continue;
+            guarded |= GuardIsUp(bot, info);
+            if (!bot->HasSpellCooldown(info->Id) && !IsBenched(benched, spell.info->Id, now) &&
+                !IsBenched(benched, info->Id, now))
+                ready.emplace_back(guard, spell);
+        }
+
+        ZulGurubHelpers::CurseGuard const pick = ZulGurubHelpers::PicksCurseGuard(curseMs, ready.size(), guarded);
+        if (pick == ZulGurubHelpers::CurseGuard::None)
+            return {};
+
+        bool const strongest = pick == ZulGurubHelpers::CurseGuard::Strongest;
+        std::stable_sort(ready.begin(), ready.end(), [strongest](auto const& a, auto const& b)
+            { return strongest ? a.first > b.first : a.first < b.first; });
+        // Before the hardest hits, the strongest is kept even when the weaker ones cannot be cast.
+        if (!strongest)
+            ready.pop_back();
+
+        std::vector<Usable> spells;
+        for (auto const& [guard, spell] : ready)
+            spells.push_back(spell);
+        return spells;
+    }
+};
+
 // Removes a harmful magic, curse, disease or poison effect from the bot or a group member.
 class CoaDispelAction : public Action
 {
@@ -5572,6 +5663,7 @@ public:
         creators["coa taunt"] = &CoaActionFactoryInternal::coa_taunt;
         creators["taunt spell"] = &CoaActionFactoryInternal::taunt_spell;
         creators["coa defensive"] = &CoaActionFactoryInternal::coa_defensive;
+        creators["coa curse guard"] = &CoaActionFactoryInternal::coa_curse_guard;
         creators["coa dispel"] = &CoaActionFactoryInternal::coa_dispel;
         creators["coa avoid marked ally"] = &CoaActionFactoryInternal::coa_avoid_marked_ally;
         creators["coa pvp trinket"] = &CoaActionFactoryInternal::coa_pvp_trinket;
@@ -5603,6 +5695,7 @@ private:
     static Action* coa_taunt(PlayerbotAI* botAI) { return new CoaTauntAction(botAI); }
     static Action* taunt_spell(PlayerbotAI* botAI) { return new CoaTauntSpellAction(botAI); }
     static Action* coa_defensive(PlayerbotAI* botAI) { return new CoaDefensiveAction(botAI); }
+    static Action* coa_curse_guard(PlayerbotAI* botAI) { return new CoaCurseGuardAction(botAI); }
     static Action* coa_dispel(PlayerbotAI* botAI) { return new CoaDispelAction(botAI); }
     static Action* coa_avoid_marked_ally(PlayerbotAI* botAI) { return new CoaAvoidMarkedAllyAction(botAI); }
     static Action* coa_pvp_trinket(PlayerbotAI* botAI) { return new CoaPvpTrinketAction(botAI); }

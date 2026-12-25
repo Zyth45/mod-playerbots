@@ -5,6 +5,7 @@
  */
 
 #include "ZGTriggers.h"
+#include "JindoCurseRule.h"
 #include "Playerbots.h"
 #include "ZGHelpers.h"
 #include "MovementActions.h"
@@ -60,6 +61,11 @@ bool HakkarSiphonPoolTrigger::IsActiveInEncounter()
 bool JindoHiddenTotemTrigger::IsActiveInEncounter()
 {
     return HiddenJindoTarget(botAI, bot) != nullptr;
+}
+
+bool JindoLateCurseTrigger::IsActiveInEncounter()
+{
+    return JindoCurseMs(bot) >= CURSE_FIRST_GUARD_MS;
 }
 
 bool GrilekPursuitTrigger::IsActiveInEncounter()

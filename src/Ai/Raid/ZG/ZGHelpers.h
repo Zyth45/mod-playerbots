@@ -101,6 +101,9 @@ Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
 // HK3: the Heart of Hakkar, then the Son of Hakkar, this damage dealer takes by itself without a skull, or nullptr.
 Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot);
 
+// JD6: for how long the bot has carried the damage of Delusions of Jin'do, 0 without it.
+uint32 JindoCurseMs(Player* bot);
+
 // EM1: Gri'lek's Pursuit (2118801) on his prey; he walks at half speed, so the prey keeps away.
 constexpr uint32 SPELL_GRILEK_PURSUIT = 2118801;
 constexpr float GRILEK_PREY_KEEP_YARDS = 12.0f;
