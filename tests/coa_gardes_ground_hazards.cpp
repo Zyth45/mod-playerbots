@@ -232,6 +232,10 @@ int main()
     assert(circle && !R::Find(36, 9780600) && !R::Find(36, 180238));
     // The shot reaches 3yd plus the body of the bot.
     assert(circle->vacateRadius >= 3.0f + 1.5f && circle->retreatSlack > circle->holdBand);
+    // Left alone in Normal, where the shot is harmless; the only such row of the ground table.
+    assert(R::SparesNormal(36, 2102591));
+    for (auto const& g : CoaHazardData::kGroundHazards)
+        assert(R::SparesNormal(g.mapId, g.spellId) == (g.mapId == 36 && g.spellId == 2102591));
     for (auto const& e : CoaHazardData::kEmitters)
         assert(!R::IsBossPool(e.mapId, e.creatureEntry) || (R::HasBossPools(e.mapId) && e.retreatSlack > e.holdBand));
     assert(R::IsBossPool(36, 2102591) && R::IsBossPool(531, 15712) && !R::IsBossPool(349, 12222));

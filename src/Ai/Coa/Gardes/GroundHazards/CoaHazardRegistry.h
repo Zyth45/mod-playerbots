@@ -79,6 +79,10 @@ namespace CoaHazardRegistry
 
     inline bool HasBossPools(std::uint32_t mapId) { return mapId == 48 || mapId == 33 || mapId == 36 || mapId == 531; }
 
+    // A ground row left alone in Normal: VanCleef's circle is the same spell on every difficulty, but his cannonball
+    // only does 33 to 64 there (2102593).
+    inline bool SparesNormal(std::uint32_t mapId, std::uint32_t spellId) { return mapId == 36 && spellId == 2102591; }
+
     // `pools`: whether the boss pools are in use.
     inline bool HasEmitters(std::uint32_t mapId, bool pools)
     {
