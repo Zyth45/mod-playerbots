@@ -195,7 +195,8 @@ bool CoaBreakStuckCombatAction::Execute(Event /*event*/)
 {
     // Both sides, as ".combatstop": end our combat and leave every threat list, so the holder does not put the
     // reference back on its next update.
-    LOG_DEBUG("playerbots", "[coa combat:{}] stuck combat: in combat with nothing to fight past the timeout, cleared",
+    LOG_DEBUG("playerbots.coa",
+              "[coa combat:{}] stuck combat: in combat with nothing to fight past the timeout, cleared",
               bot->GetName());
     bot->CombatStop();
     bot->GetThreatMgr().RemoveMeFromThreatLists();
