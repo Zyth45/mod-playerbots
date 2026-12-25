@@ -1,0 +1,2 @@
+### Known limits: Razorgore's tank, frontal attacks and a healer's cast at Corla
+In Blackwing Lair, Razorgore cannot be taunted, so the bots cannot trade him between two tanks when his armor debuff piles up on one of them. The bots step out of the frontal attacks they have been taught, boss by boss; on the other bosses they can still be hit by one. In Blackrock Caverns, a healer who leaves one of Corla's beams stops the spell being cast, and can lose a heal.
