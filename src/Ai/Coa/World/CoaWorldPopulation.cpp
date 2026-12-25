@@ -42,9 +42,10 @@
  *  - only a character with a row of its own in coa_world_population_reroll, on the account of that row and created
  *    at its time: never one from before the rerolls (the bot's main);
  *  - never one linked to a real player, now or before: `tied` in that table is set for good by a group, a trade, a
- *    mail or an auction sold either way (hooks), a guild or a friend list (every 5 minutes), a memory or a trust of the bot's; also by exalted. A
+ *    mail or a duel (hooks), a guild or a friend list (every 5 minutes), a memory or a trust of the bot's; also by exalted. A
  *    real player seen while nobody watched (rerolls off for a time) ties them all. A battleground shared with a
- *    player is no link (Rules::CompanyLinks); an arena team is;
+ *    player is no link (Rules::CompanyLinks); an arena team is.
+ *    An auction sold either way has a mark of its own (Rules::TiedBySale), which holds only with SaleProtects = 1;
  *  - nor one online, held, lent, grouped, leading a guild, in an arena team, in a recent evening raid, with an
  *    epic bound when equipped on sale or an auction with a player on the other side, among the best geared, or
  *    played less than RecycleHoursAt60 at 60; its other auctions are withdrawn, a bot's bid is paid back;
@@ -130,6 +131,7 @@ namespace
         uint32 rerollsPerAccount = 0;
         int32 maxRerolls = Rules::MaxRerolls;
         bool recycle = false;  // RecycleRerolls, with the rerolls on
+        bool saleProtects = false;  // an auction concluded with a real player links the reroll for good
         uint32 recyclePerDayPct = Rules::RecyclePerDayPct;
         float xpRateBelow20 = 1.0f;  // 0: the bots' own rate
         uint32 swapPerMinute = Rules::SwapPerMinute;
@@ -297,7 +299,7 @@ namespace
     struct Reroll
     {
         uint32 account = 0;
-        bool tied = false;  // linked to a real player, now or before: never deleted
+        uint8 tied = Rules::TiedNot;  // linked to a real player, now or before: never deleted (Rules::TiedKeeps)
     };
     std::mutex livingLock;
     std::unordered_map<uint32, Reroll> living;
@@ -426,18 +428,32 @@ namespace
         return count;
     }
 
-    // For good. Any thread. how, with: the link and the character at the other end (0: none, or not known), for the one line a
-    // reroll gets in playerbots.coa when it stops being one that may be recycled.
-    void Tie(uint32 guid, char const* how, uint32 with = 0)
+    bool Tied(Reroll const& reroll) { return Rules::TiedKeeps(reroll.tied, settings.saleProtects); }
+
+    // The same on the row `r` of coa_world_population_reroll.
+    std::string NotTiedSql()
+    {
+        return settings.saleProtects ? Acore::StringFormat("r.`tied` = {}", Rules::TiedNot)
+                                     : Acore::StringFormat("r.`tied` IN ({}, {})", Rules::TiedNot, Rules::TiedBySale);
+    }
+
+    // For good, but a sale (Rules::TiedBySale). Any thread. how, with: the link and the character at the other end (0:
+    // none, or not known), for the line a reroll gets in playerbots.coa when it is linked.
+    void Tie(uint32 guid, char const* how, uint32 with = 0, bool sale = false)
     {
         {
             std::lock_guard<std::mutex> guard(livingLock);
             auto itr = living.find(guid);
-            if (itr == living.end() || itr->second.tied)
+            if (itr == living.end())
                 return;
-            itr->second.tied = true;
+            uint8 const tied = Rules::TiedAfter(itr->second.tied, sale);
+            if (tied == itr->second.tied)
+                return;
+            itr->second.tied = tied;
         }
-        CharacterDatabase.Execute("UPDATE `coa_world_population_reroll` SET `tied` = 1 WHERE `guid` = {}", guid);
+        // Several threads: the sale never writes over a link for good.
+        CharacterDatabase.Execute("UPDATE `coa_world_population_reroll` SET `tied` = {} WHERE `guid` = {}{}",
+                                  sale ? Rules::TiedBySale : Rules::TiedForGood, guid, sale ? " AND `tied` = 0" : "");
         std::string other;
         if (with)
         {
@@ -445,19 +461,20 @@ namespace
             other = Acore::StringFormat(", with character {} of account {}{}", with, account,
                                         sPlayerbotAIConfig.IsInRandomAccountList(account) ? " (a bots' account)" : "");
         }
-        LOG_INFO("playerbots.coa", "CoA World population: reroll {} is linked, never recycled: {}{}", guid, how, other);
+        LOG_INFO("playerbots.coa", "CoA World population: reroll {} is linked, {}: {}{}", guid,
+                 sale ? "kept with SaleProtects = 1 only" : "never recycled", how, other);
     }
 
     // The two met: if one is a real player's, the other is tied. One of them empty (a letter of the game itself, the daily
     // login reward) is nobody, not a player of an unknown account.
-    void Met(ObjectGuid a, ObjectGuid b, char const* how)
+    void Met(ObjectGuid a, ObjectGuid b, char const* how, bool sale = false)
     {
         if (!anyLiving || !a || !b)
             return;
         if (IsPlayersGuid(a))
-            Tie(b.GetCounter(), how, a.GetCounter());
+            Tie(b.GetCounter(), how, a.GetCounter(), sale);
         if (IsPlayersGuid(b))
-            Tie(a.GetCounter(), how, b.GetCounter());
+            Tie(a.GetCounter(), how, b.GetCounter(), sale);
     }
 
     std::unordered_map<uint32, uint32> RealPlayerGuilds();
@@ -525,7 +542,7 @@ namespace
                     // Its character was deleted by someone else; the guid may be another one's by now.
                     if (fields[6].IsNull())
                         continue;
-                    living[guid] = { account, fields[3].Get<uint8>() != 0 };
+                    living[guid] = { account, fields[3].Get<uint8>() };
                     ++_alive;
                     ++_perAccount[account];
                 } while (result->NextRow());
@@ -635,7 +652,7 @@ namespace
                 {
                     std::lock_guard<std::mutex> guard(livingLock);
                     for (auto& [guid, reroll] : living)
-                        reroll.tied = true;
+                        reroll.tied = Rules::TiedForGood;
                 }
                 CharacterDatabase.DirectExecute("UPDATE `coa_world_population_reroll` SET `tied` = 1 WHERE `guid` > 0");
                 LOG_INFO("playerbots.coa", "CoA World population: real players were on while the rerolls were off: none of "
@@ -697,11 +714,11 @@ namespace
                         "FROM `coa_world_population_reroll` r JOIN `characters` c ON c.`guid` = r.`guid` AND c.`account` = r.`account` "
                         "LEFT JOIN `character_inventory` v ON v.`guid` = c.`guid` AND v.`bag` = 0 AND v.`slot` < {} "
                         "LEFT JOIN `item_instance` i ON i.`guid` = v.`item` "
-                        "WHERE r.`guid` > 0 AND r.`tied` = 0 AND r.`retired` = 0 AND c.`online` = 0 AND c.`level` >= 60 "
+                        "WHERE r.`guid` > 0 AND {} AND r.`retired` = 0 AND c.`online` = 0 AND c.`level` >= 60 "
                         "AND c.`deleteDate` IS NULL AND c.`logout_time` < {} "
                         "AND ABS(CAST(UNIX_TIMESTAMP(c.`creation_date`) AS SIGNED) - CAST(r.`at` AS SIGNED)) <= 3600 "
                         "AND NOT {} AND NOT {}",
-                        uint32(EQUIPMENT_SLOT_END), uint32(now - time_t(Rules::RecycleOfflineHours) * HOUR), HeldSql("c.`guid`"),
+                        uint32(EQUIPMENT_SLOT_END), NotTiedSql(), uint32(now - time_t(Rules::RecycleOfflineHours) * HOUR), HeldSql("c.`guid`"),
                         LinkedSql("c.`guid`", BotAccounts(), false)))
                     .WithCallback([this, parents = std::move(parents), topGear](QueryResult result) mutable
                                   { Choose(std::move(parents), topGear, std::move(result)); }));
@@ -823,7 +840,7 @@ namespace
                         std::lock_guard<std::mutex> guard(livingLock);
                         auto known = living.find(guid);
                         r.born = known != living.end() && known->second.account == account;
-                        r.linked = !r.born || known->second.tied;
+                        r.linked = !r.born || Tied(known->second);
                     }
                     if (fields[5].IsNull() || fields[6].Get<uint8>() == EQUIPMENT_SLOT_BODY ||
                         fields[6].Get<uint8>() == EQUIPMENT_SLOT_TABARD)
@@ -870,7 +887,7 @@ namespace
             {
                 std::lock_guard<std::mutex> guard(livingLock);
                 auto itr = living.find(r.guid);
-                if (itr == living.end() || itr->second.tied)
+                if (itr == living.end() || Tied(itr->second))
                     return;
                 account = itr->second.account;
             }
@@ -889,9 +906,9 @@ namespace
             if (CountOf(CharacterDatabase, Acore::StringFormat(
                     "SELECT COUNT(*) FROM `characters` c JOIN `coa_world_population_reroll` r ON r.`guid` = c.`guid` AND r.`account` = c.`account` "
                     "WHERE c.`guid` = {} AND c.`account` = {} AND c.`account` IN ({}) AND c.`online` = 0 AND c.`level` >= 60 AND "
-                    "c.`deleteDate` IS NULL AND r.`tied` = 0 AND r.`retired` = 0 AND c.`logout_time` < {} AND c.`leveltime` >= {} AND "
+                    "c.`deleteDate` IS NULL AND {} AND r.`retired` = 0 AND c.`logout_time` < {} AND c.`leveltime` >= {} AND "
                     "ABS(CAST(UNIX_TIMESTAMP(c.`creation_date`) AS SIGNED) - CAST(r.`at` AS SIGNED)) <= 3600 AND NOT {}",
-                    guid, account, bots, uint32(now - time_t(Rules::RecycleOfflineHours) * HOUR),
+                    guid, account, bots, NotTiedSql(), uint32(now - time_t(Rules::RecycleOfflineHours) * HOUR),
                     Rules::RecycleHoursAt60 * HOUR, HeldSql(guid)), 0) != 1)
                 return;
             // An account someone ever logged into by hand is a person's for good.
@@ -918,7 +935,7 @@ namespace
                 // Out of the living ones under the lock: a link noted by a map thread until here still saves it.
                 std::lock_guard<std::mutex> guard(livingLock);
                 auto itr = living.find(r.guid);
-                if (itr == living.end() || itr->second.tied)
+                if (itr == living.end() || Tied(itr->second))
                     return;
                 living.erase(itr);
                 anyLiving = !living.empty();
@@ -1467,6 +1484,8 @@ namespace
         settings.recyclePerDayPct =
             std::min<uint32>(sConfigMgr->GetOption<uint32>(key("RecyclePerDayPct"), Rules::RecyclePerDayPct, false), 1000);
         settings.recycle = settings.rerolls && Rules::RecycleOn(recycle) && settings.recyclePerDayPct;
+        // Anything but 0 keeps the bot.
+        settings.saleProtects = sConfigMgr->GetOption<std::string>(key("SaleProtects"), "0", false) != "0";
         settings.maxRerolls = sConfigMgr->GetOption<int32>(key("MaxRerolls"), Rules::MaxRerolls, false);
         settings.rerollsPerAccount = sConfigMgr->GetOption<uint32>(key("RerollsPerAccount"), 0, false);
         settings.floorPct = Rules::ClampFloorPct(sConfigMgr->GetOption<uint32>(key("FloorPct"), Rules::FloorPct, false));
@@ -1762,7 +1781,7 @@ public:
         if (settings.rerolls && entry && entry->owner && entry->bidder &&
             !auctionbot->IsHouseCharacter(entry->owner.GetCounter()) &&
             !auctionbot->IsHouseCharacter(entry->bidder.GetCounter()))
-            Met(entry->owner, entry->bidder, "an auction");
+            Met(entry->owner, entry->bidder, "an auction", true);
     }
 };
 

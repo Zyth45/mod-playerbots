@@ -3555,7 +3555,7 @@ AiPlayerbot.CoaWorld.Population.MaxRerolls = -1
 #                     level bots then has no end and the database stops growing.
 #                     Only characters made by Rerolls: never one that was there before. NEVER ONE OF A GUILD WITH A
 #                     REAL PLAYER IN IT, even offline or with another character. Never one linked to a player, now or
-#                     before: guild, friend list, group, duel, a whisper of the player, guild charter, mail, trade, auction sold, memory, or a time the
+#                     before: guild, friend list, group, duel, a whisper of the player, guild charter, mail, trade, memory, or a time the
 #                     realm ran with Rerolls = 0 and a player on it. This is looked up in the database again right
 #                     before each deletion, and any doubt keeps the bot. Nor one online, lent, on an account someone
 #                     logged into by hand (its characters count as a player's, as those of the addclass accounts), in an arena team, in an evening raid of the last 7 days, leading a guild,
@@ -3580,6 +3580,18 @@ AiPlayerbot.CoaWorld.Population.MaxRerolls = -1
 
 AiPlayerbot.CoaWorld.Population.RecycleRerolls = -1
 AiPlayerbot.CoaWorld.Population.RecyclePerDayPct = 10
+
+#    AiPlayerbot.CoaWorld.Population.SaleProtects
+#        Description: Whether a sale or a purchase concluded with a real player at the auction house keeps a reroll
+#                     from being deleted, for good. With one player on the realm, nearly all of what is bought there comes
+#                     from bots: kept for good, they would slowly stop the flow of new low level bots.
+#                     An auction under way with a player on the other side, and an epic bound when equipped on sale,
+#                     keep the bot until the auction ends, at 0 as at 1. Such a sale is noted at 0 too: set 1 later and
+#                     the bots noted before are kept as well. Read again by "reload config".
+#        Default:     0 - a concluded sale does not keep the bot
+#                     1 - it keeps the bot for good (any other value than 0 does the same)
+
+AiPlayerbot.CoaWorld.Population.SaleProtects = 0
 
 #    AiPlayerbot.CoaWorld.QuestTriggers.Enable
 #        Description: A quest objective given by walking into an area trigger (an exploration, or a kill credit

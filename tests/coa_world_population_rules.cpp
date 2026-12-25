@@ -253,6 +253,40 @@ int main()
     assert(!AuctionKeeps(true, false, 3, 2) && !AuctionKeeps(true, false, 4, 0) && !AuctionKeeps(true, false, 4, 1));
     assert(!AuctionKeeps(false, false, 4, 2));
     assert(AuctionKeeps(true, true, 1, 0) && AuctionKeeps(false, true, 1, 0));
+    // An auction concluded with a player: SaleProtects decides, also for the ones marked before. Another link holds
+    // whatever the key and the order.
+    {
+        Recyclable sold;
+        sold.guid = 1;
+        sold.born = true;
+        sold.inUse = false;
+        sold.level = 60;
+        sold.gear = 800;
+        sold.at60 = RecycleHoursAt60 * 3600;
+        std::uint8_t const sale = TiedAfter(TiedNot, true);
+        sold.linked = TiedKeeps(sale, false);
+        assert(MayRecycle(sold, 1000));
+        sold.linked = TiedKeeps(sale, true);
+        assert(!MayRecycle(sold, 1000));
+        assert(TiedAfter(sale, true) == TiedBySale && TiedAfter(sale, false) == TiedForGood);
+        assert(TiedAfter(TiedNot, false) == TiedForGood && TiedAfter(TiedForGood, true) == TiedForGood);
+        for (bool const key : { false, true })
+        {
+            sold.linked = TiedKeeps(TiedAfter(TiedForGood, true), key);
+            assert(!MayRecycle(sold, 1000));
+            assert(!TiedKeeps(TiedNot, key) && TiedKeeps(TiedForGood, key) && TiedKeeps(9, key));
+        }
+        // Under way with a player, or an epic bound when equipped on sale: kept until it ends, whatever the key.
+        sold.linked = TiedKeeps(sale, false);
+        sold.inUse = AuctionKeeps(true, true, 1, 0);
+        assert(!MayRecycle(sold, 1000));
+        sold.inUse = AuctionKeeps(false, true, 1, 0);
+        assert(!MayRecycle(sold, 1000));
+        sold.inUse = AuctionKeeps(true, false, 4, 2);
+        assert(!MayRecycle(sold, 1000));
+        sold.inUse = AuctionKeeps(true, false, 3, 2);
+        assert(MayRecycle(sold, 1000));
+    }
     static_assert(RecycleOfflineHours < HibernateHours);
     // A time nobody watched: past the usual delay after a stop, at once after a run with the rerolls off or a lost row.
     assert(!MayHaveMissed(1000, false, 1600) && MayHaveMissed(1000, false, 1601));

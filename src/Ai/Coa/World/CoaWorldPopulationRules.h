@@ -338,7 +338,21 @@ inline Company CompanyOf(bool battleRaid, bool wintergrasp, bool known, bool are
 // It links the reroll for good, or not at all.
 inline bool CompanyLinks(Company company) { return company != Company::Battleground; }
 
-// An auction keeps the bot it is of until it ends: one with a player on the other side (the seller of what the bot bids
+// What `tied` holds. A sale or a purchase concluded with a player has a mark of its own: SaleProtects says whether it
+// keeps the reroll, and may change its mind later. Any other link keeps it for good, whatever the sale.
+constexpr std::uint8_t TiedNot = 0;
+constexpr std::uint8_t TiedForGood = 1;
+constexpr std::uint8_t TiedBySale = 2;
+inline std::uint8_t TiedAfter(std::uint8_t tied, bool sale)
+{
+    return sale ? (tied == TiedNot ? TiedBySale : tied) : TiedForGood;
+}
+inline bool TiedKeeps(std::uint8_t tied, bool saleProtects)
+{
+    return tied == TiedBySale ? saleProtects : tied != TiedNot;
+}
+
+// An auction under way keeps the bot it is of until it ends: one with a player on the other side (the seller of what the bot bids
 // on, or the bidder on what it sells), or an epic, or better, bound when equipped that it sells. quality and bonding as
 // in item_template.
 inline bool AuctionKeeps(bool sells, bool playerOpposite, std::uint32_t quality, std::uint32_t bonding)
