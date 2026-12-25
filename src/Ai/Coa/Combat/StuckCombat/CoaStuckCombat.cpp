@@ -11,6 +11,7 @@
 #include "CoaStuckCombat.h"
 #include "Ai/Coa/Combat/PlayerLed/CoaPlayerLedRule.h"
 
+#include <cmath>
 #include <limits>
 
 #include "CoaBossStandDown.h"
@@ -19,6 +20,8 @@
 #include "CombatManager.h"
 #include "Creature.h"
 #include "CreatureAI.h"
+#include "Group.h"
+#include "InstanceScript.h"
 #include "Log.h"
 #include "Map.h"
 #include "PathGenerator.h"
@@ -38,18 +41,24 @@ namespace
         bool opaque = false;  // no reference at all: a combat forced by a script
         bool found = false;   // at least one legitimate holder
         float nearestDist = 0.0f;
-        float nearestSeenDist = std::numeric_limits<float>::infinity();  // nearest legitimate holder in line of sight
+        bool boss = false;    // one of them is a boss
+        // The nearest legitimate holder in line of sight, or a short walk away.
+        float nearestSeenDist = std::numeric_limits<float>::infinity();
     };
 
     // A path exists, full or partial, or the bot moves without one (flying, swimming, no mmaps): the conservative
     // answer, since "reachable" keeps the breaker inert.
-    bool IsReachable(Player* bot, Unit* other)
+    // `walkDist`: the length of a full path, infinite for a partial one.
+    bool IsReachable(Player* bot, Unit* other, float& walkDist)
     {
+        walkDist = std::numeric_limits<float>::infinity();
         PathGenerator path(bot);
         path.CalculatePath(other->GetPositionX(), other->GetPositionY(), other->GetPositionZ(), false);
         PathType const type = path.GetPathType();
         if (type & PATHFIND_NOPATH)
             return false;
+        if (!(type & PATHFIND_INCOMPLETE))
+            walkDist = path.getPathLength();
         return (type & (PATHFIND_NORMAL | PATHFIND_INCOMPLETE | PATHFIND_NOT_USING_PATH)) != 0;
     }
 
@@ -81,15 +90,18 @@ namespace
             Creature* const holder = other->ToCreature();
             if (CoaStuckCombatRule::IsUnresolvableCombatHolder(holder != nullptr, holder && holder->IsTrigger()))
                 continue;  // a script helper nobody can fight
-            if (!IsReachable(bot, other))
+            float walkDist = 0.0f;
+            if (!IsReachable(bot, other, walkDist))
                 continue;
             if (holder && holder->AI() && !holder->AI()->CanAIAttack(bot))
                 continue;  // its own script forbids it to touch us
             float const dist = bot->GetExactDist(other);
             if (!scan.found || dist < scan.nearestDist)
                 scan.nearestDist = dist;
-            if (dist < scan.nearestSeenDist && bot->IsWithinLOSInMap(other))
+            if (dist < scan.nearestSeenDist &&
+                CoaStuckCombatRule::IsHolderAtHand(bot->IsWithinLOSInMap(other), std::isfinite(walkDist), walkDist))
                 scan.nearestSeenDist = dist;
+            scan.boss |= holder && (holder->IsDungeonBoss() || holder->isWorldBoss());
             scan.found = true;
         }
         return scan;
@@ -104,6 +116,64 @@ namespace
                 bot->IsWithinLOSInMap(attacker))
                 return true;
         return false;
+    }
+
+    bool IsRealOpponent(Unit* member, Unit* enemy)
+    {
+        if (!enemy || !enemy->IsInWorld() || enemy->GetMap() != member->GetMap())
+            return false;
+        float const dist = member->GetExactDist(enemy);
+        // The line of sight last: the only dear read.
+        return CoaStuckCombatRule::IsRealOpponent(enemy->IsAlive(), enemy->GetCombatManager().IsInEvadeMode(), dist,
+                                                  dist <= CoaStuckCombatRule::ENGAGEMENT_RADIUS &&
+                                                      member->IsWithinLOSInMap(enemy));
+    }
+
+    bool Fights(Unit* member)
+    {
+        if (IsRealOpponent(member, member->GetVictim()))
+            return true;
+        for (Unit* const attacker : member->getAttackers())
+            if (IsRealOpponent(member, attacker))
+                return true;
+        return false;
+    }
+
+    bool PetFights(Player* owner)
+    {
+        for (Unit* const pet : owner->m_Controlled)
+            if (pet && pet->IsInWorld() && pet->IsAlive() && pet->GetMap() == owner->GetMap() && Fights(pet))
+                return true;
+        return false;
+    }
+
+    // Is another member of the group or raid, or a pet, really fighting around the bot? Asked once a second at most,
+    // and only for a bot that reads as stuck: nobody walks the raid in an ordinary fight.
+    bool GroupFights(Player* bot)
+    {
+        if (PetFights(bot))
+            return true;
+        Group* const group = bot->GetGroup();
+        if (!group)
+            return false;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* const member = ref->GetSource();
+            if (!member || member == bot || !member->IsInWorld() || !member->IsAlive() ||
+                member->GetMap() != bot->GetMap() ||
+                bot->GetExactDist(member) > CoaStuckCombatRule::ENGAGEMENT_RADIUS)
+                continue;
+            if (Fights(member) || PetFights(member))
+                return true;
+        }
+        return false;
+    }
+
+    bool EncounterInProgress(Player* bot)
+    {
+        InstanceMap* const instance = bot->GetMap()->ToInstanceMap();
+        InstanceScript* const script = instance ? instance->GetInstanceScript() : nullptr;
+        return script && script->IsEncounterInProgress();
     }
 
     bool RaidStandDown(Player* bot, bool inRun)
@@ -158,6 +228,7 @@ bool CoaBreakStuckCombatTrigger::IsActive()
     bool legitimateHolder = false;
     float holderDist = 0.0f;
     float seenHolderDist = std::numeric_limits<float>::infinity();
+    bool bossHolder = false;
     if (!hasAttacker && !hasVictim)
     {
         HolderScan const scan = ScanCombatHolders(bot);
@@ -171,6 +242,7 @@ bool CoaBreakStuckCombatTrigger::IsActive()
             legitimateHolder = true;
             holderDist = scan.nearestDist;
             seenHolderDist = scan.nearestSeenDist;
+            bossHolder = scan.boss;
         }
     }
 
@@ -185,7 +257,12 @@ bool CoaBreakStuckCombatTrigger::IsActive()
     bool const hasHolder = hasAttacker || hasVictim ||
                            CoaStuckCombatRule::IsHolderProsecutingFight(legitimateHolder, seenHolderDist,
                                                                         CoaStuckCombatRule::ENGAGE_RANGE, closing);
-    bool const phantom = CoaStuckCombatRule::IsPhantomCombat(true, hasAttacker, hasVictim, hasHolder);
+    bool phantom = CoaStuckCombatRule::IsPhantomCombat(true, hasAttacker, hasVictim, hasHolder);
+    if (phantom)
+    {
+        bool const bossFight = bossHolder || EncounterInProgress(bot);
+        phantom = CoaStuckCombatRule::IsStuckAlone(true, bossFight, !bossFight && GroupFights(bot));
+    }
 
     uint32 const timeoutMs = CoaStuckCombatRule::TimeoutMs(-1.0f, sPlayerbotAIConfig.coaCombatStuckCombatTimeoutSeconds);
     return CoaStuckCombatRule::ShouldBreakStuckCombat(phantom, getMSTime(), timeoutMs, stuckSinceMs);
@@ -193,6 +270,14 @@ bool CoaBreakStuckCombatTrigger::IsActive()
 
 bool CoaBreakStuckCombatAction::Execute(Event /*event*/)
 {
+    // The action may wait in the queue: read the combat again, a fight may have started since. Then the clock starts
+    // over, so that a heal that puts the bot back in combat gets its full timeout.
+    auto* const trigger =
+        dynamic_cast<CoaBreakStuckCombatTrigger*>(context->GetTrigger("coa combat break stuck combat"));
+    if (!trigger || !trigger->IsActive())
+        return false;
+    trigger->ResetClocks();
+
     // Both sides, as ".combatstop": end our combat and leave every threat list, so the holder does not put the
     // reference back on its next update.
     LOG_DEBUG("playerbots.coa",

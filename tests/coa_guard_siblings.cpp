@@ -94,10 +94,6 @@ int main(int argc, char** argv)
                              "src/Ai/Coa/CoaGenericContext.h", "src/Ai/Class/Coa/CoaAiObjectContext.cpp"})
         ReadContexts(Read(root + path), siblings, known);
 
-    // The roles are a choice, the guards are not.
-    assert(siblings.count("coa tank") && siblings.at("coa tank").count("coa heal"));
-    assert(known.count("coa combat stuck combat") && !siblings.count("coa combat stuck combat"));
-
     std::string const factory = Read(root + "src/Bot/Factory/AiFactory.cpp");
     for (char const* function : {"AddDefaultCombatStrategies", "AddDefaultNonCombatStrategies"})
     {
@@ -108,5 +104,9 @@ int main(int argc, char** argv)
                 std::cerr << function << ": taken off by a sibling: " << guard << "\n";
         assert(added == left && added.size() >= 4);
     }
+
+    // The roles are a choice, the guards are not. After the replay, which this would hide.
+    assert(siblings.count("coa tank") && siblings.at("coa tank").count("coa heal"));
+    assert(known.count("coa combat stuck combat") && !siblings.count("coa combat stuck combat"));
     return 0;
 }
