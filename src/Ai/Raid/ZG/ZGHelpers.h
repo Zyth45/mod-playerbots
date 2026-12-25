@@ -14,6 +14,7 @@
 
 class DynamicObject;
 class Player;
+class PlayerbotAI;
 class Unit;
 
 namespace ZulGurubHelpers
@@ -90,6 +91,9 @@ constexpr uint32 NPC_COA_HEART_OF_HAKKAR_SCRIPT = 92005;
 constexpr uint32 NPC_SHADE_OF_JINDO = 14986;
 // JD2: the bot goes for one of Jin'do's totems, however far from the main tank (LeavesTankFor).
 bool GoesForJindoTotem(Player* bot, Unit const* target);
+// JD3: the totem this damage dealer takes by itself while no bot main tank is there to mark one, or nullptr.
+constexpr uint32 NPC_JINDO_THE_HEXXER = 11380;
+Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
 
 // EM1: Gri'lek's Pursuit (2118801) on his prey; he walks at half speed, so the prey keeps away.
 constexpr uint32 SPELL_GRILEK_PURSUIT = 2118801;

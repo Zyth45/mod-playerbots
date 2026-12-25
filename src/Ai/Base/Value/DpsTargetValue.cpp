@@ -8,6 +8,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "Strategy.h"
+#include "ZGHelpers.h"
 
 namespace
 {
@@ -282,6 +283,10 @@ Unit* DpsTargetValue::Calculate()
     if (rti && (!sPlayerbotAIConfig.coaExclusionsEverywhere || exclusions.find(rti->GetGUID()) == exclusions.end()))
         return rti;
 
+    // Jin'do's totems, when the main tank is a player and no bot marks them.
+    if (Unit* totem = ZulGurubHelpers::UnmarkedJindoTotem(botAI, bot))
+        return totem;
+
     float dps = AI_VALUE(float, "estimated group dps");
 
     if (botAI->GetNearGroupMemberCount() > 3)
@@ -331,6 +336,9 @@ Unit* DpsAoeTargetValue::Calculate()
     Unit* rti = RtiTargetValue::Calculate();
     if (rti && (!sPlayerbotAIConfig.coaExclusionsEverywhere || exclusions.find(rti->GetGUID()) == exclusions.end()))
         return rti;
+
+    if (Unit* totem = ZulGurubHelpers::UnmarkedJindoTotem(botAI, bot))
+        return totem;
 
     FindMaxHpTargetStrategy strategy(botAI);
     return TargetValue::FindTarget(&strategy, exclusions);

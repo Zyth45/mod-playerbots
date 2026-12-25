@@ -21,6 +21,15 @@ int main()
     for (std::uint32_t entry : {0u, 11380u, 14986u, 14826u})
         assert(!LeavesTankFor(309, entry, true, false, false));
 
+    // Without a mark: the totem that holds a member first, then the one under attack, then the nearest.
+    static_assert(PicksTotemOver({15112, false, 60.0f}, {}) && !PicksTotemOver({}, {}));
+    static_assert(PicksTotemOver({15112, false, 60.0f}, {14987, true, 5.0f}));
+    static_assert(!PicksTotemOver({14987, true, 5.0f}, {15112, false, 60.0f}));
+    static_assert(PicksTotemOver({15112, true, 40.0f}, {15112, false, 10.0f}));
+    static_assert(!PicksTotemOver({15112, false, 10.0f}, {15112, true, 40.0f}));
+    static_assert(PicksTotemOver({15112, false, 10.0f}, {15112, false, 40.0f}));
+    static_assert(!PicksTotemOver({15112, false, 40.0f}, {15112, false, 40.0f}));
+
     // The totem dead, a bot past the tether walks back at once, even with Jin'do in sight.
     CoaRegroupDecision::RegroupInputs in;
     in.hasVisibleAttacker = in.hasLosTarget = in.tankLos = true;

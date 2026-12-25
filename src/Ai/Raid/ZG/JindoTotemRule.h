@@ -25,6 +25,27 @@ namespace ZulGurubHelpers
         return map == ZG_MAP_ID && alive && !healer && !tank &&
                (entry == NPC_BRAIN_WASH_TOTEM || entry == NPC_POWERFUL_HEALING_WARD);
     }
+
+    // Only a bot main tank puts the skull on the totems. With a player there, each damage dealer picks its own.
+    struct TotemPick
+    {
+        std::uint32_t entry = 0;  // 0: none yet
+        bool current = false;     // the bot is on it already
+        float distance = 0.0f;
+    };
+
+    // Whether `a` comes before `b`: a member's Brain Wash Totem before the ward, then the one the bot is on, so that it
+    // finishes it, then the nearest: several totems hold several members, and the bots spread over them.
+    constexpr bool PicksTotemOver(TotemPick const& a, TotemPick const& b)
+    {
+        if (!b.entry)
+            return a.entry != 0;
+        if (a.entry != b.entry)
+            return a.entry == NPC_BRAIN_WASH_TOTEM;
+        if (a.current != b.current)
+            return a.current;
+        return a.distance < b.distance;
+    }
 }
 
 #endif

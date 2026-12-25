@@ -5,6 +5,7 @@
  */
 
 #include "ZGHelpers.h"
+#include "AttackersValue.h"
 #include "Player.h"
 #include "Spell.h"
 #include "SpellInfo.h"
@@ -14,6 +15,7 @@
 #include "GridNotifiersImpl.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
+#include "Playerbots.h"
 
 namespace ZulGurubHelpers
 {
@@ -50,6 +52,43 @@ bool GoesForJindoTotem(Player* bot, Unit const* target)
     return target && target->GetMapId() == ZG_MAP_ID && ZgCoaFixesOn() &&
            LeavesTankFor(target->GetMapId(), target->GetEntry(), target->IsAlive(), PlayerbotAI::IsHeal(bot),
                          PlayerbotAI::IsTank(bot));
+}
+
+Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
+{
+    // The map first: this is asked at each choice of target.
+    if (!botAI || bot->GetMapId() != ZG_MAP_ID || !ZgCoaFixesOn() || PlayerbotAI::IsHeal(bot) ||
+        PlayerbotAI::IsTank(bot))
+        return nullptr;
+
+    AiObjectContext* const context = botAI->GetAiObjectContext();
+    Unit* const current = AI_VALUE(Unit*, "current target");
+    Unit* picked = nullptr;
+    TotemPick best;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* const unit = botAI->GetUnit(guid);
+        if (!GoesForJindoTotem(bot, unit) || !AttackersValue::IsValidTarget(unit, bot))
+            continue;
+        TotemPick const totem{unit->GetEntry(), unit == current, bot->GetDistance(unit)};
+        if (!PicksTotemOver(totem, best))
+            continue;
+        best = totem;
+        picked = unit;
+    }
+    if (!picked)
+        return nullptr;
+
+    // A bot main tank marks them, and the whole raid follows the mark.
+    if (Group* const group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* const member = ref->GetSource())
+                if (member->IsAlive() && member->GetMapId() == ZG_MAP_ID && GET_PLAYERBOT_AI(member) &&
+                    PlayerbotAI::IsMainTank(member))
+                    return nullptr;
+
+    Creature* const jindo = bot->FindNearestCreature(NPC_JINDO_THE_HEXXER, sPlayerbotAIConfig.sightDistance);
+    return jindo && jindo->IsInCombat() ? picked : nullptr;
 }
 
 bool LacksPoisonousBlood(Player* bot)
