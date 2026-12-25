@@ -56,6 +56,22 @@ bool ZulGurubMoveToBossFlankAction::Execute(Event /*event*/)
 
 // ---- CoA Combat (lot 7, docs/ZG-ETAT-3.0.md) ----
 
+std::vector<uint32> HakkarMarkAction::GetAddEntries()
+{
+    uint32 const son = static_cast<uint32>(ZulGurubNpcs::NPC_SON_OF_HAKKAR);
+    SonsTurn const turn = HakkarSonsTurn(botAI, bot);
+    std::vector<uint32> order;
+    if (turn == SonsTurn::First)
+        order.push_back(son);
+    // CoA Combat (HK1): the heart the CoA script summons (92005), with the fixes on.
+    if (ZgCoaFixesOn())
+        order.push_back(NPC_COA_HEART_OF_HAKKAR_SCRIPT);
+    order.push_back(static_cast<uint32>(ZulGurubNpcs::NPC_COA_HEART_OF_HAKKAR));
+    if (turn == SonsTurn::AfterHeart)
+        order.push_back(son);
+    return order;
+}
+
 bool HakkarMoveToSiphonPoolAction::Execute(Event /*event*/)
 {
     DynamicObject* pool = FindPoisonPool(bot, 60.0f);

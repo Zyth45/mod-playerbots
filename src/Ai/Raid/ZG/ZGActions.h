@@ -9,6 +9,7 @@
 
 #include "Action.h"
 #include "MovementActions.h"
+#include "RaidBossScripts.h"
 
 class BloodlordMandokirStopCausingThreatAction : public Action
 {
@@ -49,6 +50,17 @@ class VenoxisAvoidVenomSpitAction : public ZulGurubMoveToBossFlankAction
 {
 public:
     VenoxisAvoidVenomSpitAction(PlayerbotAI* botAI);
+};
+
+// The Heart of Hakkar (it only exists during Blood Siphon), the Sons of Hakkar, then him. CoA Combat (HK4): a lone Son
+// waits for the siphon, then comes before the Heart.
+class HakkarMarkAction : public RaidKillOrderMarkAction
+{
+public:
+    HakkarMarkAction(PlayerbotAI* botAI) : RaidKillOrderMarkAction(botAI, "hakkar mark", "hakkar", {}) {}
+
+protected:
+    std::vector<uint32> GetAddEntries() override;
 };
 
 // CoA Combat (HK2): walk into the closest poison pool during Blood Siphon.

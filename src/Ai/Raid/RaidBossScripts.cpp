@@ -31,7 +31,8 @@ Unit* RaidKillOrderMarkAction::GetTarget()
     ObjectGuid currentSkullGuid = group->GetTargetIcon(RtiTargetValue::skullIndex);
     Unit* currentSkullUnit = currentSkullGuid.IsEmpty() ? nullptr : botAI->GetUnit(currentSkullGuid);
 
-    for (uint32 entry : addEntries)
+    std::vector<uint32> const entries = GetAddEntries();
+    for (uint32 entry : entries)
     {
         Unit* best = nullptr;
         for (auto const& target : AI_VALUE(GuidVector, "possible targets no los"))

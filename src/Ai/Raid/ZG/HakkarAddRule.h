@@ -15,15 +15,40 @@
 // standalone test.
 namespace ZulGurubHelpers
 {
+    // The pool a Son leaves lasts 20 s, like the siphon, which comes every 80 s: a Son killed as soon as it joins
+    // leaves nothing for the siphon. So the raid keeps the only Son for the siphon, which the Heart shows.
+    enum class SonsTurn : std::uint8_t
+    {
+        AfterHeart,  // killed as they come, the Heart first
+        First,       // the siphon runs and no pool is there: the Son before the Heart
+        Kept         // no siphon yet, or its pool is already there: nobody goes for the Son
+    };
+
+    // A second Son, or a Son on someone it could kill: no waiting. So a core that never shows the Heart keeps one at
+    // most.
+    constexpr SonsTurn SonsTurnFor(std::uint32_t sons, bool endangers, bool siphon, bool pool)
+    {
+        if (sons != 1)
+            return SonsTurn::AfterHeart;
+        if (siphon && !pool)
+            return SonsTurn::First;
+        return endangers ? SonsTurn::AfterHeart : SonsTurn::Kept;
+    }
+
+    // Under that share of its health, whoever the Son hits and is not a tank is in danger.
+    inline constexpr float SON_VICTIM_SAFE_PCT = 60.0f;
+
     // Same order as the bot main tank's mark: the Heart (it only lives during the siphon), then the Sons. The same
     // Sons also stand in the trash packs: only one in combat counts, and once it is near enough
     // to the tank for the chase leash: chosen as it comes up from its platform, 53 yd from the middle, the bot would
     // stand still. The Heart never fights back. 0: not a target.
-    constexpr int HakkarAddRank(std::uint32_t entry, bool inCombat, bool leashed)
+    constexpr int HakkarAddRank(std::uint32_t entry, bool inCombat, bool leashed, SonsTurn turn = SonsTurn::AfterHeart)
     {
         if (entry == 92005 || entry == 9780022)
             return 2;
-        return entry == 11357 && inCombat && !leashed ? 1 : 0;
+        if (entry != 11357 || !inCombat || leashed || turn == SonsTurn::Kept)
+            return 0;
+        return turn == SonsTurn::First ? 3 : 1;
     }
 
     struct HakkarAddPick

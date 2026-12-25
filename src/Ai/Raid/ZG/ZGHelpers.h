@@ -8,6 +8,7 @@
 #define PLAYERBOTS_ZGHELPERS_H
 
 #include "Define.h"
+#include "HakkarAddRule.h"
 #include "JindoTotemRule.h"
 
 #include <cmath>
@@ -100,6 +101,9 @@ Unit* HiddenJindoTarget(PlayerbotAI* botAI, Player* bot);
 Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
 // HK3: the Heart of Hakkar, then the Son of Hakkar, this damage dealer takes by itself without a skull, or nullptr.
 Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot);
+
+// HK4: whether the raid kills the Son of Hakkar now or keeps it for the next Blood Siphon.
+SonsTurn HakkarSonsTurn(PlayerbotAI* botAI, Player* bot);
 
 // JD6: for how long the bot has carried the damage of Delusions of Jin'do, 0 without it.
 uint32 JindoCurseMs(Player* bot);

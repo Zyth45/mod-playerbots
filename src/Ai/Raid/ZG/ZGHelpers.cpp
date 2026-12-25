@@ -18,6 +18,7 @@
 #include "JindoCurseRule.h"
 #include "JindoWalkValue.h"
 #include "Log.h"
+#include "MovementActions.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
@@ -167,6 +168,36 @@ Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
     return totem && JindoFights(bot) ? totem : nullptr;
 }
 
+SonsTurn HakkarSonsTurn(PlayerbotAI* botAI, Player* bot)
+{
+    if (!botAI || bot->GetMapId() != ZG_MAP_ID || !ZgCoaFixesOn())
+        return SonsTurn::AfterHeart;
+
+    AiObjectContext* const context = botAI->GetAiObjectContext();
+    uint32 sons = 0;
+    bool endangers = false;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* const unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || !unit->IsInCombat() ||
+            unit->GetEntry() != static_cast<uint32>(ZulGurubNpcs::NPC_SON_OF_HAKKAR))
+            continue;
+        ++sons;
+        Unit* const victim = unit->GetVictim();
+        Player* const player = victim ? victim->ToPlayer() : nullptr;
+        endangers |= player && !PlayerbotAI::IsTank(player) && player->GetHealthPct() < SON_VICTIM_SAFE_PCT;
+    }
+    // The searches around the bot last, and only for a lone Son.
+    if (sons != 1)
+        return SonsTurn::AfterHeart;
+    Creature* const hakkar = bot->FindNearestCreature(static_cast<uint32>(ZulGurubNpcs::NPC_HAKKAR),
+                                                      sPlayerbotAIConfig.sightDistance);
+    if (!hakkar || !hakkar->IsInCombat())
+        return SonsTurn::AfterHeart;
+    bool const siphon = CoaHakkarSiphon(bot);
+    return SonsTurnFor(sons, endangers, siphon, siphon && FindPoisonPool(bot, 60.0f));
+}
+
 Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot)
 {
     if (!IsZgDamageDealer(botAI, bot))
@@ -179,13 +210,14 @@ Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot)
     bool const leash = tank && tank != bot && tank->IsAlive() && tank->GetMapId() == bot->GetMapId();
     Unit* picked = nullptr;
     HakkarAddPick best;
+    SonsTurn const turn = HakkarSonsTurn(botAI, bot);
     for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
     {
         Unit* const unit = botAI->GetUnit(guid);
         if (!unit)
             continue;
         bool const leashed = leash && tank->GetExactDist(unit) > botAI->GetRange("heal");
-        int const rank = HakkarAddRank(unit->GetEntry(), unit->IsInCombat(), leashed);
+        int const rank = HakkarAddRank(unit->GetEntry(), unit->IsInCombat(), leashed, turn);
         if (!rank || !AttackersValue::IsValidTarget(unit, bot))
             continue;
         HakkarAddPick const add{rank, unit == current, bot->GetDistance(unit)};

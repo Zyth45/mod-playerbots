@@ -43,6 +43,9 @@ public:
     bool Execute(Event event) override;
 
 protected:
+    // The adds to mark before the boss, by order of entry.
+    virtual std::vector<uint32> GetAddEntries() { return addEntries; }
+
     std::string const bossName;
     std::vector<uint32> const addEntries;
 };
