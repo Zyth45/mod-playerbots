@@ -9,9 +9,9 @@
 
 #include "Strategy.h"
 
-// "coa combat stuck combat" rides the combat engine, "coa combat stuck combat nc" the non-combat one; every bot has
-// both. The non-combat one matters: "drop target" can put a bot on the non-combat engine while it stays flagged in
-// combat, and nothing brings it back while there is nothing to attack (CoaStuckCombat.h).
+// "coa combat stuck combat" rides the combat engine, "coa combat stuck combat nc" the non-combat one. Only the
+// latter is a default (AiFactory). It is the one that matters: "drop target" can put a bot on the non-combat engine
+// while it stays flagged in combat, and nothing brings it back while there is nothing to attack (CoaStuckCombat.h).
 class CoaStuckCombatStrategy : public Strategy
 {
 public:

@@ -105,6 +105,10 @@ int main(int argc, char** argv)
         assert(added == left && added.size() >= 4);
     }
 
+    // Only the non-combat half of the stuck combat breaker is a default.
+    assert(factory.find("addStrategy(\"coa combat stuck combat\"") == std::string::npos);
+    assert(factory.find("addStrategy(\"coa combat stuck combat nc\"") != std::string::npos);
+
     // The roles are a choice, the guards are not. After the replay, which this would hide.
     assert(siblings.count("coa tank") && siblings.at("coa tank").count("coa heal"));
     assert(known.count("coa combat stuck combat") && !siblings.count("coa combat stuck combat"));

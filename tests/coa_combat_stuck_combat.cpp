@@ -76,6 +76,27 @@ int main()
     since = 5000;
     assert(!ShouldBreakStuckCombat(true, 4000, 1, since));
 
+    // Read once a second, the streak holds; a bot that was on the combat engine meanwhile starts its 15 s over.
+    assert(!IsStreakStale(5000, 0));
+    assert(!IsStreakStale(6000, 5000));
+    assert(!IsStreakStale(8000, 5000));
+    assert(IsStreakStale(8001, 5000));
+    assert(IsStreakStale(4000, 5000));
+    std::uint32_t streak = 0;
+    std::uint32_t lastRead = 0;
+    auto const read = [&](std::uint32_t now)
+    {
+        if (IsStreakStale(now, lastRead))
+            streak = 0;
+        lastRead = now;
+        return ShouldBreakStuckCombat(true, now, 15000, streak);
+    };
+    for (std::uint32_t now = 1000; now <= 10000; now += 1000)
+        assert(!read(now));
+    for (std::uint32_t now = 40000; now < 55000; now += 1000)  // 30 s of fight in between
+        assert(!read(now));
+    assert(read(55000));
+
     // The closing watch: the first sample closes, then only a 0.5 yd gain does.
     ClosingWatch w;
     assert(w.Tick(60.0f, CLOSING_STEP));

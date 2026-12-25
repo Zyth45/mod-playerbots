@@ -88,6 +88,16 @@ namespace CoaStuckCombatRule
         return now >= sinceMs && (now - sinceMs) >= timeoutMs;
     }
 
+    // The trigger is read once a second, and only while the bot's engine carries it. After a longer silence the bot was
+    // on the combat engine, fighting for all we know: the streak from before must not free it at once on its return.
+    inline constexpr std::uint32_t MAX_READ_GAP_MS = 3000;
+
+    // `lastReadMs` is the previous read (0 = none). A backward clock step counts as a silence.
+    inline bool IsStreakStale(std::uint32_t now, std::uint32_t lastReadMs)
+    {
+        return lastReadMs != 0 && now - lastReadMs > MAX_READ_GAP_MS;
+    }
+
     // Closing-distance watch over the nearest legitimate holder. The first sample arms it and counts as closing; after
     // that, closing means beating the closest distance seen so far by at least `minClose`.
     struct ClosingWatch

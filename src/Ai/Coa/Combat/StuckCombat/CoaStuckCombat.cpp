@@ -209,6 +209,11 @@ void CoaBreakStuckCombatTrigger::ResetClocks()
 
 bool CoaBreakStuckCombatTrigger::IsActive()
 {
+    uint32 const now = getMSTime();
+    if (CoaStuckCombatRule::IsStreakStale(now, lastReadMs))
+        ResetClocks();
+    lastReadMs = now ? now : 1;  // 0 means "never read"
+
     if (!bot || !bot->IsInWorld() || bot->isDead() || !bot->IsInCombat() || !bot->GetMap())
     {
         ResetClocks();
@@ -269,7 +274,7 @@ bool CoaBreakStuckCombatTrigger::IsActive()
         phantom = CoaStuckCombatRule::IsStuckAlone(true, bossHolder, !bossHolder && GroupFights(bot));
 
     uint32 const timeoutMs = CoaStuckCombatRule::TimeoutMs(-1.0f, sPlayerbotAIConfig.coaCombatStuckCombatTimeoutSeconds);
-    return CoaStuckCombatRule::ShouldBreakStuckCombat(phantom, getMSTime(), timeoutMs, stuckSinceMs);
+    return CoaStuckCombatRule::ShouldBreakStuckCombat(phantom, now, timeoutMs, stuckSinceMs);
 }
 
 bool CoaBreakStuckCombatAction::Execute(Event /*event*/)

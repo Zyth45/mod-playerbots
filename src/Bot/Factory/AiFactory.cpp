@@ -316,7 +316,8 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
         engine->addStrategiesNoInit("coa gardes combat", "coa ground hazards", "coa target exclusion", nullptr);
         // CoA Combat guards (src/Ai/Coa/Combat).
         engine->addStrategy("coa combat escape leap", false);
-        engine->addStrategy("coa combat stuck combat", false);
+        // "coa combat stuck combat" stays off, as in 3.6.1: freeing from the combat engine too took bots out of fights
+        // whose enemy was still alive (Scholomance). Its non-combat half runs (AddDefaultNonCombatStrategies).
         engine->addStrategy("coa combat telegraph", false);
         // Only with their option on (restart): with it off, nothing of them runs.
         if (sPlayerbotAIConfig.coaCombatFightCuesEnable)

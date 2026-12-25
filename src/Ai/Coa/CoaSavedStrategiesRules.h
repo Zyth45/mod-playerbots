@@ -33,11 +33,11 @@ enum class Fight
 inline constexpr std::string_view AVOID_AOE = "avoid aoe";
 
 // The defaults added from 2.9.5 to 3.7, for a list saved without its base.
-inline constexpr std::array<std::string_view, 13> COMBAT_SINCE_295 =
+inline constexpr std::array<std::string_view, 12> COMBAT_SINCE_295 =
 {
     "coa gardes combat", "coa gardes menace", "coa gardes soins", "coa ground hazards", "coa target exclusion",
-    "coa combat call of the grave", "coa combat escape leap", "coa combat pursuit stop", "coa combat stuck combat",
-    "coa combat telegraph", "coa combat boss lust", "coa combat fight cues", "coa combat greench"
+    "coa combat call of the grave", "coa combat escape leap", "coa combat pursuit stop", "coa combat telegraph",
+    "coa combat boss lust", "coa combat fight cues", "coa combat greench"
 };
 inline constexpr std::array<std::string_view, 8> NON_COMBAT_SINCE_295 =
 {
