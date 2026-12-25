@@ -26,7 +26,11 @@ int main()
     assert(hurley && hurley->spell && std::string(hurley->spell) == "Flame Breath");  // only during the cast
     assert(hurley->reach == 15.0f && std::fabs(hurley->halfArc - 26.5f * deg) < 0.0001f);
     FrontalCone const* const seethrel = Row("seeth'rel");
-    assert(seethrel && !seethrel->spell && seethrel->reach == 10.0f);  // unchanged, always on
+    assert(seethrel && !seethrel->spell && seethrel->reach == 10.0f);  // always on
+    assert(std::fabs(seethrel->halfArc - 26.5f * deg) < 0.0001f);  // spell_cone: 53 degrees
+    // A bot at the edge of the cone is seen with the whole margin, and its way out ends outside.
+    assert(InCone(8.0f, 41.0f * deg, seethrel->reach, seethrel->halfArc, bossReach));
+    assert(!InCone(8.0f, ConeExitAngle(26.5f * deg, seethrel->halfArc), seethrel->reach, seethrel->halfArc, bossReach));
     assert(std::size(BlackrockDepths::FRONTAL_CONES) == 2);
 
     auto const in = [&](float distance, float degrees)
