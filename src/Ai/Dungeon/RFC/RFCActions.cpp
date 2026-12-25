@@ -6,9 +6,14 @@
 
 #include "RFCActions.h"
 #include "AiObjectContext.h"
+#include "PathGenerator.h"
 #include "Playerbots.h"
+#include "TaragamanWalkRule.h"
 
 #include <cmath>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -33,6 +38,47 @@ namespace
                 z = ground;
         }
         return true;
+    }
+
+    // Whether the path the bot will take to `spot` stays on the rock, all along. The summoned rock is left out of the
+    // heights: bots walk through it, and it read as a wall between a bot and its cover.
+    bool TaragamanSafeWalk(Player* bot, Position const& spot)
+    {
+        PathGenerator path(bot);
+        path.CalculatePath(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(), false);
+        Movement::PointsArray const& points = path.GetPath();
+        if (points.empty() || spot.GetExactDist2d(points.back().x, points.back().y) > TaragamanWalkRule::STEP)
+            return false;
+
+        // Every yard of the path.
+        std::vector<std::pair<float, float>> steps;
+        float fromX = bot->GetPositionX(), fromY = bot->GetPositionY();
+        for (G3D::Vector3 const& point : points)
+        {
+            int const count = int(std::ceil(std::hypot(point.x - fromX, point.y - fromY) / TaragamanWalkRule::STEP));
+            for (int i = 1; i <= count; ++i)
+                steps.emplace_back(fromX + (point.x - fromX) * i / count, fromY + (point.y - fromY) * i / count);
+            fromX = point.x;
+            fromY = point.y;
+        }
+        if (steps.empty())
+            return true;  // it stands there
+
+        Map* const map = bot->GetMap();
+        return TaragamanWalkRule::WalkIsSafe(bot->GetPositionZ(), int(steps.size()), [&](int i, float previousZ)
+        {
+            auto const [x, y] = steps[i];
+            TaragamanWalkRule::Sample sample;
+            sample.z = map->GetHeight(x, y, previousZ + 2.0f);
+            sample.ground = sample.z > INVALID_HEIGHT;
+            if (sample.ground)
+            {
+                LiquidData const liquid =
+                    map->GetLiquidData(bot->GetPhaseMask(), x, y, sample.z, bot->GetCollisionHeight(), {});
+                sample.lava = liquid.Status != LIQUID_MAP_NO_WATER && liquid.Level > sample.z - 0.2f;
+            }
+            return sample;
+        });
     }
 }
 
@@ -136,14 +182,22 @@ bool TaragamanHideBehindPillarAction::Execute(Event /*event*/)
     if (!boss || !pillar || TaragamanPillar::InCover(bot, boss, pillar))
         return false;
 
-    Position const spot = TaragamanPillar::CoverSpot(bot, boss, pillar);
-    // Cover behind the pillar only on solid ground, never over the pit (Dungeon Clear review, 2.9.5).
-    float coverZ = spot.GetPositionZ();
-    if (!TaragamanSafeGround(bot, spot.GetPositionX(), spot.GetPositionY(), coverZ))
+    // Cover behind the pillar only by solid ground, never over the pit (Dungeon Clear review, 2.9.5).
+    std::optional<Position> const spot = TaragamanPillar::CoverSpot(
+        bot, boss, pillar, [this](Position const& to) { return TaragamanSafeWalk(bot, to); });
+    if (!spot)
+    {
+        LOG_DEBUG("playerbots.coa", "taragaman cover: {} at {} finds no walk to the pillar at {}", bot->GetName(),
+                  bot->GetPosition().ToString(), pillar->GetPosition().ToString());
+        return false;
+    }
+
+    // Already on the best spot there is: keep casting from it.
+    if (bot->GetExactDist2d(spot->GetPositionX(), spot->GetPositionY()) <= TARAGAMAN_COVER_ARRIVED)
         return false;
 
     // Until the pillar has broken out, its Earth Break is not to be crossed; the bot waits where it is.
-    if (TaragamanPillar::PathCrossesEruption(bot, pillar, spot))
+    if (TaragamanPillar::PathCrossesEruption(bot, pillar, *spot))
     {
         if (bot->isMoving())
             bot->StopMoving();
@@ -153,6 +207,6 @@ bool TaragamanHideBehindPillarAction::Execute(Event /*event*/)
     if (bot->IsNonMeleeSpellCast(false))
         bot->InterruptNonMeleeSpells(false);
 
-    return MoveTo(bot->GetMapId(), spot.GetPositionX(), spot.GetPositionY(), coverZ, false, false,
+    return MoveTo(bot->GetMapId(), spot->GetPositionX(), spot->GetPositionY(), spot->GetPositionZ(), false, false,
                   false, true, MovementPriority::MOVEMENT_FORCED);
 }

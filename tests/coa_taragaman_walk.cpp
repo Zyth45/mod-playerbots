@@ -1,0 +1,54 @@
+// The walk to cover in Taragaman's room (src/Ai/Dungeon/RFC/TaragamanWalkRule.h), with heights read in its map.
+#include "Ai/Dungeon/RFC/TaragamanWalkRule.h"
+
+#undef NDEBUG
+#include <cassert>
+#include <vector>
+
+using namespace TaragamanWalkRule;
+
+static bool Walk(float startZ, std::vector<Sample> const& samples)
+{
+    return WalkIsSafe(startZ, int(samples.size()), [&](int i, float) { return samples[i]; });
+}
+
+static std::vector<Sample> Slope(float fromZ, float toZ, int yards)
+{
+    std::vector<Sample> samples;
+    for (int i = 1; i <= yards; ++i)
+        samples.push_back({true, fromZ + (toZ - fromZ) * i / yards, false});
+    return samples;
+}
+
+int main()
+{
+    // Up the east slope to the platform: 2.8 yd higher, over 15 yd. Refused before, on the height alone.
+    assert(Walk(-21.6f, Slope(-21.6f, -18.8f, 15)));
+    // Down to the door.
+    assert(Walk(-21.6f, Slope(-21.6f, -25.2f, 10)));
+
+    // The edge of the platform: the pit is twenty yards below.
+    std::vector<Sample> ledge = Slope(-18.8f, -18.8f, 5);
+    ledge.push_back({true, -38.0f, false});
+    ledge.push_back({true, -18.8f, false});
+    assert(!Walk(-18.8f, ledge));
+
+    // Lava anywhere on the way, and not only at its middle or its end.
+    std::vector<Sample> lava = Slope(-18.8f, -18.8f, 9);
+    lava[2].lava = true;
+    assert(!Walk(-18.8f, lava));
+
+    // No floor, or no walk at all.
+    assert(!Walk(-18.8f, {{false, -200000.0f, false}}));
+    assert(!Walk(-18.8f, {}));
+
+    // The height before each sample is handed over, to tell two floors apart.
+    float seen = 0.0f;
+    assert(WalkIsSafe(-18.0f, 2, [&](int i, float previousZ)
+    {
+        seen = previousZ;
+        return Sample{true, i ? -19.5f : -18.5f, false};
+    }));
+    assert(seen == -18.5f);
+    return 0;
+}
