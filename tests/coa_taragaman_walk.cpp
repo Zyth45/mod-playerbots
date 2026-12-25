@@ -50,5 +50,18 @@ int main()
         return Sample{true, i ? -19.5f : -18.5f, false};
     }));
     assert(seen == -18.5f);
+
+    // Arrived is not enough once the rock is up: the bot must be hidden where it really stands.
+    assert(JudgeArrival(2.0f, false, true, false) == Arrival::Walk);
+    assert(JudgeArrival(0.2f, false, true, true) == Arrival::Stay);
+    assert(JudgeArrival(0.2f, true, true, false) == Arrival::Stay);
+    assert(JudgeArrival(0.2f, false, false, false) == Arrival::Stay);
+    assert(JudgeArrival(0.2f, false, true, false) == Arrival::Exposed);
+
+    // The spot that failed is not offered again, nor the ground right beside it; the next radius out is.
+    assert(!SpotFailed(1.5f, 0.0f, {}));
+    assert(SpotFailed(1.5f, 0.0f, {{1.5f, 0.0f}}));
+    assert(SpotFailed(1.7f, 0.2f, {{1.5f, 0.0f}}));
+    assert(!SpotFailed(2.0f, 0.0f, {{1.5f, 0.0f}}));
     return 0;
 }

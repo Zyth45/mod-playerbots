@@ -8,6 +8,7 @@
 #include "AiObjectContext.h"
 #include "Map.h"
 #include "Playerbots.h"
+#include "TaragamanWalkRule.h"
 
 #include <algorithm>
 #include <cmath>
@@ -140,8 +141,12 @@ namespace TaragamanPillar
     }
 
     std::optional<Position> CoverSpot(Player* bot, Unit* boss, Creature* pillar,
+                                      std::vector<std::pair<float, float>> const& failed,
                                       std::function<bool(Position const&)> const& walkable)
     {
+        auto const hasFailed = [&failed](Position const& spot)
+        { return TaragamanWalkRule::SpotFailed(spot.GetPositionX(), spot.GetPositionY(), failed); };
+
         Position const behind = SpotBehind(boss, pillar);
         if (HasCore(pillar))
         {
@@ -151,7 +156,8 @@ namespace TaragamanPillar
             std::vector<Position> spots;
             for (float offset : Offsets)
                 for (float radius : Radii)
-                    spots.push_back(SpotAt(pillar, away + offset, radius));
+                    if (Position const spot = SpotAt(pillar, away + offset, radius); !hasFailed(spot))
+                        spots.push_back(spot);
 
             // The nearest first, so nobody runs round the pillar when a closer spot would do.
             std::sort(spots.begin(), spots.end(), [bot](Position const& a, Position const& b)
@@ -174,7 +180,7 @@ namespace TaragamanPillar
             }
         }
 
-        if (walkable(behind))
+        if (!hasFailed(behind) && walkable(behind))
             return behind;
         return std::nullopt;
     }

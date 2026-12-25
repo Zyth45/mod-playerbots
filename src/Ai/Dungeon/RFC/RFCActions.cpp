@@ -10,6 +10,7 @@
 #include "Playerbots.h"
 #include "TaragamanWalkRule.h"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -64,8 +65,11 @@ namespace
         if (steps.empty())
             return true;  // it stands there
 
+        // From the floor under the bot: it may stand on top of the summoned rock.
         Map* const map = bot->GetMap();
-        return TaragamanWalkRule::WalkIsSafe(bot->GetPositionZ(), int(steps.size()), [&](int i, float previousZ)
+        float const floor = map->GetHeight(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ() + 2.0f);
+        float const startZ = floor > INVALID_HEIGHT ? floor : bot->GetPositionZ();
+        return TaragamanWalkRule::WalkIsSafe(startZ, int(steps.size()), [&](int i, float previousZ)
         {
             auto const [x, y] = steps[i];
             TaragamanWalkRule::Sample sample;
@@ -175,6 +179,34 @@ bool TaragamanHoldCenterAction::Execute(Event /*event*/)
                   false, true, MovementPriority::MOVEMENT_COMBAT);
 }
 
+std::optional<Position> TaragamanHideBehindPillarAction::Spot(Unit* boss, Creature* pillar)
+{
+    bool const erupting = TaragamanPillar::IsErupting(pillar);
+    bool const risen = TaragamanPillar::HasCore(pillar);
+    if (pillar->GetGUID() != pillarGuid)
+    {
+        pillarGuid = pillar->GetGUID();
+        failed.clear();
+        keptAt = 0;
+    }
+
+    uint32 const now = getMSTime();
+    if (keptAt && erupting == pillarErupting && risen == pillarRisen &&
+        getMSTimeDiff(keptAt, now) < TARAGAMAN_COVER_KEPT)
+        return keptSpot;
+
+    pillarErupting = erupting;
+    pillarRisen = risen;
+    keptAt = std::max<uint32>(now, 1);
+    // Cover behind the pillar only by solid ground, never over the pit (Dungeon Clear review, 2.9.5).
+    keptSpot = TaragamanPillar::CoverSpot(bot, boss, pillar, failed,
+                                          [this](Position const& to) { return TaragamanSafeWalk(bot, to); });
+    if (!keptSpot)
+        LOG_DEBUG("playerbots.coa", "taragaman cover: {} at {} finds no walk to the pillar at {}", bot->GetName(),
+                  bot->GetPosition().ToString(), pillar->GetPosition().ToString());
+    return keptSpot;
+}
+
 bool TaragamanHideBehindPillarAction::Execute(Event /*event*/)
 {
     Unit* boss = TaragamanPillar::Boss(botAI, context);
@@ -182,18 +214,25 @@ bool TaragamanHideBehindPillarAction::Execute(Event /*event*/)
     if (!boss || !pillar || TaragamanPillar::InCover(bot, boss, pillar))
         return false;
 
-    // Cover behind the pillar only by solid ground, never over the pit (Dungeon Clear review, 2.9.5).
-    std::optional<Position> const spot = TaragamanPillar::CoverSpot(
-        bot, boss, pillar, [this](Position const& to) { return TaragamanSafeWalk(bot, to); });
-    if (!spot)
+    auto const arrival = [&](Position const& to)
     {
-        LOG_DEBUG("playerbots.coa", "taragaman cover: {} at {} finds no walk to the pillar at {}", bot->GetName(),
-                  bot->GetPosition().ToString(), pillar->GetPosition().ToString());
-        return false;
+        return TaragamanWalkRule::JudgeArrival(
+            bot->GetExactDist2d(to.GetPositionX(), to.GetPositionY()), !bot->movespline->Finalized(),
+            TaragamanPillar::HasCore(pillar),
+            TaragamanPillar::Hidden(bot, boss, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ()));
+    };
+
+    std::optional<Position> spot = Spot(boss, pillar);
+    if (spot && arrival(*spot) == TaragamanWalkRule::Arrival::Exposed)
+    {
+        // It stands there, but higher than planned or at the edge of the shadow: that spot is out for this pillar.
+        failed.emplace_back(spot->GetPositionX(), spot->GetPositionY());
+        keptAt = 0;
+        spot = Spot(boss, pillar);
     }
 
-    // Already on the best spot there is: keep casting from it.
-    if (bot->GetExactDist2d(spot->GetPositionX(), spot->GetPositionY()) <= TARAGAMAN_COVER_ARRIVED)
+    // Already on the best spot there is, or no spot at all: keep casting.
+    if (!spot || arrival(*spot) != TaragamanWalkRule::Arrival::Walk)
         return false;
 
     // Until the pillar has broken out, its Earth Break is not to be crossed; the bot waits where it is.

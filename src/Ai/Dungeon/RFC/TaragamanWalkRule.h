@@ -8,6 +8,8 @@
 #define PLAYERBOTS_TARAGAMAN_WALK_RULE_H
 
 #include <cmath>
+#include <utility>
+#include <vector>
 
 // Whether a walk to cover stays on the rock of Taragaman's room, which slopes from -18.7 at the boss to -25.2 at the
 // east door, ten yards above the lava. No game type here, so tests/coa_taragaman_walk.cpp checks it on its own.
@@ -44,6 +46,33 @@ namespace TaragamanWalkRule
             previousZ = sample.z;
         }
         return count > 0;
+    }
+
+    // A bot this close to its spot, seen from above, has arrived.
+    inline constexpr float ARRIVED = 0.3f;
+    // Around a spot that failed, no other one is tried this close.
+    inline constexpr float SPOT_FAILED_AROUND = 0.45f;
+
+    enum class Arrival
+    {
+        Walk,     // still to go
+        Stay,     // hidden there, on its way to a stop, or waiting for the rock to rise
+        Exposed   // stopped there in plain sight: on top of the rock, for example
+    };
+
+    inline Arrival JudgeArrival(float distance2d, bool moving, bool rockUp, bool hidden)
+    {
+        if (distance2d > ARRIVED)
+            return Arrival::Walk;
+        return moving || !rockUp || hidden ? Arrival::Stay : Arrival::Exposed;
+    }
+
+    inline bool SpotFailed(float x, float y, std::vector<std::pair<float, float>> const& failed)
+    {
+        for (auto const& [failedX, failedY] : failed)
+            if (std::hypot(x - failedX, y - failedY) < SPOT_FAILED_AROUND)
+                return true;
+        return false;
     }
 }
 
