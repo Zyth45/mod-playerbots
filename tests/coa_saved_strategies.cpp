@@ -37,6 +37,13 @@ int main()
     // A base saved empty is a base: everything tracked is new.
     assert(NewDefaults(Fight::Combat, {"coa x"}, {}, Names{}, false) == Names{"coa x"});
 
+    // Never a role, whatever the base says: adding one takes the player's off.
+    for (char const* role : {"coa", "coa ranged", "coa tank", "coa heal"})
+    {
+        assert(!Tracked(role));
+        assert(NewDefaults(Fight::Combat, {role}, {"chat"}, Names{}, false).empty());
+    }
+
     // Saved in a battleground, where the defaults have no guards: a removed guard does not come back outside.
     Names const inBg = BaseOf(Fight::Combat, {"avoid aoe", "chat"}, true);
     assert(NewDefaults(Fight::Combat, {"avoid aoe", "coa gardes combat"}, {"chat"}, inBg, false).empty());

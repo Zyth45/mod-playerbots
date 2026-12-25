@@ -51,7 +51,13 @@ inline bool Has(List const& list, std::string_view name)
     return std::find(list.begin(), list.end(), name) != list.end();
 }
 
-inline bool Tracked(std::string_view name) { return name.starts_with("coa ") || name == AVOID_AOE; }
+// The roles, one of which the bot plays. "coa" itself, the melee one, has no space after it.
+inline constexpr std::array<std::string_view, 3> ROLES = { "coa ranged", "coa tank", "coa heal" };
+
+inline bool Tracked(std::string_view name)
+{
+    return (name.starts_with("coa ") && !Has(ROLES, name)) || name == AVOID_AOE;
+}
 
 inline bool SinceTwoNineFive(Fight fight, std::string_view name)
 {
