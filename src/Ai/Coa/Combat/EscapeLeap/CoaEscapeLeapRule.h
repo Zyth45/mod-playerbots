@@ -18,6 +18,9 @@
 // This header holds the decision only, with no game types, so the unit test can build it alone.
 namespace CoaEscapeLeapRule
 {
+    // How far (yards) the tank may be and still be the one the bot fights behind: a bot cut off keeps its leap.
+    inline constexpr float TANK_RANGE = 50.0f;
+
     // The action names the stock mage and hunter strategies use (the mage's action answers to both "blink" and its
     // registry key "blink back"). Matched exactly.
     inline bool IsEscapeLeap(std::string const& actionName)
@@ -27,7 +30,7 @@ namespace CoaEscapeLeapRule
 
     struct Situation
     {
-        bool groupHasTank = false;           // the bot's group has a living tank to fight behind
+        bool groupHasTank = false;           // the bot's group has a living tank within TANK_RANGE
         bool inDungeonOrRaid = false;        // dungeon and raid maps only: the open world keeps its leaps
         bool combatEngine = false;           // the decision is made for the combat engine
         bool raidEncounterInProgress = false; // a raid boss fight: its raid strategy decides the movement
