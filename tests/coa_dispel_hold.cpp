@@ -27,6 +27,11 @@ int main()
         assert(!Kept(spell, false, true, true));
     }
 
+    // And only for the time it takes to walk clear: 12 yd at 7 yd/s, with a second to spare.
+    assert(WaitsForRoom(true, 0) && WaitsForRoom(true, 2999));
+    assert(!WaitsForRoom(true, 3000) && !WaitsForRoom(false, 0));
+    static_assert(CROWD_WAIT_MS > 12000 / 7 + 1000 && CROWD_WAIT_MS < 8000 / 2);
+
     // Mark of Arlokk: only on a tank, so it does not stay on a healer.
     assert(Kept(2118311, false, true, false));
     assert(!Kept(2118311, true, false, true));

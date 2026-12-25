@@ -10,6 +10,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
+#include "SpellAuras.h"
 
 namespace
 {
@@ -29,6 +30,12 @@ namespace
 
         return false;
     }
+
+    int32 CarriedMs(Unit* carrier, uint32 spellId)
+    {
+        Aura const* aura = carrier->GetAura(spellId);
+        return aura ? aura->GetMaxDuration() - aura->GetDuration() : 0;
+    }
 }
 
 bool CoaDispelHold::Keeps(Unit* carrier, uint32 spellId)
@@ -44,8 +51,9 @@ bool CoaDispelHold::Keeps(Unit* carrier, uint32 spellId)
         return false;
 
     Player* player = carrier->ToPlayer();
-    return CoaDispelHoldRules::Keeps(row->hold,
-                                     row->hold == Hold::WhileCrowded && player && MemberNear(player, CROWD_YARDS),
+    bool const crowded = row->hold == Hold::WhileCrowded && player &&
+                         WaitsForRoom(MemberNear(player, CROWD_YARDS), CarriedMs(carrier, spellId));
+    return CoaDispelHoldRules::Keeps(row->hold, crowded,
                                      row->hold == Hold::OnTank && player && PlayerbotAI::IsTank(player),
                                      row->hold == Hold::WhileBlessed && carrier->HasAura(row->blessing));
 }

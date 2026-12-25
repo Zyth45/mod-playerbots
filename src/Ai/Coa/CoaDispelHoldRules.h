@@ -22,7 +22,7 @@ namespace CoaDispelHoldRules
     enum class Hold : std::uint8_t
     {
         Always,          // never worth a dispel
-        WhileCrowded,    // until nobody stands within CROWD_YARDS of the carrier
+        WhileCrowded,    // until nobody stands within CROWD_YARDS of the carrier, CROWD_WAIT_MS at most
         OnTank,          // while a tank carries it
         WhileBlessed     // while the carrier has the aura `blessing`
     };
@@ -39,12 +39,21 @@ namespace CoaDispelHoldRules
     // Combustion blasts 8 yd around its carrier; the carrier walks 10 yd clear (COMBUSTION_CLEAR_YARDS).
     constexpr float CROWD_YARDS = 10.0f;
 
+    // Time enough to walk clear. Past it the carrier is not going to make it: the blast will hit the same members
+    // later, after more seconds of fire on all of them.
+    constexpr std::int32_t CROWD_WAIT_MS = 3000;
+
+    constexpr bool WaitsForRoom(bool memberNear, std::int32_t carriedMs)
+    {
+        return memberNear && carriedMs < CROWD_WAIT_MS;
+    }
+
     constexpr Row ROWS[] = {
         // Vaelastrasz, Burning Adrenaline: the stacks are put back every second, and the burn is counted from 2110621,
         // which no dispel removes.
         { 2110622, 2110625, Raid::BlackwingLair, Hold::Always, 0 },
         // Flamegor, Combustion: it explodes as soon as it is gone, dispelled or not. Off a carrier who stands alone it
-        // is still worth a dispel: it burns every second until then.
+        // is worth a dispel: until then it burns every second. A bot walks clear by itself ("bwl flamegor combustion").
         { 2110858, 2110861, Raid::BlackwingLair, Hold::WhileCrowded, 0 },
         // Chromaggus, Brood Affliction red, green, blue and black: under the Dragonflight Blessing of the same colour
         // it is back within a second.
