@@ -1265,6 +1265,8 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
             messages.push_back("Enable player botAI");
             PlayerbotsMgr::instance().AddPlayerbotData(master, true);
             GET_PLAYERBOT_AI(master)->SetMaster(master);
+            // The defaults were set before the master: out of a group, without "avoid aoe".
+            GET_PLAYERBOT_AI(master)->ResetStrategies();
             PlayerbotRepository::instance().Load(GET_PLAYERBOT_AI(master));
         }
 
