@@ -57,6 +57,26 @@ int main()
     assert(!ShouldBreakStuckCombat(IsStuckAlone(true, false, false), 76000, 15000, held));
     assert(ShouldBreakStuckCombat(IsStuckAlone(true, false, false), 77000, 15000, held));
 
+    // A boss nobody sees, in a five-man dungeon: the bot leaves after 15 s, as in front of any other holder.
+    auto const stuckOn = [&](bool seen, float walkDist, bool closing, bool fiveMan, bool groupFights)
+    {
+        bool const atHand = IsHolderAtHand(seen, walkDist < inf, walkDist);
+        bool const holder = IsHolderProsecutingFight(true, atHand ? 14.0f : inf, ENGAGE_RANGE, closing);
+        return IsStuckAlone(IsPhantomCombat(true, false, false, holder), IsHeldByRaidBoss(true, fiveMan), groupFights);
+    };
+    std::uint32_t onBoss = 0;
+    assert(!ShouldBreakStuckCombat(stuckOn(false, 60.0f, false, true, false), 1000, 15000, onBoss));
+    assert(!ShouldBreakStuckCombat(stuckOn(false, 60.0f, false, true, false), 15000, 15000, onBoss));
+    assert(ShouldBreakStuckCombat(stuckOn(false, 60.0f, false, true, false), 16000, 15000, onBoss));
+    assert(stuckOn(false, inf, false, true, false));
+    // Seen, a short walk away, coming closer, or fought by another member: the bot stays.
+    assert(!stuckOn(true, 60.0f, false, true, false));
+    assert(!stuckOn(false, 5.0f, false, true, false));
+    assert(!stuckOn(false, 60.0f, true, true, false));
+    assert(!stuckOn(false, 60.0f, false, true, true));
+    // A raid boss: never.
+    assert(!stuckOn(false, 60.0f, false, false, false));
+
     // The streak: 15 s of continuous phantom combat; a gap restarts it; 0 switches it off.
     std::uint32_t since = 0;
     assert(!ShouldBreakStuckCombat(true, 1000, 15000, since));

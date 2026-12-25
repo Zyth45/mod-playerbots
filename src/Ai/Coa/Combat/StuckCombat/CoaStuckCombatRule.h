@@ -65,6 +65,14 @@ namespace CoaStuckCombatRule
         return seen || (walkable && walkDist <= ENGAGE_RANGE);
     }
 
+    // A boss that holds the bot counts as a fight in a raid only. In a five-man dungeon it is a holder like another:
+    // one that nobody sees, further than ENGAGE_RANGE and coming no closer, held the whole group for good (Jandice
+    // Barov under the floor, Cookie). While a member really fights it, `groupFights` keeps the others in.
+    inline bool IsHeldByRaidBoss(bool boss, bool fiveManDungeon)
+    {
+        return boss && !fiveManDungeon;
+    }
+
     // The bot reads as stuck, but nobody leaves a fight the group is in: a healer far from a boss the tank holds has no
     // attacker, no victim, and a holder that does not close.
     inline bool IsStuckAlone(bool phantom, bool bossFight, bool groupFights)

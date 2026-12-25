@@ -254,7 +254,7 @@ bool CoaBreakStuckCombatTrigger::IsActive()
             legitimateHolder = true;
             holderDist = scan.nearestDist;
             seenHolderDist = scan.nearestSeenDist;
-            bossHolder = scan.boss;
+            bossHolder = CoaStuckCombatRule::IsHeldByRaidBoss(scan.boss, bot->GetMap()->IsNonRaidDungeon());
         }
     }
 
