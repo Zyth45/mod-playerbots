@@ -122,6 +122,10 @@ GuidVector CoaGroundHazardsValue::Calculate()
             !InUse(bot->GetMapId(), dynObj->GetSpellId()))
             continue;
 
+        if (bot->GetMap()->GetDifficulty() == DUNGEON_DIFFICULTY_NORMAL &&
+            CoaHazardRegistry::SparesNormal(bot->GetMapId(), dynObj->GetSpellId()))
+            continue;
+
         results.push_back(dynObj->GetGUID());
     }
 
