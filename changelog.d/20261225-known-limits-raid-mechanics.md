@@ -1,0 +1,2 @@
+### Known limits: raid mechanics the bots do not play yet
+Four more boss mechanics have no bot reaction in this version. In Blackwing Lair, nobody steps into the Orbs of Corruption before they reach Vaelastrasz, the raid does not take turns out of Firemaw's sight to lose his Flame Buffet, and the healers have no special priority for Chromaggus' Engulfing Shadows, which kills a player who falls too low. In Scholomance, the bots do not look for the real Jandice among her illusions; that phase ends by itself after 30 seconds.
