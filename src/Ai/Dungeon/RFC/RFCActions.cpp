@@ -48,7 +48,8 @@ namespace
         PathGenerator path(bot);
         path.CalculatePath(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(), false);
         Movement::PointsArray const& points = path.GetPath();
-        if (points.empty() || spot.GetExactDist2d(points.back().x, points.back().y) > TaragamanWalkRule::STEP)
+        // A path that stops short would leave the bot forever on its way, its casts cut at every pass.
+        if (points.empty() || spot.GetExactDist2d(points.back().x, points.back().y) > TaragamanWalkRule::ARRIVED)
             return false;
 
         // Every yard of the path.
@@ -62,14 +63,12 @@ namespace
             fromX = point.x;
             fromY = point.y;
         }
-        if (steps.empty())
-            return true;  // it stands there
 
         // From the floor under the bot: it may stand on top of the summoned rock.
         Map* const map = bot->GetMap();
         float const floor = map->GetHeight(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ() + 2.0f);
         float const startZ = floor > INVALID_HEIGHT ? floor : bot->GetPositionZ();
-        return TaragamanWalkRule::WalkIsSafe(startZ, int(steps.size()), [&](int i, float previousZ)
+        return TaragamanWalkRule::WalkIsSafe(startZ, spot.GetPositionZ(), int(steps.size()), [&](int i, float previousZ)
         {
             auto const [x, y] = steps[i];
             TaragamanWalkRule::Sample sample;

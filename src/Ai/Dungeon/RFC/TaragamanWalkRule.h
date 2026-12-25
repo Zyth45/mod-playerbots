@@ -33,9 +33,10 @@ namespace TaragamanWalkRule
         return sample.ground && !sample.lava && std::fabs(sample.z - previousZ) <= MAX_STEP_HEIGHT;
     }
 
+    // The walk must also end on the floor of the spot (`endZ`), not on another one below it.
     // `sampleAt(i, previousZ)` reads the i-th sample; the height before it tells which of two floors is meant.
     template <class SampleAt>
-    bool WalkIsSafe(float startZ, int count, SampleAt&& sampleAt)
+    bool WalkIsSafe(float startZ, float endZ, int count, SampleAt&& sampleAt)
     {
         float previousZ = startZ;
         for (int i = 0; i < count; ++i)
@@ -45,7 +46,7 @@ namespace TaragamanWalkRule
                 return false;
             previousZ = sample.z;
         }
-        return count > 0;
+        return std::fabs(previousZ - endZ) <= MAX_STEP_HEIGHT;
     }
 
     // A bot this close to its spot, seen from above, has arrived.
