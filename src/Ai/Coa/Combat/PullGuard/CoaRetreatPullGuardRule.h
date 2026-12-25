@@ -62,6 +62,9 @@ namespace CoaRetreatPullGuardRule
         }
     };
 
+    // Whether a step ends over a ledge or on the floor below: steeper than 45 degrees down.
+    inline bool GoesOverLedge(float fromZ, float toZ, float walk) { return fromZ - toZ > walk; }
+
     // The step's penalty: the sum of its depths into every hazard (0: the step is free).
     inline float StepPenalty(std::vector<Hazard> const& hazards, float sx, float sy, float sz, float ex, float ey,
                              float ez)

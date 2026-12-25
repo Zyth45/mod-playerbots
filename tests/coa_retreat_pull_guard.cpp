@@ -9,6 +9,14 @@ using namespace CoaRetreatPullGuardRule;
 
 int main()
 {
+    // Taragaman's platform (bench, 25/12): the healer stood on the rock at -240.3 143.4 -18.7 and ended in the lava
+    // at -237.3 138.3 -34.0, 5.9 yd away. The rock beside it, where another bot stopped, stays open to a step.
+    assert(GoesOverLedge(-18.7f, -34.0f, 5.9f));
+    assert(!GoesOverLedge(-18.7f, -18.8f, 4.5f));
+    assert(!GoesOverLedge(-18.7f, -15.0f, 1.0f));  // up is no ledge
+    assert(!GoesOverLedge(0.0f, -5.0f, 5.0f));     // a slope of 45 degrees is walked
+    assert(GoesOverLedge(0.0f, -5.1f, 5.0f));
+
     // The bot stands at the origin and steps 5 yd along +x.
     float const sx = 0.0f, sy = 0.0f, sz = 0.0f;
 
