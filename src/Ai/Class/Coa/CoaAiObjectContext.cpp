@@ -275,8 +275,8 @@ bool DropsBoss(SpellInfo const* info, uint8 depth = 0)
 {
     for (SpellEffectInfo const& effect : info->Effects)
     {
-        if (IsAuraEffect(effect) && effect.TargetA.GetTarget() == TARGET_UNIT_CASTER &&
-            CoaTankStand::AuraDropsBoss(effect.ApplyAuraName, effect.MiscValue, info->GetMaxDuration()))
+        if (CoaTankStand::EffectDropsBoss(effect.Effect, effect.ApplyAuraName, effect.MiscValue,
+                                          effect.TargetA.GetTarget(), info->GetMaxDuration()))
             return true;
         if (effect.TriggerSpell && effect.TriggerSpell != info->Id && !IsAuraEffect(effect) && depth < 2)
             if (SpellInfo const* triggered = sSpellMgr->GetSpellInfo(effect.TriggerSpell))
@@ -5980,6 +5980,10 @@ bool CoaRotationMayCast(PlayerbotAI* botAI, Player* bot, SpellInfo const* info)
     // (jealous-sound/azerothcore-wotlk-coa#6286). Befriend Beast, in the three Ranger rotations, possesses
     // a beast no bot can steer (#6111).
     if (TeleportsCasterHome(info) || PossessesTarget(info))
+        return false;
+    // The tank rotations hold two spells that drop the boss, both cast on the bot itself: Isolate (Cultist Dreadnought)
+    // wipes its threat, Witching Shroud (Witch Hunter Black Knight) hides it 3 s.
+    if (DropsBoss(info) && KeepsBossOnTank(bot))
         return false;
     // The Tinker's Firepot Drone flies after its target in a straight line, through walls and floors: in Shadowfang
     // Keep it pulled Captain Midwinter from the floor above, then Silverlaine and the Haunted Servitors, a wipe of 38
