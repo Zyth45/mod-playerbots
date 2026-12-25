@@ -225,6 +225,13 @@ bool CoaBreakStuckCombatTrigger::IsActive()
     bool const hasAttacker = HasSeenAttacker(bot);
     bool const hasVictim = bot->GetVictim() != nullptr;
 
+    // A boss fight is nobody's stuck combat. Asked before the holder scan, which pathfinds.
+    if (!hasAttacker && !hasVictim && EncounterInProgress(bot))
+    {
+        ResetClocks();
+        return false;
+    }
+
     bool legitimateHolder = false;
     float holderDist = 0.0f;
     float seenHolderDist = std::numeric_limits<float>::infinity();
@@ -259,10 +266,7 @@ bool CoaBreakStuckCombatTrigger::IsActive()
                                                                         CoaStuckCombatRule::ENGAGE_RANGE, closing);
     bool phantom = CoaStuckCombatRule::IsPhantomCombat(true, hasAttacker, hasVictim, hasHolder);
     if (phantom)
-    {
-        bool const bossFight = bossHolder || EncounterInProgress(bot);
-        phantom = CoaStuckCombatRule::IsStuckAlone(true, bossFight, !bossFight && GroupFights(bot));
-    }
+        phantom = CoaStuckCombatRule::IsStuckAlone(true, bossHolder, !bossHolder && GroupFights(bot));
 
     uint32 const timeoutMs = CoaStuckCombatRule::TimeoutMs(-1.0f, sPlayerbotAIConfig.coaCombatStuckCombatTimeoutSeconds);
     return CoaStuckCombatRule::ShouldBreakStuckCombat(phantom, getMSTime(), timeoutMs, stuckSinceMs);
