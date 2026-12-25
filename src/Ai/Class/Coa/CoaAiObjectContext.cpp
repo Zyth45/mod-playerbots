@@ -16,6 +16,7 @@
 #include "Action.h"
 #include "AttackAction.h"
 #include "CoaDispelHold.h"
+#include "CoaIdlePullRules.h"
 #include "CoaDungeonPriorities.h"
 #include "CoaBossMoves.h"
 #include "CoaKillFirstRules.h"
@@ -2038,6 +2039,7 @@ constexpr float StayNearTank = 18.0f;
 
 constexpr time_t SpellBenchSeconds = 20;
 constexpr time_t RefusedBenchSeconds = 8;
+constexpr time_t SleeperBenchSeconds = 2;  // a dispel held back from a sleeping enemy: the group walks on
 constexpr time_t NoPowerBenchSeconds = 5;
 
 // Failures that will not clear up on the next tick: wrong target or state for this spell.
@@ -2157,6 +2159,28 @@ void DropChannelBreakers(Player* bot, std::vector<Usable>& spells)
         spells.end());
 }
 
+// Whether this dispel would pull a creature that does not fight yet (AiPlayerbot.CoaAoeNoIdlePull): a Chronomancer's
+// Continuum Restoration woke Jandice Barov through the floor, and the group stayed in combat (Scholomance, 25/12). Any
+// other spell: false.
+bool WakesSleeper(PlayerbotAI* botAI, Player* bot, Usable const& spell, SpellInfo const* info, Unit* target)
+{
+    if (!spell.dispelMask && !spell.purgeMask)
+        return false;
+
+    bool const aimed = target && (info->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK));
+    Unit const* const center = aimed ? target : bot;
+    Unit* sleeper = nullptr;
+    if (!botAI->AoeWouldPullIdleCreature(info, center->GetPositionX(), center->GetPositionY(), center->GetPositionZ(),
+                                         target, CoaIdlePullRules::DISPEL_MARGIN, &sleeper))
+        return false;
+
+    // Once per bench of the spell at most.
+    LOG_DEBUG("playerbots.coa", "[coa dispel:{}] {} ({}) held: it would wake {}, {:.0f} yd from {}", bot->GetName(),
+              info->SpellName[LOCALE_enUS], info->Id, sleeper->GetName(), center->GetExactDist(sleeper),
+              center->GetName());
+    return true;
+}
+
 SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> const& spells, Unit* target,
                            uint8 usage = 255)
 {
@@ -2267,6 +2291,15 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
         SpellCastResult const check = StrictCheck(bot, info, target);
         if (check == SPELL_CAST_OK)
         {
+            // A dispel that also strikes the enemies of its area waits while one of them sleeps there, whatever the
+            // floor or the wall between: this loop does not go through PlayerbotAI::CanCastSpell, which looks for it.
+            if (WakesSleeper(botAI, bot, spell, info, target))
+            {
+                benched[info->Id] = now + SleeperBenchSeconds;
+                note(spell.info->Id, SKIPPED_BENCHED);
+                continue;
+            }
+
             // PlayerbotAI::CastSpell refuses a spell with a cast time while the bot moves: stop
             // now and cast it on a later tick, once standing still.
             if (bot->isMoving() && info->CalcCastTime(bot))

@@ -9,6 +9,7 @@
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaDispelHold.h"
+#include "CoaIdlePullRules.h"
 #include "CoaKeySpells.h"
 #include "CoaManastormReflectRule.h"
 #include "CoaManastormZones.h"
@@ -130,32 +131,35 @@ class IdleCreatureInAoeCheck
 {
 public:
     IdleCreatureInAoeCheck(Player* bot, SpellInfo const* spellInfo, float x, float y, float z, float radius,
-                           Unit const* skip)
-        : _bot(bot), _spellInfo(spellInfo), _x(x), _y(y), _z(z), _radius(radius), _skip(skip) {}
+                           float margin, Unit const* skip)
+        : _bot(bot), _spellInfo(spellInfo), _x(x), _y(y), _z(z), _radius(radius), _margin(margin), _skip(skip) {}
 
     bool operator()(Unit* unit)
     {
         Creature* creature = unit->ToCreature();
-        if (!creature || creature == _skip || !creature->IsAlive() || creature->IsInCombat() ||
-            creature->IsInEvadeMode())
+        if (!creature || creature == _skip || creature->IsInEvadeMode())
             return false;
 
         if (creature->IsCritter() || creature->IsTotem() || creature->IsTrigger() ||
             creature->IsControlledByPlayer() || !creature->IsVisible())
             return false;
 
-        return creature->IsWithinDist3d(_x, _y, _z, _radius) && _bot->IsValidAttackTarget(creature, _spellInfo);
+        return CoaIdlePullRules::WouldPull(creature->IsAlive(), creature->IsInCombat(), creature->GetPositionX() - _x,
+                                           creature->GetPositionY() - _y, creature->GetPositionZ() - _z,
+                                           creature->GetObjectSize(), _radius, _margin) &&
+               _bot->IsValidAttackTarget(creature, _spellInfo);
     }
 
 private:
     Player* _bot;
     SpellInfo const* _spellInfo;
-    float _x, _y, _z, _radius;
+    float _x, _y, _z, _radius, _margin;
     Unit const* _skip;
 };
 }
 
-bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, float y, float z, Unit const* skip)
+bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, float y, float z, Unit const* skip,
+                                           float margin, Unit** idle)
 {
     // AiPlayerbot.CoaAoeNoIdlePull, in dungeons and raids only: outside, a pulled mob is one more mob, and the
     // grid search would run for every area spell of thousands of random bots.
@@ -182,10 +186,12 @@ bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, 
         return false;
 
     Unit* found = nullptr;
-    IdleCreatureInAoeCheck check(bot, spellInfo, x, y, z, radius, skip);
+    IdleCreatureInAoeCheck check(bot, spellInfo, x, y, z, radius, margin, skip);
     Acore::UnitSearcher<IdleCreatureInAoeCheck> searcher(bot, found, check);
     // The check adds each creature's own size, so search a little wider than the spell's radius.
-    Cell::VisitObjects(x, y, bot->GetMap(), searcher, radius + 10.0f);
+    Cell::VisitObjects(x, y, bot->GetMap(), searcher, radius + margin + 10.0f);
+    if (idle)
+        *idle = found;
     return found != nullptr;
 }
 
