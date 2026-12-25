@@ -7392,8 +7392,8 @@ AiPlayerbot.CoaCombat.FightCues.Enable = 0
 
 AiPlayerbot.CoaCombat.KillFirst.Enable = 0
 # AiPlayerbot.CoaCombat.BossPools.Enable
-#     Description: The bots leave Aku'mai's Shadow Pools (Heroic, Mythic), the spills of the Crown Chemical Co.,
-#                  VanCleef's cannon fire (Heroic, Mythic) and Ouro's mounds.
+#     Description: The bots leave Aku'mai's Shadow Pools (Heroic, Mythic), the spills of the Crown Chemical Co.
+#                  and Ouro's mounds.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
