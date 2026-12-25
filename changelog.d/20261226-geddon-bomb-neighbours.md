@@ -1,0 +1,2 @@
+### Molten Core: the bomb carrier keeps away from Shazzrah
+On Baron Geddon, a bot with Living Bomb runs straight away from the raid. In one of my raids a tank ran that way up to Shazzrah, who joined the fight. The carrier now turns aside, up to a quarter turn, when its way out comes within the range of enemies that are not fighting yet. If every way is blocked, it runs as before. I have not seen it in game yet. It follows `AiPlayerbot.CoaCombat.MoltenCore.Enable`.
