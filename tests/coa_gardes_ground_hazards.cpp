@@ -218,17 +218,23 @@ int main()
             SameRow(R::FindTrap(dc.mapId, dc.key), dc);
     }
     // The module's own rows past Dungeon Clear 2.9.4: Aku'mai's Shadow Pools, Geddon's Burning Ground D0..D3,
-    // Gehennas' CoA rain D0..D3, the Crown Chemical Co. spills, VanCleef's cannon markers, Ouro's mounds.
-    unsigned const moduleEmitterRows = 4;
-    unsigned const moduleGroundRows = 10;
+    // Gehennas' CoA rain D0..D3, the Crown Chemical Co. spills, VanCleef's cannon circles, Ouro's mounds.
+    unsigned const moduleEmitterRows = 3;
+    unsigned const moduleGroundRows = 11;
     assert(R::Find(48, 9604829) && R::Find(48, 9504829));
     // With their switch off, the maps that only have boss pools are not swept.
     assert(!R::HasAnyHazard(48, false) && !R::HasAnyHazard(33, false) && !R::HasAnyHazard(36, false));
     assert(!R::HasAnyHazard(531, false) && R::HasAnyHazard(531, true) && R::HasAnyHazard(409, false));
-    assert(R::Find(36, 9780600) && R::Find(531, 15712));
+    assert(R::Find(531, 15712));
+    // VanCleef's Buster Call: the circle on the ground is the mark. The creature that fires (180238) hovers 25yd
+    // above it, and the old marker (9780600) is no longer in his script.
+    auto const* circle = R::FindGround(36, 2102591);
+    assert(circle && !R::Find(36, 9780600) && !R::Find(36, 180238));
+    // The shot reaches 3yd plus the body of the bot.
+    assert(circle->vacateRadius >= 3.0f + 1.5f && circle->retreatSlack > circle->holdBand);
     for (auto const& e : CoaHazardData::kEmitters)
         assert(!R::IsBossPool(e.mapId, e.creatureEntry) || (R::HasBossPools(e.mapId) && e.retreatSlack > e.holdBand));
-    assert(R::IsBossPool(36, 9780600) && R::IsBossPool(531, 15712) && !R::IsBossPool(349, 12222));
+    assert(R::IsBossPool(36, 2102591) && R::IsBossPool(531, 15712) && !R::IsBossPool(349, 12222));
     assert(R::FindGround(33, 68798) && R::FindGround(33, 68614));
     for (unsigned spellId = 2105713; spellId <= 2105716; ++spellId)
         assert(R::FindGround(409, spellId));

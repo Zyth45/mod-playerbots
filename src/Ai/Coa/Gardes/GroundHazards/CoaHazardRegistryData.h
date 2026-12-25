@@ -316,7 +316,7 @@ namespace CoaHazardData
     // (2105418) until it despawns. Nothing to fight (copied from the WotLK Flame Orb 30702,
     // unselectable): leave it once, every role. The pulse radius is not read here; 6yd
     // vacate plus the default bands is a guess to check on the bench.
-    inline constexpr std::array<CoaHazardEmitter, 18> kEmitters = {{
+    inline constexpr std::array<CoaHazardEmitter, 17> kEmitters = {{
         //                    radius  zBand  vacate  hold  slack
         { 578, 28166, /*Unstable Sphere    (leave once)  */  6.0f,  8.0f,  8.0f, 2.0f, 6.0f },
         { 668, 36954, /*Lich King, Remorseless Winter    */ 12.0f, 10.0f,  0.0f, 2.0f, 6.0f },
@@ -336,9 +336,6 @@ namespace CoaHazardData
         // unselectable creature that casts Consumption (64208, 5yd) every second from its script.
         { 48, 9604829, /*Shadow Pool, Heroic (leave)     */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
         { 48, 9504829, /*Shadow Pool, Mythic (leave)     */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
-        // CoA: VanCleef's cannon fire (Heroic, Mythic): a marker under each player, a shot of about 4,400 within 5yd
-        // three seconds later (2116582).
-        { 36, 9780600, /*Cannonball Target  (leave)      */  7.0f,  8.0f,  5.0f, 2.0f, 4.0f },
         // Ouro's dirt mounds: Quake (26093), about 750 within 8yd every second while they roam.
         { 531, 15712, /*Dirt Mound          (leave)      */ 10.0f,  8.0f,  8.0f, 2.0f, 6.0f },
     }};
@@ -667,7 +664,7 @@ namespace CoaHazardData
     //
     // vacate 10 is the aura; hold 2 reads in danger inside 12yd; slack 6 aims the step at
     // 16yd, outside the 13yd placement radius.
-    inline constexpr std::array<CoaGroundHazard, 23> kGroundHazards = {{
+    inline constexpr std::array<CoaGroundHazard, 24> kGroundHazards = {{
         //                   radius  zBand  vacate  hold  slack
         // Cloud of Disease — the pool a dying Diseased Ghoul (10495) leaves.
         { 289, 17742, 8.0f, 6.0f, 5.0f, 2.0f, 6.0f },
@@ -720,6 +717,10 @@ namespace CoaHazardData
         // tick is a dummy aura (226) whose damage comes from a script.
         { 33, 68798, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
         { 33, 68614, 6.0f, 6.0f, 3.0f, 2.0f, 6.0f },
+        // CoA: VanCleef's Buster Call: three circles at a time, 3 to 16yd from him, and a cannonball on each 5 s later
+        // (2102594 Heroic, 3,000 to 4,000 within 3yd). The circle is the only mark on the spot, the same spell on
+        // every difficulty: the creature that fires (180238) hovers 25yd above it. Vacate 5 is the blast plus a body.
+        { 36, 2102591, 7.0f, 8.0f, 5.0f, 2.0f, 4.0f },
     }};
 
     // ---- the trap table --------------------------------------------------
