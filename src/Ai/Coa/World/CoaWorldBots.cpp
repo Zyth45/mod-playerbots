@@ -173,6 +173,17 @@ namespace CoaWorld
             g_borrowedSet.insert(borrowed.guid);
             return true;
         }
+
+        // Brought from afar and free: back where it was, never under the eyes of a real player.
+        void SendHome(Borrowed const& b, Player* bot, PlayerbotAI* botAI)
+        {
+            if (!b.teleported || !MayLeaveWorld(bot) || botAI->HasPlayerNearby(UNSEEN_RANGE) ||
+                RealPlayerNear(b.home.GetMapId(), b.home, ARRIVAL_UNSEEN_RANGE))
+                return;
+            bot->GetMotionMaster()->Clear();
+            botAI->Reset(true);
+            bot->TeleportTo(b.home);
+        }
     }
 
     // Same auras as the core's rulesets (AscensionRulesets.cpp) and EnemyPlayerValue's check.
@@ -279,13 +290,8 @@ namespace CoaWorld
             if (status == RPG_GO_GRIND || status == RPG_WANDER_RANDOM)
                 botAI->rpgInfo.ChangeToIdle();
 
-            if (b.teleported && returnHome && MayLeaveWorld(bot) && !botAI->HasPlayerNearby(UNSEEN_RANGE) &&
-                !RealPlayerNear(b.home.GetMapId(), b.home, ARRIVAL_UNSEEN_RANGE))
-            {
-                bot->GetMotionMaster()->Clear();
-                botAI->Reset(true);
-                bot->TeleportTo(b.home);
-            }
+            if (returnHome)
+                SendHome(b, bot, botAI);
         }
         g_borrowed.erase(itr);
     }
@@ -360,17 +366,26 @@ namespace CoaWorld
     std::vector<ObjectGuid> ForgetTaken(uint32 owner)
     {
         std::vector<ObjectGuid> taken;
-        for (ObjectGuid const& guid : BorrowedBots(owner))
+        auto const itr = g_borrowed.find(owner);
+        if (itr == g_borrowed.end())
+            return taken;
+        std::vector<Borrowed> const borrowed = itr->second;  // a copy: ForgetBot takes them out one by one
+        for (Borrowed const& b : borrowed)
         {
+            ObjectGuid const guid = b.guid;
             Player* bot = ObjectAccessor::FindPlayer(guid);
             // A player of its guild came online before it left: it stays too.
             if (!CoaWorldFreeRules::Taken(DoingOf(bot)) && !IsLeftToItsPlayers(bot))
                 continue;
             // It no longer heads for the event; one that follows a player is that player's to lead.
-            if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); botAI && !botAI->GetMaster())
+            PlayerbotAI* const botAI = GET_PLAYERBOT_AI(bot);
+            if (botAI && !botAI->GetMaster())
                 if (NewRpgStatus const status = botAI->rpgInfo.GetStatus(); status == RPG_GO_GRIND || status == RPG_WANDER_RANDOM)
                     botAI->rpgInfo.ChangeToIdle();
             ForgetBot(owner, guid);
+            // Left to its players, not taken: it does not stay at the door it was brought to.
+            if (botAI)
+                SendHome(b, bot, botAI);
             taken.push_back(guid);
         }
         return taken;

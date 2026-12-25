@@ -106,7 +106,7 @@ namespace CoaWorld
     CoaWorldFreeRules::Member RunMember(Player* bot, bool atDoor);
 
     // Gives up the bots of owner that a player, a group, a queue or another module has taken since, or that a player of
-    // their guild came online for. Returns them.
+    // their guild came online for. Returns them. The latter, if brought from afar and unseen, go back where they were.
     std::vector<ObjectGuid> ForgetTaken(uint32 owner);
 
     // Sends that bot (free, checked by the caller) as BorrowBots would. False if it could not go.

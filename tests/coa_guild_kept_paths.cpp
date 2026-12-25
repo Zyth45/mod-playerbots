@@ -218,6 +218,16 @@ int main()
         std::puts("simulated dungeons, ships: leave with the bots of a player come online meanwhile");
         ++errors;
     }
+    // One left to its players goes back where it was once given up, never out of a group nor in sight of a player.
+    std::string const home = indented("        void SendHome(", "\n        }\n");
+    if (forget.find("SendHome(b, bot, botAI)") == std::string::npos ||
+        forget.find("SendHome(b, bot, botAI)") < forget.find("ForgetBot(owner, guid)") ||
+        !has(home, "!b.teleported || !MayLeaveWorld(bot) || botAI->HasPlayerNearby(") || !has(home, "RealPlayerNear(b.home") ||
+        !has(indented("    void ReleaseBots(", "\n    }\n"), "SendHome(b, bot, botAI)"))
+    {
+        std::puts("simulated dungeons, ships: a bot left to its players stays at the door");
+        ++errors;
+    }
     // The duels before the capitals pick their bots themselves.
     if (!has(Body("Bot/CityDuels.cpp", "bool IsFree("), "!CoaWorld::IsLeftToItsPlayers(bot)") ||
         !has(indented("    bool IsLeftToItsPlayers(", "\n    }\n"), "LeftToItsPlayers(bot, CoaWorldFreeRules::Purpose::Event)"))
