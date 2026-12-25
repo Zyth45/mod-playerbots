@@ -1,0 +1,2 @@
+### Bot combat guards that never ran now do
+Several bot combat guards had never run since I added them: each one switched the previous one off. Fixed. In dungeons and raids, a bot stuck in combat with nothing left to fight now leaves it after 15 seconds. It never does so during a boss fight, nor while another member of the group is still fighting nearby: a bot that is really stuck waits for the end of that fight.

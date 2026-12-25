@@ -29,6 +29,34 @@ int main()
     assert(!IsUnresolvableCombatHolder(true, false));
     assert(!IsUnresolvableCombatHolder(false, true));
 
+    // A healer 30 yd from a boss the tank holds, or behind a pillar: phantom by the numbers, but the group fights.
+    assert(!IsStuckAlone(true, false, true));
+    assert(!IsStuckAlone(true, true, false));
+    assert(!IsStuckAlone(false, false, false));
+    assert(IsStuckAlone(true, false, false));
+
+    // The group's fight: a living enemy, not going home, within 100 yd and seen. A whole group held by an enemy nobody
+    // sees does not wait on itself.
+    assert(IsRealOpponent(true, false, 5.0f, true));
+    assert(!IsRealOpponent(false, false, 5.0f, true));
+    assert(!IsRealOpponent(true, true, 5.0f, true));
+    assert(!IsRealOpponent(true, false, 101.0f, true));
+    assert(!IsRealOpponent(true, false, 5.0f, false));
+
+    // A holder out of sight counts when it is a short walk away, not through the floor.
+    assert(IsHolderAtHand(true, false, inf));
+    assert(IsHolderAtHand(false, true, 5.0f));
+    assert(!IsHolderAtHand(false, true, 60.0f));
+    assert(!IsHolderAtHand(false, false, inf));
+
+    // The group's fight restarts the streak: 15 s from its end, not from its beginning.
+    std::uint32_t held = 0;
+    for (std::uint32_t now = 1000; now <= 61000; now += 1000)
+        assert(!ShouldBreakStuckCombat(IsStuckAlone(true, false, true), now, 15000, held));
+    assert(!ShouldBreakStuckCombat(IsStuckAlone(true, false, false), 62000, 15000, held));
+    assert(!ShouldBreakStuckCombat(IsStuckAlone(true, false, false), 76000, 15000, held));
+    assert(ShouldBreakStuckCombat(IsStuckAlone(true, false, false), 77000, 15000, held));
+
     // The streak: 15 s of continuous phantom combat; a gap restarts it; 0 switches it off.
     std::uint32_t since = 0;
     assert(!ShouldBreakStuckCombat(true, 1000, 15000, since));

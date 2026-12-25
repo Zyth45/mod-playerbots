@@ -18,7 +18,9 @@
 #include "Curse/CoaGraveCurse.h"
 #include "Lava/CoaLava.h"
 
-CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strategy>(false, true)
+// No siblings: a bot holds all of these together. Declared as siblings, each one added took the others off, and only the
+// last was left: "coa combat boss lust" in combat, "coa combat stuck combat nc" out of combat.
+CoaCombatStrategyContext::CoaCombatStrategyContext() : NamedObjectContext<Strategy>(false, false)
 {
     creators["coa combat escape leap"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaEscapeLeapStrategy(ai, true); };
     creators["coa combat escape leap nc"] = [](PlayerbotAI* ai) -> Strategy* { return new CoaEscapeLeapStrategy(ai, false); };

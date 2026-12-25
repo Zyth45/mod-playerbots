@@ -31,9 +31,10 @@ float CoaEscapeLeapMultiplier::GetValue(Action* action)
     s.combatEngine = combatEngine;
     s.inDungeonOrRaid = map && map->IsDungeon();  // true for raid maps as well
     // The group's reference tank (the run leader, the player Main Tank, the main tank flag, the first tank), on the
-    // bot's map; it must also be alive.
+    // bot's map; it must also be alive and near.
     Player* tank = CoaGroupTank::Reference(bot);
-    s.groupHasTank = tank && tank->IsInWorld() && tank->IsAlive();
+    s.groupHasTank = tank && tank->IsInWorld() && tank->IsAlive() &&
+                     bot->GetExactDist(tank) <= CoaEscapeLeapRule::TANK_RANGE;
     // The raid stand-down: the module's own (encounter in progress, or a roster boss holding a member), or Dungeon
     // Clear's while it still evaluates it for its runs.
     s.raidEncounterInProgress = CoaBossStandDown::IsActive(bot) ||

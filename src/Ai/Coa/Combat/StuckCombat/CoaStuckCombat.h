@@ -24,8 +24,9 @@ class Player;
 // or raid, flagged in combat with nothing hitting it, no victim, and no unit holding it that is both legitimate (alive,
 // not evading, within 100 yd, reachable, not a trigger, allowed by its script to attack) and prosecuting the fight (a
 // seen holder within 22 yd, or one closing on it), has its combat and threat cleared after the timeout (15 s), like a
-// GM ".combatstop". Never during a raid encounter (the boss stand-down); a combat with no reference at all (forced by a
-// script) is never touched.
+// GM ".combatstop". Never during a raid encounter (the boss stand-down) or a dungeon boss fight, nor while a member of
+// the group or raid within 100 yd (player, bot or pet) fights an enemy it sees: a stuck bot waits for the end of that
+// fight. A combat with no reference at all (forced by a script) is never touched.
 //
 // It acts for the members of a Dungeon Clear run, as before, unless the run's hook says otherwise; outside a run when
 // AiPlayerbot.CoaCombat.StuckCombat.Enable is 1 (1 by default since 3.1.6).
@@ -50,9 +51,9 @@ public:
     CoaBreakStuckCombatTrigger(PlayerbotAI* botAI) : Trigger(botAI, "coa combat break stuck combat", 1000) {}
 
     bool IsActive() override;
+    void ResetClocks();
 
 private:
-    void ResetClocks();
 
     // Per bot (the context makes one trigger per bot, shared by both engines).
     std::uint32_t stuckSinceMs = 0;

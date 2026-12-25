@@ -51,6 +51,27 @@ namespace CoaStuckCombatRule
         return isCreature && isTrigger;
     }
 
+    // What a member of the group (a player, a bot or a pet) is really fighting: alive, not on its way home, near it and
+    // in its sight. An enemy nobody can see holds nobody: else a whole group held by one would wait on itself for good.
+    inline bool IsRealOpponent(bool alive, bool evading, float dist, bool seen)
+    {
+        return alive && !evading && dist <= ENGAGEMENT_RADIUS && seen;
+    }
+
+    // Is this holder one the bot can take for near? Seen, or a short walk away: a healer behind a pillar does not see
+    // the enemy it stands 5 yd from, and is no less in the fight.
+    inline bool IsHolderAtHand(bool seen, bool walkable, float walkDist)
+    {
+        return seen || (walkable && walkDist <= ENGAGE_RANGE);
+    }
+
+    // The bot reads as stuck, but nobody leaves a fight the group is in: a healer far from a boss the tank holds has no
+    // attacker, no victim, and a holder that does not close.
+    inline bool IsStuckAlone(bool phantom, bool bossFight, bool groupFights)
+    {
+        return phantom && !bossFight && !groupFights;
+    }
+
     // The streak clock. `sinceMs` is the caller's latch (0 = not streaking): armed on the first phantom tick, cleared
     // the instant the phantom state breaks, so a one-tick gap never trips it. True once the phantom state has held for
     // `timeoutMs` without a break. `timeoutMs` 0 switches it off.
