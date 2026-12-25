@@ -7333,7 +7333,8 @@ AiPlayerbot.CoaCombat.BreathGuard.Enable = 1
 #                  with nothing hitting it, no target, and nothing reachable coming for it, has its combat cleared
 #                  after the timeout below. It waits while the dungeon reports a boss fight in progress (some, like
 #                  Scholomance, report none), or while another member of the group or raid within 100 yd fights an
-#                  enemy it sees. Always on inside a Dungeon Clear run.
+#                  enemy it sees. In a Dungeon Clear run led by a bot tank it is on whatever this key says, except
+#                  during Karazhan's chess event. With a player as the tank, this key decides.
 #     Default:     1 - (Enabled, since 3.1.6)
 #                  0 - (Disabled)
 

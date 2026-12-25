@@ -81,6 +81,20 @@ inline Names Parse(std::string_view text)
     return names;
 }
 
+// A saved combat list without the combat half of the stuck combat breaker: 3.7 test builds saved it, it is no default.
+inline std::string WithoutRetired(std::string const& saved)
+{
+    std::string_view constexpr RETIRED = "coa combat stuck combat";
+    Names const names = Parse(saved);
+    if (!Has(names, RETIRED))
+        return saved;
+    std::string kept;
+    for (std::string const& name : names)
+        if (name != RETIRED)
+            kept += (kept.empty() ? "+" : ",+") + name;
+    return kept;
+}
+
 // What to save as the base. A battleground takes the guards out of the defaults: they are no news once back outside.
 inline Names BaseOf(Fight fight, Names const& defaults, bool inBattleground)
 {

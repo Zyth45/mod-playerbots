@@ -54,7 +54,7 @@ void PlayerbotRepository::Load(PlayerbotAI* botAI)
             if (key == "value")
                 values.push_back(value);
             else if (key == "co")
-                combat = value;
+                combat = CoaSavedStrategies::WithoutRetired(value);
             else if (key == "nc")
                 nonCombat = value;
             else if (key == COMBAT_BASE)

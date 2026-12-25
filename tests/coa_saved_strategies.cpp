@@ -48,6 +48,12 @@ int main()
     Names const inBg = BaseOf(Fight::Combat, {"avoid aoe", "chat"}, true);
     assert(NewDefaults(Fight::Combat, {"avoid aoe", "coa gardes combat"}, {"chat"}, inBg, false).empty());
 
+    // The retired half leaves a saved combat list; its non-combat half and every other list are left as they were.
+    assert(WithoutRetired("+chat,+coa combat stuck combat,+dps") == "+chat,+dps");
+    assert(WithoutRetired("+coa combat stuck combat").empty());
+    assert(WithoutRetired("+chat,+coa combat stuck combat nc") == "+chat,+coa combat stuck combat nc");
+    assert(WithoutRetired("+chat,-x").compare("+chat,-x") == 0 && WithoutRetired("").empty());
+
     // The two lists hold tracked names only.
     for (std::string_view const name : COMBAT_SINCE_295)
         assert(Tracked(name));
