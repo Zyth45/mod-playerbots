@@ -290,6 +290,10 @@ Unit* DpsTargetValue::Calculate()
     if (Unit* totem = ZulGurubHelpers::UnmarkedJindoTotem(botAI, bot))
         return totem;
 
+    // Hakkar's Heart and Sons, in the same case.
+    if (Unit* add = ZulGurubHelpers::UnmarkedHakkarAdd(botAI, bot))
+        return add;
+
     float dps = AI_VALUE(float, "estimated group dps");
 
     if (botAI->GetNearGroupMemberCount() > 3)
@@ -345,6 +349,10 @@ Unit* DpsAoeTargetValue::Calculate()
 
     if (Unit* totem = ZulGurubHelpers::UnmarkedJindoTotem(botAI, bot))
         return totem;
+
+    // Hakkar's Heart and Sons, in the same case.
+    if (Unit* add = ZulGurubHelpers::UnmarkedHakkarAdd(botAI, bot))
+        return add;
 
     FindMaxHpTargetStrategy strategy(botAI);
     return TargetValue::FindTarget(&strategy, exclusions);

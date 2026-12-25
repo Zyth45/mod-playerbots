@@ -97,6 +97,8 @@ Unit* JindoTargetBeforeMark(PlayerbotAI* botAI, Player* bot);
 Unit* HiddenJindoTotem(PlayerbotAI* botAI, Player* bot);
 // JD3: the totem this damage dealer takes by itself without a skull, or nullptr.
 Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot);
+// HK3: the Heart of Hakkar, then the Son of Hakkar, this damage dealer takes by itself without a skull, or nullptr.
+Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot);
 
 // EM1: Gri'lek's Pursuit (2118801) on his prey; he walks at half speed, so the prey keeps away.
 constexpr uint32 SPELL_GRILEK_PURSUIT = 2118801;

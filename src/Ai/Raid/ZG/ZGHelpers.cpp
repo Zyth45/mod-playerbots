@@ -13,6 +13,7 @@
 #include "DynamicObject.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "HakkarAddRule.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
@@ -158,6 +159,34 @@ Unit* UnmarkedJindoTotem(PlayerbotAI* botAI, Player* bot)
 
     Unit* const totem = PickTotem(botAI, bot, true);
     return totem && JindoFights(bot) ? totem : nullptr;
+}
+
+Unit* UnmarkedHakkarAdd(PlayerbotAI* botAI, Player* bot)
+{
+    if (!IsZgDamageDealer(botAI, bot))
+        return nullptr;
+
+    AiObjectContext* const context = botAI->GetAiObjectContext();
+    Unit* const current = AI_VALUE(Unit*, "current target");
+    Unit* picked = nullptr;
+    HakkarAddPick best;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* const unit = botAI->GetUnit(guid);
+        int const rank = unit ? HakkarAddRank(unit->GetEntry(), unit->IsInCombat()) : 0;
+        if (!rank || !AttackersValue::IsValidTarget(unit, bot))
+            continue;
+        HakkarAddPick const add{rank, unit == current, bot->GetDistance(unit)};
+        if (!PicksHakkarAddOver(add, best))
+            continue;
+        best = add;
+        picked = unit;
+    }
+    if (!picked)
+        return nullptr;
+    Creature* const hakkar = bot->FindNearestCreature(static_cast<uint32>(ZulGurubNpcs::NPC_HAKKAR),
+                                                      sPlayerbotAIConfig.sightDistance);
+    return hakkar && hakkar->IsInCombat() ? picked : nullptr;
 }
 
 Unit* HiddenJindoTotem(PlayerbotAI* botAI, Player* bot)

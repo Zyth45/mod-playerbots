@@ -1,0 +1,46 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
+#ifndef PLAYERBOTS_HAKKARADDRULE_H
+#define PLAYERBOTS_HAKKARADDRULE_H
+
+#include <cstdint>
+
+// Hakkar's CoA script (boss_hakkar_coa.cpp): during Blood Siphon his Heart hangs above him, what hits it hits him too,
+// and breaking it ends the siphon early. A Son joins every minute; the pool where it dies poisons the blood that turns
+// the siphon against him. A bot main tank marks both; with a player main tank nobody took them. No game state, for the
+// standalone test.
+namespace ZulGurubHelpers
+{
+    // Same order as the bot main tank's mark: the Heart (it only lives during the siphon), then the Sons. The same
+    // Sons also stand in the trash packs: only one in combat counts. The Heart never fights back. 0: not a target.
+    constexpr int HakkarAddRank(std::uint32_t entry, bool inCombat)
+    {
+        if (entry == 92005 || entry == 9780022)
+            return 2;
+        return entry == 11357 && inCombat ? 1 : 0;
+    }
+
+    struct HakkarAddPick
+    {
+        int rank = 0;  // 0: none yet
+        bool current = false;
+        float distance = 0.0f;
+    };
+
+    constexpr bool PicksHakkarAddOver(HakkarAddPick const& a, HakkarAddPick const& b)
+    {
+        if (a.rank != b.rank)
+            return a.rank > b.rank;
+        if (!a.rank)
+            return false;
+        if (a.current != b.current)
+            return a.current;
+        return a.distance < b.distance;
+    }
+}
+
+#endif
