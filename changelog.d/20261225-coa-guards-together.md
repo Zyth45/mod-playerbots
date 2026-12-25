@@ -1,0 +1,2 @@
+### The bots' combat guards work together again
+Several combat guards shared one slot by mistake: each one added took the previous one out, and only the last was left. The bots now hold them all. With the default settings, three come back in dungeons and raids: the tank's group no longer uses Blink or Disengage away from it, a bot stuck in combat with nothing left to fight leaves it after 15 seconds, and in Dire Maul the Call of the Grave curse is removed first while the melee keep away from its casters.
