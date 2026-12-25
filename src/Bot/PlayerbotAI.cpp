@@ -8,6 +8,7 @@
 #include "BlackrockCavernsShared.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
+#include "CoaDispelHold.h"
 #include "CoaKeySpells.h"
 #include "CoaLiveMind.h"
 
@@ -5497,7 +5498,8 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
         if (!isPositiveSpell && !isFriend)
             continue;
 
-        if (canDispel(spellInfo, dispelType))
+        // On an enemy the same call looks for a buff to purge: the hold is for the harmful auras of a friend.
+        if (canDispel(spellInfo, dispelType) && !(isFriend && CoaDispelHold::Keeps(target, spellInfo->Id)))
             return true;
     }
 

@@ -15,6 +15,7 @@
 
 #include "Action.h"
 #include "AttackAction.h"
+#include "CoaDispelHold.h"
 #include "CoaDungeonPriorities.h"
 #include "CoaBossMoves.h"
 #include "CoaKillFirstRules.h"
@@ -2494,7 +2495,7 @@ bool HasDispellable(Unit* unit, uint32 mask)
             continue;
 
         SpellInfo const* auraInfo = application->GetBase()->GetSpellInfo();
-        if (auraInfo->Dispel && (mask & (1 << auraInfo->Dispel)))
+        if (auraInfo->Dispel && (mask & (1 << auraInfo->Dispel)) && !CoaDispelHold::Keeps(unit, auraInfo->Id))
             return true;
     }
 
@@ -2510,7 +2511,7 @@ bool HasDispellableControl(Unit* unit, uint32 mask)
             continue;
 
         SpellInfo const* auraInfo = application->GetBase()->GetSpellInfo();
-        if (!auraInfo->Dispel || !(mask & (1 << auraInfo->Dispel)))
+        if (!auraInfo->Dispel || !(mask & (1 << auraInfo->Dispel)) || CoaDispelHold::Keeps(unit, auraInfo->Id))
             continue;
 
         for (SpellEffectInfo const& effect : auraInfo->Effects)
