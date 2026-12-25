@@ -4008,27 +4008,35 @@ public:
                              [&rank](Player* a, Player* b) { return rank(a) < rank(b); });
         }
 
-        for (Player* member : members)
-        {
-            if (sPlayerbotAIConfig.coaSmartDispel && member != bot && DispelClaimed(bot, member))
-                continue;
+        members.erase(std::remove_if(members.begin(), members.end(), [this](Player* member)
+            { return sPlayerbotAIConfig.coaSmartDispel && member != bot && DispelClaimed(bot, member); }),
+            members.end());
 
-            for (Usable const& spell : spells)
+        using CoaIdlePullRules::Tried;
+        auto& benched = static_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext())->benchedSpells;
+        time_t const now = time(nullptr);
+        SpellInfo const* cast = nullptr;
+        CoaIdlePullRules::DispelFirstClear(members, spells,
+            [&](Player* member, Usable const& spell)
             {
                 // Some cleanses only work on the caster.
                 Unit* const castOn = DispelTarget(bot, spell, member);
-                if (!castOn)
-                    continue;
+                if (!castOn || !HasDispellable(member, spell.dispelMask) || !InDispelReach(bot, spell, castOn))
+                    return Tried::No;
 
-                if (!HasDispellable(member, spell.dispelMask) || !InDispelReach(bot, spell, castOn))
-                    continue;
+                // Asked here before CastFirst does, which would set the spell aside for every member. The search
+                // only for a spell that could go now.
+                SpellInfo const* const info = EffectiveSpell(bot, spell.info);
+                if (!bot->HasSpellCooldown(info->Id) && !IsBenched(benched, spell.info->Id, now) &&
+                    !IsBenched(benched, info->Id, now) && WakesSleeper(botAI, bot, spell, info, castOn))
+                    return Tried::Held;
 
-                if (SpellInfo const* cast = CastFirst(botAI, bot, { spell }, castOn, USAGE_DISPEL))
-                    return RecordUsage(USAGE_DISPEL, cast);
-            }
-        }
+                cast = CastFirst(botAI, bot, { spell }, castOn, USAGE_DISPEL);
+                return cast ? Tried::Cast : Tried::No;
+            },
+            [&](Usable const& spell) { benched[EffectiveSpell(bot, spell.info)->Id] = now + SleeperBenchSeconds; });
 
-        return RecordUsage(USAGE_DISPEL, nullptr);
+        return RecordUsage(USAGE_DISPEL, cast);
     }
 
     bool isUseful() override { return ClassHas(bot, KIND_DISPEL) && HasReadyAbility(botAI, bot, IsGroupDispel); }

@@ -7,6 +7,9 @@
 #ifndef PLAYERBOTS_COAIDLEPULLRULES_H
 #define PLAYERBOTS_COAIDLEPULLRULES_H
 
+#include <cstddef>
+#include <vector>
+
 // Which creatures an enemy area spell would pull (AiPlayerbot.CoaAoeNoIdlePull). No game state, for the test.
 namespace CoaIdlePullRules
 {
@@ -20,6 +23,35 @@ namespace CoaIdlePullRules
     {
         float const reach = radius + margin + size;
         return alive && !fighting && dx * dx + dy * dy + dz * dz <= reach * reach;
+    }
+
+    // What became of one dispel tried on one member.
+    enum class Tried
+    {
+        Cast,
+        No,    // nothing to take off, out of reach, on cooldown: as before
+        Held   // it would wake a sleeper there, and perhaps not around the next member
+    };
+
+    // The dispels, member by member. A spell held on one member is still tried on the others: only a round that casts
+    // nothing sets it aside, or a sleeper near one member kept it from all of them.
+    template <typename Members, typename Spells, typename TryOne, typename SetAside>
+    bool DispelFirstClear(Members const& members, Spells const& spells, TryOne tryOne, SetAside setAside)
+    {
+        std::vector<bool> held(spells.size(), false);
+        for (auto const& member : members)
+            for (std::size_t i = 0; i < spells.size(); ++i)
+            {
+                Tried const tried = tryOne(member, spells[i]);
+                if (tried == Tried::Cast)
+                    return true;
+                if (tried == Tried::Held)
+                    held[i] = true;
+            }
+        for (std::size_t i = 0; i < spells.size(); ++i)
+            if (held[i])
+                setAside(spells[i]);
+        return false;
     }
 }
 

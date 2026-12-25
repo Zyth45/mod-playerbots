@@ -24,5 +24,43 @@ int main()
     assert(WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
     assert(!WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, 0.0f));
     assert(!WouldPull(true, false, 20.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
+
+    // Members 1 to 3, spells 10 (an area) and 20 (one ally). Member 1 stands near a pack asleep.
+    std::vector<int> const members{1, 2, 3};
+    std::vector<int> aside;
+    int castOn = 0;
+    int castSpell = 0;
+    auto const setAside = [&](int spell) { aside.push_back(spell); };
+
+    // Only the area dispel works on them: held on the first, it goes on the second and is not set aside.
+    assert(DispelFirstClear(members, std::vector<int>{10}, [&](int member, int spell)
+    {
+        if (member == 1)
+            return Tried::Held;
+        castOn = member;
+        castSpell = spell;
+        return Tried::Cast;
+    }, setAside));
+    assert(castOn == 2 && castSpell == 10 && aside.empty());
+
+    // The other dispel frees the first member at once.
+    assert(DispelFirstClear(members, std::vector<int>{10, 20}, [&](int member, int spell)
+    {
+        if (spell == 10)
+            return Tried::Held;
+        castOn = member;
+        castSpell = spell;
+        return Tried::Cast;
+    }, setAside));
+    assert(castOn == 1 && castSpell == 20 && aside.empty());
+
+    // Held on everybody: set aside, once. A spell that had nothing to do is not.
+    assert(!DispelFirstClear(members, std::vector<int>{10, 20}, [](int, int spell)
+        { return spell == 10 ? Tried::Held : Tried::No; }, setAside));
+    assert(aside.size() == 1 && aside[0] == 10);
+
+    // Nobody to dispel.
+    assert(!DispelFirstClear(std::vector<int>{}, std::vector<int>{10}, [](int, int) { return Tried::Cast; }, setAside));
+    assert(aside.size() == 1);
     return 0;
 }
