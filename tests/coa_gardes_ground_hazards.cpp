@@ -217,10 +217,10 @@ int main()
         else
             SameRow(R::FindTrap(dc.mapId, dc.key), dc);
     }
-    // The module's own rows past Dungeon Clear 2.9.4: Aku'mai's Shadow Pools, Geddon's Burning Ground D0..D3, the
-    // Crown Chemical Co. spills, VanCleef's cannon markers, Ouro's mounds.
+    // The module's own rows past Dungeon Clear 2.9.4: Aku'mai's Shadow Pools, Geddon's Burning Ground D0..D3,
+    // Gehennas' CoA rain D0..D3, the Crown Chemical Co. spills, VanCleef's cannon markers, Ouro's mounds.
     unsigned const moduleEmitterRows = 4;
-    unsigned const moduleGroundRows = 6;
+    unsigned const moduleGroundRows = 10;
     assert(R::Find(48, 9604829) && R::Find(48, 9504829));
     // With their switch off, the maps that only have boss pools are not swept.
     assert(!R::HasAnyHazard(48, false) && !R::HasAnyHazard(33, false) && !R::HasAnyHazard(36, false));
@@ -232,6 +232,14 @@ int main()
     assert(R::FindGround(33, 68798) && R::FindGround(33, 68614));
     for (unsigned spellId = 2105713; spellId <= 2105716; ++spellId)
         assert(R::FindGround(409, spellId));
+    for (unsigned spellId = 2105407; spellId <= 2105410; ++spellId)
+    {
+        auto const* rain = R::FindGround(409, spellId);
+        auto const* stock = R::FindGround(409, 19717);
+        assert(rain && rain->radius == stock->radius && rain->vacateRadius == stock->vacateRadius);
+        // The spot the tank takes Gehennas out to (19yd) and the plain step out (13.4yd) are both left alone.
+        assert(rain->radius < 13.4f && rain->vacateRadius + rain->holdBand < 13.4f);
+    }
     assert(dcRows[0] + moduleEmitterRows == CoaHazardData::kEmitters.size() &&
            dcRows[1] + moduleGroundRows == CoaHazardData::kGroundHazards.size() &&
            dcRows[2] == CoaHazardData::kTrapHazards.size());
