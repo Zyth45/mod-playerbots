@@ -12,7 +12,10 @@
 #include "PlayerbotAIConfig.h"
 #include "Trigger.h"
 
+#include <functional>
 #include <optional>
+#include <utility>
+#include <vector>
 
 enum RagefireChasmIDs
 {
@@ -59,6 +62,10 @@ constexpr float EARTH_PILLAR_COVER = 2.5f;
 constexpr float EARTH_PILLAR_TOLERANCE = 1.0f;
 constexpr float EARTH_PILLAR_CORE_SEARCH = 5.0f;
 constexpr float EARTH_PILLAR_SHADOW_MARGIN = 0.75f;
+// How many hidden spots are tried for a safe walk, nearest first.
+constexpr int EARTH_PILLAR_WALKS = 6;
+// How long a bot keeps the spot it worked out, in ms: the search reads many heights and lines of sight.
+constexpr uint32 TARAGAMAN_COVER_KEPT = 500;
 
 // Taragaman stands on a cross of rock in the lava. Uppercut throws the tank straight away from him, so the tank holds
 // him on his own spawn point and stands on the longest arm of rock leading away from it: the throw slides it along
@@ -101,7 +108,13 @@ namespace TaragamanPillar
     bool Hidden(Player* bot, Unit* boss, float x, float y, float z);
     bool SafelyHidden(Player* bot, Unit* boss, float x, float y, float z);
     bool InCover(Player* bot, Unit* boss, Creature* pillar);
-    Position CoverSpot(Player* bot, Unit* boss, Creature* pillar);
+    // The spot straight behind the pillar, or outside its Earth Break before it has broken out.
+    Position SpotBehind(Unit* boss, Creature* pillar);
+    // The nearest spot the nova does not reach among those `walkable` accepts, away from the ones that `failed`;
+    // nothing when there is none.
+    std::optional<Position> CoverSpot(Player* bot, Unit* boss, Creature* pillar,
+                                      std::vector<std::pair<float, float>> const& failed,
+                                      std::function<bool(Position const&)> const& walkable);
     bool IsErupting(Creature* pillar);
     Creature* EruptingNear(Player* bot);
     bool PathCrossesEruption(Player* bot, Creature* pillar, Position const& spot);

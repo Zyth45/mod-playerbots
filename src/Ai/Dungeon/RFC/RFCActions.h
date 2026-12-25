@@ -64,6 +64,17 @@ public:
     TaragamanHideBehindPillarAction(PlayerbotAI* ai) : MovementAction(ai, "hide behind earth pillar") {}
     bool Execute(Event event) override;
     bool isUseful() override;
+
+private:
+    // The spot to go to, worked out again every TARAGAMAN_COVER_KEPT ms or when the pillar changes.
+    std::optional<Position> Spot(Unit* boss, Creature* pillar);
+
+    ObjectGuid pillarGuid;
+    bool pillarErupting = false;
+    bool pillarRisen = false;
+    std::optional<Position> keptSpot;
+    uint32 keptAt = 0;                             // 0: nothing kept
+    std::vector<std::pair<float, float>> failed;  // spots of this pillar where the bot stood in plain sight
 };
 
 #endif

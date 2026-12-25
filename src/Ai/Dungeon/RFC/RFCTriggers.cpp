@@ -8,6 +8,7 @@
 #include "AiObjectContext.h"
 #include "Map.h"
 #include "Playerbots.h"
+#include "TaragamanWalkRule.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <limits>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 namespace RagefireEscort
 {
@@ -114,48 +116,73 @@ namespace TaragamanPillar
         if (HasCore(pillar))
             return SafelyHidden(bot, boss, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
 
-        Position const spot = CoverSpot(bot, boss, pillar);
+        Position const spot = SpotBehind(boss, pillar);
         return bot->GetExactDist2d(spot.GetPositionX(), spot.GetPositionY()) <= EARTH_PILLAR_TOLERANCE;
     }
 
-    Position CoverSpot(Player* bot, Unit* boss, Creature* pillar)
+    namespace
     {
-        float const away = boss->GetAngle(pillar);
-        auto spotAt = [pillar, away](float offset, float radius)
+        Position SpotAt(Creature* pillar, float angle, float radius)
         {
-            float x = pillar->GetPositionX() + std::cos(away + offset) * radius;
-            float y = pillar->GetPositionY() + std::sin(away + offset) * radius;
-            float z = pillar->GetPositionZ();
-            pillar->UpdateAllowedPositionZ(x, y, z);
-            return Position(x, y, z, away + float(M_PI));
-        };
+            float x = pillar->GetPositionX() + std::cos(angle) * radius;
+            float y = pillar->GetPositionY() + std::sin(angle) * radius;
+            // The floor, not the top of the rock that has risen there.
+            float const floor = pillar->GetMap()->GetHeight(x, y, pillar->GetPositionZ() + 3.0f);
+            float const z = floor > INVALID_HEIGHT ? floor : pillar->GetPositionZ();
+            return Position(x, y, z, angle + float(M_PI));
+        }
+    }
 
+    Position SpotBehind(Unit* boss, Creature* pillar)
+    {
         // Before the pillar has broken out, the spot waits outside its Earth Break.
-        Position const fallback = spotAt(0.0f, IsErupting(pillar) ? EARTH_BREAK_RADIUS + EARTH_BREAK_SAFETY
-                                                                   : EARTH_PILLAR_COVER);
-        if (!HasCore(pillar))
-            return fallback;
+        return SpotAt(pillar, boss->GetAngle(pillar),
+                      IsErupting(pillar) ? EARTH_BREAK_RADIUS + EARTH_BREAK_SAFETY : EARTH_PILLAR_COVER);
+    }
 
-        // Directly behind the pillar first, then fanning out; the nearest safe spot wins so nobody
-        // runs round the pillar when a closer one would do.
-        static constexpr float Radii[] = { 2.0f, 2.5f, 3.0f, 4.0f, 5.0f };
-        static constexpr float Offsets[] = { 0.0f, 0.26f, -0.26f, 0.52f, -0.52f, 0.79f, -0.79f };
-        Position best = fallback;
-        float bestDistance = std::numeric_limits<float>::max();
-        for (float offset : Offsets)
-            for (float radius : Radii)
+    std::optional<Position> CoverSpot(Player* bot, Unit* boss, Creature* pillar,
+                                      std::vector<std::pair<float, float>> const& failed,
+                                      std::function<bool(Position const&)> const& walkable)
+    {
+        auto const hasFailed = [&failed](Position const& spot)
+        { return TaragamanWalkRule::SpotFailed(spot.GetPositionX(), spot.GetPositionY(), failed); };
+
+        Position const behind = SpotBehind(boss, pillar);
+        if (HasCore(pillar))
+        {
+            static constexpr float Radii[] = { 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 5.0f, 6.0f };
+            static constexpr float Offsets[] = { 0.0f, 0.13f, -0.13f, 0.26f, -0.26f, 0.52f, -0.52f, 0.79f, -0.79f };
+            float const away = boss->GetAngle(pillar);
+            std::vector<Position> spots;
+            for (float offset : Offsets)
+                for (float radius : Radii)
+                    if (Position const spot = SpotAt(pillar, away + offset, radius); !hasFailed(spot))
+                        spots.push_back(spot);
+
+            // The nearest first, so nobody runs round the pillar when a closer spot would do.
+            std::sort(spots.begin(), spots.end(), [bot](Position const& a, Position const& b)
+                      { return bot->GetExactDist2d(a) < bot->GetExactDist2d(b); });
+
+            // With room to either side if there is such a spot, else merely hidden: the rock is a thin spike.
+            for (bool const margin : { true, false })
             {
-                Position const spot = spotAt(offset, radius);
-                float const distance = bot->GetExactDist2d(spot);
-                if (distance >= bestDistance ||
-                    !SafelyHidden(bot, boss, spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ()))
-                    continue;
-
-                best = spot;
-                bestDistance = distance;
+                int walks = 0;
+                for (Position const& spot : spots)
+                {
+                    float const x = spot.GetPositionX(), y = spot.GetPositionY(), z = spot.GetPositionZ();
+                    if (!(margin ? SafelyHidden(bot, boss, x, y, z) : Hidden(bot, boss, x, y, z)))
+                        continue;
+                    if (walkable(spot))
+                        return spot;
+                    if (++walks >= EARTH_PILLAR_WALKS)
+                        break;
+                }
             }
+        }
 
-        return best;
+        if (!hasFailed(behind) && walkable(behind))
+            return behind;
+        return std::nullopt;
     }
 
     bool IsErupting(Creature* pillar)
