@@ -7578,6 +7578,16 @@ AiPlayerbot.CoaCombat.BlackwingLair.Enable = 1
 AiPlayerbot.CoaCombat.ZulGurub.Enable = 1
 
 #
+# AiPlayerbot.CoaCombat.ZulGurub.HakkarSons.Enable
+#     Description: The damage dealers leave a lone Son of Hakkar to the tanks until Blood Siphon, then kill it before
+#                  the Heart: its pool of poisoned blood, which lasts 20 seconds, turns the siphon against Hakkar. At 0
+#                  they kill each Son as it joins, after the Heart. Needs AiPlayerbot.CoaCombat.ZulGurub.Enable.
+#     Default:     1 - (Enabled, since 3.7.0)
+#                  0 - (Disabled)
+
+AiPlayerbot.CoaCombat.ZulGurub.HakkarSons.Enable = 1
+
+#
 # AiPlayerbot.CoaCombat.AhnQiraj.Enable
 #     Description: The CoA Combat fixes to the bots' Ahn'Qiraj strategies (AQ20 and AQ40): out of Buru's Devastate,
 #                  everyone inside an active obelisk's shelter against Ossirian's Fury of the Sands, Sartura's

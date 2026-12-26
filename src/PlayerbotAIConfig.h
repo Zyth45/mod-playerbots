@@ -908,6 +908,7 @@ public:
     bool coaCombatBlackwingLairEnable = false;
     // Lot 7: the session's Zul'Gurub fixes (Mandokir's gaze, Hakkar's heart and siphon, kill orders; docs/ZG-ETAT-3.0.md).
     bool coaCombatZulGurubEnable = false;
+    bool coaCombatZulGurubHakkarSonsEnable = false;
     // Lot 7: the session's Ahn'Qiraj fixes, AQ20 and AQ40 (Buru, Ossirian, Sartura; docs/AQ-ETAT-3.0.md).
     bool coaCombatAhnQirajEnable = false;
     // Loot Need refined: Need kept only for an upgrade of at least this many percent over the piece worn (0: off),

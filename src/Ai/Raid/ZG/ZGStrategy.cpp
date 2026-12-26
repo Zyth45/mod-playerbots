@@ -74,6 +74,15 @@ void RaidZulGurubStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetVal
             exclusions.insert(guid);
     }
 
+    // CoA Combat (HK4): the Son of Hakkar kept for the siphon; never one that wears the skull.
+    if (HakkarSonsTurn(botAI, bot) == SonsTurn::Kept)
+        for (ObjectGuid const guid : AI_VALUE(GuidVector, "attackers"))
+        {
+            Unit* const unit = botAI->GetUnit(guid);
+            if (unit && unit->GetEntry() == static_cast<uint32>(ZulGurubNpcs::NPC_SON_OF_HAKKAR))
+                exclusions.insert(guid);
+        }
+
     // Thekal's first phase: a low member of the trio is left alone while another is still high.
     // CoA Combat (TK1): on CoA nobody of the trio comes back; a zealot left at 15 % keeps healing Thekal.
     if (ZgCoaFixesOn())

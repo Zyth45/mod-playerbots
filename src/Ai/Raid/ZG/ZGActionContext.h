@@ -37,17 +37,7 @@ public:
     }
 
 private:
-    // The Heart of Hakkar first (it only exists during Blood Siphon), then the Sons of Hakkar, then him.
-    static Action* hakkar_mark(PlayerbotAI* botAI)
-    {
-        // CoA Combat (HK1): the heart the CoA script summons (92005) first, with the fixes on.
-        std::vector<uint32> order;
-        if (ZulGurubHelpers::ZgCoaFixesOn())
-            order.push_back(ZulGurubHelpers::NPC_COA_HEART_OF_HAKKAR_SCRIPT);
-        order.push_back(static_cast<uint32>(ZulGurubHelpers::ZulGurubNpcs::NPC_COA_HEART_OF_HAKKAR));
-        order.push_back(static_cast<uint32>(ZulGurubHelpers::ZulGurubNpcs::NPC_SON_OF_HAKKAR));
-        return new RaidKillOrderMarkAction(botAI, "hakkar mark", "hakkar", order);
-    }
+    static Action* hakkar_mark(PlayerbotAI* botAI) { return new HakkarMarkAction(botAI); }
     static Action* hakkar_move_to_siphon_pool(PlayerbotAI* botAI) { return new HakkarMoveToSiphonPoolAction(botAI); }
     // CoA Combat (TK1): Lor'Khan (he heals), then Zath, then Thekal.
     static Action* thekal_mark(PlayerbotAI* botAI)
