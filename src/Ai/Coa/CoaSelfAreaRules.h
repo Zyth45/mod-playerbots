@@ -15,14 +15,15 @@ namespace CoaSelfAreaRules
     // Hurt allies around the caster that make a wave worth its heal alone, with no enemy in its reach.
     inline constexpr std::uint32_t MIN_HURT_ALLIES = 3;
 
-    // `needsSpot`: an effect strikes around a spot. `needsUnit`: the spell is aimed at a unit. `clientPicksSpot`: a
-    // player clicks the ground for it. Only the first alone lands on the caster in a player's hands.
-    inline bool LandsOnCaster(bool selfOnly, bool needsSpot, bool needsUnit, bool clientPicksSpot)
+    // `strikesArea`: an effect reaches units in an area; a summon of that range (Spectral Scythe) does not, and stays
+    // as before. `needsSpot`: an effect needs a spot. `needsUnit`: the spell is aimed at a unit. `clientPicksSpot`:
+    // a player clicks the ground for it.
+    inline bool LandsOnCaster(bool selfOnly, bool strikesArea, bool needsSpot, bool needsUnit, bool clientPicksSpot)
     {
-        return selfOnly && needsSpot && !needsUnit && !clientPicksSpot;
+        return selfOnly && strikesArea && needsSpot && !needsUnit && !clientPicksSpot;
     }
 
-    // `distance` between the middles, `size` the target's own, as the core counts it.
+    // `distance` between the middles, `size` the reach of a creature, 0 for a player or its pet, as the core counts it.
     inline bool Reaches(float distance, float size, float radius)
     {
         return radius > 0.0f && distance <= radius + size;

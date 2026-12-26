@@ -112,6 +112,7 @@
 #include "UpdateTime.h"
 #include "Vehicle.h"
 #include "AscensionSpecialization.h"
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cmath>
@@ -210,9 +211,12 @@ bool CoaSelfArea::LandsOnCaster(SpellInfo const* info)
     if (!info || !SelfAreaSpellsOn())
         return false;
 
+    bool const strikesArea = std::any_of(info->Effects.begin(), info->Effects.end(), [](SpellEffectInfo const& effect)
+        { return effect.IsEffect() && (effect.TargetA.IsArea() || effect.TargetB.IsArea()); });
     uint32 const needed = info->GetExplicitTargetMask();
     return CoaSelfAreaRules::LandsOnCaster(info->RangeEntry && info->RangeEntry->ID == 1,  // "Self Only"
-                                           needed & TARGET_FLAG_DEST_LOCATION, needed & TARGET_FLAG_UNIT_MASK,
+                                           strikesArea, needed & TARGET_FLAG_DEST_LOCATION,
+                                           needed & TARGET_FLAG_UNIT_MASK,
                                            info->Targets & TARGET_FLAG_DEST_LOCATION);
 }
 
@@ -249,10 +253,12 @@ CoaSelfArea::Verdict CoaSelfArea::Judge(PlayerbotAI* botAI, SpellInfo const* inf
             healRadius = std::max(healRadius, radius);
     }
 
+    // The core counts the size of a creature, not that of a player or its pet.
     bool reaches = !target || target == bot;
     uint32 hurt = 0;
     if (!reaches)
-        reaches = CoaSelfAreaRules::Reaches(bot->GetExactDist(target), target->GetObjectSize(),
+        reaches = CoaSelfAreaRules::Reaches(bot->GetExactDist(target),
+                                            target->IsControlledByPlayer() ? 0.0f : target->GetCombatReach(),
                                             bot->IsFriendlyTo(target) ? allyRadius : enemyRadius);
     if (!reaches && healRadius > 0.0f)
         if (Group* const group = bot->GetGroup())
@@ -260,7 +266,7 @@ CoaSelfArea::Verdict CoaSelfArea::Judge(PlayerbotAI* botAI, SpellInfo const* inf
                 if (Player* const member = ref->GetSource())
                     if (member->IsAlive() && member->IsInMap(bot) &&
                         member->GetHealthPct() < sPlayerbotAIConfig.almostFullHealth &&
-                        CoaSelfAreaRules::Reaches(bot->GetExactDist(member), member->GetObjectSize(), healRadius))
+                        CoaSelfAreaRules::Reaches(bot->GetExactDist(member), 0.0f, healRadius))
                         ++hurt;
     if (!CoaSelfAreaRules::WorthCasting(reaches, hurt))
         return Verdict::TooFar;
@@ -4636,11 +4642,10 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
     if (selfArea == CoaSelfArea::Verdict::TooFar || selfArea == CoaSelfArea::Verdict::WakesIdle)
         return false;
 
-    Unit* aoeCenter = selfArea == CoaSelfArea::Verdict::Other &&
-                              (spellInfo->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK))
-                          ? target
-                          : bot;
-    if (AoeWouldPullIdleCreature(spellInfo, aoeCenter->GetPositionX(), aoeCenter->GetPositionY(),
+    Unit* aoeCenter =
+        (spellInfo->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK)) ? target : bot;
+    if (selfArea == CoaSelfArea::Verdict::Other &&
+        AoeWouldPullIdleCreature(spellInfo, aoeCenter->GetPositionX(), aoeCenter->GetPositionY(),
                                  aoeCenter->GetPositionZ(), target))
     {
         if (!sPlayerbotAIConfig.logInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))

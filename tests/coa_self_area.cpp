@@ -9,17 +9,22 @@ using namespace CoaSelfAreaRules;
 int main()
 {
     // Seismic Wave: range "Self Only", an area around a spot, no unit asked for, no spot picked by the player.
-    assert(LandsOnCaster(true, true, false, false));
+    assert(LandsOnCaster(true, true, true, false, false));
+    // A summon of that range (Spectral Scythe) strikes no area: as before, not held for ever as out of reach.
+    assert(!LandsOnCaster(true, false, true, false, false));
     // A ranged area spell, one with no spot, one aimed at a unit, one the player lays on the ground: as before.
-    assert(!LandsOnCaster(false, true, false, false));
-    assert(!LandsOnCaster(true, false, false, false));
-    assert(!LandsOnCaster(true, true, true, false));
-    assert(!LandsOnCaster(true, true, false, true));
+    assert(!LandsOnCaster(false, true, true, false, false));
+    assert(!LandsOnCaster(true, true, false, false, false));
+    assert(!LandsOnCaster(true, true, true, true, false));
+    assert(!LandsOnCaster(true, true, true, false, true));
 
     // Its 10 yards of damage: Garr, 111 yards away, is out of reach; the size of a target close by counts.
     assert(!Reaches(110.8f, 3.0f, 10.0f));
     assert(Reaches(12.5f, 3.0f, 10.0f));
     assert(!Reaches(13.5f, 3.0f, 10.0f));
+    // An ally is a player: no size added.
+    assert(Reaches(25.0f, 0.0f, 25.0f));
+    assert(!Reaches(25.1f, 0.0f, 25.0f));
     // A spell without that side (no damage, no heal) reaches nobody, not even at no distance.
     assert(!Reaches(0.0f, 3.0f, 0.0f));
 
