@@ -51,7 +51,7 @@ void PlayerbotAIConfig::LoadCoaCombatConfig()
     coaCombatBlackwingLairEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.BlackwingLair.Enable", true);
     coaCombatZulGurubEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.ZulGurub.Enable", true);
     coaCombatZulGurubHakkarSonsEnable =
-        sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.ZulGurub.HakkarSons.Enable", true);
+        sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.ZulGurub.HakkarSons.Enable", false);
     coaCombatAhnQirajEnable = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AhnQiraj.Enable", true);
     coaCombatLootNeedMinUpgradePct =
         std::max(0.0f, sConfigMgr->GetOption<float>("AiPlayerbot.CoaCombat.LootNeedMinUpgradePct", 10.0f));

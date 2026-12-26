@@ -2181,7 +2181,7 @@ bool WakesSleeper(PlayerbotAI* botAI, Player* bot, Usable const& spell, SpellInf
                                          target, CoaIdlePullRules::DISPEL_MARGIN, &sleeper))
         return false;
 
-    // Once per bench of the spell at most.
+    // Up to once per member tried and per bench of the spell.
     LOG_DEBUG("playerbots.coa", "[coa dispel:{}] {} ({}) held: it would wake {}, {:.0f} yd from {}", bot->GetName(),
               info->SpellName[LOCALE_enUS], info->Id, sleeper->GetName(), center->GetExactDist(sleeper),
               center->GetName());
