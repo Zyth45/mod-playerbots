@@ -1853,9 +1853,9 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards,
             dz = bot->GetPositionZ();
             exact = false;
         }
-        // A place the check refused can lie over a ledge, and one it accepted on the floor below: steeper than 45
-        // degrees down.
-        if (grounded && (!exact || bot->GetPositionZ() - dz > bot->GetExactDist2d(dx, dy)))
+        // A place the check refused can lie over a ledge, and one it accepted on the floor below.
+        if (grounded &&
+            (!exact || CoaRetreatPullGuardRule::GoesOverLedge(bot->GetPositionZ(), dz, bot->GetExactDist2d(dx, dy))))
             return false;
         if (guard)
         {
