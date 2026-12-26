@@ -1,9 +1,9 @@
 {
  "format": 1,
  "module": "SquidBots (mod-playerbots for Conquest of Azeroth)",
- "version": "3.4",
- "tag": "v3.4",
- "commit": "2feef7ee",
+ "version": "3.7.0",
+ "tag": "v3.7.0",
+ "commit": "370c2b68",
  "file": "configs/modules/playerbots.conf",
  "notes": "The options a server owner usually changes, not all of playerbots.conf.dist. default = value in playerbots.conf.dist; default_if_missing = what the code uses when the key is absent; min/max where the code or the meaning bounds the value; coa = option added for Conquest of Azeroth; new_in / changed_in compare with 3.3. Every option needs a world server restart, except those whose description in the .dist says \".reload config\". commit = the commit the options were read from; the build itself is identified by its tag.",
  "groups": {
@@ -445,7 +445,8 @@
    "type": "int",
    "default": 2,
    "default_if_missing": 0,
-   "coa": false
+   "coa": false,
+   "changed_in": "3.7.0"
   },
   {
    "key": "AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count",
@@ -455,7 +456,8 @@
    "type": "int",
    "default": 3,
    "default_if_missing": 0,
-   "coa": false
+   "coa": false,
+   "changed_in": "3.7.0"
   },
   {
    "key": "AiPlayerbot.RandomBotAutoJoinBGRatedArena5v5Count",
@@ -470,19 +472,21 @@
    "key": "AiPlayerbot.RandomBotArenaTeam2v2Count",
    "group": "activities",
    "title": "Bot arena teams (2v2)",
-   "description": "Number of 2v2 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
+   "description": "Number of 2v2 arena teams of bots. -1, the default: it follows the share of bots playing arenas. Each has a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
    "default": -1,
-   "coa": false
+   "coa": false,
+   "changed_in": "3.7.0"
   },
   {
    "key": "AiPlayerbot.RandomBotArenaTeam3v3Count",
    "group": "activities",
    "title": "Bot arena teams (3v3)",
-   "description": "Number of 3v3 arena teams of bots, each with a rating kept between restarts. A bot is in one team at most.",
+   "description": "Number of 3v3 arena teams of bots. -1, the default: it follows the share of bots playing arenas. Each has a rating kept between restarts. A bot is in one team at most.",
    "type": "int",
    "default": -1,
-   "coa": false
+   "coa": false,
+   "changed_in": "3.7.0"
   },
   {
    "key": "AiPlayerbot.RandomBotArenaTeam5v5Count",
@@ -877,6 +881,39 @@
    "type": "bool",
    "default": false,
    "coa": false
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaPairing",
+   "group": "activities",
+   "title": "Server pairs the arena teams of bots",
+   "description": "The server picks two bot teams that can play each other and queues them together. Off: each captain queues its team on its own, as before 3.7.0.",
+   "type": "bool",
+   "default": true,
+   "coa": false,
+   "new_in": "3.7.0"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaPct",
+   "group": "activities",
+   "title": "Share of bots playing arenas (%)",
+   "description": "Percentage of the random bots that live for the rated 2v2 and 3v3 arenas: 4 is 60 bots out of 1,500, in 24 teams. 0 = no arena between bots.",
+   "type": "int",
+   "default": 4,
+   "min": 0,
+   "max": 100,
+   "coa": false,
+   "new_in": "3.7.0"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaMaxPctOfLevel60",
+   "group": "activities",
+   "title": "Arena bots among level 60 bots, at most (%)",
+   "description": "The arena bots are never more than this percentage of the level 60 bots, so that the first ones on a new server go to dungeons. 0 = no limit.",
+   "type": "int",
+   "default": 15,
+   "min": 0,
+   "coa": false,
+   "new_in": "3.7.0"
   },
   {
    "key": "AiPlayerbot.CoaStatusIntervalSeconds",

@@ -1,10 +1,10 @@
 {
  "format": 1,
  "module": "SquidBots (mod-playerbots for Conquest of Azeroth)",
- "version": "3.4",
- "tag": "v3.4",
- "commit": "2feef7ee",
- "previous_version": "3.3.1",
+ "version": "3.7.0",
+ "tag": "v3.7.0",
+ "commit": "370c2b68",
+ "previous_version": "3.6.1",
  "notes": "sql: every file of data/sql, applied per database in the stages base, updates, custom, each in name order (create: the database itself; archive: kept for history, never applied). A published file never changes; a change comes as a new file. large: over 30 MB, also attached to the release. new_keys / changed_defaults: playerbots.conf.dist against the previous release; a key missing from a server's playerbots.conf takes the default of the code, equal to the .dist. components: the parts of a full SquidBots install and the tags released together (empty tag: not given for this release). races: the keys a race page writes and the module's own race defaults. optional_core_headers: headers the module uses when the core has them, with a fallback otherwise: the module builds on the official core without any of them. commit = the commit the files were read from; the build itself is identified by its tag.",
  "settings_file": "conf/playerbots.conf.settings.json",
  "sql": [
@@ -59,6 +59,42 @@
    "path": "data/sql/characters/updates/2026_11_28_00_coa_highrisk_reward.sql",
    "sha256": "18ab52491850cf61b4fdf550ba622af840ab3219c0e45c89308f4b9f8caa2450",
    "size": 401,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "characters",
+   "stage": "updates",
+   "path": "data/sql/characters/updates/2026_12_19_00_coa_world_sim.sql",
+   "sha256": "f016c7c4ef856f618e2df15fc5cd2f9780e4a8e5fa96b86e7da631d75e43a5cb",
+   "size": 1593,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "characters",
+   "stage": "updates",
+   "path": "data/sql/characters/updates/2026_12_23_00_coa_world_population.sql",
+   "sha256": "e6c55aef68a892a2fbc94ed8a9e7f01ae79e6559053d3daa84d114ae7265cf8c",
+   "size": 2105,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "characters",
+   "stage": "updates",
+   "path": "data/sql/characters/updates/2026_12_24_00_coa_world_run.sql",
+   "sha256": "f96fa9905ba98af2af4a146da38d47d8ffc2ef83210e69a90365ea699ca90c31",
+   "size": 1368,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "characters",
+   "stage": "updates",
+   "path": "data/sql/characters/updates/2026_12_24_01_coa_world_arena_shop.sql",
+   "sha256": "14f9d6a7d4c76a4862445df45d2473930348408830d896b09a39b6df92eb312b",
+   "size": 421,
    "large": false,
    "immutable": true
   },
@@ -722,9 +758,126 @@
   {
    "database": "playerbots",
    "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_0_36.sql",
+   "sha256": "f32635381d1ab87439951ac39468a59af7edf34f2ec0b6dffade18fa7b8c1176",
+   "size": 427267,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_6_1_de.sql",
+   "sha256": "3a8b3e42b1c99aa2a97098bacd165d5c9ece8f2e23650bbd778b0d647828fe05",
+   "size": 212970,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_6_2_night_de.sql",
+   "sha256": "6d0448c0566f67169af4b465db26200cdcb80f97b394ab0e3b33236a1e240083",
+   "size": 2001956,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_7_0_ding_max.sql",
+   "sha256": "49229f292b8f1aa07e7a21ca4989d91795a6d29290c5a9982fb58ee495a1b6dc",
+   "size": 3915,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_7_1_moments.sql",
+   "sha256": "bd6f2dd970764d1b301172fe0a9fcb0eafb03cb8229d7608bd324ca6595b8433",
+   "size": 7305,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_7_2_bg.sql",
+   "sha256": "73583d7cd2e38cb146e4e74eabfe678f1827e6225a4844e8e30b9624da9c6f9c",
+   "size": 16499,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_7_3_raid.sql",
+   "sha256": "0c24cf28d5d11621cd4d3f5b60a1652d250e9d32e8b7d6af2729d769b4578dca",
+   "size": 9752,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_live_3_7_4_morning.sql",
+   "sha256": "8df1254e940ca5d44749fba2bb60d34c14e187f6941d03319f4122bad1c02d9b",
+   "size": 3939,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
    "path": "data/sql/playerbots/custom/zz_coa_mind_3_4.sql",
    "sha256": "607b3f9efd83115058ddba297993e882e9ab93203c94fe9eeddfe5fd755f6c75",
    "size": 984,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_mind_3_4_1_alt_rp.sql",
+   "sha256": "cea9a8ed3b998b97331b0f3ff9780da9ee9e8eab2dc024ecae5afb9b34f37947",
+   "size": 1159,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_mind_3_4_1_legends.sql",
+   "sha256": "7a7e1177513bca7e1c944debe6957c40d83c7438a97a35311da0e63b12e6b6d1",
+   "size": 14340,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_mind_3_4_1_untic.sql",
+   "sha256": "96f8486ec7a660769cf5cedd8d933e8394bfda8d261be8655282d08688d3a72c",
+   "size": 1581,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_mind_3_4_2_brb.sql",
+   "sha256": "646d046361a32f234d0f5db219ce8a123da718e72d68e3e406d1b1eb317b544e",
+   "size": 515,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_mind_3_4_2_lang.sql",
+   "sha256": "96d1c30d720533a3b62b7524a7b6d3e86192ad69223ca9b5833f36f0e7f223ea",
+   "size": 1394,
    "large": false,
    "immutable": true
   },
@@ -878,6 +1031,42 @@
    "path": "data/sql/playerbots/custom/zz_coa_rotation_corrections_2_8_1.sql",
    "sha256": "90d3a58ab16b5742fe84db88dad40c144e419a15e23de2d5c70184f4fae67a1e",
    "size": 2871,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_rotation_corrections_3_5_1_flameweaving.sql",
+   "sha256": "a9736cedc51a864bf964ce6395219eb8a616d1331ae8e3bd1190896f9b09b22d",
+   "size": 3307,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_rotation_corrections_3_5_2_necromancer.sql",
+   "sha256": "4f5e29acf97651b0642c7a144d074654872b58a0905c2aed7566b4ee7f1d11be",
+   "size": 3883,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_rotation_corrections_3_5_3_moon_priest.sql",
+   "sha256": "fd5f8971a91acfe32fa6f3a0f1aeb03d0a3182fbdfc5d580856bddc5276d05fe",
+   "size": 1904,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "custom",
+   "path": "data/sql/playerbots/custom/zz_coa_rotation_corrections_3_5_3_moon_priest_2.sql",
+   "sha256": "f9f746c389a0a149a6b08e4395af02c4737b6538344b6b8e1a8294afb6d1a51e",
+   "size": 1800,
    "large": false,
    "immutable": true
   },
@@ -1278,6 +1467,33 @@
    "immutable": true
   },
   {
+   "database": "playerbots",
+   "stage": "updates",
+   "path": "data/sql/playerbots/updates/2026_12_23_00_coa_stat_weights.sql",
+   "sha256": "4f19a0f40fe8f0024ab5a655ff5708bfeb761712b054a8c0f826c1f0b5c5f2d4",
+   "size": 2535,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "updates",
+   "path": "data/sql/playerbots/updates/2026_12_24_00_coa_dungeon_limit_text.sql",
+   "sha256": "ddddb281e0d7e0494561492dbbe9f4be1d511629c9706501b2f1ce31463bfb25",
+   "size": 546,
+   "large": false,
+   "immutable": true
+  },
+  {
+   "database": "playerbots",
+   "stage": "updates",
+   "path": "data/sql/playerbots/updates/2026_12_24_01_coa_kept_gear.sql",
+   "sha256": "d76e57df06892bea79dda1e3f2f3a19c9de40eac9b90b7d77e8d56aa72b88c7c",
+   "size": 485,
+   "large": false,
+   "immutable": true
+  },
+  {
    "database": "world",
    "stage": "base",
    "path": "data/sql/world/base/charsections_dbc.sql",
@@ -1315,44 +1531,121 @@
   }
  ],
  "new_keys": [
-  "AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay",
-  "AiPlayerbot.CoaEconomy.HighRiskReward.Enable",
-  "AiPlayerbot.CoaEconomy.HighRiskReward.Item",
-  "AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay",
-  "AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes",
-  "AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap",
-  "AiPlayerbot.CoaLive.InviteFinderLevel",
-  "AiPlayerbot.CoaLive.QuestFollowNotice",
-  "AiPlayerbot.CoaMind.Actions",
-  "AiPlayerbot.CoaMind.ChannelBotSeconds",
-  "AiPlayerbot.CoaMind.ChannelPerMinute",
-  "AiPlayerbot.CoaMind.ChannelPlayerSeconds",
-  "AiPlayerbot.CoaMind.Channels",
-  "AiPlayerbot.CoaMind.Enable",
-  "AiPlayerbot.CoaMind.EndMinutes",
-  "AiPlayerbot.CoaMind.Events",
-  "AiPlayerbot.CoaMind.FloorSeconds",
-  "AiPlayerbot.CoaMind.Group",
-  "AiPlayerbot.CoaMind.Hold",
-  "AiPlayerbot.CoaMind.HoldSeconds",
-  "AiPlayerbot.CoaMind.KeepAliveMinutes",
-  "AiPlayerbot.CoaMind.LogConversations",
-  "AiPlayerbot.CoaMind.MaxTurns",
-  "AiPlayerbot.CoaMind.MemoryDays",
-  "AiPlayerbot.CoaMind.Model",
-  "AiPlayerbot.CoaMind.NumCtx",
-  "AiPlayerbot.CoaMind.NumPredict",
-  "AiPlayerbot.CoaMind.PartyPaceSeconds",
-  "AiPlayerbot.CoaMind.QueueMax",
-  "AiPlayerbot.CoaMind.Temperature",
-  "AiPlayerbot.CoaMind.TimeoutMs",
-  "AiPlayerbot.CoaMind.Url",
-  "AiPlayerbot.CoaMind.Workers"
+  "AiPlayerbot.CoaAvoidLava.Enable",
+  "AiPlayerbot.CoaBusyBotsKeepPlace.Enable",
+  "AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable",
+  "AiPlayerbot.CoaCombat.Atalzul.Enable",
+  "AiPlayerbot.CoaCombat.Basalthane.Enable",
+  "AiPlayerbot.CoaCombat.BlackrockCaverns.Enable",
+  "AiPlayerbot.CoaCombat.BossPools.Enable",
+  "AiPlayerbot.CoaCombat.BuruEggs.Enable",
+  "AiPlayerbot.CoaCombat.CounterHold.Enable",
+  "AiPlayerbot.CoaCombat.FightCues.Enable",
+  "AiPlayerbot.CoaCombat.Greench.Enable",
+  "AiPlayerbot.CoaCombat.KillFirst.Enable",
+  "AiPlayerbot.CoaCombat.KillOrder.Enable",
+  "AiPlayerbot.CoaCombat.Manastorm.Enable",
+  "AiPlayerbot.CoaCombat.MoltenCore.GeddonBomb.Enable",
+  "AiPlayerbot.CoaCombat.PvpReaction.Enable",
+  "AiPlayerbot.CoaCombat.QuietWay.Enable",
+  "AiPlayerbot.CoaCombat.SelfAreaSpells.Enable",
+  "AiPlayerbot.CoaCombat.WakingTears.Enable",
+  "AiPlayerbot.CoaCombat.WorldBossShrines.Enable",
+  "AiPlayerbot.CoaCombat.WorldBosses.Enable",
+  "AiPlayerbot.CoaCombat.ZulGurub.HakkarSons.Enable",
+  "AiPlayerbot.CoaEconomy.AHBot.MaterialFloor.Consumables",
+  "AiPlayerbot.CoaEconomy.BotAuctions.ScanAnywhere",
+  "AiPlayerbot.CoaEconomy.BotItemRecovery",
+  "AiPlayerbot.CoaLongAbsentFirst.Enable",
+  "AiPlayerbot.CoaReachPathGuard.Enable",
+  "AiPlayerbot.CoaRecruit.KeepRealGuildBots",
+  "AiPlayerbot.CoaStatWeights.Enable",
+  "AiPlayerbot.CoaUpkeepInTurn.Enable",
+  "AiPlayerbot.CoaWorld.BgSim.AkhenWeight",
+  "AiPlayerbot.CoaWorld.BgSim.AlteracWeight",
+  "AiPlayerbot.CoaWorld.BgSim.ArathiWeight",
+  "AiPlayerbot.CoaWorld.BgSim.EyeOfTheStormWeight",
+  "AiPlayerbot.CoaWorld.BgSim.MatchesPerDay",
+  "AiPlayerbot.CoaWorld.BgSim.MaxLevel",
+  "AiPlayerbot.CoaWorld.BgSim.MinLevel",
+  "AiPlayerbot.CoaWorld.BgSim.WarsongWeight",
+  "AiPlayerbot.CoaWorld.DungeonSim.MaxLevel",
+  "AiPlayerbot.CoaWorld.Population.LowLevelPct",
+  "AiPlayerbot.CoaWorld.Population.MaxRerolls",
+  "AiPlayerbot.CoaWorld.Population.RecyclePerDayPct",
+  "AiPlayerbot.CoaWorld.Population.RecycleRerolls",
+  "AiPlayerbot.CoaWorld.Population.RerollXpRateBelow20",
+  "AiPlayerbot.CoaWorld.Population.Rerolls",
+  "AiPlayerbot.CoaWorld.Population.RerollsPerAccount",
+  "AiPlayerbot.CoaWorld.Population.RerollsPerDayPct",
+  "AiPlayerbot.CoaWorld.Population.SaleProtects",
+  "AiPlayerbot.CoaWorld.Population.Top60KeepPct",
+  "AiPlayerbot.CoaWorld.Pvp.ArenaShopPiecesPerWeek",
+  "AiPlayerbot.CoaWorld.Pvp.RegularsPct",
+  "AiPlayerbot.CoaWorld.RaidSim.Announce",
+  "AiPlayerbot.CoaWorld.RaidSim.AwayMinutes",
+  "AiPlayerbot.CoaWorld.RaidSim.BlackwingLairBots",
+  "AiPlayerbot.CoaWorld.RaidSim.BlackwingLairDays",
+  "AiPlayerbot.CoaWorld.RaidSim.MoltenCoreDays",
+  "AiPlayerbot.CoaWorld.RaidSim.OnyxiaBots",
+  "AiPlayerbot.CoaWorld.RaidSim.OnyxiaDays",
+  "AiPlayerbot.CoaWorld.RaidSim.ZulGurubDays",
+  "AiPlayerbot.RandomBotArenaMaxPctOfLevel60",
+  "AiPlayerbot.RandomBotArenaPairing",
+  "AiPlayerbot.RandomBotArenaPct",
+  "AiPlayerbot.RandomBotAutoJoinAkhenBrackets",
+  "AiPlayerbot.RandomBotAutoJoinBGAkhenCount",
+  "AiPlayerbot.RandomBotAutoJoinBGMaxSharePct"
  ],
- "changed_defaults": [],
+ "changed_defaults": [
+  {
+   "key": "AiPlayerbot.CoaCombat.CallOfTheGrave.Enable",
+   "before": "1",
+   "now": "0"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaTeam2v2Count",
+   "before": "10",
+   "now": "-1"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaTeam3v3Count",
+   "before": "10",
+   "now": "-1"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaTeamMaxRating",
+   "before": "2000",
+   "now": "1600"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotArenaTeamMinRating",
+   "before": "1000",
+   "now": "1400"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotAutoJoinBGEYCount",
+   "before": "0",
+   "now": "1"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotAutoJoinBGRatedArena2v2Count",
+   "before": "1",
+   "now": "2"
+  },
+  {
+   "key": "AiPlayerbot.RandomBotAutoJoinBGRatedArena3v3Count",
+   "before": "1",
+   "now": "3"
+  }
+ ],
  "optional_core_headers": [
+  "AscensionWisdomball.h",
+  "BattlegroundSeasonData.h",
   "CoaDungeonClearLink.h",
-  "CoaMaterials.h"
+  "CoaMaterials.h",
+  "CoaWorldPvpRegulars.h",
+  "CtfBattlegroundData.h"
  ],
  "races": {
   "base_races": [
@@ -1441,28 +1734,28 @@
    "name": "SquidBots module (mod-playerbots)",
    "kind": "server module",
    "required": true,
-   "tag": "v3.4",
+   "tag": "v3.7.0",
    "repository": "https://github.com/Zyth45/mod-playerbots"
   },
   {
    "name": "Dungeon Clear (mod-dungeon-clear)",
    "kind": "server module",
    "required": false,
-   "tag": "v3.3.0",
+   "tag": "v3.7.0",
    "note": "Built next to this module in modules/. Without it the bots play, but the Dungeon features (bot groups clearing dungeons and raids with a player) are unavailable; the log and the addon say so."
   },
   {
    "name": "SquidBots addon",
    "kind": "client addon",
    "required": false,
-   "tag": "v3.2",
+   "tag": "v3.7.0",
    "repository": "https://github.com/Zyth45/squidbots-addon"
   },
   {
    "name": "SquidBots dashboard",
    "kind": "server tool",
    "required": false,
-   "tag": "v3.4.0"
+   "tag": "v3.7.0"
   }
  ]
 }
