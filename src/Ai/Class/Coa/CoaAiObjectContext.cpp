@@ -18,6 +18,7 @@
 #include "CoaDispelHold.h"
 #include "CoaIdlePullRules.h"
 #include "CoaSelfArea.h"
+#include "Config.h"
 #include "CoaDungeonPriorities.h"
 #include "CoaBossMoves.h"
 #include "CoaKillFirstRules.h"
@@ -2187,6 +2188,36 @@ bool WakesSleeper(PlayerbotAI* botAI, Player* bot, Usable const& spell, SpellInf
     return true;
 }
 
+// Read once, at the first area attack: a change takes a restart.
+bool AreaSpellsHoldIdleOn()
+{
+    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", false);
+    return on;
+}
+
+// Whether this attack of "coa attack" or "coa aoe" would strike a creature that does not fight yet: they do not go
+// through PlayerbotAI::CanCastSpell, which looks for it (AiPlayerbot.CoaAoeNoIdlePull, dungeons and raids only). Walls
+// do not count: ground effects ignore them, and a Conjure Storm woke a guard behind one (Shadowfang Keep, 26/12).
+// Asked only of a spell ready to go, as it searches the grid.
+bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info, Unit* target)
+{
+    if (!AreaSpellsHoldIdleOn())
+        return false;
+
+    // The area lies around the bot, or around its target when the spell is aimed at it (PlayerbotAI::CastSpell).
+    bool const aimed = target && !CoaSelfArea::LandsOnCaster(info) &&
+                       (info->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK));
+    Unit const* const center = aimed ? target : bot;
+    Unit* idle = nullptr;
+    if (!botAI->AoeWouldPullIdleCreature(info, center->GetPositionX(), center->GetPositionY(), center->GetPositionZ(),
+                                         target, 0.0f, &idle))
+        return false;
+
+    LOG_DEBUG("playerbots.coa", "[coa area:{}] {} ({}) held: it would wake {}, {:.0f} yd from {}", bot->GetName(),
+              info->SpellName[LOCALE_enUS], info->Id, idle->GetName(), center->GetExactDist(idle), center->GetName());
+    return true;
+}
+
 SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> const& spells, Unit* target,
                            uint8 usage = 255)
 {
@@ -2313,6 +2344,16 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
             {
                 if (selfArea == CoaSelfArea::Verdict::WakesIdle)
                     benched[info->Id] = now + SleeperBenchSeconds;
+                note(spell.info->Id, SKIPPED_BENCHED);
+                continue;
+            }
+
+            // An attack: the next spell gets its turn, and this one is asked again two seconds later. Without
+            // AiPlayerbot.CoaAttackLoop, "coa aoe" comes without its usage (LoopUsage).
+            bool const attack = usage == 0 || usage == 1 || (usage == 255 && !sPlayerbotAIConfig.coaAttackLoop);
+            if (attack && AreaAttackWakesIdle(botAI, bot, info, target))
+            {
+                benched[info->Id] = now + SleeperBenchSeconds;
                 note(spell.info->Id, SKIPPED_BENCHED);
                 continue;
             }
@@ -3267,6 +3308,12 @@ public:
 
             if (CoaSelfArea::Held(botAI, EffectiveSpell(bot, info), target))
                 continue;
+
+            if (AreaAttackWakesIdle(botAI, bot, EffectiveSpell(bot, info), target))
+            {
+                strikes.benchedUntil = now + SleeperBenchSeconds;
+                continue;
+            }
 
             if (botAI->CastSpell(info->Id, target))
             {

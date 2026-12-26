@@ -1,0 +1,2 @@
+### Area spells wait when they would wake a resting pack
+In dungeons and raids, my bots already hold some area spells that would strike an enemy that is not fighting yet. Many of their attacks did not go through that check. In one of my Shadowfang Keep runs, a Conjure Storm woke a guard behind a wall, and he came back with much of the castle. With `AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable = 1`, the bot uses another attack instead and tries again two seconds later. It is off by default, because I have not seen it in game yet.

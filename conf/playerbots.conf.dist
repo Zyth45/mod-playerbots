@@ -7580,6 +7580,17 @@ AiPlayerbot.CoaCombat.MoltenCore.GeddonBomb.Enable = 0
 AiPlayerbot.CoaCombat.SelfAreaSpells.Enable = 0
 
 #
+# AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable
+#     Description: In dungeons and raids, the bots' own choice of attacks holds an area spell that would strike an
+#                  enemy that is not fighting yet, even behind a wall. The bot uses another attack and tries again two
+#                  seconds later. Needs AiPlayerbot.CoaAoeNoIdlePull, which already does it for the spells of the
+#                  written rotations. A change takes a restart of the server.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable = 0
+
+#
 # AiPlayerbot.CoaCombat.BlackwingLair.Enable
 #     Description: The CoA Combat fixes to the bots' Blackwing Lair strategy: tank swaps on Firemaw (Scorched) and
 #                  Ebonroc (Shadow of Ebonroc), the raid behind Chromaggus and the Red affliction cured first, no

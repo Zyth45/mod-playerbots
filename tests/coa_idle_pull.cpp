@@ -20,6 +20,10 @@ int main()
     assert(!WouldPull(true, true, 5.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
     assert(!WouldPull(false, false, 5.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
 
+    // A Conjure Storm (8 yards) and a guard asleep 7 yards from its middle, behind a wall or not: held.
+    assert(WouldPull(true, false, 7.0f, 0.0f, 0.0f, size, 8.0f, 0.0f));
+    assert(!WouldPull(true, false, 9.6f, 0.0f, 0.0f, size, 8.0f, 0.0f));
+
     // The margin: a pack just outside the area holds a dispel, not an area attack.
     assert(WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
     assert(!WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, 0.0f));
