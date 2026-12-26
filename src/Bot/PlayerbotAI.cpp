@@ -10,6 +10,9 @@
 #include "CoaBotRaces.h"
 #include "CoaDispelHold.h"
 #include "CoaIdlePullRules.h"
+#include "CoaSelfArea.h"
+#include "CoaSelfAreaRules.h"
+#include "Config.h"
 #include "CoaKeySpells.h"
 #include "CoaManastormReflectRule.h"
 #include "CoaManastormZones.h"
@@ -193,6 +196,78 @@ bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, 
     if (idle)
         *idle = found;
     return found != nullptr;
+}
+
+// Read once, at the first area spell: a change takes a restart.
+static bool SelfAreaSpellsOn()
+{
+    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.SelfAreaSpells.Enable", false);
+    return on;
+}
+
+bool CoaSelfArea::LandsOnCaster(SpellInfo const* info)
+{
+    if (!info || !SelfAreaSpellsOn())
+        return false;
+
+    uint32 const needed = info->GetExplicitTargetMask();
+    return CoaSelfAreaRules::LandsOnCaster(info->RangeEntry && info->RangeEntry->ID == 1,  // "Self Only"
+                                           needed & TARGET_FLAG_DEST_LOCATION, needed & TARGET_FLAG_UNIT_MASK,
+                                           info->Targets & TARGET_FLAG_DEST_LOCATION);
+}
+
+CoaSelfArea::Verdict CoaSelfArea::Judge(PlayerbotAI* botAI, SpellInfo const* info, Unit const* target)
+{
+    if (!LandsOnCaster(info))
+        return Verdict::Other;
+
+    Player* const bot = botAI->GetBot();
+    float enemyRadius = 0.0f;
+    float allyRadius = 0.0f;
+    float healRadius = 0.0f;
+    for (SpellEffectInfo const& effect : info->Effects)
+    {
+        if (!effect.IsEffect())
+            continue;
+
+        float const radius = effect.CalcRadius(bot);
+        bool ally = false;
+        for (SpellImplicitTargetInfo const* area : {&effect.TargetA, &effect.TargetB})
+        {
+            if (!area->IsArea())
+                continue;
+            if (area->GetCheckType() == TARGET_CHECK_ENEMY)
+                enemyRadius = std::max(enemyRadius, radius);
+            else
+                ally = true;
+        }
+        if (!ally)
+            continue;
+        allyRadius = std::max(allyRadius, radius);
+        if (effect.IsEffect(SPELL_EFFECT_HEAL) || effect.IsEffect(SPELL_EFFECT_HEAL_PCT) ||
+            effect.IsAura(SPELL_AURA_PERIODIC_HEAL))
+            healRadius = std::max(healRadius, radius);
+    }
+
+    bool reaches = !target || target == bot;
+    uint32 hurt = 0;
+    if (!reaches)
+        reaches = CoaSelfAreaRules::Reaches(bot->GetExactDist(target), target->GetObjectSize(),
+                                            bot->IsFriendlyTo(target) ? allyRadius : enemyRadius);
+    if (!reaches && healRadius > 0.0f)
+        if (Group* const group = bot->GetGroup())
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* const member = ref->GetSource())
+                    if (member->IsAlive() && member->IsInMap(bot) &&
+                        member->GetHealthPct() < sPlayerbotAIConfig.almostFullHealth &&
+                        CoaSelfAreaRules::Reaches(bot->GetExactDist(member), member->GetObjectSize(), healRadius))
+                        ++hurt;
+    if (!CoaSelfAreaRules::WorthCasting(reaches, hurt))
+        return Verdict::TooFar;
+
+    return botAI->AoeWouldPullIdleCreature(info, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), target)
+               ? Verdict::WakesIdle
+               : Verdict::Fine;
 }
 
 std::vector<std::string> PlayerbotAI::dispel_whitelist = {
@@ -4556,8 +4631,15 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
     // Area spells land around the bot unless they are aimed at a unit or a spot (then around the target).
     // Don't pull creatures that aren't fighting yet with them: a tank's Thunder Clap pulled the Ring of Law
     // spectators in Blackrock Depths, and the group's area spells kept pulling more.
-    Unit* aoeCenter =
-        (spellInfo->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK)) ? target : bot;
+    // AiPlayerbot.CoaCombat.SelfAreaSpells.Enable: one of range "Self Only" lands around the bot all the same.
+    CoaSelfArea::Verdict const selfArea = CoaSelfArea::Judge(this, spellInfo, target);
+    if (selfArea == CoaSelfArea::Verdict::TooFar || selfArea == CoaSelfArea::Verdict::WakesIdle)
+        return false;
+
+    Unit* aoeCenter = selfArea == CoaSelfArea::Verdict::Other &&
+                              (spellInfo->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK))
+                          ? target
+                          : bot;
     if (AoeWouldPullIdleCreature(spellInfo, aoeCenter->GetPositionX(), aoeCenter->GetPositionY(),
                                  aoeCenter->GetPositionZ(), target))
     {
@@ -4963,6 +5045,11 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         // WorldLocation aoe = aiObjectContext->GetValue<WorldLocation>("aoe position")->Get();
         // targets.SetDst(aoe);
         targets.SetDst(*target);
+    }
+    else if (CoaSelfArea::LandsOnCaster(spellInfo))
+    {
+        // Given the target, the core would lay the area around it, however far: "Self Only" has no range check.
+        targets.SetDst(*bot);
     }
     else if (spellInfo->Targets & TARGET_FLAG_SOURCE_LOCATION)
     {

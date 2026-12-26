@@ -7568,6 +7568,18 @@ AiPlayerbot.CoaCombat.MoltenCore.Enable = 1
 AiPlayerbot.CoaCombat.MoltenCore.GeddonBomb.Enable = 0
 
 #
+# AiPlayerbot.CoaCombat.SelfAreaSpells.Enable
+#     Description: The area spells that go off around their caster (Seismic Wave, Requiem, Carapace Crash) go off
+#                  around the bot, as for a player. The bot keeps one for when its target is in reach, or for at least
+#                  three hurt allies around it when the spell heals. In dungeons and raids it also holds one that
+#                  would strike an enemy that is not fighting yet (AiPlayerbot.CoaAoeNoIdlePull). At 0 they go off
+#                  around the bot's target, however far. A change takes a restart of the server.
+#     Default:     0 - (Disabled)
+#                  1 - (Enabled)
+
+AiPlayerbot.CoaCombat.SelfAreaSpells.Enable = 0
+
+#
 # AiPlayerbot.CoaCombat.BlackwingLair.Enable
 #     Description: The CoA Combat fixes to the bots' Blackwing Lair strategy: tank swaps on Firemaw (Scorched) and
 #                  Ebonroc (Shadow of Ebonroc), the raid behind Chromaggus and the Red affliction cured first, no

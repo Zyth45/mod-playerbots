@@ -17,6 +17,7 @@
 #include "AttackAction.h"
 #include "CoaDispelHold.h"
 #include "CoaIdlePullRules.h"
+#include "CoaSelfArea.h"
 #include "CoaDungeonPriorities.h"
 #include "CoaBossMoves.h"
 #include "CoaKillFirstRules.h"
@@ -1532,7 +1533,12 @@ SpellCastResult StrictCheck(Player* bot, SpellInfo const* info, Unit* target)
     }
 
     Spell* spell = new Spell(bot, info, TRIGGERED_NONE);
-    spell->m_targets.SetUnitTarget(target);
+    // An area spell of range "Self Only" goes off around the bot: whether the target is in sight does not matter.
+    bool const aroundBot = CoaSelfArea::LandsOnCaster(info);
+    if (aroundBot)
+        spell->m_targets.SetDst(*bot);
+    else
+        spell->m_targets.SetUnitTarget(target);
     // Ground-targeted spells: CastSpell aims them at the target's position.
     if (info->Targets & TARGET_FLAG_DEST_LOCATION)
         spell->m_targets.SetDst(*target);
@@ -2296,6 +2302,17 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
             if (WakesSleeper(botAI, bot, spell, info, target))
             {
                 benched[info->Id] = now + SleeperBenchSeconds;
+                note(spell.info->Id, SKIPPED_BENCHED);
+                continue;
+            }
+
+            // An area spell of range "Self Only" waits for its target to come close or for hurt allies around, and
+            // while an enemy that does not fight yet stands in its reach.
+            CoaSelfArea::Verdict const selfArea = CoaSelfArea::Judge(botAI, info, target);
+            if (selfArea == CoaSelfArea::Verdict::TooFar || selfArea == CoaSelfArea::Verdict::WakesIdle)
+            {
+                if (selfArea == CoaSelfArea::Verdict::WakesIdle)
+                    benched[info->Id] = now + SleeperBenchSeconds;
                 note(spell.info->Id, SKIPPED_BENCHED);
                 continue;
             }
@@ -3246,6 +3263,9 @@ public:
                 continue;
 
             if (BreaksOwnChannel(bot, info) || StrictCheck(bot, info, target) != SPELL_CAST_OK)
+                continue;
+
+            if (CoaSelfArea::Held(botAI, EffectiveSpell(bot, info), target))
                 continue;
 
             if (botAI->CastSpell(info->Id, target))
@@ -4452,7 +4472,9 @@ public:
                 if (found != recent.end() && found->second.until > now)
                     continue;
 
-                if (StrictCheck(bot, spell.info, member) == SPELL_CAST_OK && botAI->CastSpell(spell.info->Id, member))
+                if (StrictCheck(bot, spell.info, member) == SPELL_CAST_OK &&
+                    !CoaSelfArea::Held(botAI, EffectiveSpell(bot, spell.info), member) &&
+                    botAI->CastSpell(spell.info->Id, member))
                 {
                     recent[key] = { now + time_t(spell.info->GetMaxDuration() / IN_MILLISECONDS * 9 / 10), false };
                     return RecordUsage(USAGE_BUFF, spell.info);
@@ -6232,7 +6254,9 @@ bool CoaCastOnAlly(PlayerbotAI* botAI, Unit* target, CoaAllyCast what)
         // A buff the player already wears, or a rival one of the same family from someone: not again.
         if (what == CoaAllyCast::Buff && (target->HasAura(spell.info->Id) || WearsRivalBuffFrom(target, bot, spell.info)))
             continue;
-        if (StrictCheck(bot, spell.info, target) == SPELL_CAST_OK && botAI->CastSpell(spell.info->Id, target))
+        if (StrictCheck(bot, spell.info, target) == SPELL_CAST_OK &&
+            !CoaSelfArea::Held(botAI, EffectiveSpell(bot, spell.info), target) &&
+            botAI->CastSpell(spell.info->Id, target))
             return true;
     }
     return false;

@@ -1,0 +1,37 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
+#ifndef PLAYERBOTS_COASELFAREA_H
+#define PLAYERBOTS_COASELFAREA_H
+
+class PlayerbotAI;
+class SpellInfo;
+class Unit;
+
+// Area spells of range "Self Only" whose area lies around a spot: a Seismic Wave ("around you", 10 yards) given the
+// bot's target went off around that target, up to 111 yards away, and woke Garr. In PlayerbotAI.cpp.
+namespace CoaSelfArea
+{
+    enum class Verdict
+    {
+        Other,     // not such a spell, or the key is off: as before
+        Fine,
+        TooFar,    // it would reach neither its target nor enough hurt allies
+        WakesIdle  // it would strike a creature that does not fight yet
+    };
+
+    // Whether the bot casts this spell around itself.
+    bool LandsOnCaster(SpellInfo const* info);
+    Verdict Judge(PlayerbotAI* botAI, SpellInfo const* info, Unit const* target);
+
+    inline bool Held(PlayerbotAI* botAI, SpellInfo const* info, Unit const* target)
+    {
+        Verdict const verdict = Judge(botAI, info, target);
+        return verdict == Verdict::TooFar || verdict == Verdict::WakesIdle;
+    }
+}
+
+#endif
