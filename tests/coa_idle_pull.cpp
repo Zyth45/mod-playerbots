@@ -37,6 +37,12 @@ int main()
     assert(PatrolWalk(true, 2.5f, 4.0f, 8.0f) == 10.0f);
     assert(PatrolWalk(true, 2.5f, 12.0f, 40.0f) == 0.0f);
 
+    // Held in a dungeon of five; never in a raid, in the open world, or with the key off.
+    assert(HoldsGroundAreas(true, true, false));
+    assert(!HoldsGroundAreas(true, true, true));
+    assert(!HoldsGroundAreas(true, false, false));
+    assert(!HoldsGroundAreas(false, true, false));
+
     // The margin: a pack just outside the area holds a dispel, not an area attack.
     assert(WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
     assert(!WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, 0.0f));

@@ -26,6 +26,13 @@ namespace CoaIdlePullRules
         return alive && !fighting && dx * dx + dy * dy + dz * dz <= reach * reach;
     }
 
+    // Whether areas that stay on the ground are held (AiPlayerbot.CoaCombat.AreaSpellsHoldIdle): in dungeons of five
+    // only. A raid fights long beside creatures at rest, and nothing limits how long a spell is held.
+    inline bool HoldsGroundAreas(bool enabled, bool dungeon, bool raid)
+    {
+        return enabled && dungeon && !raid;
+    }
+
     // How far from its middle an area that stays on the ground is watched for a patrol, in yards.
     inline constexpr float PATROL_REACH = 30.0f;
 

@@ -7583,7 +7583,7 @@ AiPlayerbot.CoaCombat.SelfAreaSpells.Enable = 0
 
 #
 # AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable
-#     Description: In dungeons and raids, a bot holds an attack that leaves an area on the ground (Conjure Storm)
+#     Description: In dungeons, not in raids, a bot holds an attack that leaves an area on the ground (Conjure Storm)
 #                  while a monster at rest is inside it, or on patrol close enough to walk into it: up to 30 yards
 #                  away, even behind a wall. The bot uses another attack and tries again two seconds later. Area
 #                  attacks that strike once are not touched. In my Shadowfang Keep runs (one group, Normal), a storm

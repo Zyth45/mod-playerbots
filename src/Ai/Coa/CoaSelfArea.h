@@ -8,6 +8,7 @@
 #define PLAYERBOTS_COASELFAREA_H
 
 class Creature;
+class Player;
 class PlayerbotAI;
 class SpellInfo;
 class Unit;
@@ -28,6 +29,8 @@ namespace CoaSelfArea
     bool LandsOnCaster(SpellInfo const* info);
     Verdict Judge(PlayerbotAI* botAI, SpellInfo const* info, Unit const* target);
 
+    // Whether this bot holds the areas that stay on the ground, where it is (AiPlayerbot.CoaCombat.AreaSpellsHoldIdle).
+    bool HoldsGroundAreas(Player const* bot);
     // Seconds this spell's area against enemies stays on the ground, 0 when it strikes once.
     float GroundSeconds(SpellInfo const* info);
     // Whether this creature walks a round when at rest, on its own or behind the leader of its group.

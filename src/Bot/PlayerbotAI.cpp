@@ -174,13 +174,14 @@ private:
     Unit const* _skip;
     float _seconds;
 };
+}
 
-// AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable, read once: a change takes a restart.
-bool AreaSpellsHoldIdleOn()
+// The key is read once: a change takes a restart.
+bool CoaSelfArea::HoldsGroundAreas(Player const* bot)
 {
     static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", true);
-    return on;
-}
+    Map const* const map = bot->FindMap();
+    return map && CoaIdlePullRules::HoldsGroundAreas(on, map->IsDungeon(), map->IsRaid());
 }
 
 float CoaSelfArea::GroundSeconds(SpellInfo const* info)
@@ -242,7 +243,7 @@ bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, 
     Unit* found = nullptr;
     // An area that stays on the ground also takes the patrol that walks into it: a Conjure Storm of 12 seconds woke a
     // guard that came 5 seconds later (Shadowfang Keep, 26/12).
-    float const seconds = AreaSpellsHoldIdleOn() ? CoaSelfArea::GroundSeconds(spellInfo) : 0.0f;
+    float const seconds = CoaSelfArea::HoldsGroundAreas(bot) ? CoaSelfArea::GroundSeconds(spellInfo) : 0.0f;
     float const search = seconds > 0.0f ? std::max(radius, CoaIdlePullRules::PATROL_REACH) : radius;
     IdleCreatureInAoeCheck check(bot, spellInfo, x, y, z, radius, margin, skip, seconds);
     Acore::UnitSearcher<IdleCreatureInAoeCheck> searcher(bot, found, check);

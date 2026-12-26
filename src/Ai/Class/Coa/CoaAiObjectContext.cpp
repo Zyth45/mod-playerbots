@@ -2188,13 +2188,6 @@ bool WakesSleeper(PlayerbotAI* botAI, Player* bot, Usable const& spell, SpellInf
     return true;
 }
 
-// Read once, at the first area attack: a change takes a restart.
-bool AreaSpellsHoldIdleOn()
-{
-    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", true);
-    return on;
-}
-
 // Whether this attack of "coa attack" or "coa aoe" leaves an area on the ground with a creature that does not fight yet
 // in it, or on patrol close enough to walk into it. They do not go through PlayerbotAI::CanCastSpell, which looks for
 // it (AiPlayerbot.CoaAoeNoIdlePull, dungeons and raids only). Walls do not count: ground effects ignore them, and a
@@ -2203,7 +2196,7 @@ bool AreaSpellsHoldIdleOn()
 // grid.
 bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info, Unit* target)
 {
-    if (!AreaSpellsHoldIdleOn() || CoaSelfArea::GroundSeconds(info) <= 0.0f)
+    if (!CoaSelfArea::HoldsGroundAreas(bot) || CoaSelfArea::GroundSeconds(info) <= 0.0f)
         return false;
 
     // The area lies around the bot, or around its target when the spell is aimed at it (PlayerbotAI::CastSpell).
