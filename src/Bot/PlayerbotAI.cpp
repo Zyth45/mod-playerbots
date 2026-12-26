@@ -60,6 +60,7 @@
 #include "CheckMountStateAction.h"
 #include "Common.h"
 #include "CreatureData.h"
+#include "CreatureGroups.h"
 #include "DBCStores.h"
 #include "EmoteAction.h"
 #include "Engine.h"
@@ -131,12 +132,14 @@ constexpr uint32 SPELL_GRAVITY_LAPSE_MGT = 44226;
 
 // A creature an enemy area spell centred on (x, y, z) would hit although it isn't fighting yet:
 // neutral or hostile, attackable, not a critter, totem, trigger or player-controlled unit.
+// `seconds`: how long the area stays on the ground, when patrols that may walk into it count too.
 class IdleCreatureInAoeCheck
 {
 public:
     IdleCreatureInAoeCheck(Player* bot, SpellInfo const* spellInfo, float x, float y, float z, float radius,
-                           float margin, Unit const* skip)
-        : _bot(bot), _spellInfo(spellInfo), _x(x), _y(y), _z(z), _radius(radius), _margin(margin), _skip(skip) {}
+                           float margin, Unit const* skip, float seconds)
+        : _bot(bot), _spellInfo(spellInfo), _x(x), _y(y), _z(z), _radius(radius), _margin(margin), _skip(skip),
+          _seconds(seconds) {}
 
     bool operator()(Unit* unit)
     {
@@ -150,16 +153,63 @@ public:
 
         return CoaIdlePullRules::WouldPull(creature->IsAlive(), creature->IsInCombat(), creature->GetPositionX() - _x,
                                            creature->GetPositionY() - _y, creature->GetPositionZ() - _z,
-                                           creature->GetObjectSize(), _radius, _margin) &&
+                                           creature->GetObjectSize(), _radius, _margin + Walk(creature)) &&
                _bot->IsValidAttackTarget(creature, _spellInfo);
     }
 
 private:
+    float Walk(Creature const* creature) const
+    {
+        if (_seconds <= 0.0f)
+            return 0.0f;
+
+        return CoaIdlePullRules::PatrolWalk(CoaSelfArea::Patrols(creature),
+                                            creature->GetSpeed(creature->IsWalking() ? MOVE_WALK : MOVE_RUN), _seconds,
+                                            _radius);
+    }
+
     Player* _bot;
     SpellInfo const* _spellInfo;
     float _x, _y, _z, _radius, _margin;
     Unit const* _skip;
+    float _seconds;
 };
+
+// AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable, read once: a change takes a restart.
+bool AreaSpellsHoldIdleOn()
+{
+    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", false);
+    return on;
+}
+}
+
+float CoaSelfArea::GroundSeconds(SpellInfo const* info)
+{
+    if (!info || info->GetMaxDuration() <= 0)
+        return 0.0f;
+
+    // For enemies only: a grove that heals, or the mark under a tentacle, wakes nobody.
+    auto const strikes = [](SpellImplicitTargetInfo const& target)
+    {
+        return target.GetTarget() == TARGET_DEST_DYNOBJ_ENEMY ||
+               (target.IsArea() && target.GetCheckType() == TARGET_CHECK_ENEMY);
+    };
+    for (SpellEffectInfo const& effect : info->Effects)
+        if (effect.IsEffect(SPELL_EFFECT_PERSISTENT_AREA_AURA) && (strikes(effect.TargetA) || strikes(effect.TargetB)))
+            return info->GetMaxDuration() / 1000.0f;
+
+    return 0.0f;
+}
+
+bool CoaSelfArea::Patrols(Creature const* creature)
+{
+    if (creature->GetDefaultMovementType() == WAYPOINT_MOTION_TYPE)
+        return true;
+
+    CreatureGroup const* const formation = creature->GetFormation();
+    Creature const* const leader = formation ? formation->GetLeader() : nullptr;
+    return leader && leader != creature && leader->IsAlive() &&
+           leader->GetDefaultMovementType() == WAYPOINT_MOTION_TYPE;
 }
 
 bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, float y, float z, Unit const* skip,
@@ -190,10 +240,14 @@ bool PlayerbotAI::AoeWouldPullIdleCreature(SpellInfo const* spellInfo, float x, 
         return false;
 
     Unit* found = nullptr;
-    IdleCreatureInAoeCheck check(bot, spellInfo, x, y, z, radius, margin, skip);
+    // An area that stays on the ground also takes the patrol that walks into it: a Conjure Storm of 12 seconds woke a
+    // guard that came 5 seconds later (Shadowfang Keep, 26/12).
+    float const seconds = AreaSpellsHoldIdleOn() ? CoaSelfArea::GroundSeconds(spellInfo) : 0.0f;
+    float const search = seconds > 0.0f ? std::max(radius, CoaIdlePullRules::PATROL_REACH) : radius;
+    IdleCreatureInAoeCheck check(bot, spellInfo, x, y, z, radius, margin, skip, seconds);
     Acore::UnitSearcher<IdleCreatureInAoeCheck> searcher(bot, found, check);
     // The check adds each creature's own size, so search a little wider than the spell's radius.
-    Cell::VisitObjects(x, y, bot->GetMap(), searcher, radius + margin + 10.0f);
+    Cell::VisitObjects(x, y, bot->GetMap(), searcher, search + margin + 10.0f);
     if (idle)
         *idle = found;
     return found != nullptr;

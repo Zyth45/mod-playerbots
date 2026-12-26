@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_COAIDLEPULLRULES_H
 #define PLAYERBOTS_COAIDLEPULLRULES_H
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -23,6 +24,19 @@ namespace CoaIdlePullRules
     {
         float const reach = radius + margin + size;
         return alive && !fighting && dx * dx + dy * dy + dz * dz <= reach * reach;
+    }
+
+    // How far from its middle an area that stays on the ground is watched for a patrol, in yards.
+    inline constexpr float PATROL_REACH = 30.0f;
+
+    // Yards a creature at rest may walk into an area that stays `seconds` on the ground: none when it stands still or
+    // the area strikes once. `radius` + the walk stops at PATROL_REACH: a longer round rarely heads straight for it.
+    inline float PatrolWalk(bool patrols, float speed, float seconds, float radius)
+    {
+        if (!patrols || speed <= 0.0f || seconds <= 0.0f)
+            return 0.0f;
+
+        return std::clamp(speed * seconds, 0.0f, std::max(PATROL_REACH - radius, 0.0f));
     }
 
     // What became of one dispel tried on one member.

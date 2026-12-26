@@ -2198,6 +2198,7 @@ bool AreaSpellsHoldIdleOn()
 // Whether this attack of "coa attack" or "coa aoe" would strike a creature that does not fight yet: they do not go
 // through PlayerbotAI::CanCastSpell, which looks for it (AiPlayerbot.CoaAoeNoIdlePull, dungeons and raids only). Walls
 // do not count: ground effects ignore them, and a Conjure Storm woke a guard behind one (Shadowfang Keep, 26/12).
+// An area that stays on the ground is also held for a patrol that may walk into it.
 // Asked only of a spell ready to go, as it searches the grid.
 bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info, Unit* target)
 {
@@ -2212,8 +2213,11 @@ bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info,
                                          target, 0.0f, &idle))
         return false;
 
-    LOG_DEBUG("playerbots.coa", "[coa area:{}] {} ({}) held: it would wake {}, {:.0f} yd from {}", bot->GetName(),
-              info->SpellName[LOCALE_enUS], info->Id, idle->GetName(), center->GetExactDist(idle), center->GetName());
+    Creature const* const creature = idle->ToCreature();
+    bool const patrol = creature && CoaSelfArea::GroundSeconds(info) > 0.0f && CoaSelfArea::Patrols(creature);
+    LOG_DEBUG("playerbots.coa", "[coa area:{}] {} ({}) held: it would wake {}, {:.0f} yd from {}{}", bot->GetName(),
+              info->SpellName[LOCALE_enUS], info->Id, idle->GetName(), center->GetExactDist(idle), center->GetName(),
+              patrol ? ", on patrol" : "");
     return true;
 }
 

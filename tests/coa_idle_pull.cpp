@@ -24,6 +24,19 @@ int main()
     assert(WouldPull(true, false, 7.0f, 0.0f, 0.0f, size, 8.0f, 0.0f));
     assert(!WouldPull(true, false, 9.6f, 0.0f, 0.0f, size, 8.0f, 0.0f));
 
+    // The same storm lies there for 12 seconds. A guard on patrol 20 yards away, 2.5 yards a second, may walk into it.
+    float const walk = PatrolWalk(true, 2.5f, 12.0f, 8.0f);
+    assert(walk == PATROL_REACH - 8.0f);
+    assert(WouldPull(true, false, 20.0f, 0.0f, 0.0f, size, 8.0f, walk));
+    assert(!WouldPull(true, false, 32.0f, 0.0f, 0.0f, size, 8.0f, walk));
+    // One that stands still keeps the plain radius, and so does an area that strikes once.
+    assert(PatrolWalk(false, 2.5f, 12.0f, 8.0f) == 0.0f);
+    assert(!WouldPull(true, false, 20.0f, 0.0f, 0.0f, size, 8.0f, PatrolWalk(false, 2.5f, 12.0f, 8.0f)));
+    assert(PatrolWalk(true, 2.5f, 0.0f, 8.0f) == 0.0f);
+    // A short area is watched less far, and a very wide one is not made smaller.
+    assert(PatrolWalk(true, 2.5f, 4.0f, 8.0f) == 10.0f);
+    assert(PatrolWalk(true, 2.5f, 12.0f, 40.0f) == 0.0f);
+
     // The margin: a pack just outside the area holds a dispel, not an area attack.
     assert(WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, DISPEL_MARGIN));
     assert(!WouldPull(true, false, 18.0f, 0.0f, 0.0f, size, radius, 0.0f));

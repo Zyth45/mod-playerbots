@@ -7583,8 +7583,9 @@ AiPlayerbot.CoaCombat.SelfAreaSpells.Enable = 0
 # AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable
 #     Description: In dungeons and raids, the bots' own choice of attacks holds an area spell that would strike an
 #                  enemy that is not fighting yet, even behind a wall. The bot uses another attack and tries again two
-#                  seconds later. Needs AiPlayerbot.CoaAoeNoIdlePull, which already does it for the spells of the
-#                  written rotations. A change takes a restart of the server.
+#                  seconds later. An area that stays on the ground is also held while a patrol that may walk into it is
+#                  within 30 yards, by the written rotations too. Needs AiPlayerbot.CoaAoeNoIdlePull, which already
+#                  holds the other area spells of these rotations. A change takes a restart of the server.
 #     Default:     0 - (Disabled)
 #                  1 - (Enabled)
 
