@@ -127,8 +127,7 @@ bool TaragamanAvoidFireNovaAction::Execute(Event /*event*/)
     if (distance >= wanted)
         return false;
 
-    // keepLevel: his platform stands over a pit of lava, and a healer stepped off it (bench, 25/12).
-    return MoveAway(boss, wanted - distance, false, nullptr, true);
+    return MoveAway(boss, wanted - distance);
 }
 
 // Once in cover the action steps aside: the bot keeps casting and healing from behind the pillar,
