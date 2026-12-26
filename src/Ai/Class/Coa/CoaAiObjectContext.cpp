@@ -2205,8 +2205,7 @@ bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info,
         return false;
 
     // The area lies around the bot, or around its target when the spell is aimed at it (PlayerbotAI::CastSpell).
-    bool const aimed = target && !CoaSelfArea::LandsOnCaster(info) &&
-                       (info->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK));
+    bool const aimed = target && (info->GetExplicitTargetMask() & (TARGET_FLAG_DEST_LOCATION | TARGET_FLAG_UNIT_MASK));
     Unit const* const center = aimed ? target : bot;
     Unit* idle = nullptr;
     if (!botAI->AoeWouldPullIdleCreature(info, center->GetPositionX(), center->GetPositionY(), center->GetPositionZ(),
@@ -2218,8 +2217,9 @@ bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info,
     return true;
 }
 
+// `areaAttack`: from "coa aoe", whose usage is not given without AiPlayerbot.CoaAttackLoop (LoopUsage).
 SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> const& spells, Unit* target,
-                           uint8 usage = 255)
+                           uint8 usage = 255, bool areaAttack = false)
 {
     time_t const now = time(nullptr);
     auto& benched = static_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext())->benchedSpells;
@@ -2348,16 +2348,6 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
                 continue;
             }
 
-            // An attack: the next spell gets its turn, and this one is asked again two seconds later. Without
-            // AiPlayerbot.CoaAttackLoop, "coa aoe" comes without its usage (LoopUsage).
-            bool const attack = usage == 0 || usage == 1 || (usage == 255 && !sPlayerbotAIConfig.coaAttackLoop);
-            if (attack && AreaAttackWakesIdle(botAI, bot, info, target))
-            {
-                benched[info->Id] = now + SleeperBenchSeconds;
-                note(spell.info->Id, SKIPPED_BENCHED);
-                continue;
-            }
-
             // PlayerbotAI::CastSpell refuses a spell with a cast time while the bot moves: stop
             // now and cast it on a later tick, once standing still.
             if (bot->isMoving() && info->CalcCastTime(bot))
@@ -2369,6 +2359,16 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
                 if (usage != 255)
                     RecordFailure(usage, info->Id, FAILURE_MOVING);
                 note(spell.info->Id, FAILURE_MOVING);
+                continue;
+            }
+
+            // An attack ("coa attack" is usage 0): the next spell gets its turn, and this one is asked again two
+            // seconds later. CoaSelfArea::Judge has already looked around the bot for the spells it knows.
+            if ((usage == 0 || areaAttack) && selfArea == CoaSelfArea::Verdict::Other &&
+                AreaAttackWakesIdle(botAI, bot, info, target))
+            {
+                benched[info->Id] = now + SleeperBenchSeconds;
+                note(spell.info->Id, SKIPPED_BENCHED);
                 continue;
             }
 
@@ -3306,10 +3306,11 @@ public:
             if (BreaksOwnChannel(bot, info) || StrictCheck(bot, info, target) != SPELL_CAST_OK)
                 continue;
 
-            if (CoaSelfArea::Held(botAI, EffectiveSpell(bot, info), target))
+            SpellInfo const* const cast = EffectiveSpell(bot, info);
+            if (CoaSelfArea::Held(botAI, cast, target))
                 continue;
 
-            if (AreaAttackWakesIdle(botAI, bot, EffectiveSpell(bot, info), target))
+            if (!CoaSelfArea::LandsOnCaster(cast) && AreaAttackWakesIdle(botAI, bot, cast, target))
             {
                 strikes.benchedUntil = now + SleeperBenchSeconds;
                 continue;
@@ -3447,7 +3448,7 @@ public:
         DropChannelBreakers(bot, spells);
         std::stable_sort(spells.begin(), spells.end(), [](Usable const& a, Usable const& b) { return a.synergy > b.synergy; });
 
-        return RecordUsage(USAGE_AOE, CastFirst(botAI, bot, spells, target, LoopUsage(USAGE_AOE)));
+        return RecordUsage(USAGE_AOE, CastFirst(botAI, bot, spells, target, LoopUsage(USAGE_AOE), true));
     }
 
     bool isUseful() override
