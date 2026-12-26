@@ -2195,14 +2195,15 @@ bool AreaSpellsHoldIdleOn()
     return on;
 }
 
-// Whether this attack of "coa attack" or "coa aoe" would strike a creature that does not fight yet: they do not go
-// through PlayerbotAI::CanCastSpell, which looks for it (AiPlayerbot.CoaAoeNoIdlePull, dungeons and raids only). Walls
-// do not count: ground effects ignore them, and a Conjure Storm woke a guard behind one (Shadowfang Keep, 26/12).
-// An area that stays on the ground is also held for a patrol that may walk into it.
-// Asked only of a spell ready to go, as it searches the grid.
+// Whether this attack of "coa attack" or "coa aoe" leaves an area on the ground with a creature that does not fight yet
+// in it, or on patrol close enough to walk into it. They do not go through PlayerbotAI::CanCastSpell, which looks for
+// it (AiPlayerbot.CoaAoeNoIdlePull, dungeons and raids only). Walls do not count: ground effects ignore them, and a
+// Conjure Storm woke a guard behind one (Shadowfang Keep, 26/12). An area that strikes once is never held here: holding
+// those too cost the group 39% of its area damage on the bench. Asked only of a spell ready to go, as it searches the
+// grid.
 bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info, Unit* target)
 {
-    if (!AreaSpellsHoldIdleOn())
+    if (!AreaSpellsHoldIdleOn() || CoaSelfArea::GroundSeconds(info) <= 0.0f)
         return false;
 
     // The area lies around the bot, or around its target when the spell is aimed at it (PlayerbotAI::CastSpell).
@@ -2214,7 +2215,7 @@ bool AreaAttackWakesIdle(PlayerbotAI* botAI, Player* bot, SpellInfo const* info,
         return false;
 
     Creature const* const creature = idle->ToCreature();
-    bool const patrol = creature && CoaSelfArea::GroundSeconds(info) > 0.0f && CoaSelfArea::Patrols(creature);
+    bool const patrol = creature && CoaSelfArea::Patrols(creature);
     LOG_DEBUG("playerbots.coa", "[coa area:{}] {} ({}) held: it would wake {}, {:.0f} yd from {}{}", bot->GetName(),
               info->SpellName[LOCALE_enUS], info->Id, idle->GetName(), center->GetExactDist(idle), center->GetName(),
               patrol ? ", on patrol" : "");
