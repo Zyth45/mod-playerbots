@@ -7586,8 +7586,8 @@ AiPlayerbot.CoaCombat.SelfAreaSpells.Enable = 0
 #     Description: In dungeons, not in raids, a bot holds an attack that leaves an area on the ground (Conjure Storm)
 #                  while a monster at rest is inside it, or on patrol close enough to walk into it: up to 30 yards
 #                  away, even behind a wall. The bot uses another attack and tries again two seconds later. Area
-#                  attacks that strike once are not touched. In my Shadowfang Keep runs (one group, Normal), a storm
-#                  on a patrol cost the group 3 runs of 7 before, and none of the 7 I could judge with it. Needs
+#                  attacks that strike once are not touched. In Shadowfang Keep on Normal, with one test group, a
+#                  storm on a patrol cost 3 runs of 8 without it, and none of 8 with it. Needs
 #                  AiPlayerbot.CoaAoeNoIdlePull. A change takes a restart of the server.
 #     Default:     1 - (Enabled)
 #                  0 - (Disabled)
