@@ -2191,7 +2191,7 @@ bool WakesSleeper(PlayerbotAI* botAI, Player* bot, Usable const& spell, SpellInf
 // Read once, at the first area attack: a change takes a restart.
 bool AreaSpellsHoldIdleOn()
 {
-    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", false);
+    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", true);
     return on;
 }
 

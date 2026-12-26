@@ -178,7 +178,7 @@ private:
 // AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable, read once: a change takes a restart.
 bool AreaSpellsHoldIdleOn()
 {
-    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", false);
+    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.AreaSpellsHoldIdle.Enable", true);
     return on;
 }
 }
