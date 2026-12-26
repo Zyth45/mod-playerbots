@@ -11,6 +11,8 @@
 
 #include "CoaEconomyConf.h"
 #include "CoaEconomyData.h"
+#include "CoaEconomyRules.h"
+#include "CoaProfessions.h"
 #include "CharacterCache.h"
 #include "Chat.h"
 #include "CoaAuctionHouseBot.h"
@@ -21,6 +23,10 @@
 #include "Player.h"
 #include "ScriptMgr.h"
 #include "WorldSession.h"
+
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace Acore::ChatCommands;
 
@@ -33,6 +39,10 @@ constexpr char const* KEY_MODULE_ENABLE = "AiPlayerbot.CoaEconomy.AHBot.Enable";
 
 // Set once the world startup hook has run.
 bool gStartupDone = false;
+
+// The item pools were built, and with these settings.
+bool gItemsBuilt = false;
+std::string gItemsBuiltWith;
 
 bool UseDropRates()
 {
@@ -58,9 +68,23 @@ bool IsBotCharacter(Player const* player)
     return player && IsBotCharacter(player->GetGUID().GetCounter());
 }
 
+// Every setting the item pools may depend on: all of the house's own keys (more than its filters, so that none is
+// forgotten), the CoA filter's, and whether the retired professions' goods are left out.
+std::string ItemSettings()
+{
+    std::vector<std::pair<std::string, std::string>> settings;
+    for (char const* prefix : {"AuctionHouseBot.", "AiPlayerbot.CoaEconomy.Filter.", "Bloodforged.Enable"})
+        for (std::string const& key : sConfigMgr->GetKeysByString(prefix))
+            settings.emplace_back(key, sConfigMgr->GetOption<std::string>(key, "", false));
+    settings.emplace_back("retired professions", CoaEconomy::Professions::Active() ? "1" : "0");
+    return CoaEconomyRules::HouseItemSettings(std::move(settings));
+}
+
 // Rebuild the item pools the bot sells from, plus drop-rate data when enabled.
 void RebuildItemData()
 {
+    gItemsBuiltWith = ItemSettings();
+    gItemsBuilt = true;
     auctionbot->PopulateItemCandidatesAndProportions();
     if (UseDropRates())
     {
@@ -83,8 +107,9 @@ public:
         if (!auctionbot->IsModuleEnabled())
             return;
 
-        // Item data needs the item store, so only rebuild here once the server is up.
-        if (gStartupDone)
+        // Item data needs the item store, so only rebuild here once the server is up; and it holds the world for
+        // seconds, so only when one of its settings changed (".ahbot reload" always rebuilds).
+        if (gStartupDone && CoaEconomyRules::HouseItemsToBuild(gItemsBuilt, gItemsBuiltWith, ItemSettings()))
             RebuildItemData();
     }
 

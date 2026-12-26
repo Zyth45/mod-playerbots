@@ -214,5 +214,15 @@ int main()
     assert(!PaceAllows(1000, 1000, 1800) && !PaceAllows(1000, 2799, 1800) && PaceAllows(1000, 2800, 1800));
     assert(!PaceAllows(5000, 5299, 300) && PaceAllows(5000, 5300, 300));
     assert(PaceAllows(5000, 5000, 0));                   // no gap
+    // ".reload config": the item pools are built again only when one of their settings changed.
+    std::string const built = HouseItemSettings({{"Max", "60"}, {"Off", "12,13"}});
+    assert(HouseItemsToBuild(false, "", built));                                                  // never built
+    assert(!HouseItemsToBuild(true, built, HouseItemSettings({{"Max", "60"}, {"Off", "12,13"}})));  // same settings
+    assert(!HouseItemsToBuild(true, built, HouseItemSettings({{"Off", "12,13"}, {"Max", "60"}})));  // another order
+    assert(HouseItemsToBuild(true, built, HouseItemSettings({{"Max", "61"}, {"Off", "12,13"}})));   // a filter changed
+    assert(HouseItemsToBuild(true, built, HouseItemSettings({{"Max", "60"}})));                     // a key removed
+    assert(HouseItemsToBuild(true, built, HouseItemSettings({{"Max", "60"}, {"Off", "12,13"}, {"On", ""}})));
+    // A value holding what looks like another key is not that key.
+    assert(HouseItemSettings({{"A", "1\nB=1:2"}}) != HouseItemSettings({{"A", "1"}, {"B", "2"}}));
     return 0;
 }

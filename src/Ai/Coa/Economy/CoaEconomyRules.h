@@ -1359,6 +1359,24 @@ private:
     std::map<std::uint64_t, std::uint32_t> last;
 };
 
+// ---- The auction house's item pools on ".reload config" (AuctionHouse/CoaAuctionHouseBotHooks) ----
+
+// The settings the pools were built with, as one text: the same settings give the same text in any order.
+inline std::string HouseItemSettings(std::vector<std::pair<std::string, std::string>> settings)
+{
+    std::sort(settings.begin(), settings.end());
+    std::string text;
+    for (auto const& [key, value] : settings)
+        text += key + '=' + std::to_string(value.size()) + ':' + value + '\n';
+    return text;
+}
+
+// Building the pools holds the world for seconds: only when never built, or when a setting changed since.
+inline bool HouseItemsToBuild(bool built, std::string const& builtWith, std::string const& now)
+{
+    return !built || builtWith != now;
+}
+
 } // namespace CoaEconomyRules
 
 #endif
