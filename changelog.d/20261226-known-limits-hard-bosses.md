@@ -4,4 +4,4 @@
 - **Taragaman, the lava.** A bot that backs away from his Fire Nova can step off his platform into the lava.
 - **Scholomance, Jandice Barov.** She can break off the fight, return to her starting spot and heal to full. The group engages her again, but the fight can take up to ten minutes.
 - **Zul'Gurub, High Priest Thekal.** The tank can end up on the cliff beside him. The boss then heals back and the fight does not end. I have seen it in one raid out of five.
-- **Molten Core, Magmadar.** His Core Hounds get back up as long as another one is still fighting. They pile up on the tanks, and a raid in level 60 dungeon gear can lose there: 7 losses in 14 of my fights, and 2 in 5 with the previous version.
+- **Molten Core, Magmadar.** His Core Hounds get back up as long as another one is still fighting. They pile up on the tanks, and a raid in level 60 dungeon gear often loses there: 13 losses in 24 of my fights, and 8 in 12 with the previous version.

@@ -11,7 +11,7 @@
 <header class="hero">
   <div class="wrap">
     <img class="logo" src="img/logo.png" alt="SquidBots — les bots de Conquest of Azeroth">
-    <p class="tag">Tout ce que les bots savent faire pour vous : trouver un tank ou un soigneur, enchaîner un donjon, remplir un raid, jouer l'arène et les champs de bataille, incarner vos propres rerolls. Et une partie complète pour qui héberge son serveur.</p>
+    <p class="tag">Tout ce que les bots savent faire pour vous : trouver un tank ou un soigneur, enchaîner un donjon, remplir un raid, jouer l'arène et les champs de bataille, incarner vos autres personnages. Et une partie complète pour qui héberge son serveur.</p>
     <div class="langs">
       <a href="index.html">English</a>
       <a class="on" href="index-fr.html">Français</a>
@@ -33,7 +33,7 @@
   <a href="#raids">Raids</a>
   <a href="#pvp">Arènes et champs de bataille</a>
   <a href="#gear">Équipement et butin</a>
-  <a href="#alts">Vos rerolls</a>
+  <a href="#alts">Vos autres personnages</a>
   <strong>Héberger un serveur</strong>
   <a href="#gm">Commandes MJ</a>
   <a href="#population">Population et niveaux</a>
@@ -185,7 +185,7 @@ lfg bot tank dps   → les deux à la fois</code></pre>
 <strong>Envie d'une expérience classique ?</strong> Demandez à votre hébergeur de désactiver les commandes d'autogear. Les bots ne porteront alors que ce qu'ils ramassent, exactement comme vous.
 </div>
 
-<h2 id="alts">Vos rerolls en bots <span class="tag-player">sans être MJ</span></h2>
+<h2 id="alts">Vos autres personnages en bots <span class="tag-player">sans être MJ</span></h2>
 
 <p>Vos autres personnages peuvent jouer à vos côtés, pilotés par l'IA des bots. Ce sont <strong>vos</strong> personnages : leur équipement, leur niveau, leurs sacs.</p>
 
@@ -208,7 +208,7 @@ lfg bot tank dps   → les deux à la fois</code></pre>
 .playerbots account linkedAccounts
 .playerbots account unlink &lt;compte&gt;</code></pre>
 
-<p>Deux réglages serveur comptent ici, et c'est l'hébergeur qui décide : vos rerolls se connectent-ils automatiquement avec vous, et restent-ils dans le groupe quand vous le quittez.</p>
+<p>Deux réglages serveur comptent ici, et c'est l'hébergeur qui décide : vos autres personnages se connectent-ils automatiquement avec vous, et restent-ils dans le groupe quand vous le quittez.</p>
 
 <h2 id="gm">Commandes MJ <span class="tag-gm">auto-hébergement</span></h2>
 
@@ -302,8 +302,8 @@ AiPlayerbot.DeleteRandomBotAccounts = 0   → redémarrer</code></pre>
 <tr><td><code>AiPlayerbot.AutoGearCommand</code> / <code>AutoGearCommandAltBots</code></td><td>les commandes d'autogear — à 0 pour un royaume « butin seul »</td></tr>
 <tr><td><code>AiPlayerbot.RandomGearQualityLimit</code> / <code>RandomGearScoreLimit</code></td><td>qualité et niveau d'objet maximum générés</td></tr>
 <tr><td><code>AiPlayerbot.RandomGearLoweringChance</code></td><td>part de bots volontairement moins bien équipés</td></tr>
-<tr><td><code>AiPlayerbot.BotAutologin</code></td><td>connecte les rerolls d'un joueur avec lui</td></tr>
-<tr><td><code>AiPlayerbot.KeepAltsInGroup</code></td><td>les rerolls restent dans le groupe quand le maître part</td></tr>
+<tr><td><code>AiPlayerbot.BotAutologin</code></td><td>connecte les autres personnages d'un joueur avec lui</td></tr>
+<tr><td><code>AiPlayerbot.KeepAltsInGroup</code></td><td>ces personnages restent dans le groupe quand le maître part</td></tr>
 <tr><td><code>AiPlayerbot.MaxAddedBots</code></td><td>combien de bots un joueur peut tenir</td></tr>
 <tr><td><code>AiPlayerbot.CoaArenaPurge</code>, <code>CoaArenaFocus</code>, <code>CoaArenaPeel</code>, <code>CoaArenaKite</code>…</td><td>comportements d'arène, désactivables un par un</td></tr>
 </table>
