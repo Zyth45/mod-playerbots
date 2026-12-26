@@ -2348,6 +2348,17 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
                 continue;
             }
 
+            // An attack ("coa attack" is usage 0): the next spell gets its turn, and this one is asked again two
+            // seconds later. CoaSelfArea::Judge has already looked around the bot for the spells it knows.
+            // Before the bot stops for a cast time: it would stop again and again for a spell it then holds.
+            if ((usage == 0 || areaAttack) && selfArea == CoaSelfArea::Verdict::Other &&
+                AreaAttackWakesIdle(botAI, bot, info, target))
+            {
+                benched[info->Id] = now + SleeperBenchSeconds;
+                note(spell.info->Id, SKIPPED_BENCHED);
+                continue;
+            }
+
             // PlayerbotAI::CastSpell refuses a spell with a cast time while the bot moves: stop
             // now and cast it on a later tick, once standing still.
             if (bot->isMoving() && info->CalcCastTime(bot))
@@ -2359,16 +2370,6 @@ SpellInfo const* CastFirst(PlayerbotAI* botAI, Player* bot, std::vector<Usable> 
                 if (usage != 255)
                     RecordFailure(usage, info->Id, FAILURE_MOVING);
                 note(spell.info->Id, FAILURE_MOVING);
-                continue;
-            }
-
-            // An attack ("coa attack" is usage 0): the next spell gets its turn, and this one is asked again two
-            // seconds later. CoaSelfArea::Judge has already looked around the bot for the spells it knows.
-            if ((usage == 0 || areaAttack) && selfArea == CoaSelfArea::Verdict::Other &&
-                AreaAttackWakesIdle(botAI, bot, info, target))
-            {
-                benched[info->Id] = now + SleeperBenchSeconds;
-                note(spell.info->Id, SKIPPED_BENCHED);
                 continue;
             }
 
