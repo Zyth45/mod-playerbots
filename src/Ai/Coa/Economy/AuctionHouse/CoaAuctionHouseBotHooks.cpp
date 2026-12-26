@@ -83,14 +83,14 @@ std::string ItemSettings()
 // Rebuild the item pools the bot sells from, plus drop-rate data when enabled.
 void RebuildItemData()
 {
-    gItemsBuiltWith = ItemSettings();
-    gItemsBuilt = true;
     auctionbot->PopulateItemCandidatesAndProportions();
     if (UseDropRates())
     {
         auctionbot->PopulateQuestRewardItemIDs();
         auctionbot->PopulateItemDropChances();
     }
+    gItemsBuiltWith = ItemSettings();
+    gItemsBuilt = true;
 }
 
 class CoaAhBotWorldHooks : public WorldScript

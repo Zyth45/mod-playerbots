@@ -1,2 +1,2 @@
-### Saving settings no longer freezes the world for the auction house
-Each ".reload config" rebuilt the whole list of items the auction house bot can sell, which held the world for six to seven seconds on my test server. I now rebuild it only when a setting of the auction house changed. ".ahbot reload" still rebuilds it every time.
+### ".reload config" rebuilds the auction house's items only when needed
+Each ".reload config" rebuilt the whole list of items the auction house bot can sell, which held the world for six to seven seconds on my test server. I no longer rebuild it when no setting of the auction house changed. Changing an AuctionHouseBot setting still rebuilds it. After a direct change in the database (loot, vendors, quest rewards), use ".ahbot reload" or restart the server.
