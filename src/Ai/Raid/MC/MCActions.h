@@ -9,9 +9,11 @@
 
 #include "AttackAction.h"
 #include "DungeonBossHelpers.h"
+#include "MCBombEscapeRule.h"
 #include "MovementActions.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include <optional>
 
 class McMoveFromGroupAction : public MovementAction
 {
@@ -19,6 +21,9 @@ public:
     McMoveFromGroupAction(PlayerbotAI* botAI, std::string const name = "mc move from group")
         : MovementAction(botAI, name) {}
     bool Execute(Event event) override;
+
+private:
+    std::optional<MoltenCoreHelpers::BombSpot> SafeSpot();
 };
 
 class McMoveFromBaronGeddonAction : public MovementAction

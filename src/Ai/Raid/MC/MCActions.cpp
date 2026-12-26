@@ -5,6 +5,8 @@
  */
 
 #include "MCActions.h"
+#include "CoaLava.h"
+#include "MCBombEscapeRule.h"
 #include "MCBreathCones.h"
 #include "MCHelpers.h"
 #include "MCTriggers.h"
@@ -12,6 +14,7 @@
 #include "RtiTargetValue.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 static constexpr float LIVING_BOMB_DISTANCE = 20.0f;
@@ -32,7 +35,65 @@ using namespace MoltenCoreHelpers;
 
 bool McMoveFromGroupAction::Execute(Event /*event*/)
 {
+    if (std::optional<BombSpot> const spot = SafeSpot())
+        return MoveTo(bot->GetMapId(), spot->x, spot->y, spot->z);
     return MoveFromGroup(LIVING_BOMB_DISTANCE);
+}
+
+// None: no idle enemy around, no way clear of them, or the raid is far enough. The plain move decides then.
+std::optional<BombSpot> McMoveFromGroupAction::SafeSpot()
+{
+    Group* const group = bot->GetGroup();
+    if (!group || !McCoaFixesOn())
+        return std::nullopt;
+
+    std::vector<CoaRetreatPullGuardRule::Hazard> idle;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Creature* const creature = botAI->GetCreature(guid);
+        if (!creature || !creature->IsAlive() || creature->IsInCombat() || !creature->HasReactState(REACT_AGGRESSIVE) ||
+            creature->IsNeutralToAll() || creature->IsCivilian() || !creature->IsHostileTo(bot))
+            continue;
+        // As Creature::CanStartAttack, plus the margin.
+        idle.push_back({creature->GetPositionX(), creature->GetPositionY(), creature->GetPositionZ(),
+                        creature->GetAggroRange(bot) + creature->m_CombatDistance + BOMB_PULL_MARGIN});
+    }
+    if (idle.empty())
+        return std::nullopt;
+
+    // The same direction and the same step as MoveFromGroup.
+    float x = 0.0f;
+    float y = 0.0f;
+    float closest = LIVING_BOMB_DISTANCE;
+    std::vector<BombSpot> allies;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* const member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || member->GetMapId() != bot->GetMapId())
+            continue;
+        closest = std::min(closest, bot->GetDistance2d(member));
+        x += member->GetPositionX();
+        y += member->GetPositionY();
+        allies.push_back({member->GetPositionX(), member->GetPositionY(), member->GetPositionZ()});
+    }
+    float const step = LIVING_BOMB_DISTANCE - closest;
+    if (allies.empty() || step <= 0.0f)
+        return std::nullopt;
+
+    BombSpot const here{bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ()};
+    float const away = bot->GetAngle(x / allies.size(), y / allies.size()) + static_cast<float>(M_PI);
+    return BombWayOut(here, away, step, idle, allies, [&](float angle) -> std::optional<BombSpot>
+    {
+        // As MovementAction::Move.
+        BombSpot to{here.x + std::cos(angle) * step, here.y + std::sin(angle) * step, here.z};
+        float const ground = bot->GetMapWaterOrGroundLevel(to.x, to.y, here.z);
+        if (ground > INVALID_HEIGHT)
+            to.z = ground;
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, here.x, here.y, here.z, to.x, to.y, to.z, false) ||
+            CoaLava::BurnsAt(bot, to.x, to.y, to.z))
+            return std::nullopt;
+        return to;
+    });
 }
 
 bool McMoveFromBaronGeddonAction::Execute(Event /*event*/)
