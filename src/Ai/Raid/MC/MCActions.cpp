@@ -5,6 +5,7 @@
  */
 
 #include "MCActions.h"
+#include "CoaLava.h"
 #include "MCBombEscapeRule.h"
 #include "MCBreathCones.h"
 #include "MCHelpers.h"
@@ -64,7 +65,7 @@ std::optional<BombSpot> McMoveFromGroupAction::SafeSpot()
     float x = 0.0f;
     float y = 0.0f;
     float closest = LIVING_BOMB_DISTANCE;
-    uint32 count = 0;
+    std::vector<BombSpot> allies;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* const member = ref->GetSource();
@@ -73,22 +74,23 @@ std::optional<BombSpot> McMoveFromGroupAction::SafeSpot()
         closest = std::min(closest, bot->GetDistance2d(member));
         x += member->GetPositionX();
         y += member->GetPositionY();
-        ++count;
+        allies.push_back({member->GetPositionX(), member->GetPositionY(), member->GetPositionZ()});
     }
     float const step = LIVING_BOMB_DISTANCE - closest;
-    if (!count || step <= 0.0f)
+    if (allies.empty() || step <= 0.0f)
         return std::nullopt;
 
     BombSpot const here{bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ()};
-    float const away = bot->GetAngle(x / count, y / count) + static_cast<float>(M_PI);
-    return BombWayOut(here, away, idle, [&](float angle) -> std::optional<BombSpot>
+    float const away = bot->GetAngle(x / allies.size(), y / allies.size()) + static_cast<float>(M_PI);
+    return BombWayOut(here, away, step, idle, allies, [&](float angle) -> std::optional<BombSpot>
     {
         // As MovementAction::Move.
         BombSpot to{here.x + std::cos(angle) * step, here.y + std::sin(angle) * step, here.z};
         float const ground = bot->GetMapWaterOrGroundLevel(to.x, to.y, here.z);
         if (ground > INVALID_HEIGHT)
             to.z = ground;
-        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, here.x, here.y, here.z, to.x, to.y, to.z, false))
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, here.x, here.y, here.z, to.x, to.y, to.z, false) ||
+            CoaLava::BurnsAt(bot, to.x, to.y, to.z))
             return std::nullopt;
         return to;
     });

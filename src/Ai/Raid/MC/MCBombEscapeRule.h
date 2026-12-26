@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_MCBOMBESCAPERULE_H
 #define PLAYERBOTS_MCBOMBESCAPERULE_H
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <vector>
@@ -26,25 +27,42 @@ namespace MoltenCoreHelpers
     constexpr float BOMB_TURNS[] = {0.0f, BOMB_TURN, -BOMB_TURN, 2 * BOMB_TURN, -2 * BOMB_TURN,
                                     3 * BOMB_TURN, -3 * BOMB_TURN, 4 * BOMB_TURN, -4 * BOMB_TURN};
 
+    // A living ally this close to the end of the way refuses it: the explosion reaches 5 yd, and they move.
+    constexpr float BOMB_ALLY_YARDS = 8.0f;
+
+    // A way cut short by a wall counts only if it covers this share of the step.
+    constexpr float BOMB_LEAST_WAY = 0.5f;
+
     struct BombSpot
     {
         float x = 0.0f, y = 0.0f, z = 0.0f;
     };
 
-    // The first way out, the straightest first, that comes no closer to an idle enemy within its aggro range. `walk`
-    // gives the spot reached at an angle, or none if the ground refuses it. None: every way is refused, the caller
-    // keeps the plain one.
+    inline float BombYards(BombSpot const& a, BombSpot const& b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+    // The first way out, the straightest first, that comes no closer to an idle enemy within its aggro range and ends
+    // away from the allies. If only the allies refuse the ways left, the first of those: a boss woken costs the raid,
+    // the explosion does not. `walk` gives the spot a step reaches at an angle, or none if the ground refuses it.
+    // None: every way is refused, the caller keeps the plain one.
     template <class Walk>
-    std::optional<BombSpot> BombWayOut(BombSpot const& from, float away,
-                                       std::vector<CoaRetreatPullGuardRule::Hazard> const& idle, Walk&& walk)
+    std::optional<BombSpot> BombWayOut(BombSpot const& from, float away, float step,
+                                       std::vector<CoaRetreatPullGuardRule::Hazard> const& idle,
+                                       std::vector<BombSpot> const& allies, Walk&& walk)
     {
+        std::optional<BombSpot> nearAlly;
         for (float const turn : BOMB_TURNS)
         {
             std::optional<BombSpot> const to = walk(away + turn);
-            if (to && CoaRetreatPullGuardRule::StepPenalty(idle, from.x, from.y, from.z, to->x, to->y, to->z) <= 0.0f)
+            if (!to || BombYards(from, *to) < step * BOMB_LEAST_WAY ||
+                CoaRetreatPullGuardRule::StepPenalty(idle, from.x, from.y, from.z, to->x, to->y, to->z) > 0.0f)
+                continue;
+            if (std::none_of(allies.begin(), allies.end(),
+                             [&](BombSpot const& ally) { return BombYards(ally, *to) < BOMB_ALLY_YARDS; }))
                 return to;
+            if (!nearAlly)
+                nearAlly = to;
         }
-        return std::nullopt;
+        return nearAlly;
     }
 }
 
