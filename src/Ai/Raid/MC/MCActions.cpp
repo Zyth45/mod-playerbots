@@ -6,6 +6,7 @@
 
 #include "MCActions.h"
 #include "CoaLava.h"
+#include "Config.h"
 #include "MCBombEscapeRule.h"
 #include "MCBreathCones.h"
 #include "MCHelpers.h"
@@ -40,11 +41,19 @@ bool McMoveFromGroupAction::Execute(Event /*event*/)
     return MoveFromGroup(LIVING_BOMB_DISTANCE);
 }
 
-// None: no idle enemy around, no way clear of them, or the raid is far enough. The plain move decides then.
+// Read once, at the first bomb: a change takes a restart.
+static bool GeddonBombOn()
+{
+    static bool const on = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaCombat.MoltenCore.GeddonBomb.Enable", false);
+    return on;
+}
+
+// None: its key is off, no idle enemy around, no way clear of them, or the raid is far enough. The plain move decides
+// then.
 std::optional<BombSpot> McMoveFromGroupAction::SafeSpot()
 {
     Group* const group = bot->GetGroup();
-    if (!group || !McCoaFixesOn())
+    if (!group || !McCoaFixesOn() || !GeddonBombOn())
         return std::nullopt;
 
     std::vector<CoaRetreatPullGuardRule::Hazard> idle;
