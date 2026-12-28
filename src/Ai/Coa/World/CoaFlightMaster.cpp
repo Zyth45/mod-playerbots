@@ -13,10 +13,29 @@
 #include "CoaFlightMaster.h"
 
 #include "CoaFlightMasterRules.h"
+#include "CombatManager.h"
 #include "Creature.h"
+#include "Group.h"
 #include "Player.h"
 #include "Playerbots.h"
 #include "ScriptMgr.h"
+
+namespace
+{
+// `npc` is in combat with the bot, a member of its group, or a pet of theirs.
+bool FightsGroupOf(Unit const* npc, Player const* bot)
+{
+    Group const* const group = bot->GetGroup();
+    for (auto const& [guid, combat] : npc->GetCombatManager().GetPvECombatRefs())
+    {
+        Unit const* const other = combat->GetOther(npc);
+        Player const* const player = other ? other->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
+        if (player && (player == bot || (group && group->IsMember(player->GetGUID()))))
+            return true;
+    }
+    return false;
+}
+}  // namespace
 
 bool CoaFlightMaster::Spared(Unit const* attacker, Unit const* target)
 {
@@ -29,9 +48,8 @@ bool CoaFlightMaster::Spared(Unit const* attacker, Unit const* target)
     if (!botAI)
         return false;
 
-    Player* const master = botAI->GetMaster();
-    return CoaFlightMasterRules::Spared({ true, true, master == bot || IsRealPlayer(master), bot->InBattleground(),
-                                          target->IsInCombatWith(bot) || target->IsInCombatWith(attacker) });
+    return CoaFlightMasterRules::Spared({ true, true, botAI->HasGameClientMaster(), bot->InBattleground(),
+                                          FightsGroupOf(target, bot) });
 }
 
 class CoaFlightMasterUnitScript : public UnitScript

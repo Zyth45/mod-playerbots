@@ -15,12 +15,12 @@ struct Facts
 {
     bool flightMaster;    // the target
     bool bot;             // the attacker, or the owner of the attacking pet, guardian or totem
-    bool ledByPlayer;     // its master is a real player, or a player runs his own character as a bot
+    bool ledByPlayer;     // its master has a game client: a player, who may run his own character as a bot
     bool battleground;
-    bool alreadyFighting;  // the flight master is in combat with the bot, or with its pet
+    bool alreadyFighting;  // the flight master is in combat with the bot, a member of its group, or a pet of theirs
 };
 
-// A bot on its own does not start a fight with a flight master. It still fights back.
+// A bot on its own does not start a fight with a flight master. It still fights back, and helps its group.
 inline bool Spared(Facts const& f)
 {
     return f.flightMaster && f.bot && !f.ledByPlayer && !f.battleground && !f.alreadyFighting;

@@ -271,7 +271,7 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
         if (c->IsInEvadeMode())
             return false;
 
-        // CoA: a bot on its own leaves the flight masters alone, unless one already fights it.
+        // CoA: a bot on its own leaves the flight masters alone, unless one already fights it or its group.
         if (CoaFlightMaster::Spared(bot, c))
             return false;
 
