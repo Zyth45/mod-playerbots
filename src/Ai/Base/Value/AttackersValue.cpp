@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include "CellImpl.h"
+#include "CoaFlightMaster.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Playerbots.h"
@@ -268,6 +269,10 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
     if (c)
     {
         if (c->IsInEvadeMode())
+            return false;
+
+        // CoA: a bot on its own leaves the flight masters alone, unless one already fights it.
+        if (CoaFlightMaster::Spared(bot, c))
             return false;
 
         bool leaderHasThreat = false;
