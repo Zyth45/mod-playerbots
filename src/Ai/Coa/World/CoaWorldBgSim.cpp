@@ -67,6 +67,8 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <map>
+#include <optional>
 #include <random>
 #include <set>
 #include <tuple>
@@ -167,6 +169,7 @@ struct Offer
     uint32 rating = 0;     // the personal arena rating asked, in a team of ratingSlot or larger
     uint32 ratingSlot = 0;
     int32 event = 0;       // the vendor is there while this game event runs only (SpawnedNow)
+    int32 listEvent = 0;   // and its list open while this one does
 
     bool Gold() const { return !honor && !arenaPoints; }
 };
@@ -524,17 +527,31 @@ private:
         // The menus: some vendors sell through their gossip only, in lists of another entry (OptionType 3 opens the
         // list ActionMenuID, 1 the menu ActionMenuID), as Quartermaster Hadwin and Warbringer Krogash do.
         // A menu, an option or a sale under a condition of the core (`conditions` 14, 15, 23) is left out: a player may be
-        // refused it.
-        std::unordered_map<uint32, std::vector<GossipOpens>> menus;
+        // refused it. But an option open during a game event (the phases of the PvP vendors) is kept with its event.
+        std::map<std::pair<uint32, uint32>, std::vector<OptionCondition>> optionConditions;  // menu, option
         if (QueryResult result = WorldDatabase.Query(
-                "SELECT m.`MenuID`, m.`OptionType`, m.`ActionMenuID` FROM `gossip_menu_option` m "
-                "WHERE m.`ActionMenuID` > 0 AND m.`OptionType` IN (1, 3) AND NOT EXISTS (SELECT 1 FROM `conditions` k "
-                "WHERE k.`SourceGroup` = m.`MenuID` AND (k.`SourceTypeOrReferenceId` = 14 OR "
-                "(k.`SourceTypeOrReferenceId` = 15 AND k.`SourceEntry` = m.`OptionID`)))"))
+                "SELECT `SourceGroup`, CAST(`SourceEntry` AS SIGNED), CAST(`ConditionTypeOrReference` AS SIGNED), "
+                "CAST(`ConditionValue1` AS UNSIGNED), CAST(`NegativeCondition` AS UNSIGNED) FROM `conditions` "
+                "WHERE `SourceTypeOrReferenceId` = 15"))
             do
             {
                 Field* f = result->Fetch();
-                menus[f[0].Get<uint32>()].push_back({ f[1].Get<uint32>(), f[2].Get<uint32>() });
+                optionConditions[{ f[0].Get<uint32>(), uint32(f[1].Get<int64>()) }].push_back(
+                    { uint32(f[2].Get<int64>()), uint32(f[3].Get<uint64>()), f[4].Get<uint64>() != 0 });
+            } while (result->NextRow());
+        std::unordered_map<uint32, std::vector<GossipOpens>> menus;
+        if (QueryResult result = WorldDatabase.Query(
+                "SELECT m.`MenuID`, m.`OptionType`, m.`ActionMenuID`, CAST(m.`OptionID` AS UNSIGNED) "
+                "FROM `gossip_menu_option` m WHERE m.`ActionMenuID` > 0 AND m.`OptionType` IN (1, 3) AND NOT EXISTS "
+                "(SELECT 1 FROM `conditions` k WHERE k.`SourceGroup` = m.`MenuID` AND k.`SourceTypeOrReferenceId` = 14)"))
+            do
+            {
+                Field* f = result->Fetch();
+                auto const conditions = optionConditions.find({ f[0].Get<uint32>(), uint32(f[3].Get<uint64>()) });
+                std::optional<int32> const event =
+                    conditions == optionConditions.end() ? std::optional<int32>(0) : OptionEvent(conditions->second);
+                if (event)
+                    menus[f[0].Get<uint32>()].push_back({ f[1].Get<uint32>(), f[2].Get<uint32>(), *event });
             } while (result->NextRow());
         std::set<std::pair<uint32, uint32>> conditioned;  // list, item
         if (QueryResult result = WorldDatabase.Query(
@@ -545,7 +562,7 @@ private:
                 Field* f = result->Fetch();
                 conditioned.emplace(f[0].Get<uint32>(), uint32(f[1].Get<uint64>()));
             } while (result->NextRow());
-        std::set<std::tuple<uint32, uint32, uint32, int32>> known;  // item, cost, faction, event
+        std::set<std::tuple<uint32, uint32, uint32, int32, int32>> known;  // item, cost, faction, events
         if (QueryResult result = WorldDatabase.Query(
                 "SELECT DISTINCT t.`entry`, t.`faction`, t.`gossip_menu_id`, CAST(IFNULL(g.`eventEntry`, 0) AS SIGNED) "
                 "FROM `creature` c JOIN `creature_template` t ON t.`entry` = c.`{}` "
@@ -558,7 +575,7 @@ private:
                 Field* f = result->Fetch();
                 uint32 const vendor = f[0].Get<uint32>(), faction = f[1].Get<uint32>();
                 int32 const event = int32(f[3].Get<int64>());
-                for (uint32 const list : VendorLists(vendor, f[2].Get<uint32>(), menus))
+                for (auto const& [list, listEvent] : VendorLists(vendor, f[2].Get<uint32>(), menus))
                 {
                     VendorItemData const* sold = sObjectMgr->GetNpcVendorItemList(list);
                     if (!sold)
@@ -578,10 +595,10 @@ private:
                         // Points and gold together: none today, and the shop would forget the gold.
                         if (!proto || !PointsOnlyCost(cost->reqhonorpoints, cost->reqarenapoints, items) ||
                             (row->IsGoldRequired(proto) && proto->BuyPrice > 0) ||
-                            !known.emplace(row->item, row->ExtendedCost, faction, event).second)
+                            !known.emplace(row->item, row->ExtendedCost, faction, event, listEvent).second)
                             continue;
                         _offers.push_back({ row->item, cost->reqhonorpoints, faction, 0, cost->reqarenapoints,
-                                            cost->reqpersonalarenarating, cost->reqarenaslot, event });
+                                            cost->reqpersonalarenarating, cost->reqarenaslot, event, listEvent });
                     }
                 }
             } while (result->NextRow());
@@ -649,10 +666,12 @@ private:
         return cheapest;
     }
 
-    // Its vendor stands in the world now (Ascension.PvPVendors.ReleaseStage starts and stops the events of some).
+    // Its vendor stands in the world and its list is open now (Ascension.PvPVendors.ReleaseStage starts and stops the events
+    // of some).
     static bool OnSale(Offer const& offer)
     {
-        return SpawnedNow(offer.event, [](uint32 event) { return sGameEventMgr->IsActiveEvent(uint16(event)); });
+        auto const active = [](uint32 event) { return sGameEventMgr->IsActiveEvent(uint16(event)); };
+        return SpawnedNow(offer.event, active) && SpawnedNow(offer.listEvent, active);
     }
 
     // When the shop for arena points opened on this realm and each bot's last piece (ArenaShopTable), read once; then, each

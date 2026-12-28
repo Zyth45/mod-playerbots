@@ -127,10 +127,26 @@ int main()
             { 10, { { 3, 900 }, { 1, 11 }, { 2, 777 }, { 3, 0 } } },
             { 11, { { 3, 901 }, { 3, 900 }, { 1, 10 }, { 1, 12 } } },
             { 20, { { 3, 902 } } } };
-        assert((VendorLists(5, 0, options) == std::vector<uint32_t>{ 5 }));
-        assert((VendorLists(5, 10, options) == std::vector<uint32_t>{ 5, 900, 901 }));
-        assert((VendorLists(6, 20, options) == std::vector<uint32_t>{ 6, 902 }));
-        assert((VendorLists(6, 12, options) == std::vector<uint32_t>{ 6 }));
+        assert((VendorLists(5, 0, options) == std::vector<VendorList>{ { 5 } }));
+        assert((VendorLists(5, 10, options) == std::vector<VendorList>{ { 5 }, { 900 }, { 901 } }));
+        assert((VendorLists(6, 20, options) == std::vector<VendorList>{ { 6 }, { 902 } }));
+        assert((VendorLists(6, 12, options) == std::vector<VendorList>{ { 6 } }));
+    }
+    // A list behind an event, by the option or by the menu it is in, is sold while it runs; the same list open all year
+    // too stays so. Two events on the way: left out.
+    {
+        std::unordered_map<uint32_t, std::vector<GossipOpens>> const options{
+            { 30, { { 3, 910 }, { 3, 911, 197 }, { 1, 31, 198 }, { 3, 910, 198 } } },
+            { 31, { { 3, 912 }, { 3, 913, 198 }, { 3, 914, 197 } } } };
+        assert((VendorLists(7, 30, options) ==
+                std::vector<VendorList>{ { 7 }, { 910 }, { 911, 197 }, { 910, 198 }, { 912, 198 }, { 913, 198 } }));
+    }
+    // The conditions of an option: none, a running event alone, anything else.
+    {
+        assert(OptionEvent({}) == 0);
+        assert(OptionEvent({ { 12, 198, false } }) == 198);
+        assert(!OptionEvent({ { 12, 198, true } }) && !OptionEvent({ { 9, 198, false } }) && !OptionEvent({ { 12, 0, false } }));
+        assert(!OptionEvent({ { 12, 197, false }, { 12, 198, false } }));
     }
     // A vendor of an event sells while it runs only.
     {

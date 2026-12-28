@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 #include <unordered_map>
 
@@ -146,26 +147,57 @@ struct GossipOpens
 {
     uint32_t type;
     uint32_t action;
+    int32_t event = 0;  // the option is there while this game event runs only
 };
-inline std::vector<uint32_t> VendorLists(uint32_t vendor, uint32_t menu,
-                                         std::unordered_map<uint32_t, std::vector<GossipOpens>> const& options)
+struct VendorList
 {
-    std::vector<uint32_t> lists{ vendor }, menus{ menu };
+    uint32_t list;
+    int32_t event = 0;
+
+    bool operator==(VendorList const& other) const { return list == other.list && event == other.event; }
+};
+inline std::vector<VendorList> VendorLists(uint32_t vendor, uint32_t menu,
+                                           std::unordered_map<uint32_t, std::vector<GossipOpens>> const& options)
+{
+    std::vector<VendorList> lists{ { vendor } }, menus{ { menu } };
     for (size_t i = 0; i < menus.size(); ++i)
     {
-        auto const found = options.find(menus[i]);
-        if (!menus[i] || found == options.end())
+        VendorList const from = menus[i];
+        auto const found = options.find(from.list);
+        if (!from.list || found == options.end())
             continue;
         for (GossipOpens const& option : found->second)
         {
-            if (!option.action || (option.type != 1 && option.type != 3))
+            // Two events on the way to a list: none today, left out.
+            if (!option.action || (option.type != 1 && option.type != 3) ||
+                (from.event && option.event && from.event != option.event))
                 continue;
-            std::vector<uint32_t>& to = option.type == 3 ? lists : menus;
-            if (std::find(to.begin(), to.end(), option.action) == to.end())
-                to.push_back(option.action);
+            VendorList const opened{ option.action, from.event ? from.event : option.event };
+            std::vector<VendorList>& to = option.type == 3 ? lists : menus;
+            if (std::find(to.begin(), to.end(), opened) == to.end())
+                to.push_back(opened);
         }
     }
     return lists;
+}
+
+// The conditions of a menu's option (`conditions` 15): none, always there (0). "This game event runs" alone (12, as the
+// PvP vendors' phases since the core of December 28), there while it runs: the event. Anything else, a player may be
+// refused it: left out (no value).
+struct OptionCondition
+{
+    uint32_t type;
+    uint32_t value1;
+    bool negative;
+};
+inline std::optional<int32_t> OptionEvent(std::vector<OptionCondition> const& conditions)
+{
+    if (conditions.empty())
+        return 0;
+    OptionCondition const& only = conditions.front();
+    if (conditions.size() > 1 || only.type != 12 || only.negative || !only.value1)
+        return std::nullopt;
+    return int32_t(only.value1);
 }
 
 // A spawn is in the world: all year (0), while its event runs, or (negative) while it does not.
