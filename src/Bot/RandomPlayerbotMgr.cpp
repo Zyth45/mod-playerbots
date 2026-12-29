@@ -1044,12 +1044,14 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
         // Population: on a self-found realm, the leveling bands below their floor log in first.
         {
             std::vector<uint32> levels, guids;
+            std::vector<bool> inWorld;  // mayLogin refuses them
             for (CharacterInfo const& info : allCharacters)
             {
                 levels.push_back(info.level);
                 guids.push_back(info.guid);
+                inWorld.push_back(currentBots.contains(info.guid) || GetPlayerBot(info.guid));
             }
-            std::vector<std::size_t> const order = CoaWorldPopulationLoginOrder(levels, guids);
+            std::vector<std::size_t> const order = CoaWorldPopulationLoginOrder(levels, guids, inWorld);
             if (order.size() == allCharacters.size())
             {
                 std::vector<CharacterInfo> ordered;

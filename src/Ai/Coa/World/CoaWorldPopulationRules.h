@@ -251,9 +251,13 @@ inline Counts PlanTurns(Counts const& due, Counts const& spare, std::uint32_t bu
     return turns;
 }
 
+// Goes last in LoginOrder: sent offline a moment ago, or in the world already. The caller lists every character of the
+// accounts: one already in the world cannot log in, and took the place of the character its band waits for.
+inline bool LoginLast(bool recentlySent, bool inWorld) { return recentlySent || inWorld; }
+
 // The order in which characters log in (their levels, already shuffled): first, band by band, those a leveling band
 // below its floor needs (online by band given); then those whose turn has come (back from hibernation); then the
-// others as they come; last, those sent offline recently. Returns the indexes in that order.
+// others as they come; last, those of `recent` (LoginLast). Returns the indexes in that order.
 inline std::vector<std::size_t> LoginOrder(std::vector<std::uint32_t> const& levels, std::vector<bool> const& recent,
                                            Counts const& online, Counts const& floors,
                                            std::vector<bool> const& returning = {}, bool lowTogether = false)

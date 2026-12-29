@@ -1538,7 +1538,8 @@ std::unordered_set<std::string> GoneNames()
 }  // namespace CoaWorld
 
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
-                                                      std::vector<uint32> const& guids)
+                                                      std::vector<uint32> const& guids,
+                                                      std::vector<bool> const& inWorld)
 {
     if (!settings.on || (!settings.floorPct && !settings.rerolls) || levels.empty())
         return {};
@@ -1552,7 +1553,7 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
         std::lock_guard<std::mutex> guard(timesLock);
         for (std::size_t i = 0; i < guids.size(); ++i)
         {
-            recent[i] = RecentlySent(guids[i], now);
+            recent[i] = Rules::LoginLast(RecentlySent(guids[i], now), i < inWorld.size() && inWorld[i]);
             back[i] = returning.contains(guids[i]);
         }
     }

@@ -160,6 +160,34 @@ int main()
         assert((LoginOrder(levels, none, apart, Floors(1000, 7)) == std::vector<std::size_t>{ 2, 0, 1, 3, 4, 5 }));
     }
 
+    // 1-19 has 147 bots online for a floor of 150, and four new characters wait offline. The list holds the characters
+    // already in the world too, ahead of them here: the next login is a waiting one, and a place freed three times
+    // takes three. The others keep their order.
+    {
+        Counts const online{ 147, 0, 105, 105, 377, 437, 329 };
+        std::vector<std::uint32_t> levels{ 60, 45 };
+        std::vector<bool> inWorld{ false, false };
+        for (int i = 0; i < 147; ++i)
+        {
+            levels.push_back(10);
+            inWorld.push_back(true);
+        }
+        for (int i = 0; i < 4; ++i)
+        {
+            levels.push_back(1);
+            inWorld.push_back(false);
+        }
+        std::vector<bool> last(levels.size());
+        for (std::size_t i = 0; i < levels.size(); ++i)
+            last[i] = LoginLast(false, inWorld[i]);
+        std::vector<std::size_t> logins;  // as AddRandomBots takes them: those in the world are refused
+        for (std::size_t i : LoginOrder(levels, last, online, Floors(1500, 7, true, 10), {}, true))
+            if (!inWorld[i])
+                logins.push_back(i);
+        assert((logins == std::vector<std::size_t>{ 149, 150, 151, 0, 1, 152 }));
+        assert(LoginLast(true, false) && !LoginLast(false, false));
+    }
+
     // The pace follows the number of bots.
     assert(RerollSeconds(1000, 10) == 864 && RerollSeconds(3000, 10) == 288 && RerollSeconds(0, 10) == 86400);
     assert(WantsReroll(3, 3, 100, 864, 864) && !WantsReroll(3, 3, 100, 863, 864));

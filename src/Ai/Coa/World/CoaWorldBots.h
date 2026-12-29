@@ -208,10 +208,11 @@ uint32 CoaWorldSmartScaleDiff();
 void CoaWorldDensityOrderAccounts(std::vector<uint32>& accounts);
 
 // For RandomPlayerbotMgr::AddRandomBots: the order in which these characters (levels, guids, already shuffled) log
-// in on a self-found realm: the leveling bands below their floor first (AiPlayerbot.CoaWorld.Population). Empty:
-// keep the order (off, or not a self-found realm).
+// in on a self-found realm: the leveling bands below their floor first (AiPlayerbot.CoaWorld.Population), those
+// already in the world last. Empty: keep the order (off, or not a self-found realm).
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
-                                                      std::vector<uint32> const& guids);
+                                                      std::vector<uint32> const& guids,
+                                                      std::vector<bool> const& inWorld);
 
 // This bot is a character another bot started (Rerolls on): it keeps its level at its first login.
 bool CoaWorldPopulationIsReroll(Player* bot);
