@@ -1547,11 +1547,14 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
     for (auto const& [guid, bot] : RandomBots())
         if (bot && bot->IsInWorld())
             ++online[BandOf(bot->GetLevel())];
-    for (std::size_t i = 0; i < guids.size() && i < inWorld.size(); ++i)
-        if (Rules::LoggingIn(inWorld[i], sRandomPlayerbotMgr.GetPlayerBot(guids[i]) != nullptr,
-                             CoaWorldIsBotHeld(guids[i])))
-            ++online[BandOf(levels[i])];
     time_t const now = time(nullptr);
+    static std::unordered_map<uint32, time_t> loadingSince;  // world thread only
+    for (std::size_t i = 0; i < guids.size() && i < inWorld.size(); ++i)
+        if (!Rules::LoggingIn(inWorld[i], sRandomPlayerbotMgr.GetPlayerBot(guids[i]) != nullptr,
+                              CoaWorldIsBotHeld(guids[i])))
+            loadingSince.erase(guids[i]);
+        else if (Rules::LoggingInCounts(now - loadingSince.try_emplace(guids[i], now).first->second))
+            ++online[BandOf(levels[i])];
     std::vector<bool> recent(guids.size(), false), back(guids.size(), false);
     {
         std::lock_guard<std::mutex> guard(timesLock);

@@ -217,6 +217,22 @@ int main()
         assert(!LoggingIn(true, true, false) && !LoggingIn(true, false, true) && !LoggingIn(false, false, false));
     }
 
+    // A login that failed: the bot stays chosen and never loads. It holds its band's place for a while only, then the
+    // character that waits is first again.
+    {
+        std::vector<std::uint32_t> const levels{ 60, 5, 1 };  // offline, the one that failed, a new character
+        std::vector<bool> const last{ false, true, false };
+        auto first = [&](std::int64_t seconds)
+        {
+            Counts online{ 149, 0, 105, 105, 105, 105, 931 };
+            if (LoggingIn(true, false, false) && LoggingInCounts(seconds))
+                ++online[BandOf(5, true)];
+            return LoginOrder(levels, last, online, Floors(1500, 7, true, 10), {}, true).front();
+        };
+        assert(first(0) == 0 && first(LoggingInSeconds - 1) == 0);
+        assert(first(LoggingInSeconds) == 2 && first(86400) == 2);
+    }
+
     // The pace follows the number of bots.
     assert(RerollSeconds(1000, 10) == 864 && RerollSeconds(3000, 10) == 288 && RerollSeconds(0, 10) == 86400);
     assert(WantsReroll(3, 3, 100, 864, 864) && !WantsReroll(3, 3, 100, 863, 864));
