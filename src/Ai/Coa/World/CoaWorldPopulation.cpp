@@ -1547,6 +1547,10 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
     for (auto const& [guid, bot] : RandomBots())
         if (bot && bot->IsInWorld())
             ++online[BandOf(bot->GetLevel())];
+    for (std::size_t i = 0; i < guids.size() && i < inWorld.size(); ++i)
+        if (Rules::LoggingIn(inWorld[i], sRandomPlayerbotMgr.GetPlayerBot(guids[i]) != nullptr,
+                             CoaWorldIsBotHeld(guids[i])))
+            ++online[BandOf(levels[i])];
     time_t const now = time(nullptr);
     std::vector<bool> recent(guids.size(), false), back(guids.size(), false);
     {

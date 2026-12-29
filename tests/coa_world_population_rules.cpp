@@ -188,6 +188,35 @@ int main()
         assert(LoginLast(true, false) && !LoginLast(false, false));
     }
 
+    // A server start: 60 characters drawn at a time, none in the world before the tenth draw. The band of 40-49 takes
+    // its floor first, not every place of each draw; the level 60 bots, with no floor, have theirs.
+    {
+        std::vector<std::uint32_t> levels;
+        for (int i = 0; i < 600; ++i)
+            levels.push_back(45);
+        for (int i = 0; i < 1800; ++i)
+            levels.insert(levels.begin() + (i * 4) % levels.size(), 60);
+        std::vector<bool> chosen(levels.size(), false);
+        std::uint32_t taken = 0;
+        for (int draw = 0; draw < 10; ++draw)
+        {
+            Counts online{};
+            for (std::size_t i = 0; i < levels.size(); ++i)
+                if (LoggingIn(chosen[i], false, false))
+                    ++online[BandOf(levels[i], true)];
+            int places = 60;
+            for (std::size_t i : LoginOrder(levels, chosen, online, Floors(1500, 7, true, 10), {}, true))
+                if (places && !chosen[i])
+                {
+                    chosen[i] = true;
+                    taken += levels[i] == 45;
+                    --places;
+                }
+        }
+        assert(taken >= 105 && taken < 300);  // 600 without LoggingIn
+        assert(!LoggingIn(true, true, false) && !LoggingIn(true, false, true) && !LoggingIn(false, false, false));
+    }
+
     // The pace follows the number of bots.
     assert(RerollSeconds(1000, 10) == 864 && RerollSeconds(3000, 10) == 288 && RerollSeconds(0, 10) == 86400);
     assert(WantsReroll(3, 3, 100, 864, 864) && !WantsReroll(3, 3, 100, 863, 864));

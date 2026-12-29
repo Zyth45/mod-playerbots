@@ -255,6 +255,11 @@ inline Counts PlanTurns(Counts const& due, Counts const& spare, std::uint32_t bu
 // accounts: one already in the world cannot log in, and took the place of the character its band waits for.
 inline bool LoginLast(bool recentlySent, bool inWorld) { return recentlySent || inWorld; }
 
+// A character logging in right now, chosen by an earlier draw: its band has it already. A start draws hundreds
+// before the first is in the world, all from the bands that missed some. Not one held away (a simulated dungeon run), nor one
+// between two maps: the pass does not count them either.
+inline bool LoggingIn(bool chosen, bool loaded, bool held) { return chosen && !loaded && !held; }
+
 // The order in which characters log in (their levels, already shuffled): first, band by band, those a leveling band
 // below its floor needs (online by band given); then those whose turn has come (back from hibernation); then the
 // others as they come; last, those of `recent` (LoginLast). Returns the indexes in that order.
